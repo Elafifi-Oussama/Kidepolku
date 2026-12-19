@@ -5,28 +5,35 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
 from .backends import DryRun, Local, Slurm
-from .ensembles import NPT, NVT
+from .ensembles import NPT, NVE, NVT
 from .experiment import Experiment
+from .lammps.runner import ARGUMENTS, LAMMPS, LAMMPSPlan, LAMMPSRun
+from .lj import LennardJones
 from .simulation import Simulation
-from .units import K, Pa, e, fs, nm
+from .units import K, Pa, e, fs, g_per_mol, kJ_per_mol, nm
 
 
 def _source_hash() -> str:
     digest = hashlib.sha256()
-    for path in sorted(Path(__file__).parent.glob("*.py")):
-        digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    root = Path(__file__).parent
+    for path in sorted(root.rglob("*.py")):
+        digest.update(
+            path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0"
+        )
     return digest.hexdigest()
 
 
 def _inputs(simulation: Simulation) -> dict[str, object]:
     ensemble = simulation.ensemble
     controls: dict[str, object] = {"name": "NVE"}
+    if isinstance(ensemble, NVE) and ensemble.initial_temperature is not None:
+        controls["initial_temperature_K"] = ensemble.initial_temperature.to(K).value
     if isinstance(ensemble, (NVT, NPT)):
         controls["name"] = "NPT" if isinstance(ensemble, NPT) else "NVT"
         if ensemble.temperature is not None:
@@ -54,6 +61,11 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
                 "atoms": [
                     {
                         "symbol": a.symbol,
+                        **(
+                            {"mass_g_per_mol": a.mass.to(g_per_mol).value}
+                            if a.mass is not None
+                            else {}
+                        ),
                         "position_nm": a.coordinates_nm(),
                         "charge_e": a.charge.to(e).value if a.charge is not None else None,
                     }
@@ -61,13 +73,26 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
                 ],
             }
         )
+    potential: object = (
+        "provided, unevaluated" if simulation.potential is not None else None
+    )
+    if isinstance(simulation.potential, LennardJones):
+        lj = simulation.potential
+        potential = {
+            "name": "lj/cut",
+            "epsilon_kJ_per_mol": lj.epsilon.to(kJ_per_mol).value,
+            "sigma_nm": lj.sigma.to(nm).value,
+            "cutoff_nm": lj.cutoff.to(nm).value,
+            "shift": lj.shift,
+            "tail": False,
+        }
     return {
         "molecules": molecules,
         "box_nm": simulation.system.box.lengths_nm,
         "ensemble": controls,
         "timestep_fs": simulation.timestep.to(fs).value,
         "min_distance_nm": simulation.min_distance.to(nm).value,
-        "potential": "provided, unevaluated" if simulation.potential is not None else None,
+        "potential": potential,
     }
 
 
@@ -83,6 +108,7 @@ def _research(exp: Experiment) -> dict[str, object]:
         results.append(
             {
                 "id": f"R{i}",
+                **({"observable": result.name} if exp.run is not None else {}),
                 "value": result.value.value,
                 "uncertainty": uncertainty.to(unit).value
                 if uncertainty is not None
@@ -108,14 +134,15 @@ def _research(exp: Experiment) -> dict[str, object]:
 
 @dataclass(frozen=True)
 class Provenance:
-    """Record only scientific inputs and selected runtime metadata from a dry run."""
+    """Record scientific inputs and selected metadata for plans and completed runs."""
 
-    plan: DryRun
+    plan: DryRun | LAMMPSPlan | LAMMPSRun
     experiment: Experiment | None = None
 
     def as_dict(self) -> dict[str, object]:
         """Build a JSON-compatible record without user paths or arbitrary object state."""
-        plan = self.plan
+        execution = self.plan if isinstance(self.plan, LAMMPSRun) else None
+        plan = self.plan.plan if isinstance(self.plan, LAMMPSRun) else self.plan
         backend = plan.backend
         settings: dict[str, object] = {
             "name": "Local" if isinstance(backend, Local) else "custom"
@@ -128,6 +155,24 @@ class Provenance:
                 "partition": backend.partition,
                 "account": "project_XXXXXXX",
             }
+        if isinstance(backend, LAMMPS):
+            settings = {
+                "name": "LAMMPS",
+                "units": "real",
+                "thermo_every": backend.thermo_every,
+                "dump_every": backend.dump_every,
+                "velocities": backend.velocities,
+                "forces": backend.forces,
+                "equilibration_fraction": backend.equilibration_fraction,
+                "block_size": backend.block_size,
+                "arguments": ARGUMENTS,
+            }
+            ensemble = plan.simulation.ensemble
+            if isinstance(ensemble, NVT) and ensemble.thermostat is not None:
+                damping = (
+                    ensemble.thermostat.coupling_time or 100 * plan.simulation.timestep
+                )
+                settings["damping_fs"] = damping.to(fs).value
         record: dict[str, object] = {
             "schema_version": 1,
             "mode": "dry-run",
@@ -152,7 +197,34 @@ class Provenance:
             ],
         }
 
+        if isinstance(plan, LAMMPSPlan):
+            record["schema_version"] = 2
+            record["files_sha256"] = plan.hashes
+        if execution is not None:
+            record.update(
+                {
+                    "mode": "local-execution",
+                    "finished_at": execution.finished_at.isoformat(),
+                    "engine_version": execution.engine_version,
+                    "files_sha256": execution.hashes,
+                    "sampling": asdict(execution.sampling),
+                    "observables": {
+                        result.name: {
+                            "mean": result.value.value,
+                            "unit": result.unit.symbol,
+                            "standard_error": result.uncertainty.value
+                            if result.uncertainty is not None
+                            else None,
+                        }
+                        for result in execution.results
+                    },
+                }
+            )
         if self.experiment is not None:
+            if self.experiment.run is not execution:
+                raise ValueError(
+                    "Use Experiment(..., run=run) and export with that same run."
+                )
             if self.experiment.simulation is not plan.simulation:
                 raise ValueError(
                     "This plan belongs to a different simulation. Call experiment.simulation.run() first."

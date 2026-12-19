@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, overload
 
 from .ensembles import NPT, NVE, NVT, Ensemble
+from .lj import LennardJones
 from .report import Report
 from .system import DEFAULT_DISTANCE, System
 from .units import Quantity, fs, nm
 
 if TYPE_CHECKING:
     from .backends import Backend, DryRun
+    from .lammps.runner import LAMMPS, LAMMPSRun
 
 
 class Potential(Protocol):
@@ -35,7 +37,7 @@ class Simulation:
     ensemble: Ensemble
     timestep: Quantity
     seed: int | None = None
-    potential: Potential | None = None
+    potential: Potential | LennardJones | None = None
     min_distance: Quantity = field(default_factory=lambda: DEFAULT_DISTANCE)
 
     def check(self) -> Report:
@@ -106,9 +108,20 @@ class Simulation:
                 )
         return report
 
-    def run(self, steps: int, backend: Backend | None = None) -> DryRun:
-        """Prepare a dry run only. Invalid setups raise ValueError with the report."""
+    @overload
+    def run(self, steps: int, backend: LAMMPS) -> LAMMPSRun: ...
+    @overload
+    def run(self, steps: int, backend: Backend | None = None) -> DryRun: ...
+
+    def run(
+        self, steps: int, backend: Backend | LAMMPS | None = None
+    ) -> DryRun | LAMMPSRun:
+        """Execute only an explicit LAMMPS backend. Local and Slurm remain dry runs."""
         from .backends import DryRun, Local
+        from .lammps.runner import LAMMPS
+
+        if isinstance(backend, LAMMPS):
+            return backend.execute(self, steps)
 
         if type(steps) is not int or steps <= 0:
             raise ValueError("Plan a positive integer number of steps.")

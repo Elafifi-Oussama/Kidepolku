@@ -204,3 +204,6 @@ Pa = Unit("Pa", (-1, 1, -2, 0, 0, 0))
 bar = Unit("bar", Pa.dimensions, 5)
 J = Unit("J", (2, 1, -2, 0, 0, 0))
 kJ = Unit("kJ", J.dimensions, 3)
+
+g_per_mol = g / mol
+kJ_per_mol = kJ / mol

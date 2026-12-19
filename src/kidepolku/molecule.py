@@ -6,10 +6,10 @@ import hashlib
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .units import Quantity, Unit, UnitError, angstrom, e, nm
+from .units import Quantity, Unit, UnitError, angstrom, e, g_per_mol, nm
 
 
 def magnitude(value: Quantity, unit: Unit, field: str) -> float:
@@ -27,8 +27,9 @@ class Atom:
     """A site with an element label, three length coordinates and optional charge."""
 
     symbol: str
-    position: Sequence[Quantity]
+    position: Sequence[Quantity] = field(default_factory=lambda: (0 * nm,) * 3)
     charge: Quantity | None = None
+    mass: Quantity | None = None
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[A-Z][a-z]?", self.symbol):
@@ -40,6 +41,11 @@ class Atom:
         for axis, coord in zip("xyz", self.position, strict=True):
             magnitude(coord, nm, f"{self.symbol} coordinate {axis}")
         object.__setattr__(self, "position", tuple(self.position))
+        if (
+            self.mass is not None
+            and magnitude(self.mass, g_per_mol, "Atomic molar mass") <= 0
+        ):
+            raise ValueError("Atomic molar mass must be positive in g/mol.")
         if self.charge is not None:
             magnitude(self.charge, e, "Atomic charge")
 

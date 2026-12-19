@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kidepolku"
-version = "0.1.0"
-description = "Check molecular simulation setups and document research plans in Python"
+version = "0.2.0"
+description = "Check molecular setups and run local Lennard-Jones studies with optional LAMMPS"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

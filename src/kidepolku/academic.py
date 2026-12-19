@@ -76,6 +76,8 @@ class Result:
             if self.uncertainty.unit.dimensions == self.unit.dimensions:
                 uncertainty = str(self.uncertainty.to(self.unit))
         note = f" ({self.uncertainty_note})" if self.uncertainty_note else ""
+        if self.uncertainty is None:
+            return f"{self.name}: {self.value} (missing uncertainty){note}"
         return f"{self.name}: {self.value} ± {uncertainty}{note}"
 
 

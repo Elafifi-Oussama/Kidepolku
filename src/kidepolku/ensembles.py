@@ -27,9 +27,13 @@ class NVE:
     thermostat: Thermostat | None = None
     barostat: Barostat | None = None
 
+    initial_temperature: Quantity | None = None
+
     def check(self) -> Report:
         """Check that no bath exchanges energy or changes the cell."""
         report = Report()
+        if self.initial_temperature is not None:
+            report.scalar("initial_temperature", self.initial_temperature, K)
         if self.thermostat is not None or self.barostat is not None:
             report.error(
                 "nve.controls",

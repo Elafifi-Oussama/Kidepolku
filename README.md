@@ -1,6 +1,6 @@
 # Kidepolku
 
-Kidepolku checks molecular simulation inputs in Python and records a research plan before you request compute time. **Milestone 1 is dry-run only.** Neither built-in backend integrates equations of motion, submits jobs or returns a trajectory.
+Kidepolku checks molecular simulation inputs in Python and records a research plan before you request compute time. **Milestone 2A supports local LAMMPS execution for a small, single-species Lennard-Jones system.** The default Local and Slurm backends still generate plans only. No jobs are submitted.
 
 The design target is **90% familiar Python and 10% scientific checks and research structure**. Use regular scripts, notebooks and dataclasses. Put units on scalars, inspect a system, then link each scientific claim to the result that supports it. The 90/10 ratio is a design goal to test with researchers.
 
@@ -17,7 +17,7 @@ kidepolku check examples/water_check.py
 python examples/water_check.py
 ```
 
-The last command runs the complete example. It prints checks, a draft and a batch template and replaces three files under `water-output/` in the current directory.
+The last command runs the complete water setup example. It prints checks, a draft and a batch template and replaces three files under `water-output/` in the current directory.
 
 | File | What to inspect |
 | --- | --- |
@@ -54,7 +54,7 @@ Expect 1,000 molecules, 3,000 atoms, volume 29.791 nm³, net charge 0 e and a **
 
 - A plain XYZ file supplies positions in angstroms by default. Override with `unit=nm` only if the file uses nanometres. Without charges the total is unknown. The bundled XYZ uses O, H, H order with explicit SPC/E-like charges in the example. `Molecule.water()` also supplies two bonds.
 - Repeating `[water] * 1000` preserves identical coordinates. `on_grid` translates the first atom of each molecule to a distinct grid point. This ordered, identically oriented lattice is a geometry fixture. Real systems need appropriate packing, force fields, constraints, relaxation and equilibration.
-- `simulation.run(steps=100)` selects `Local()`. Both backends return a `DryRun`. Use `plan.export_provenance("setup.json")` for setup alone. No CSC credentials or allocation details are needed. Do not submit the template.
+- `simulation.run(steps=100)` selects `Local()`. Local and Slurm both return a `DryRun`. Use `plan.export_provenance("setup.json")` for setup alone. No CSC credentials or allocation details are needed. Do not submit the template.
 
 ## Catch mistakes
 
@@ -94,6 +94,89 @@ experiment.export_provenance("study.json", plan)
 
 Zero here expresses a calculation conditional on specified inputs. For measured or sampled data provide a defensible absolute uncertainty in compatible units and describe the estimator. Missing uncertainty blocks research export. A draft can still be inspected for problems. A DOI check screens syntax only. A link to a result cannot establish that the claim follows logically.
 
+## Run a Lennard-Jones study locally
+
+The core package, input generator, parsers and water example require only Python 3.11+. Execution needs a trusted, CPU-capable LAMMPS executable with `lj/cut`, `fix nve`, `fix nvt` and custom dumps. Use an existing installation on PATH or pass `--executable /path/to/lmp`. The reference run used LAMMPS 22 Jul 2025 Update 4. On Linux x86-64 we tested a separate engine environment with these commands.
+
+```bash
+python -m venv ../lammps-env
+../lammps-env/bin/python -m pip install lammps==2025.7.22.4.0 mpich==5.0.2
+export PATH="$PATH:$(cd ../lammps-env/bin && pwd)"
+export OMP_NUM_THREADS=1
+lmp -h
+```
+
+Check which executable your shell selects. The extra MPI runtime is specific to that wheel installation. An existing site installation can use its own libraries.
+
+```bash
+# Generate files only, even without LAMMPS
+python examples/lennard_jones_lammps.py --dry-run
+
+# Run 20,000 NVT steps and include velocities and forces in the dump
+python examples/lennard_jones_lammps.py --vectors
+
+# Run 5,000 NVE steps and report sampled energy changes
+python examples/lennard_jones_lammps.py --ensemble NVE --steps 5000
+```
+
+The example chooses a fresh `kidepolku-lammps-*` directory each time. Use `--output` to choose a new or empty directory. The old water example still produces only a plan. The CLI `check` command expects a module-level setup, so run the argument-driven LJ example with Python.
+
+### The same setup from Python
+
+```python
+from kidepolku import (
+    Atom,
+    Box,
+    K,
+    LAMMPS,
+    LennardJones,
+    NVT,
+    Simulation,
+    System,
+    e,
+    fs,
+    g_per_mol,
+    kJ_per_mol,
+    nm,
+)
+
+argon = Atom("Ar", mass=39.948 * g_per_mol, charge=0 * e)
+system = System.from_atoms([argon] * 216, box=Box.cubic(2.2 * nm)).on_grid((6, 6, 6))
+simulation = Simulation(
+    system=system,
+    ensemble=NVT(temperature=85 * K),
+    timestep=2 * fs,
+    seed=42,
+    potential=LennardJones(
+        epsilon=0.996 * kJ_per_mol,
+        sigma=0.3405 * nm,
+        cutoff=2.5 * 0.3405 * nm,
+        shift=True,
+    ),
+)
+backend = LAMMPS(executable="lmp", velocities=True, forces=True)
+plan_lj = backend.prepare(simulation, steps=20_000)
+print(plan_lj.directory)
+```
+
+The next call executes LAMMPS in another fresh directory with the same inputs.
+
+```python
+run = simulation.run(steps=20_000, backend=backend)
+print(run.temperature)
+print(run.pressure)
+print(run.total_energy)
+print(run.thermo[0].step, run.trajectory[0].positions[0])
+```
+
+`run.thermo` contains integer steps and quantities in K, Pa and kJ/mol. Energies refer to a mole of copies of the **entire cell**. Frames carry wrapped positions in nm, optional velocities in nm/ps and optional forces in kJ/(mol nm). To initialize velocities at 85 K without a bath use `NVE(initial_temperature=85 * K)`. NPT, mixtures, explicit charges other than zero, bonded molecules and variable cells are rejected. Only one monatomic species is supported. If charge is omitted the general checker warns that net charge is unknown. The LJ engine uses no electrostatics.
+
+`in.lammps` and `system.data` are written before executable lookup. A missing executable raises a clear error with the directory. Successful runs retain `log.lammps`, `screen.txt`, `trajectory.dump` and their SHA-256 digests in `provenance.json`. Inspect the log for engine warnings. You can reopen a generated dump with `parse_dump(path, units="real")` and a generated log with `parse_thermo(path)`.
+
+The default analysis discards steps through 20% of the requested run, then groups samples every 10 steps into consecutive blocks of 100 samples. At least five complete blocks and 50 samples in those blocks are required. The standard error is the sample standard deviation of block means divided by the square root of the block count. Short runs warn and leave uncertainty unset. The example writes a review draft and exports linked `study.json` only when the evidence passes checks.
+
+**An [OK] check does not prove physical equilibration, model validity or independent blocks.** The lattice is an initial geometry. Inspect time histories, try longer blocks and repeat with independent seeds before using numerical results for research. See [the measured reference run and its limits](docs/LAMMPS_VERIFICATION.md).
+
 ## Development
 
 ```bash
@@ -106,14 +189,10 @@ python -m build
 bash -n water-output/water.sbatch
 ```
 
-The standard library is sufficient at runtime. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
+The core uses only the standard library. The test suite skips only tests that need a real engine when `lmp` is absent. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
 
-## Scope and next steps
+## Limits and next steps
 
-The current checks cover scalar dimensions, three-coordinate sites, one XYZ frame, orthorhombic periodic geometry, simple ensemble controls and research records. `check_observables` checks supplied single-frame forces, velocities, total energy and pressure. It does not evaluate them. There is no static unit inference, trajectory analysis, automated uncertainty estimation, cluster submission or verified Puhti configuration. Unit labels supplied incorrectly by the user can still yield plausible values.
+The parsers target the format generated here and load the small run into memory. The package does not infer a force field, model a liquid water trajectory, perform static unit inference, handle long-range electrostatics or submit jobs. Incorrectly labeled inputs can pass dimension checks. Check physical scales independently.
 
-1. Validate usability and false alarms with 15 researchers.
-2. Compare one optional engine adapter against a small reference system and introduce tested observable and uncertainty handling.
-3. Extend checks to static analysis, benchmark before native optimization and validate scheduler execution separately.
-
-Read the [audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [validation protocol](docs/VALIDATION.md).
+Next, measure usability with researchers before adding a second engine or cluster execution. Read the [starting audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [validation protocol](docs/VALIDATION.md) and [future OpenMM questions](docs/OPENMM_LATER.md).

@@ -42,9 +42,9 @@ Standard XYZ omits charges, bonds, cell and units. The reader assumes angstroms 
 | NVT and NPT | Require positive absolute temperature and bath control. NPT also requires pressure control and a variable box | Bath objects declare intent only. Nonpositive pressure is flagged for review because negative pressure can be intentional |
 | Seed | Warn when absent. Reject negative, non-integer or boolean seeds | The adapter must later validate engine-specific ranges and streams. A seed cannot guarantee identical parallel trajectories |
 
-## 6. Keep simulation checks separate from execution
+## 6. Keep Local and Slurm planning separate from execution
 
-`Simulation.run(steps, backend)` preserves the calling convention but returns a `DryRun` in this milestone. Use `plan.script` in place of `trajectory.pressure.mean()`. Supplying a potential does not run its methods. The core cannot infer engine defaults, constraints or the cost of 100,000 steps. The Slurm template prints a fixed message only. Resource values mirror the requested example and carry no performance recommendation.
+`Simulation.run(steps, backend)` returns a `DryRun` for Local and Slurm. Explicit LAMMPS execution is described below. Use `plan.script` in place of `trajectory.pressure.mean()`. Supplying a potential does not run its methods. The core cannot infer engine defaults, constraints or the cost of 100,000 steps. The Slurm template prints a fixed message only. Resource values mirror the requested example and carry no performance recommendation.
 
 The account is always `project_XXXXXXX`. Nodes must be positive integers. Wall time accepts HH:MM:SS with two hour digits and a positive duration. Partition labels `small` and `large` are Puhti-style suggestions for one and multiple nodes. Site policy, module availability, CPU binding, memory, queue limits and account authorization must be rechecked against current CSC documentation before designing submission. `bash -n` checks shell syntax only. No cluster was contacted.
 
@@ -57,3 +57,34 @@ Claim links use object identity. Two measurements with equal values can come fro
 ## 8. Export a small, explicit record
 
 Science fields are allowlisted. The plan does not serialize arbitrary plugin objects, credentials, the process environment or file paths. The study record links evidence by ID to the Markdown digest. This protects against mixing files by accident and keeps the prose out of JSON. Structured geometry can still be confidential. The full coordinate list keeps the example self-contained at the cost of file size. Large studies will need immutable file references and a separate manifest for engine-specific inputs.
+
+## 9. Choose a narrow local execution path
+
+A single explicit `LAMMPS` backend opts into local execution. Calling `prepare` only writes inputs. There is no submission path or automatic fallback that returns synthetic data. The core stays dependency-free. The optional external LAMMPS build supplies a tested integrator, thermostat and neighbor lists. The Linux reference used an isolated LAMMPS wheel and MPICH to provide its shared MPI library. Neither package is imported or required by Kidepolku. Other installations can supply their own executable.
+
+`System.from_atoms(atoms, box)` wraps each atom as a separate one-site molecule and preserves `System.atoms()` and existing constructors. An omitted position starts at the origin for grid placement. An omitted charge is still unknown. The engine is restricted to neutral LJ sites and rejects explicitly nonzero charges. It requires a single symbol and a common positive molar mass. The cutoff must be strictly less than half the shortest cell side. This conservative policy avoids ambiguity in the periodic reference comparisons.
+
+LAMMPS initializes Gaussian velocities with a required positive seed and removes center-of-mass motion. NVE requires an initial temperature, used only for velocity creation. NVT uses its target for both initialization and a Nose-Hoover thermostat. The damping time defaults to 100 timesteps and can be set using `Thermostat(coupling_time=...)`. It is recorded explicitly. Pressure control needs independent validation and NPT is rejected.
+
+## 10. Convert at the engine boundary
+
+`units real` directly accepts g/mol, fs and K and avoids a reduced-unit reference scale. The table covers the complete conversion contract.
+
+| Property | LAMMPS real | Kidepolku | Direction |
+| --- | --- | --- | --- |
+| Molar mass, time, temperature | g/mol, fs, K | g/mol, fs, K | Convert compatible inputs with `.to` |
+| Position, box, sigma, cutoff | angstrom | nm | Multiply by 10 on input and divide by 10 on output |
+| Epsilon and cell energies | kcal/mol | kJ/mol | Divide by 4.184 on input and multiply by 4.184 on output |
+| Pressure | atm | Pa | Multiply by 101325 |
+| Velocity | angstrom/fs | nm/ps | Multiply by 100 |
+| Force | kcal/(mol angstrom) | kJ/(mol nm) | Multiply by 41.84 |
+
+Thermo normalization is explicitly disabled. The energy convention refers to one mole of replicas of this entire cell. Divide by the atom count for a per-atom molar value. Conversion to J for one cell uses 1000 divided by 6.02214076 × 10²³. Step numbers and atom IDs are integers. The log reader requires the unit style and normalization directives. Dump files lack a unit header, so standalone parsing requires `units="real"`.
+
+## 11. Define the cutoff and estimator
+
+The default pair calculation truncates the potential, setting both energy and force to zero for r at or beyond the cutoff. The example requests `shift=True` to subtract the untruncated energy at the cutoff from all interior pair energies. This removes an energy jump when pairs cross the cutoff. The force still has a discontinuity. Neither mode applies a long-range tail correction.
+
+By default exclude steps through floor(0.20 × total steps), including step zero. Retain regular samples only, drop any partial final block, and estimate the mean and standard error from the same complete blocks. The default block has 100 samples at a stride of 10 steps. Require at least 5 blocks covering at least 50 samples. If insufficient, show a descriptive mean of remaining regular samples, or the final observation if none are regular. Warn and leave uncertainty unset. Identical block means also leave uncertainty unresolved.
+
+For B complete blocks use the sample standard deviation of the B block means divided by √B. This estimator assumes stationarity and sufficiently independent block means. The minimum counts are guardrails. They do not establish adequate sampling. Inspect trends, repeat with multiple seeds and check sensitivity to burn-in and block size. Sampling error excludes model bias, finite-size effects, cutoff artifacts and integration error.

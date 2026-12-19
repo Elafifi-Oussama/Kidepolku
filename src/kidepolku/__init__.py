@@ -6,6 +6,9 @@ from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .experiment import Experiment
+from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
+from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
+from .lj import LennardJones
 from .molecule import Atom, Bond, Molecule
 from .observables import check_observables
 from .provenance import Provenance
@@ -24,8 +27,10 @@ from .units import (
     e,
     fs,
     g,
+    g_per_mol,
     kg,
     kJ,
+    kJ_per_mol,
     m,
     mol,
     nm,
@@ -38,6 +43,16 @@ __version__ = version("kidepolku")
 
 __all__ = [
     "__version__",
+    "LAMMPS",
+    "LAMMPSRun",
+    "LAMMPSPlan",
+    "Frame",
+    "Thermo",
+    "parse_dump",
+    "parse_thermo",
+    "LennardJones",
+    "g_per_mol",
+    "kJ_per_mol",
     "Atom",
     "Bond",
     "Molecule",

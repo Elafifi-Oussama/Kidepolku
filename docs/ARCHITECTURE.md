@@ -9,7 +9,8 @@ XYZ or explicit sites --> Molecule + Box --> System --> Simulation.check() --> R
                                                           |
                                      Simulation.run(steps, backend)
                                                           |
-                                    Backend.render() --> DryRun --> JSON / optional sbatch
+                  Local / Slurm --> Backend.render() --> DryRun --> JSON / optional sbatch
+                  LAMMPS --> prepare --> execute --> parse --> block averages --> LAMMPSRun
                                                           |
 Question + Hypothesis + same Simulation --> Experiment + results + evidence
                                               |           |
@@ -27,10 +28,16 @@ Question + Hypothesis + same Simulation --> Experiment + results + evidence
 | `report.py` | Rule codes, severities, fixes and scalar validation |
 | `ensembles.py` | NVE, NVT, NPT, declarative thermostat and barostat requirements |
 | `simulation.py` | Setup checks, potential contract and gating of plans |
+| `lj.py` | Single-species model parameters and analytic pair energy and radial force |
+| `lammps/real.py` | Explicit conversion boundary for LAMMPS real units |
+| `lammps/inputs.py` | Validation and deterministic rendering of system.data and in.lammps |
+| `lammps/runner.py` | File isolation, local subprocess, output verification and run record |
+| `lammps/parse.py` | Thermo rows and fixed-cell custom dump frames ordered by atom ID |
+| `lammps/analysis.py` | Equilibration exclusion, block means, standard errors and sample counts |
 | `observables.py` | Validation of externally supplied single-frame values and vector shapes |
 | `backends.py` | Local and Slurm planning adapters, checked plan and script writing |
 | `academic.py`, `experiment.py` | Evidence identity, uncertainty and DOI checks, research aggregation and Markdown |
-| `provenance.py` | Explicit allowlist for schema version 1, UTC timestamps, software fingerprints and research links |
+| `provenance.py` | Explicit allowlist for planning and execution schemas, UTC timestamps, software fingerprints and research links |
 | `cli.py` | Loading trusted Python scripts and translating results into process exit codes |
 
 ## Invariants and complexity
@@ -57,9 +64,19 @@ if not report.ok:
 
 Each supplied vector field must have shape `(atom_count, 3)` and the system's site order. Pressure must be compatible with Pa and velocities with m/s. Any omitted field is outside the check. This gate establishes dimensions and shape only. An adapter must convert molar and per-cell conventions explicitly and test force signs and numerical correctness against references.
 
-Separate the engine that computes science from the scheduler that allocates resources. A future adapter should translate the specification, list unsupported features, record versions and unit conventions, then parse only actual outputs. ASE can bridge structure conversion, LAMMPS and GROMACS can use file adapters and OpenMM can use its Python API. Start with one tested combination. Future execution must have an explicit opt-in separate from today's dry run.
+### Local LAMMPS execution
+
+The overload of `Simulation.run` accepts a distinct `LAMMPS` object for real execution. The planner protocol stays unchanged. `LAMMPS.prepare` validates the setup and writes both files and a preparation record without executable lookup. A caller can also call `render_inputs` to inspect strings without filesystem writes. Output directories must be new or empty.
+
+Execution prepares a fresh plan, resolves the requested trusted binary, passes a fixed argument list with no shell and keeps stdout and stderr together. A successful process exit is followed by checks of the log, requested step schedule, cell, site count and requested dump fields. The readers reject truncated frames, duplicate IDs, missing columns, nonfinite quantities and inconsistent total energies. They support one run and the generated format. Failures preserve the directory. The initial plan record stays in place if execution or verification fails.
+
+`LennardJones` describes molar pair parameters and a two-particle reference calculation. The external engine owns neighbor lists and integration. This descriptor is a separate alternative to the existing whole-cell `Potential` protocol. Use `kidepolku.lammps.real.per_cell` to convert a molar energy or force into SI per realization before calling `check_observables`. The conversion explicitly divides by Avogadro's constant.
+
+The completed run contains thermo rows, frames, sampling information and five existing `Result` objects. For linked evidence construct `Experiment(..., simulation=simulation, run=run)`, register selected objects such as `run.pressure`, then use `experiment.export_provenance(path, run)`. This requires both the same simulation and the same run. The two forms of export separate raw measured results from evidence ready for review. A short trajectory can still be inspected even when missing uncertainty blocks linked export.
 
 ## Reproducibility boundary
+
+Schema 1 remains the planning record for Local and Slurm. LAMMPS schema 2 records the model, masses, explicit unit style, sampling settings, actual damping, file hashes and preparation time. Only verified output changes the mode to `local-execution` and adds the LAMMPS version, completion time, estimates, warnings and raw output digests. The package digest includes adapter submodules. Later exports retain the recorded file hashes. Recompute file digests to check for edits.
 
 The JSON record includes actual normalized coordinates, declared charges or null, bonds, raw XYZ SHA-256 if available, control settings, cutoff, time step, seed, steps, selected platform fields and the built-in backend settings. It contains the installed version and SHA-256 over sorted package Python file names and bytes at export time. Plan creation and export are separate UTC timestamps. The scientific record is portable across directory layouts.
 
@@ -69,9 +86,7 @@ The record omits paths, free-form prose, shell variables, hostnames, raw file co
 
 ## Staging
 
-- **A, current** — regular Python, scalar units, runtime checks, research records and planning.
+- **A, current** — regular Python, scalar units, runtime checks, research records, planning and a single local execution path.
 - **B** — infer common dimension and shape mistakes in clearly supported code, preserve runtime checks for dynamic inputs.
 - **C** — profile realistic workflows. Compile isolated hot operations only when a measured bottleneck warrants the maintenance cost.
-- **D** — opt-in execution, scheduler state tracking and evidence from real engine outputs. First test one local adapter against a reference before expanding the execution matrix.
-
-An early local adapter experiment can validate the design before major investment in B or C.
+- **D** — validate scheduler state tracking and other engines separately. The verified local LAMMPS path provides a reference for later comparisons.

@@ -7,7 +7,9 @@ from pathlib import Path
 
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import DryRun
-from .ensembles import NPT, NVT
+from .ensembles import NPT, NVE, NVT
+from .lammps.runner import LAMMPSRun
+from .lj import LennardJones
 from .report import Finding, Report
 from .simulation import Simulation
 
@@ -23,6 +25,8 @@ class Experiment:
     results: list[Result] = field(default_factory=list)
     claims: list[Claim] = field(default_factory=list)
     citations: list[Citation] = field(default_factory=list)
+
+    run: LAMMPSRun | None = None
 
     def __post_init__(self) -> None:
         if self.seed is None:
@@ -74,6 +78,19 @@ class Experiment:
                 "Experiment and simulation seeds differ.",
                 "Omit the experiment seed to inherit the simulation seed.",
             )
+        if self.run is not None:
+            if self.simulation is not self.run.plan.simulation:
+                report.error(
+                    "run.mismatch",
+                    "The trajectory belongs to another simulation.",
+                    "Use the same simulation object that created the run.",
+                )
+            if any(result not in self.run.results for result in self.results):
+                report.error(
+                    "run.evidence",
+                    "A result is outside this LAMMPS run.",
+                    "Register the result object returned by this run.",
+                )
         for index, result in enumerate(self.results, 1):
             _append(report, f"R{index}", result.check())
         for index, claim in enumerate(self.claims, 1):
@@ -82,7 +99,7 @@ class Experiment:
             _append(report, f"Reference {index}", citation.check())
         return report
 
-    def export_provenance(self, path: str | Path, plan: DryRun) -> Path:
+    def export_provenance(self, path: str | Path, plan: DryRun | LAMMPSRun) -> Path:
         """Link this draft and its numerical evidence to a matching checked plan."""
         from .provenance import Provenance
 
@@ -97,7 +114,9 @@ class Experiment:
         lines = [
             "# Research draft",
             "",
-            "> Setup only. Kidepolku has not run molecular dynamics.",
+            "> Setup only. Kidepolku has not run molecular dynamics."
+            if self.run is None
+            else f"> Local simulation using {self.run.engine_version}. Equilibration has not been established.",
             "",
             f"**Question** {self.question_text}",
             "",
@@ -106,13 +125,28 @@ class Experiment:
             "## Methods",
             "",
             f"The specified periodic cell contains {info.molecules} molecules ({info.atoms} atoms) "
-            f"in a volume of {info.volume}. The planned ensemble is {type(ensemble).__name__} "
+            f"in a volume of {info.volume}. The ensemble is {type(ensemble).__name__} "
             f"with a time step of {sim.timestep} and seed {sim.seed if sim.seed is not None else 'unspecified'}.",
         ]
         if isinstance(ensemble, (NVT, NPT)):
             lines.append(f"The target temperature is {ensemble.temperature}.")
         if isinstance(ensemble, NPT):
             lines.append(f"The target pressure is {ensemble.pressure}.")
+        if self.run is not None:
+            if isinstance(ensemble, NVE):
+                lines.append(
+                    f"The initial velocity temperature was {ensemble.initial_temperature}. No bath was applied."
+                )
+            plan = self.run.plan
+            lj = sim.potential
+            if isinstance(lj, LennardJones):
+                lines.append(
+                    f"The LJ parameters were epsilon {lj.epsilon}, sigma {lj.sigma} and cutoff {lj.cutoff}. Energy shifting was {'on' if lj.shift else 'off'}."
+                )
+            lines.append(
+                f"LAMMPS used real units for {plan.steps} steps. Thermodynamic data were recorded every {plan.backend.thermo_every} steps. The analysis excluded steps through {self.run.sampling.discard_through_step}. Energies are given per mole of copies of the full cell."
+            )
+            lines.extend(self.run.sampling.warnings)
         lines.extend(["", "## Results", ""])
         for i, result in enumerate(self.results, 1):
             label = "" if result.check().ok else "**Incomplete** "

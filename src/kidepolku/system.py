@@ -83,6 +83,11 @@ class System:
             raise ValueError("Supply at least one Molecule in the system.")
         object.__setattr__(self, "molecules", tuple(self.molecules))
 
+    @classmethod
+    def from_atoms(cls, atoms: Sequence[Atom], box: Box) -> System:
+        """Build a monatomic system with one independent particle per molecule."""
+        return cls([Molecule([atom]) for atom in atoms], box)
+
     def atoms(self) -> Iterator[Atom]:
         """Yield atoms in molecule and site order."""
         for molecule in self.molecules:
