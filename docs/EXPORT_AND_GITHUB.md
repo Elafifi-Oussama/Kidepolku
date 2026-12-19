@@ -4,13 +4,27 @@ The project owner controls publication. The commands in the GitHub section are f
 
 ## 1. Download the two exports
 
-From the private download page supplied with this session, save the following to one empty local directory.
+Save the following three files from the cloud checkout to an empty local directory using your authenticated workspace access. Keep the Git bundle private.
 
 - `Kidepolku-0.2.0-validation-source.tar.gz` is the committed source snapshot. It contains examples, tests, small reference fixtures and the validation kit.
 - `Kidepolku-0.2.0-validation.bundle` is the self-contained Git history through the validation commit on main. Use this file for a clone that retains commit IDs.
 - `SHA256SUMS` contains both file checksums. Compare the values to the separate handoff report before trusting the file.
 
 The same files live in `dist/` under the cloud checkout. They are intentionally untracked. In a Codex client with file download support, open the repository files, locate each export in `dist/` and use **Save as**. Download promptly while the environment is available. Do not copy the whole workspace or share a working directory containing pilot data.
+
+### Alternative from a local terminal
+
+Use a local machine with OpenSSH, a signed-in Codex CLI supporting `codex tcp-tunnel`, and SSH access to the selected cloud environment. In an empty local folder, run the commands below. The handoff supplies the cloud environment ID, SSH user, absolute export directory and verified host fingerprint. Enter the exact mixed-case ID. Confirm the host fingerprint on first use and stop on a mismatch. Use a fixed remote directory without spaces or shell metacharacters.
+
+```bash
+read -r -p "Cloud environment ID: " env_id
+read -r -p "SSH user: " cloud_user
+read -r -p "Absolute export directory: " export_dir
+ssh -o 'ProxyCommand=codex tcp-tunnel --environment-id %n' "$cloud_user@$env_id" "cd '$export_dir' && tar -cf - Kidepolku-0.2.0-validation-source.tar.gz Kidepolku-0.2.0-validation.bundle SHA256SUMS" > transfer.tar
+tar -tf transfer.tar
+```
+
+Check that exactly the three expected filenames appear, then run `tar -xf transfer.tar`. This transfer uses your own authenticated tunnel. No web server or GitHub upload is needed.
 
 ## 2. Verify before extracting or cloning
 
