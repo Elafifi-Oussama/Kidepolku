@@ -8,3 +8,10 @@ build/
 dist/
 water-output/
 kidepolku-lammps-*/
+.engine/
+argon-run/
+argon-plan/
+validation-private/
+SESSION_DATA*.csv
+!docs/validation/SESSION_DATA.csv
+*.bundle

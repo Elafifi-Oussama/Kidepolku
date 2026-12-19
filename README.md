@@ -4,6 +4,10 @@ Kidepolku checks molecular simulation inputs in Python and records a research pl
 
 The design target is **90% familiar Python and 10% scientific checks and research structure**. Use regular scripts, notebooks and dataclasses. Put units on scalars, inspect a system, then link each scientific claim to the result that supports it. The 90/10 ratio is a design goal to test with researchers.
 
+## Researcher pilot
+
+Start with the [researcher quick-start](docs/RESEARCHER_QUICKSTART.md). Facilitators can use the [15-session kit](docs/VALIDATION.md), [export and GitHub instructions](docs/EXPORT_AND_GITHUB.md) and [licence comparison](docs/LICENCE_OPTIONS.md). The seven files under `examples/validation/` intentionally stop on review findings. Keep all participant records outside this repository.
+
 ## Try it in a source checkout
 
 Use Python 3.11 or newer. From the project root on Linux or macOS run
