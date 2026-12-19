@@ -21,7 +21,8 @@ read -r -p "Expected full validation commit: " expected
 # Linux
 sha256sum -c SHA256SUMS
 # On macOS use shasum -a 256 -c SHA256SUMS instead.
-gzip -dc Kidepolku-0.2.0-validation-source.tar.gz | git get-tar-commit-id
+# Read the Git header and drain the rest so gzip can finish the integrity check.
+gzip -dc Kidepolku-0.2.0-validation-source.tar.gz | (git get-tar-commit-id && cat >/dev/null)
 git bundle list-heads Kidepolku-0.2.0-validation.bundle refs/heads/main
 ```
 
