@@ -1,0 +1,170 @@
+"""Explicit, portable records for planned setups. Never capture the environment wholesale."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
+from pathlib import Path
+
+from .backends import DryRun, Local, Slurm
+from .ensembles import NPT, NVT
+from .experiment import Experiment
+from .simulation import Simulation
+from .units import K, Pa, e, fs, nm
+
+
+def _source_hash() -> str:
+    digest = hashlib.sha256()
+    for path in sorted(Path(__file__).parent.glob("*.py")):
+        digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def _inputs(simulation: Simulation) -> dict[str, object]:
+    ensemble = simulation.ensemble
+    controls: dict[str, object] = {"name": "NVE"}
+    if isinstance(ensemble, (NVT, NPT)):
+        controls["name"] = "NPT" if isinstance(ensemble, NPT) else "NVT"
+        if ensemble.temperature is not None:
+            controls["temperature_K"] = ensemble.temperature.to(K).value
+        if ensemble.thermostat is not None:
+            t = ensemble.thermostat.coupling_time
+            controls["thermostat"] = {
+                "coupling_fs": t.to(fs).value if t is not None else None
+            }
+    if isinstance(ensemble, NPT):
+        controls["fixed_volume"] = ensemble.fixed_volume
+        if ensemble.pressure is not None:
+            controls["pressure_Pa"] = ensemble.pressure.to(Pa).value
+        if ensemble.barostat is not None:
+            t = ensemble.barostat.coupling_time
+            controls["barostat"] = {
+                "coupling_fs": t.to(fs).value if t is not None else None
+            }
+    molecules = []
+    for molecule in simulation.system.molecules:
+        molecules.append(
+            {
+                "xyz_sha256": molecule.source_sha256,
+                "bonds": [[b.i, b.j] for b in molecule.bonds],
+                "atoms": [
+                    {
+                        "symbol": a.symbol,
+                        "position_nm": a.coordinates_nm(),
+                        "charge_e": a.charge.to(e).value if a.charge is not None else None,
+                    }
+                    for a in molecule.atoms
+                ],
+            }
+        )
+    return {
+        "molecules": molecules,
+        "box_nm": simulation.system.box.lengths_nm,
+        "ensemble": controls,
+        "timestep_fs": simulation.timestep.to(fs).value,
+        "min_distance_nm": simulation.min_distance.to(nm).value,
+        "potential": "provided, unevaluated" if simulation.potential is not None else None,
+    }
+
+
+def _research(exp: Experiment) -> dict[str, object]:
+    # The draft holds the prose. Keep only a digest, numeric values and evidence links here.
+    report = exp.check()
+    if not report.ok:
+        raise ValueError(f"Resolve research errors before exporting evidence.\n{report}")
+    results = []
+    for i, result in enumerate(exp.results, 1):
+        unit = result.unit
+        uncertainty = result.uncertainty
+        results.append(
+            {
+                "id": f"R{i}",
+                "value": result.value.value,
+                "uncertainty": uncertainty.to(unit).value
+                if uncertainty is not None
+                else None,
+                "unit": {
+                    "powers_m_kg_s_K_mol_e": unit.dimensions,
+                    "power_of_ten": unit.exponent,
+                },
+            }
+        )
+    return {
+        "draft_sha256": hashlib.sha256(exp.to_paper_draft().encode("utf-8")).hexdigest(),
+        "results": results,
+        "claims": [
+            {
+                "id": f"C{i}",
+                "evidence": [f"R{exp.results.index(item) + 1}" for item in claim.evidence],
+            }
+            for i, claim in enumerate(exp.claims, 1)
+        ],
+    }
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Record only scientific inputs and selected runtime metadata from a dry run."""
+
+    plan: DryRun
+    experiment: Experiment | None = None
+
+    def as_dict(self) -> dict[str, object]:
+        """Build a JSON-compatible record without user paths or arbitrary object state."""
+        plan = self.plan
+        backend = plan.backend
+        settings: dict[str, object] = {
+            "name": "Local" if isinstance(backend, Local) else "custom"
+        }
+        if isinstance(backend, Slurm):
+            settings = {
+                "name": "Slurm",
+                "nodes": backend.nodes,
+                "time": backend.time,
+                "partition": backend.partition,
+                "account": "project_XXXXXXX",
+            }
+        record: dict[str, object] = {
+            "schema_version": 1,
+            "mode": "dry-run",
+            "created_at": plan.created_at.isoformat(),
+            "exported_at": datetime.now(UTC).isoformat(),
+            "seed": plan.simulation.seed,
+            "steps": plan.steps,
+            "inputs": _inputs(plan.simulation),
+            "backend": settings,
+            "versions": {
+                "kidepolku": version("kidepolku"),
+                "python": platform.python_version(),
+            },
+            "package_source_sha256": _source_hash(),
+            "platform": {
+                "system": platform.system(),
+                "release": platform.release(),
+                "machine": platform.machine(),
+            },
+            "checks": [
+                {"code": f.code, "severity": f.severity} for f in plan.report.findings
+            ],
+        }
+
+        if self.experiment is not None:
+            if self.experiment.simulation is not plan.simulation:
+                raise ValueError(
+                    "This plan belongs to a different simulation. Call experiment.simulation.run() first."
+                )
+            record["research"] = _research(self.experiment)
+        return record
+
+    def export(self, path: str | Path) -> Path:
+        """Write a versioned UTF-8 JSON record, rejecting nonfinite data."""
+        target = Path(path)
+        target.write_text(
+            json.dumps(self.as_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        return target
