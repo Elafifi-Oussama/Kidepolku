@@ -127,4 +127,5 @@ There are too few samples for a block standard error.
   vanished in the tested geometries. Short-range energy was nonzero
   at perimeter 19.5 Å and zero at 20 Å and beyond.
 
-Stress time series and Green–Kubo analysis remain planned.
+[Stage 4d](NEON_STRESS.md) checks pressure tensors on small systems.
+Green–Kubo analysis remains planned.

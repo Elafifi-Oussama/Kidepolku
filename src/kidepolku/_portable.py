@@ -42,6 +42,13 @@ class State:
 
 def validate(sim: Simulation, report: Report) -> None:
     """Always fail closed outside the verified cross-engine protocol."""
+    if sim.stress_every is not None:
+        report.error(
+            "portable.stress",
+            "OpenMM and GROMACS do not support neon stress sampling.",
+            "Use LAMMPS with neon M1 or M3.",
+        )
+        return
     if isinstance(sim.potential, NeonHellmann2021):
         report.error(
             "portable.m1",

@@ -16,8 +16,9 @@ Start with a local plan or choose an installed engine to run a small study.
 | Public database records | Fetch, inspect and cache RCSB PDB, AlphaFold DB, UniProtKB and PubChem records | [Study guide](docs/LANGUAGE_GUIDE.md#optional--inspect-public-records) |
 | Protein in water | Reviewed 1UBQ example with OpenMM, Amber14 and TIP3P | [Review and run](docs/OPENMM.md) |
 
-The neon checks establish small-system behaviour only. Stress tensor sampling,
-Green–Kubo viscosity and reproduction of the liquid-neon article remain
+For small M1 and M3 systems, `simulation.sample_stress(every=5)` requests
+[instantaneous pressure tensors in MPa](docs/NEON_STRESS.md) from LAMMPS.
+Green–Kubo viscosity and reproduction of liquid-neon pressure remain
 planned. Local and Slurm planning backends generate files only. Kidepolku
 does not submit cluster jobs.
 

@@ -8,7 +8,7 @@ from ..feynman_hibbs import FeynmanHibbsLennardJones
 from ..lj import LennardJones
 from ..simulation import Simulation
 from ..units import K, angstrom, e, fs, g_per_mol
-from . import fh_table, ne3
+from . import fh_table, ne3, stress
 from .real import to_kcal_per_mol
 
 
@@ -138,11 +138,14 @@ def render_inputs(
     if forces:
         columns += " fx fy fz"
     table = None
+    sampling: list[str] = []
     extra_thermo = ""
     table_filename = fh_table.FILENAME
     title = "# Kidepolku single-species Lennard-Jones"
     if isinstance(model, neon.NeonHellmann2021):
         title = f"# Kidepolku {model.model} neon. {model.source}"
+        if sim.stress_every is not None:
+            sampling = stress.commands(sim.stress_every, model.three_body)
         table = model.table
         table_filename = neon.FILENAME
         pair_commands = [
@@ -186,6 +189,7 @@ def render_inputs(
         "thermo_modify norm no lost error format float %.16g",
         f"dump frames all custom {dump_every} trajectory.dump {columns}",
         "dump_modify frames sort id pbc yes format float %.16g",
+        *sampling,
         f"run {steps}",
     ]
     if isinstance(sim.ensemble, NVE) and sim.ensemble.shared_velocities:

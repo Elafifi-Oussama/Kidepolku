@@ -16,6 +16,7 @@ from ..academic import Result
 from ..neon import NeonHellmann2021
 from ..report import Report
 from ..simulation import Simulation
+from . import stress as stress_io
 from .analysis import Sampling, summarize
 from .inputs import render_inputs
 from .ne3 import verified_root
@@ -63,6 +64,7 @@ class LAMMPSRun:
     hashes: dict[str, str]
     engine_version: str
     finished_at: datetime
+    stress: tuple[stress_io.StressSample, ...] = ()
 
     @property
     def results(self) -> tuple[Result, ...]:
@@ -232,7 +234,20 @@ def _read_completed(plan: LAMMPSPlan, finished: datetime) -> LAMMPSRun:
         equilibration_fraction=config.equilibration_fraction,
         block_size=config.block_size,
     )
-    hashes = {**plan.hashes, **_hashes(directory, OUTPUTS)}
+    outputs: tuple[str, ...] = OUTPUTS
+    samples: tuple[stress_io.StressSample, ...] = ()
+    if plan.simulation.stress_every is not None:
+        assert isinstance(model, NeonHellmann2021)
+        samples = stress_io.read(
+            directory / stress_io.FILENAME,
+            three_body=model.three_body,
+            every=plan.simulation.stress_every,
+            steps=plan.steps,
+            timestep=plan.simulation.timestep,
+            thermo=rows,
+        )
+        outputs += (stress_io.FILENAME,)
+    hashes = {**plan.hashes, **_hashes(directory, outputs)}
     temperature, pressure, potential, kinetic, total = results
     return LAMMPSRun(
         plan,
@@ -247,4 +262,5 @@ def _read_completed(plan: LAMMPSPlan, finished: datetime) -> LAMMPSRun:
         hashes,
         version,
         finished,
+        samples,
     )

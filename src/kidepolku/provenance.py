@@ -15,7 +15,7 @@ from .backends import DryRun, Local, Slurm
 from .ensembles import NPT, NVE, NVT
 from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
-from .lammps import fh_table
+from .lammps import fh_table, real, stress
 from .lammps.runner import ARGUMENTS, LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lj import LennardJones
 from .simulation import Simulation
@@ -264,6 +264,22 @@ class Provenance:
                     inner_nm=model.inner_radius.to(nm).value,
                     cutoff_nm=model.cutoff.to(nm).value,
                 )
+                every = plan.simulation.stress_every
+                if every is not None:
+                    settings["stress"] = dict(
+                        file=stress.FILENAME,
+                        every_steps=every,
+                        interval_fs=every * plan.simulation.timestep.to(fs).value,
+                        first_step=0,
+                        samples=plan.steps // every + 1,
+                        components=stress.COMPONENTS,
+                        channels=stress.channels(model.three_body),
+                        convention="pressure, compression positive",
+                        averaging="instantaneous",
+                        raw_unit="atm",
+                        unit="MPa",
+                        MPa_per_atm=real.PA_PER_ATM / 1e6,
+                    )
                 if model.three_body:
                     settings["arguments"] = (
                         *ARGUMENTS,

@@ -10,6 +10,7 @@ from .feynman_hibbs import FeynmanHibbsLennardJones
 from .gromacs import GROMACS
 from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
+from .lammps.stress import PressureTensor, StressSample
 from .lj import LennardJones
 from .molecule import Atom, Bond, Molecule
 from .neon import NeonHellmann2021
@@ -22,6 +23,7 @@ from .system import Box, Inspection, Overlap, System
 from .units import (
     J,
     K,
+    MPa,
     Pa,
     Quantity,
     Unit,
@@ -100,6 +102,9 @@ __all__ = [
     "UnitError",
     "J",
     "K",
+    "MPa",
+    "PressureTensor",
+    "StressSample",
     "Pa",
     "angstrom",
     "bar",

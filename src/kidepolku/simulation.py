@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol, overload
 
 from .ensembles import NPT, NVE, NVT, Ensemble
@@ -46,6 +46,22 @@ class Simulation:
         Potential | LennardJones | FeynmanHibbsLennardJones | NeonHellmann2021 | None
     ) = None
     min_distance: Quantity = field(default_factory=lambda: DEFAULT_DISTANCE)
+    stress_every: int | None = field(default=None, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.stress_every is not None:
+            if type(self.stress_every) is not int or self.stress_every < 1:
+                raise ValueError(
+                    "Stress sampling needs a positive integer number of steps."
+                )
+            if not isinstance(self.potential, NeonHellmann2021):
+                raise ValueError("Stress sampling requires neon M1 or M3 in LAMMPS.")
+
+    def sample_stress(self, *, every: int) -> Simulation:
+        """Return a new study sampling the pressure tensor every N integration steps."""
+        if every is None:
+            raise ValueError("Stress sampling needs a positive integer number of steps.")
+        return replace(self, stress_every=every)
 
     def check(self, backend: LAMMPS | OpenMM | GROMACS | None = None) -> Report:
         """Collect all independent scientific checks without invoking a potential."""

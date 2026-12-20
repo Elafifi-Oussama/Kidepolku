@@ -8,8 +8,8 @@ Use the argon preset or supply your own parameters. LAMMPS, OpenMM and
 GROMACS share a classical argon NVE comparison. The FH2 argon example
 and small neon checks use LAMMPS. M1 tests a pair and M3 adds a classical
 Ne₃ interaction for a three-atom check. The optional 1UBQ example runs
-with OpenMM after review. Stress sampling, Green–Kubo viscosity and the
-liquid-neon benchmark remain planned.
+with OpenMM after review. Both neon models support local pressure tensors.
+Green–Kubo viscosity and liquid-neon pressure reproduction remain planned.
 
 [Apache-2.0](../LICENSE) covers Kidepolku's own code. The external
 GPL-2.0-only Ne₃ plugin is neither included nor relicensed. See
@@ -333,6 +333,61 @@ Only the pair has FH2. Use NVT at 30.26 K and box sides above 40 Å.
 The 1.21 Å guard stays active. Ten steps cannot estimate statistical
 uncertainty. OpenMM and GROMACS reject M3.
 
-**Planned** · Stress tensor sampling and Green–Kubo viscosity.
-The [article pressure and viscosity](NEON_BENCHMARK_AUDIT.md) have not
-been reproduced.
+## Works today · Neon stress in LAMMPS
+
+Call `run = neon_stress()` for M1. For M3 use
+`run = neon_stress(three_body=True, plugin_dir="plugin")` with the original
+plugin. Five integration steps of 0.5 fs give one instantaneous sample
+every 2.5 fs. The first sample is at step zero.
+
+```python
+from kidepolku import (
+    K,
+    LAMMPS,
+    NVT,
+    Atom,
+    Box,
+    NeonHellmann2021,
+    Simulation,
+    System,
+    Thermostat,
+    angstrom,
+    e,
+    fs,
+    nm,
+)
+
+
+def neon_stress(*, three_body=False, plugin_dir=None):
+    potential = NeonHellmann2021.feynman_hibbs(temperature=30.26 * K, three_body=three_body)
+    h = 3.3888604279314896
+    xyz = [(20, 20, 20), (23, 20, 20), (20.875, 20 + 0.8 * h, 20 + 0.6 * h)]
+    atoms = [
+        Atom("Ne", (x * angstrom, y * angstrom, z * angstrom), 0 * e, potential.mass)
+        for x, y, z in xyz
+    ]
+    system = System.from_atoms(atoms, Box.cubic(5 * nm))
+    bath = NVT(potential.temperature, Thermostat(100 * fs))
+    simulation = Simulation(system, bath, 0.5 * fs, 42, potential)
+    study = simulation.sample_stress(every=5)
+    engine = LAMMPS(neon_plugin=plugin_dir, dump_every=5, velocities=True, forces=True)
+    run = study.run(steps=20, backend=engine)
+    for row in run.stress:
+        print(row.time, row.pressure, row.total.xy, row.kinetic.xy, row.pair.xy)
+        if row.three_body is not None:
+            print(row.three_body.xy, row.damped_atm.xy, row.short_range.xy)
+    print(run.directory)
+    return run
+```
+
+Inspect `run.stress[0].total.matrix` for the symmetric 3 × 3 pressure
+tensor in MPa. Compression is positive. For tensile-positive Cauchy
+stress, negate each entry. The raw `stress.dat` uses atm. Read
+`in.lammps` and `provenance.json` in the same folder. The 1.21 Å
+guard remains active. OpenMM and GROMACS reject this request.
+
+This short NVT run checks [tensor identities](NEON_STRESS.md). Its
+cadence matches the article's NVE stream. The article's NVT pressure
+sampling interval was 50 fs. The short run cannot estimate a liquid
+pressure or uncertainty. Pressure reproduction and Green–Kubo viscosity
+remain planned.

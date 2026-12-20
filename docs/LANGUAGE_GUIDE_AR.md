@@ -9,8 +9,8 @@ LAMMPS وOpenMM وGROMACS مقارنة الأرجون الكلاسيكي في ظ
 يعمل تصحيح FH2 للأرجون واختبارا النيون الصغيران على LAMMPS.
 يختبر M1 زوجًا من الذرات ويضيف M3 التفاعل الثلاثي الكلاسيكي.
 يتوفر أيضًا مثال البروتين 1UBQ في الماء عبر OpenMM بعد المراجعة.
-ما زال تسجيل موتر الإجهاد وحساب اللزوجة بطريقة غرين–كوبو وإعادة إنتاج
-نتائج مقال النيون السائل ضمن الخطة.
+يمكن الآن تسجيل موتر الضغط للنموذجين. ما زال حساب اللزوجة بطريقة
+غرين–كوبو وإعادة إنتاج ضغط النيون السائل ضمن الخطة.
 
 تخضع شيفرة Kidepolku لرخصة [Apache-2.0](../LICENSE). إضافة Ne₃ خارجية
 وتحتفظ برخصتها GPL-2.0-only. لا تتضمنها الحزمة ولا تغيّر ترخيصها.
@@ -330,5 +330,60 @@ def neon_trimer(plugin_dir):
 ذرتين عن 1.21 أنغستروم. عشر خطوات لا تكفي لتقدير عدم اليقين.
 يرفض OpenMM وGROMACS نموذج M3.
 
-**مخطط للمستقبل** · سلسلة موتر الإجهاد ولزوجة غرين–كوبو.
-لم نُعِد إنتاج نتائج الضغط أو اللزوجة في [المقال](NEON_BENCHMARK_AUDIT.md).
+## متاح الآن · موتر إجهاد النيون في LAMMPS
+
+نفّذ `run = neon_stress()` لاختبار M1. لاختبار M3 استخدم الإضافة
+الأصلية ونفّذ `run = neon_stress(three_body=True, plugin_dir="plugin")`.
+تبدأ العينات عند الخطوة صفر. تعني `every=5` خمس خطوات، مدة كل منها
+0.5 فيمتوثانية، أي عينة لحظية كل 2.5 فيمتوثانية.
+
+```python
+from kidepolku import (
+    K,
+    LAMMPS,
+    NVT,
+    Atom,
+    Box,
+    NeonHellmann2021,
+    Simulation,
+    System,
+    Thermostat,
+    angstrom,
+    e,
+    fs,
+    nm,
+)
+
+
+def neon_stress(*, three_body=False, plugin_dir=None):
+    potential = NeonHellmann2021.feynman_hibbs(temperature=30.26 * K, three_body=three_body)
+    h = 3.3888604279314896
+    xyz = [(20, 20, 20), (23, 20, 20), (20.875, 20 + 0.8 * h, 20 + 0.6 * h)]
+    atoms = [
+        Atom("Ne", (x * angstrom, y * angstrom, z * angstrom), 0 * e, potential.mass)
+        for x, y, z in xyz
+    ]
+    system = System.from_atoms(atoms, Box.cubic(5 * nm))
+    bath = NVT(potential.temperature, Thermostat(100 * fs))
+    simulation = Simulation(system, bath, 0.5 * fs, 42, potential)
+    study = simulation.sample_stress(every=5)
+    engine = LAMMPS(neon_plugin=plugin_dir, dump_every=5, velocities=True, forces=True)
+    run = study.run(steps=20, backend=engine)
+    for row in run.stress:
+        print(row.time, row.pressure, row.total.xy, row.kinetic.xy, row.pair.xy)
+        if row.three_body is not None:
+            print(row.three_body.xy, row.damped_atm.xy, row.short_range.xy)
+    print(run.directory)
+    return run
+```
+
+يعرض `run.stress[0].total.matrix` موتر الضغط المتماثل 3 × 3 بوحدة
+الميغاباسكال. الانضغاط موجب. اعكس إشارة كل مركبة إذا أردت إجهاد كوشي
+الذي يعدّ الشد موجبًا. يحفظ الملف `stress.dat` القيم الخام بوحدة
+الضغط الجوي. راجع `in.lammps` و`provenance.json` في المجلد نفسه.
+يبقى حد الأمان 1.21 أنغستروم فعّالًا. يرفض OpenMM وGROMACS هذا الطلب.
+
+تختبر تجربة NVT القصيرة [اتساق الموتر](NEON_STRESS.md). استخدمنا
+فاصل العينات الخاص بمسار NVE في المقال. أمّا قياس ضغط NVT في المقال
+فكان كل 50 فيمتوثانية. هذه العيّنات لا تكفي لتقدير ضغط السائل أو عدم
+اليقين. ما زالت إعادة إنتاج الضغط وحساب لزوجة غرين–كوبو ضمن الخطة.
