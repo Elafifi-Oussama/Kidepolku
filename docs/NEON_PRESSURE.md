@@ -244,11 +244,99 @@ would give 6.53 hours for that replica, before communication and load
 imbalance. This is neither a measured scaling result nor a CSC billing
 estimate. No full-size production job was launched.
 
+## Roihu benchmark
+
+**Preparation only. No CSC result or submission.** Follow the
+[Arabic transfer, module, submission and return instructions](NEON_ROIHU_AR.md).
+Run the [benchmark job](../examples/neon_roihu.sbatch) from the checkout.
+It uses the [fixed P10 driver](../examples/neon_roihu.py) directly from source,
+one node, one thread per MPI rank and one job per requested rank count.
+Use 1 as the baseline and choose from 8, 32 and 64. Use the same CPU
+node type, modules and binary for the comparison. Record any differences.
+The [CSC partitions](https://docs.csc.fi/supercomputing/running/batch-job-partitions/)
+allow a short compatibility check on `test`. Use `small` for timing.
+
+1. With the environment in the Arabic guide, first run only the one-step
+   check, for example on 8 ranks using `--partition=test --time=00:15:00`
+   and `--probe-only` after the script name. Do not submit subsequent jobs
+   unless this passes. The external [original plugin](NEON_M3.md) needs
+   compatible MPI and LAMMPS libraries. The site module is unverified.
+2. Every timing job repeats the M3 check on **its own ranks**. Verify the
+   plugin and parameter hashes, load both required styles, check energy and
+   tensor closure, the MPI grid product, loop rank count, atom and step
+   counts, finite timing, complete minimum distances and zero dangerous
+   builds. The step-zero Ne₃ pressure must match the one-rank reference
+   below within 0.000001 MPa. This is a fixed-start regression tolerance,
+   not an uncertainty. MPI task failures stop the step. The probe launcher
+   times out after 600 s with 30 s grace. A failed check exits nonzero
+   before either timing. Inspect the Slurm log and `results/FAILED.txt`
+   if present. A killed job may leave only partial files.
+3. Only a passing probe enables M1 followed by M3 for 2,000 steps each.
+   Each case regenerates the same 4,000-atom P10 start (1.20894944082 g/cm³,
+   seed 941038). Use the 30.26 K NVT settings above, 0.5 fs timestep,
+   100-step tensor stride, endpoint dumps and the 1.21 Å guard at every
+   step. The probe samples every step. These 1 ps timings cannot estimate
+   equilibrium pressure. A short-series warning is expected.
+4. Save the job log and unique result directory. Each case retains the
+   LAMMPS input, data, logs, stress, trajectory, minimum distances,
+   provenance and `timing.json`. A successful pair writes `complete`.
+   Use `--summarize` with the completed result directories, including
+   the one-rank baseline. It checks the input, data and log hashes and
+   compares the initial energy and pressure across jobs. A failure or
+   inconsistent start needs investigation before interpreting speedup.
+   This checks one configuration, not parallel force correctness at all
+   separations. Only compare like-for-like builds.
+
+### Cost and decision rule
+
+For model m and rank count r use the LAMMPS loop seconds L and elapsed
+seconds W from case setup through parsing, excluding the separate probe.
+Model speedup is L(1)/L(r). A 200,000-step replica has 100 timing blocks.
+Count startup once and include a 25% contingency for density, load and I/O.
+
+- Padded hours per replica H = 1.25 × (W + 99 L) / 3600.
+- Campaign core-hours C = 20 × r × (H for M1 + H for M3).
+- **HOLD** unless the probe and timed cases pass, M3 speeds up relative
+  to one rank, C ≤ **20,000 core-hours** and each H < 24 hours. The cap
+  is a proposed planning budget for all 40 runs together, excluding the
+  benchmarks. It is not a CSC allocation or billing-unit conversion.
+- **REVIEW** means a parallel count passes this numerical screen.
+  Check the real allocation, memory charges, wall limits and consistency
+  of timings before deciding. Choose the lowest core-hour feasible count.
+  Repeat borderline timings. If none qualifies, stop. The benchmark
+  cannot submit or chain the campaign.
+
+At the earlier local FCC rates, perfect parallel scaling would preserve
+12,616 core-hours before contingency. At 80% efficiency and equal per-core
+performance on Roihu, the padded estimate is about 19,712 core-hours.
+At 50% it is about 31,540. The first case at 64 ranks gives roughly
+15.3 hours for an M3 replica, ignoring setup. Faster wall time alone
+does not ensure affordable core-hours. Replace these assumptions with
+measured Roihu timings.
+
+### Local P10 checks
+
+For the disordered P10 start, LAMMPS 22 Jul 2025 Update 4 ran the
+single-rank M3 probe. Initial total pressure was 37.770799802 MPa,
+with direct Ne₃ pressure 10.0900553092 MPa (the trace of the two Ne₃
+sectors divided by three). The minimum separation was 2.951626 Å.
+The measured one-step loop took 12.3057 s, 28.981 s including setup.
+The SHA-256 of the two-row probe stress stream is
+`5f943ece672ec81c1a69afb23b80a9b763723819e73010e37249e6a6f1e74247`.
+A second local run used stand-ins for the module command and launcher
+with the real serial engine. No multi-rank claim follows from either.
+The local M1 timing completed 2,000 steps in 205.106 s of loop time
+(209.402 s elapsed), with minimum separation 2.508401 Å. There is no
+2,000-step M3 baseline or measured MPI speedup yet.
+
+### Full campaign after separate review
+
 All 40 full trajectories remain. The [Slurm array](../examples/neon_pressure.sbatch)
-uses one 96-rank job per replica, with two jobs at most in flight.
+defaults to 96 ranks with at most two jobs in flight. Override that
+untested default with a reviewed rank count from the benchmark.
 It assumes a Roihu CPU environment with GCC 15.2.0, Open MPI 5.0.10,
 an MPI-compatible LAMMPS with PLUGIN, and the original external plugin
-on shared storage. See [CSC job scripts](https://docs.csc.fi/computing/running/creating-job-scripts-roihu/)
+on shared storage. See [CSC job scripts](https://docs.csc.fi/supercomputing/running/creating-job-scripts-roihu/)
 and [LAMMPS at CSC](https://docs.csc.fi/apps/lammps/). Use a Python 3.11+
 environment with this checkout installed. Supply absolute paths. The
 site's default engine may have a different ABI. A local single-rank
@@ -263,7 +351,7 @@ export KIDEPOLKU_PYTHON=/absolute/path/to/venv/bin/python
 export KIDEPOLKU_LMP=/absolute/path/to/compatible/lmp
 export KIDEPOLKU_NEON_PLUGIN=/absolute/path/to/plugin
 export KIDEPOLKU_OUTPUT=/absolute/path/to/new/scratch/neon
-sbatch --account="$CSC_PROJECT" examples/neon_pressure.sbatch
+sbatch --account="$CSC_PROJECT" --ntasks="${REVIEWED_RANKS:?Review timings first}" examples/neon_pressure.sbatch
 ```
 
 Set `CSC_PROJECT` to the billing account before submission. The 24-hour
