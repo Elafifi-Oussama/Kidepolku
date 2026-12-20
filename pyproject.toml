@@ -21,7 +21,7 @@ kidepolku = "kidepolku.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-kidepolku = ["py.typed"]
+kidepolku = ["py.typed", "data/*.table", "data/ATTRIBUTION.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

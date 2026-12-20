@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING, Protocol, overload
 from .ensembles import NPT, NVE, NVT, Ensemble
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lj import LennardJones
+from .neon import NeonHellmann2021
 from .report import Report
 from .system import DEFAULT_DISTANCE, System
-from .units import K, Quantity, fs, nm
+from .units import K, Quantity, e, fs, nm
 
 if TYPE_CHECKING:
     from ._engine import Dynamics
@@ -41,7 +42,9 @@ class Simulation:
     ensemble: Ensemble
     timestep: Quantity
     seed: int | None = None
-    potential: Potential | LennardJones | FeynmanHibbsLennardJones | None = None
+    potential: (
+        Potential | LennardJones | FeynmanHibbsLennardJones | NeonHellmann2021 | None
+    ) = None
     min_distance: Quantity = field(default_factory=lambda: DEFAULT_DISTANCE)
 
     def check(self, backend: LAMMPS | OpenMM | GROMACS | None = None) -> Report:
@@ -112,6 +115,43 @@ class Simulation:
                 )
         from .lammps.runner import LAMMPS
 
+        if isinstance(self.potential, NeonHellmann2021):
+            neon = self.potential
+            report.warn(
+                "m1.table",
+                "The M1 table has an energy jump near 1.2 angstrom.",
+                "Keep pairs at least 1.21 angstrom apart. Inspect screen.txt for table warnings.",
+            )
+            if (
+                not isinstance(self.ensemble, NVT)
+                or not isinstance(self.ensemble.temperature, Quantity)
+                or self.ensemble.temperature.unit.dimensions != K.dimensions
+                or self.ensemble.temperature != neon.temperature
+            ):
+                report.error(
+                    "m1.temperature", "M1 requires NVT at 30.26 K.", "Set NVT(30.26*K)."
+                )
+            if any(
+                a.symbol != "Ne" or a.mass != neon.mass or a.charge != 0 * e
+                for a in self.system.atoms()
+            ):
+                report.error(
+                    "m1.species",
+                    "M1 requires neutral natural Ne.",
+                    "Use Ne with 20.1797 g/mol and charge=0*e.",
+                )
+            if 2 * neon.cutoff.to(nm).value >= min(self.system.box.lengths_nm):
+                report.error(
+                    "m1.cutoff",
+                    "M1 cutoff reaches half the box.",
+                    "Use box sides above 30 angstrom.",
+                )
+            if self.system.first_overlap(neon.dynamics_minimum) is not None:
+                report.error(
+                    "m1.core",
+                    "M1 has an energy jump near 1.2 angstrom.",
+                    "Keep separations at least 1.21 angstrom for dynamics.",
+                )
         if isinstance(self.potential, FeynmanHibbsLennardJones):
             model = self.potential
             if (

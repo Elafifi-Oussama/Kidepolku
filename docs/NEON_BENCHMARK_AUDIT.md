@@ -1,5 +1,9 @@
 # Liquid neon at 30.26 K · Stage 4a audit
 
+**Stage 4b update.** The owner subsequently supplied the M1 table.
+Its hash matches the audit. See [the two-site verification and limits](NEON_M1.md).
+The checklist and capability map below record the earlier Stage 4a baseline.
+
 **Status on 2026-12-20 — reference audit only.** Kidepolku cannot run this
 benchmark. No neon dynamics, fitting or extension builds were performed.
 The baseline is `092092639673caef6371dfff8ab5f34bbef9eccd`. The two most

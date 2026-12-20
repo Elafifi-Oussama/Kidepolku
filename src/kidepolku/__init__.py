@@ -12,6 +12,7 @@ from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lj import LennardJones
 from .molecule import Atom, Bond, Molecule
+from .neon import NeonHellmann2021
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .provenance import Provenance
@@ -61,6 +62,7 @@ __all__ = [
     "parse_thermo",
     "LennardJones",
     "FeynmanHibbsLennardJones",
+    "NeonHellmann2021",
     "g_per_mol",
     "kJ_per_mol",
     "Atom",

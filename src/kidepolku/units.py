@@ -207,3 +207,4 @@ kJ = Unit("kJ", J.dimensions, 3)
 
 g_per_mol = g / mol
 kJ_per_mol = kJ / mol
+KJ_PER_KCAL = 4.184  # Thermochemical calorie, exactly 4.184 J.

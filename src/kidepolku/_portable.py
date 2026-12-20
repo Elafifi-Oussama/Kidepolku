@@ -15,6 +15,7 @@ from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lammps.analysis import summarize
 from .lammps.parse import Thermo
 from .lj import LennardJones
+from .neon import NeonHellmann2021
 from .report import Report
 from .simulation import Simulation
 from .units import K, Pa, e, g_per_mol, kJ_per_mol, nm, ps
@@ -41,6 +42,13 @@ class State:
 
 def validate(sim: Simulation, report: Report) -> None:
     """Always fail closed outside the verified cross-engine protocol."""
+    if isinstance(sim.potential, NeonHellmann2021):
+        report.error(
+            "portable.m1",
+            "OpenMM and GROMACS do not implement the M1 neon table.",
+            "Use LAMMPS with NVT at 30.26 K.",
+        )
+        return
     if isinstance(sim.potential, FeynmanHibbsLennardJones):
         report.error(
             "portable.fh2",

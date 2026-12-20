@@ -216,5 +216,56 @@ model. It cannot be interpreted directly as quantum internal energy.
 
 **Not available** · Higher orders and FH2 on OpenMM or GROMACS are rejected.
 
-**Planned · Liquid neon** · [The article package has been audited](NEON_BENCHMARK_AUDIT.md).
-The benchmark cannot run in Kidepolku yet.
+## Works today · A neon M1 pair in LAMMPS
+
+With the package installed and `lmp` on PATH, run the definition and then
+`print(neon_pair())` to see the output directory. To inspect the table and
+inputs without an engine, replace the run line and the rest of the function
+with `return engine.prepare(study, steps=10).directory`.
+
+```python
+from kidepolku import (
+    K,
+    LAMMPS,
+    NVT,
+    Atom,
+    Box,
+    NeonHellmann2021,
+    Simulation,
+    System,
+    Thermostat,
+    angstrom,
+    e,
+    fs,
+    nm,
+)
+
+
+def neon_pair():
+    potential = NeonHellmann2021.feynman_hibbs(temperature=30.26 * K)
+    print(potential.parameters)
+    print(potential.source)
+    print(potential.pair_energy(3.2 * angstrom))
+    print(potential.pair_force(3.2 * angstrom))
+    atoms = [
+        Atom("Ne", (x * angstrom, 1 * nm, 1 * nm), charge=0 * e, mass=potential.mass)
+        for x in (0, 3.2)
+    ]
+    system = System.from_atoms(atoms, Box.cubic(4 * nm))
+    bath = NVT(potential.temperature, Thermostat(100 * fs))
+    study = Simulation(system, bath, 0.5 * fs, 42, potential)
+    engine = LAMMPS(forces=True, thermo_every=1, dump_every=1)
+    print(study.check(engine))
+    run = study.run(steps=10, backend=engine)
+    print(run.thermo[0].potential_energy, run.trajectory[0].forces)
+    return run.directory
+```
+
+The included M1 table applies only at 30.26 K. An energy jump near
+1.2 Å requires a guard that stops dynamics below 1.21 Å. Review the
+table warnings in `screen.txt` and the [verification limits](NEON_M1.md).
+Ten steps for two atoms cannot estimate uncertainty or bulk properties.
+
+**Planned** · Ne₃, M3, stress tensor sampling and Green–Kubo viscosity.
+The [article pressure and viscosity](NEON_BENCHMARK_AUDIT.md) have not
+been reproduced.

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .. import neon
 from ..ensembles import NPT, NVE, NVT
 from ..feynman_hibbs import FeynmanHibbsLennardJones
 from ..lj import LennardJones
@@ -18,6 +19,7 @@ class InputFiles:
     script: str
     data: str
     table: str | None = None
+    table_filename: str = fh_table.FILENAME
 
 
 def _data(sim: Simulation) -> str:
@@ -35,11 +37,13 @@ def _data(sim: Simulation) -> str:
         )
     if any(a.charge is not None and a.charge != 0 * e for a in atoms):
         raise ValueError(
-            "Only neutral particles are supported. This LJ adapter has no electrostatics."
+            "Only neutral particles are supported. This adapter has no electrostatics."
         )
     box = sim.system.box
     lines = [
-        "Kidepolku monatomic LJ (real units)",
+        "Kidepolku M1 neon (real units)"
+        if isinstance(sim.potential, neon.NeonHellmann2021)
+        else "Kidepolku monatomic LJ (real units)",
         "",
         f"{len(atoms)} atoms",
         "1 atom types",
@@ -112,13 +116,17 @@ def render_inputs(
     if not report.ok:
         raise ValueError(f"Fix the setup before LAMMPS execution.\n{report}")
     temp, integrator = _controls(sim)
-    lj = sim.potential
-    if not isinstance(lj, (LennardJones, FeynmanHibbsLennardJones)):
-        raise ValueError("Specify a LennardJones potential for this LAMMPS adapter.")
+    model = sim.potential
+    if not isinstance(
+        model, (LennardJones, FeynmanHibbsLennardJones, neon.NeonHellmann2021)
+    ):
+        raise ValueError(
+            "Specify LennardJones, FeynmanHibbsLennardJones or NeonHellmann2021."
+        )
     if sim.seed is None or not 1 <= sim.seed <= 900_000_000:
         raise ValueError("LAMMPS velocity initialization needs a seed from 1 to 900000000.")
     if any(
-        2 * lj.cutoff >= side
+        2 * model.cutoff >= side
         for side in (sim.system.box.x, sim.system.box.y, sim.system.box.z)
     ):
         raise ValueError(
@@ -130,20 +138,34 @@ def render_inputs(
     if forces:
         columns += " fx fy fz"
     table = None
-    if isinstance(lj, FeynmanHibbsLennardJones):
+    table_filename = fh_table.FILENAME
+    title = "# Kidepolku single-species Lennard-Jones"
+    if isinstance(model, neon.NeonHellmann2021):
+        title = f"# Kidepolku M1 neon. {model.source}"
+        table = model.table
+        table_filename = neon.FILENAME
+        pair_commands = [
+            f"pair_style table linear {neon.POINTS}",
+            f"pair_coeff 1 1 {table_filename} {neon.SECTION}",
+            "compute distances all pair/local dist",
+            "compute closest all reduce min c_distances inputs local",
+            "variable min_pair equal c_closest",
+            f"fix guard all halt 1 v_min_pair < {model.dynamics_minimum.to(angstrom).value} error hard",
+        ]
+    elif isinstance(model, FeynmanHibbsLennardJones):
         pair_commands = [
             f"pair_style table linear {fh_table.POINTS}",
             f"pair_coeff 1 1 {fh_table.FILENAME} FH2",
         ]
-        table = fh_table.render(lj)
+        table = fh_table.render(model)
     else:
         pair_commands = [
-            f"pair_style lj/cut {lj.cutoff.to(angstrom).value:.15g}",
-            f"pair_coeff 1 1 {to_kcal_per_mol(lj.epsilon):.16g} {lj.sigma.to(angstrom).value:.15g}",
-            f"pair_modify shift {'yes' if lj.shift else 'no'} tail no",
+            f"pair_style lj/cut {model.cutoff.to(angstrom).value:.15g}",
+            f"pair_coeff 1 1 {to_kcal_per_mol(model.epsilon):.16g} {model.sigma.to(angstrom).value:.15g}",
+            f"pair_modify shift {'yes' if model.shift else 'no'} tail no",
         ]
     commands = [
-        "# Kidepolku single-species Lennard-Jones",
+        title,
         "units real",
         "atom_style atomic",
         "boundary p p p",
@@ -162,4 +184,4 @@ def render_inputs(
     ]
     if isinstance(sim.ensemble, NVE) and sim.ensemble.shared_velocities:
         commands = [c for c in commands if not c.startswith("velocity all create ")]
-    return InputFiles("\n".join(commands) + "\n", _data(sim), table)
+    return InputFiles("\n".join(commands) + "\n", _data(sim), table, table_filename)

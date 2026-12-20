@@ -15,7 +15,6 @@ from ..academic import Result
 from ..report import Report
 from ..simulation import Simulation
 from .analysis import Sampling, summarize
-from .fh_table import FILENAME
 from .inputs import render_inputs
 from .parse import Frame, Thermo, parse_dump, parse_thermo
 
@@ -131,7 +130,7 @@ class LAMMPS:
                 )
         contents = dict(zip(INPUTS, (files.script, files.data), strict=True))
         if files.table is not None:
-            contents[FILENAME] = files.table
+            contents[files.table_filename] = files.table
         for name, text in contents.items():
             with (directory / name).open("x", encoding="utf-8", newline="\n") as out:
                 out.write(text)

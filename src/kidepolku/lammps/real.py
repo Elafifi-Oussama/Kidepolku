@@ -1,8 +1,8 @@
 """Conversions at the LAMMPS 'units real' boundary. No reduced LJ units."""
 
+from ..units import KJ_PER_KCAL as KJ_PER_KCAL
 from ..units import J, Pa, Quantity, angstrom, fs, kJ_per_mol, m, mol, nm, ps
 
-KJ_PER_KCAL = 4.184
 PA_PER_ATM = 101325
 AVOGADRO = 6.02214076e23
 

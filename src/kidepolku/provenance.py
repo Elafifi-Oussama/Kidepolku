@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from . import neon
 from .backends import DryRun, Local, Slurm
 from .ensembles import NPT, NVE, NVT
 from .experiment import Experiment
@@ -18,7 +19,7 @@ from .lammps import fh_table
 from .lammps.runner import ARGUMENTS, LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lj import LennardJones
 from .simulation import Simulation
-from .units import K, Pa, e, fs, g_per_mol, kJ_per_mol, nm
+from .units import K, Pa, angstrom, e, fs, g_per_mol, kJ_per_mol, nm
 
 
 def _source_hash() -> str:
@@ -128,6 +129,25 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
     )
     if isinstance(simulation.potential, (LennardJones, FeynmanHibbsLennardJones)):
         potential = _lj_record(simulation.potential)
+    elif isinstance(simulation.potential, neon.NeonHellmann2021):
+        m1 = simulation.potential
+        potential = dict(
+            name="NeonHellmann2021",
+            model="M1",
+            order=2,
+            temperature_K=m1.temperature.to(K).value,
+            mass_g_per_mol=m1.mass.to(g_per_mol).value,
+            source=m1.source,
+            doi=neon.DOI,
+            version=neon.VERSION,
+            license="CC BY 4.0",
+            table_sha256=neon.SHA256,
+            cutoff_nm=m1.cutoff.to(nm).value,
+            switch_start_nm=m1.switch_start.to(nm).value,
+            additional_shift=False,
+            dynamics_minimum_angstrom=m1.dynamics_minimum.to(angstrom).value,
+            excluded_interval_rows=[1277, 1278],
+        )
     return {
         "molecules": molecules,
         "box_nm": simulation.system.box.lengths_nm,
@@ -219,6 +239,17 @@ class Provenance:
                     inner_nm=model.inner_radius.to(nm).value,
                     cutoff_nm=model.cutoff.to(nm).value,
                     outer_node="left limit",
+                )
+            elif isinstance(model, neon.NeonHellmann2021):
+                settings["pair_table"] = dict(
+                    file=neon.FILENAME,
+                    section=neon.SECTION,
+                    grid="R",
+                    points=neon.POINTS,
+                    interpolation="linear",
+                    internal_grid="RSQ",
+                    inner_nm=model.inner_radius.to(nm).value,
+                    cutoff_nm=model.cutoff.to(nm).value,
                 )
             ensemble = plan.simulation.ensemble
             if isinstance(ensemble, NVT) and ensemble.thermostat is not None:
