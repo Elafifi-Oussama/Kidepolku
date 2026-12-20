@@ -1,0 +1,201 @@
+# Kidepolku method coverage
+
+Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_CATALOGUE.md). This is a **Kidepolku integration** matrix. Read each cell as the intersection of one row's method and one provider's role. For example, an Amber XML in OpenMM is not an AmberTools adapter.
+
+- **W** with a linked evidence code means works today within the scope in the evidence key. For a method embedded in a fixed workflow this means the workflow actually exercises that method. It does not imply a separately selectable API, independent validation of physical accuracy or arbitrary combinations.
+- **P** planned candidate. Requires a new acceptance test. Some are conditional after v1, with no release commitment. This is a recommendation, not an engine feature claim.
+- **U** unsupported. No safe Kidepolku route selected in that role. The native tool might support a related algorithm. Until implemented, both P and U must reject before execution.
+- **—** not applicable in the proposed division of work. For example database fetching belongs in Core, and a trajectory reader does not propagate an ensemble. Use the actual workflow to select the provider, never the number of W cells.
+
+**Core** is shared or engine-independent work. A dash there can mean the method is accounted for in an adapter. **RD/FF** groups RDKit and OpenFF, with separate responsibilities in M64–67. **MDT** is MDTraj, an optional reference reader alongside MDAnalysis. LMP is LAMMPS, GMX GROMACS and OMM OpenMM. AmberTools excludes pmemd. The scope of each P is the subset named in the catalogue or an integration with its upstream or downstream output.
+
+## Structure preparation
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M01 · Record identity | [W·db](#ev-db) | — | — | — | — | — | — | — | — | — | — |
+| M02 · XYZ coordinates | [W·xyz](#ev-xyz) | — | — | — | — | P | — | — | — | — | — |
+| M03 · Assembly and altloc | P | — | U | P | U | — | P | — | — | — | — |
+| M04 · Protein repair | — | — | P | [W·ub](#ev-ub) | P | — | — | — | — | — | — |
+| M05 · Hydrogen assignment | — | — | P | [W·ub](#ev-ub) | P | — | — | U | — | — | — |
+
+## System building
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M06 · Box and packing | [W·grid](#ev-grid) | P | — | — | — | P | — | — | — | U | — |
+| M07 · Periodic overlap check | [W·grid](#ev-grid) | — | — | — | — | — | P | — | — | — | — |
+| M08 · Neon density start | [W·pack](#ev-pack) | [W·pack](#ev-pack) | U | U | — | — | — | — | — | — | — |
+| M09 · Solvent box | — | U | P | [W·ub](#ev-ub) | P | — | — | — | — | — | — |
+| M10 · Counterions and salt | — | — | P | [W·ub](#ev-ub) | P | — | — | — | — | — | — |
+| M78 · Materials cell | P | P | U | U | — | P | — | — | — | — | — |
+| M79 · Coarse-grained scales | P | P | U | U | — | — | — | — | — | P | — |
+
+## Topology and force fields
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M11 · Topology import | P | U | P | P | P | — | P | — | P | — | — |
+| M12 · Protein force field | — | — | P | [W·ub](#ev-ub) | P | — | — | — | U | — | — |
+| M13 · Bonded terms | P | P | P | P | P | — | — | — | P | U | — |
+| M14 · Nonbonded exceptions | P | P | P | P | P | — | — | — | P | U | — |
+| M15 · Rigid bonds | — | P | P | [W·ub](#ev-ub) | P | — | — | — | P | U | — |
+
+## Interactions
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M16 · Shifted 12–6 LJ | [W·lj](#ev-lj) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | U | P | — | — | U | P | — |
+| M17 · Dispersion policy | P | P | P | P | U | — | — | — | U | P | — |
+| M18 · Periodic electrostatics | — | U | P | [W·ub](#ev-ub) | P | — | — | — | P | U | — |
+| M19 · FH2 argon | [W·fh](#ev-fh) | [W·fh](#ev-fh) | U | U | U | U | — | — | U | U | — |
+| M20 · Neon M1 | [W·m1](#ev-m1) | [W·m1](#ev-m1) | U | U | U | U | — | — | U | U | — |
+| M21 · Neon M3 | — | [W·m3](#ev-m3) | U | U | U | U | — | — | U | U | — |
+
+## Minimisation and equilibration
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M22 · Energy minimisation | — | P | P | [W·ub](#ev-ub) | P | P | — | — | P | U | — |
+| M23 · Initial velocities | [W·vel](#ev-vel) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | U | — | — | — | U | P | — |
+| M24 · Staged relaxation | — | P | P | [W·ub](#ev-ub) | P | — | — | — | P | — | — |
+| M25 · Stationarity review | P | — | — | — | — | — | U | — | — | — | — |
+
+## Production ensembles and continuation
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M26 · NVE propagation | — | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | P | P | — | — | P | P | — |
+| M27 · NVT propagation | — | [W·nvt](#ev-nvt) | P | [W·ub](#ev-ub) | P | P | — | — | P | P | — |
+| M28 · Isotropic NPT | — | U | P | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
+| M29 · Restart continuity | P | P | P | P | U | — | — | — | U | U | — |
+| M30 · Independent replicas | P | P | P | P | U | U | — | — | U | U | — |
+
+## Thermostats and barostats
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M31 · Nosé–Hoover | — | [W·nvt](#ev-nvt) | P | U | U | U | — | — | U | U | — |
+| M32 · Langevin middle | — | U | U | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
+| M33 · Stochastic rescaling | — | U | P | U | U | U | — | — | U | U | — |
+| M34 · Volume controller | — | U | U | [W·ub](#ev-ub) | P | U | — | — | U | U | — |
+
+## Restraints
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M35 · Cartesian restraints | — | P | P | P | P | — | — | — | P | U | — |
+| M36 · Distance bias | — | P | P | U | P | — | — | — | P | U | — |
+| M37 · Steered dynamics | — | U | P | U | U | — | — | — | P | — | — |
+
+## Measurements
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M38 · Energy and forces | — | [W·pair](#ev-pair) | P | [W·pair](#ev-pair) | U | P | — | — | U | P | — |
+| M39 · Thermal observables | — | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | P | U | — | — | P | U | — |
+| M40 · Mass density | — | [W·pack](#ev-pack) | P | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
+| M41 · Pressure tensor | — | [W·tensor](#ev-tensor) | P | U | U | U | — | — | U | U | — |
+| M42 · Windowed neon pressure | — | [W·pack](#ev-pack) | U | U | U | U | — | — | U | U | — |
+| M43 · Block estimate | [W·se](#ev-se) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | — | — | — | — | — | — | — |
+
+## Trajectory analysis
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M44 · Verified trajectory input | P | [W·dump](#ev-dump) | P | P | P | U | P | — | U | P | P |
+| M45 · Imaging and unwrapping | P | U | P | — | P | — | P | — | — | — | P |
+| M46 · Selection and fit | P | — | P | — | P | — | P | — | — | — | P |
+| M47 · RMSD | P | — | P | — | P | — | P | — | — | — | P |
+| M48 · RMSF | P | — | P | — | P | — | P | — | — | — | P |
+| M49 · Radius of gyration | P | — | P | — | P | — | P | — | — | — | P |
+| M50 · Distance and contacts | P | — | P | — | P | — | P | — | — | — | P |
+| M51 · Hydrogen bonds | U | — | P | — | P | — | P | — | — | — | P |
+| M52 · Radial distribution | P | P | P | — | P | — | P | — | — | — | — |
+| M53 · MSD and diffusion | P | P | P | — | P | — | P | — | — | — | — |
+| M54 · Solvent exposure | P | — | P | — | — | — | U | — | — | — | P |
+| M55 · Secondary structure | P | — | P | — | U | — | U | — | — | — | P |
+| M56 · Green–Kubo shear | P | P | U | U | U | U | — | — | U | U | — |
+| M75 · Dihedral distributions | P | — | P | — | P | — | P | — | — | — | P |
+| M76 · Principal components | — | — | P | — | P | — | P | — | — | — | — |
+| M77 · Conformation clusters | — | — | P | — | P | — | U | — | — | — | — |
+
+## Free energy
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M57 · Alchemical windows | — | P | P | P | P | — | — | — | P | U | — |
+| M58 · Thermodynamic integration | P | P | P | — | P | — | — | — | P | — | — |
+| M59 · FEP and BAR | P | U | P | U | U | — | — | — | U | — | — |
+| M60 · MBAR | P | U | U | U | U | — | — | — | U | — | — |
+
+## Enhanced sampling
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M61 · Umbrellas and WHAM | P | P | P | U | P | — | — | — | P | — | — |
+| M62 · Well-tempered metadynamics | — | P | P | P | — | — | — | — | P | — | — |
+| M63 · Replica exchange | — | P | P | U | P | — | — | — | U | U | — |
+
+## Ligands and docking
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M64 · Ligand identity | P | — | — | — | P | — | U | P | — | — | — |
+| M65 · Conformer generation | — | — | — | — | — | — | — | P | — | — | — |
+| M66 · Partial charge assignment | — | — | U | U | P | — | — | P | — | — | — |
+| M67 · Small-molecule parameters | — | — | U | P | P | — | — | P | — | — | — |
+| M68 · Docking screen | P | — | — | — | — | — | — | U | — | — | — |
+
+## HPC and Slurm
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M69 · Batch planning | [W·plan](#ev-plan) | — | — | — | — | — | — | — | — | — | — |
+| M70 · MPI benchmark | P | P | U | U | U | U | — | — | U | U | — |
+
+## Academic and provenance
+
+| Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M71 · Preflight agreement | P | P | P | P | U | U | U | U | U | U | — |
+| M72 · Parameter history | [W·pr](#ev-pr) | [W·pr](#ev-pr) | P | P | — | — | — | — | — | — | — |
+| M73 · Evidence record | [W·ac](#ev-ac) | [W·ac](#ev-ac) | P | P | — | — | — | — | — | — | — |
+| M74 · Reproducible artifact bundle | [W·plan](#ev-plan) | [W·raw](#ev-raw) | [W·export](#ev-export) | [W·ub](#ev-ub) | — | — | — | — | — | — | — |
+| M80 · Unit and observable checks | [W·unit](#ev-unit) | — | — | — | — | — | — | — | — | — | — |
+
+## Evidence key
+
+Every W links here, then to the relevant test functions. Source paths and line numbers refer to the baseline. A skip in an installation without the optional tool is not a fresh verification.
+
+| Code | Executable evidence | Exact limit |
+|---|---|---|
+| <a id="ev-db"></a>**db** | [`test_rcsb_inspection_and_cache`](../tests/test_protein.py#L56), [`test_alphafold_inspection_and_cache`](../tests/test_protein.py#L80), [`test_uniprot_metadata_and_offline_default_cache`](../tests/test_bio_records.py#L38), [`test_pubchem_name_and_cid`](../tests/test_bio_records.py#L102), [`test_reject_modified_cache`](../tests/test_bio_cache.py#L170) | Cached record identity and selective inspection, with fixture responses. No live-service uptime claim. |
+| <a id="ev-xyz"></a>**xyz** | [`test_xyz`](../tests/test_system.py#L13), [`test_invalid_xyz`](../tests/test_system.py#L43) | Explicit XYZ reading and rejection. |
+| <a id="ev-grid"></a>**grid** | [`test_water_grid`](../tests/test_system.py#L50), [`test_periodic_neighbors`](../tests/test_system.py#L63), [`test_neighbor_search_against_all_pairs`](../tests/test_system.py#L103) | Orthorhombic fixture and periodic neighbour search. |
+| <a id="ev-pack"></a>**pack** | [`test_density`](../tests/test_neon_pressure.py#L32), [`test_packing_and_plan`](../tests/test_neon_pressure.py#L39), [`test_m1_density_window_and_distance`](../tests/test_neon_pressure.py#L138), [`test_1001_pressure_values`](../tests/test_neon_pressure.py#L74) | Four box lengths, plan, actual 1100-site M1 100 fs window test and separate synthetic inclusive estimator. No completed M3 replica. |
+| <a id="ev-ub"></a>**ub** | [`test_real_ubiquitin_in_water`](../tests/test_openmm.py#L151), [`test_incompatible_protocol_stops_before_execution`](../tests/test_openmm.py#L84), [`test_incompatible_source_stops_before_writing`](../tests/test_protein_preparation.py#L69) | Integration through the single reviewed CPU [protocol](../src/kidepolku/openmm_backend.py), including its [preparation](../src/kidepolku/_prepare_protein.py). 25 NVT + 50 NPT steps. Not standalone support for each control, pKa or gap repair. |
+| <a id="ev-lj"></a>**lj** | [`test_analytic_pair`](../tests/test_lj.py#L39), [`test_pair_gradient`](../tests/test_lj.py#L51), [`test_argon_matches_the_explicit_example`](../tests/test_presets.py#L40) | Analytical and preset LJ only. |
+| <a id="ev-tri"></a>**tri** | [`test_three_engines`](../tests/test_shared_state.py#L89), [`test_not_portable`](../tests/test_shared_state.py#L62), [`test_velocity_units_and_momentum`](../tests/test_shared_state.py#L44) | Three real engines, shared argon state, all 101 records, reported uncertainty present. Does not compare ensembles other than this NVE case. |
+| <a id="ev-fh"></a>**fh** | [`test_reference_and_gradient`](../tests/test_feynman_hibbs.py#L55), [`test_classical_limit`](../tests/test_feynman_hibbs.py#L86), [`test_real_fh2_pair`](../tests/test_fh_lammps.py#L147), [`test_unsupported_before_any_engine_call`](../tests/test_fh_lammps.py#L53) | Analytical FH2 and a real LAMMPS pair only. |
+| <a id="ev-m1"></a>**m1** | [`test_pinned_input`](../tests/test_neon.py#L16), [`test_grid_and_raw_derivative`](../tests/test_neon.py#L35), [`test_real_pair`](../tests/test_neon_lammps.py#L123), [`test_halt_when_pair_crosses_guard`](../tests/test_neon_lammps.py#L150) | Owner table, real pair and guard. |
+| <a id="ev-m3"></a>**m3** | [`test_reference_and_symmetry`](../tests/test_neon_m3.py#L199), [`test_trimer_derivative`](../tests/test_neon_m3.py#L228), [`test_switches`](../tests/test_neon_m3.py#L266), [`test_overlay_preserves_halt`](../tests/test_neon_m3.py#L300) | Real local trimer using the owner binary. No engine distribution or MPI claim. |
+| <a id="ev-vel"></a>**vel** | [`test_velocity_units_and_momentum`](../tests/test_shared_state.py#L44) | Same field and COM removal, with engine-unit conversion. |
+| <a id="ev-nvt"></a>**nvt** | [`test_integrators`](../tests/test_lammps_inputs.py#L56), [`test_real_evidence`](../tests/test_lammps_run.py#L134) | Native integration choice and short LJ NVT execution. |
+| <a id="ev-pair"></a>**pair** | [`test_real_pair`](../tests/test_lammps_run.py#L105), [`test_openmm_lj_real_periodic_pair`](../tests/test_openmm_lj.py#L63) | LAMMPS dump or initial OpenMM XML for the LJ pair. The latter is not a general force reader. |
+| <a id="ev-tensor"></a>**tensor** | [`test_free_neon`](../tests/test_neon_stress.py#L227), [`test_pair_virial`](../tests/test_neon_stress.py#L240), [`test_same_frame_difference`](../tests/test_neon_stress.py#L245), [`test_atomic_stress_sign`](../tests/test_neon_stress.py#L271), [`test_ne3_sector_dilation`](../tests/test_neon_stress.py#L301) | Local M1/M3 tensor arithmetic, sign and volume derivatives. |
+| <a id="ev-se"></a>**se** | [`test_blocks`](../tests/test_lammps_analysis.py#L18), [`test_tail`](../tests/test_lammps_analysis.py#L40), [`test_too_short`](../tests/test_lammps_analysis.py#L48), [`test_degenerate_blocks`](../tests/test_lammps_analysis.py#L63), [`test_npt_estimator_discards_initial_fifth_and_short_tail`](../tests/test_openmm.py#L135) | Conditional means, tails and missing uncertainties. No independence test. |
+| <a id="ev-dump"></a>**dump** | [`test_real_dump`](../tests/test_lammps_parse.py#L28), [`test_positions_only_unsorted`](../tests/test_lammps_parse.py#L46), [`test_bad_dump`](../tests/test_lammps_parse.py#L85), [`test_real_evidence`](../tests/test_lammps_run.py#L134) | Specific real-unit custom dump, atom IDs and optional vectors. No arbitrary DCD/XTC importer. |
+| <a id="ev-plan"></a>**plan** | [`test_script`](../tests/test_backends.py#L36), [`test_wall_time`](../tests/test_backends.py#L68), [`test_provenance`](../tests/test_backends.py#L89) | Template and planning hashes only. |
+| <a id="ev-pr"></a>**pr** | [`test_override_preserves_reference_and_other_values`](../tests/test_presets.py#L57), [`test_lammps_plan_records_original_and_changed_parameters`](../tests/test_presets.py#L86), [`test_default_plan_does_not_infer_attribution_from_numbers`](../tests/test_presets.py#L111) | Preset defaults and overrides in a LAMMPS plan, no execution implied. |
+| <a id="ev-ac"></a>**ac** | [`test_evidence_identity_and_seed`](../tests/test_academic.py#L69), [`test_research_export`](../tests/test_academic.py#L109), [`test_real_evidence`](../tests/test_lammps_run.py#L134) | Registered results, draft and LAMMPS evidence export. |
+| <a id="ev-export"></a>**export** | [`test_mocked_local_run`](../tests/test_gromacs.py#L110), [`test_three_engines`](../tests/test_shared_state.py#L89) | GROMACS digest export verified using a simulated subprocess. Separate real run verifies the workflow, without rehashing a live installation. |
+| <a id="ev-raw"></a>**raw** | [`test_real_evidence`](../tests/test_lammps_run.py#L134) | Raw inputs, native outputs and digest recomputation for the local example only. |
+| <a id="ev-unit"></a>**unit** | [`test_decimal_conversions`](../tests/test_units.py#L28), [`test_molar_is_distinct`](../tests/test_units.py#L76), [`test_single_frame`](../tests/test_observables.py#L4), [`test_mixed_errors`](../tests/test_observables.py#L21) | Unit and shape checks including negative controls. |
+
+## Reconciling older plans with present evidence
+
+- **Tested now.** At the baseline the local opt-in suite passed 438 tests. The base-only environment passed 380 and skipped 58. Optional tests need separate engine installs, cached 1UBQ and the hash-verified external plugin. [Engine notes](ENGINE_VERIFICATION.md), [GROMACS](GROMACS.md) and [protein notes](OPENMM.md) explain the environments. The [3A roadmap](research/INTEGRATION_ROADMAP.md) predates the narrow OpenMM protein and cross-engine argon work. Its broader goals remain open. No tested MDAnalysis, MDTraj, RDKit/OpenFF, AmberTools, ASE, HOOMD-blue or NAMD adapter was found.
+- **Local observations only.** [Neon pressure pilots and Roihu preparation](NEON_PRESSURE.md) report four short M1 traces, periodic single-frame M3 comparisons, a matched transient, a one-step 4,000-site M3 probe and a local M1 timing. [Benchmark tests](../tests/test_neon_roihu.py) include artificial timers and a launcher stub. They do not prove an MPI run, scaling or production success. The M3 plugin remains [external](NEON_M3.md). [1UBQ temperatures and pressure](ENGINE_VERIFICATION.md) describe a transient.
+- **Open.** No independent forty-run pressure verdict, Green–Kubo transport result, measured Roihu budget or [participant outcome](VALIDATION.md). In particular M71 is deliberately P. The generic preflight and LAMMPS rendering can disagree before execution. [Architecture](METHOD_TRANSLATION_ARCHITECTURE.md) identifies four cases. For M74 the W cells cover manifest creation only. A common independent verifier remains planned. For M04 the example passed inspection without missing heavy atoms, so the repair branch itself is unproven.
+- **Re-run locally** with the prerequisite engines, cache, external plugin and the checkout installed. Use `KIDEPOLKU_TEST_1UBQ=1 KIDEPOLKU_NEON_PLUGIN=/path/to/plugin OPENMM_CPU_THREADS=1 OMP_NUM_THREADS=1 python -m pytest -q -ra`. Review skip reasons and versions. Do not equate suite totals with claim coverage.
