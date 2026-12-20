@@ -8,8 +8,23 @@ ensemble supplied the published viscosity.
 
 ## Evidence and version selection
 
-All sources below were checked on 2026-12-20. Paths in the contract and
-results sections refer to the external repository unless stated otherwise.
+**Authoritative package — [Zenodo 10.5281/zenodo.22110423](https://doi.org/10.5281/zenodo.22110423),
+version `2.0.0-reviewer`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+for data and documentation.** It supersedes
+[10.5281/zenodo.21557315](https://doi.org/10.5281/zenodo.21557315)
+(v1.0.0). Use the older deposit only for historical comparisons. Embedded
+software retains GPL-2.0-only terms and third-party notices still apply.
+
+The [current DataCite record](https://api.datacite.org/dois/10.5281/zenodo.22110423)
+describes restart and thermal checks, C6 all-state analysis, C7D final
+transport, C8 pressure and C9 controls. Automated Zenodo access returned
+HTTP 403 on this network. Neither archive was inspected. The
+[manual download checklist](#manual-download-checklist) uses filenames
+from the companion repository, so their presence and paths in the current
+deposit remain unconfirmed.
+
+Evidence reviewed on 2026-12-20 includes the article, metadata and source
+snapshot below. Paths refer to the external repository unless stated otherwise.
 
 - [Elafifi, J. Mol. Liq. 460 (2026) 129940](https://doi.org/10.1016/j.molliq.2026.129940),
   supplied ten-page article, §§2–3, equations 1–9 and Tables 2–10.
@@ -22,19 +37,9 @@ results sections refer to the external repository unless stated otherwise.
   points to `9bc21339c6149d3333f4a2fb24c886f42154690a`. All 229 regular
   files in the release tarball match that tree byte for byte. Main adds
   only two plotting scripts. The release describes an earlier manuscript.
-- [Zenodo data v1.0.0](https://doi.org/10.5281/zenodo.21557315)
-  ([DataCite metadata](https://api.datacite.org/dois/10.5281/zenodo.21557315))
-  describes processed products and explicitly excludes complete stress
-  streams, raw trajectories, restarts, binaries and scheduler logs.
-- The article's Data availability section also identifies
-  [Zenodo 2.0.0-reviewer](https://doi.org/10.5281/zenodo.22110423).
-  Its [DataCite record](https://api.datacite.org/dois/10.5281/zenodo.22110423)
-  supersedes the earlier interpretation and describes restart and thermal
-  checks, C6 all-state analysis, C7D final transport, C8 pressure and C9
-  controls. Both records belong to concept DOI 10.5281/zenodo.21557314.
-  Zenodo returned HTTP 403 here. Metadata was accessible through DataCite.
-  Neither Zenodo archive was inspected or independently verified. Do not
-  infer that files absent from GitHub are also absent from the newer deposit.
+- [Historical v1.0.0 metadata](https://api.datacite.org/dois/10.5281/zenodo.21557315)
+  excludes complete stress streams, raw trajectories, restarts, binaries
+  and scheduler logs. These exclusions describe v1.0.0 only.
 
 ### Rights and integrity
 
@@ -338,41 +343,72 @@ Summing each 4×4 mean matrix recovers M3 within 10⁻⁸ µPa·s. The final
 P10 replacement comes directly from the PDF. These checks do not verify
 raw stress correlations, per-replica fractions or the new restart.
 
-## Missing inputs and risks
+## Manual download checklist
 
-1. **Both models depend on an external pair table.** Obtain the exact
-   `Ne_Hellmann2021_FH2_T30.2600K.table` named above with permission for
-   the intended use. That suffices to inspect the numerical pair contract.
-   Independent regeneration additionally needs the 2021 coefficients,
-   selected variant, tabulation source or full grid, boundary, derivative,
-   unit and rounding conventions. A fitted surrogate would change the
-   experiment. The main PDF alone cannot supply this information.
-2. **The M3 build is incomplete in the release.** Obtain the pinned
-   `neon3bplugin.so` and compatible runtime for exact replay, or a reviewed
-   source build and independent equivalence evidence. The supplied
-   `plugin/CMakeLists.txt` requires CMake ≥3.20, C++17, Fortran, LAMMPS
-   headers and CMake configuration, plus five absent sources relative to
-   the companion root. They are `neon3b_lite/src/dual3_mod.f90`,
-   `neon3b_lite/src/pes3b_dual_core.f90`,
-   `neon3b_lite/src/pes3b_ad_wrapper.f90`,
-   `src/pes3b_reference_library.f90` and
-   `neon3b_lite/range_separation/src/neon3b_components.f90`.
-   A locally rebuilt library needs its own hash and validation. Review
-   the original parameter notices and supplementary §S1 before reuse.
-3. **Preparation and inference have separate dependencies.** Exact
-   initialization requires the ten base liquids identified by the two
-   `metadata/base_liquids.sha256` lists. Exact final P10 continuation
-   needs the ten NVT endpoints, per-trajectory scales or calibrated
-   starts, pilot records, build identity, binary restarts and the splice
-   tolerances/logs. Obtain the revised deposit and supplementary §S3
-   to check which are available. For independent analysis from samples,
-   request the relevant `eq_observables.dat`, `stress_components.dat`,
-   temperature/energy logs, volumes, per-replica matrices and manifests
-   for the original runs and revised P10, including both halves. Check
-   C6/C7D/C8/C9 selection and thermal gates before interpreting transport.
-   No coordinate movie is needed to integrate existing stress streams.
-   The publisher's correlation program is only needed to independently
-   regenerate the contextual reference values.
+Open [Zenodo 2.0.0-reviewer](https://doi.org/10.5281/zenodo.22110423)
+manually. If the files are bundled, search the extracted archive by
+filename and preserve relative paths. Include any accompanying checksums,
+licence notices and the archive name. If a file is absent, report that
+gap and check the original campaign storage.
+
+### Stage 4b · M1 pair verification
+
+**The only missing file required to start the table check is
+`Ne_Hellmann2021_FH2_T30.2600K.table`.** Send the original file unchanged.
+The campaign path ends in `potentials/T30p26K/Ne_Hellmann2021_FH2_T30.2600K.table`.
+The expected section is `HELLMANN2021_FH2`. Verify its SHA-256 against
+`metadata/runtime_expected.sha256` in the companion campaigns and the
+digest above. If the digest differs, preserve both identities and resolve
+the version before using the table.
+
+Independent regeneration additionally requires the 2021 coefficients,
+selected variant and tabulation source or full grid, boundary, derivative,
+unit and rounding conventions. Include these if available. Their filenames
+are unknown. The article PDF is already available. No Ne₃ library, liquid
+configurations or stress streams are needed for the isolated M1 pair check.
+
+### Later M3 work · Collect if available
+
+The companion's `plugin/CMakeLists.txt` requires five Fortran sources
+missing from the GitHub release. Look for each of the following files.
+
+- `neon3b_lite/src/dual3_mod.f90`
+- `neon3b_lite/src/pes3b_dual_core.f90`
+- `neon3b_lite/src/pes3b_ad_wrapper.f90`
+- `src/pes3b_reference_library.f90`
+- `neon3b_lite/range_separation/src/neon3b_components.f90`
+
+For a matching plugin source set, include the following if the reviewer
+package contains revisions. The GitHub copies are already available.
+
+- `plugin/CMakeLists.txt` and `plugin/parameters/Ne.atm.params`
+- Under `plugin/src/`, include `neon3bplugin.cpp`, `neon3b_c_api.f90`,
+  `lammpsplugin.h`, `neigh_request.h` and `version.h`.
+- In that same directory, include both the `.cpp` and `.h` files for
+  `neon3b_short_analytic`, `pair_neon3b_reference`, `pair_neon3b_residual`,
+  `pair_neon3b_short` and `pair_neon3b_damped_atm`.
+
+Exact binary replay would also need the pinned `neon3bplugin.so` and
+compatible runtime details. A source build needs CMake ≥3.20, C++17,
+Fortran, LAMMPS headers and CMake configuration, its own hash and
+independent equivalence checks. Review the parameter notices and
+supplementary §S1 before reuse.
+
+### Later preparation and inference
+
+Exact initialization requires the ten base liquids identified by the two
+`metadata/base_liquids.sha256` lists. Exact final P10 continuation
+needs the ten NVT endpoints, per-trajectory scales or calibrated
+starts, pilot records, build identity, binary restarts and the splice
+tolerances/logs. Obtain the revised deposit and supplementary §S3
+to check which are available. For independent analysis from samples,
+request the relevant `eq_observables.dat`, `stress_components.dat`,
+temperature/energy logs, volumes, per-replica matrices and manifests
+for the original runs and revised P10, including both halves. Check
+C6/C7D/C8/C9 selection and thermal gates before interpreting transport.
+No coordinate movie is needed to integrate existing stress streams.
+The publisher's correlation program is only needed to independently
+regenerate the contextual reference values.
 
 ## Kidepolku capability map and minimum implementation order
 
