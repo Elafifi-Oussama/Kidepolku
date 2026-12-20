@@ -1,9 +1,20 @@
 """Analytic pair checks for a single-species 12-6 Lennard-Jones model."""
 
-from dataclasses import dataclass
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Self, TypedDict, Unpack
 
 from .molecule import magnitude
+from .presets import Preset
 from .units import Quantity, kJ_per_mol, nm
+
+
+class _Changes(TypedDict, total=False):
+    epsilon: Quantity
+    sigma: Quantity
+    cutoff: Quantity
+    shift: bool
 
 
 @dataclass(frozen=True)
@@ -14,6 +25,7 @@ class LennardJones:
     sigma: Quantity
     cutoff: Quantity
     shift: bool = False
+    _preset_key: str | None = field(default=None, kw_only=True, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         for name, value, unit in (
@@ -25,6 +37,60 @@ class LennardJones:
                 raise ValueError(f"Lennard-Jones {name} must be positive in {unit}.")
         if type(self.shift) is not bool:
             raise ValueError("Choose shift=True or shift=False for the energy at cutoff.")
+        if self._preset_key is not None and self._preset_key not in _PRESETS:
+            raise ValueError("Select a built-in model with LennardJones.for_substance().")
+
+    @classmethod
+    def for_substance(cls, substance: str, **changes: Unpack[_Changes]) -> Self:
+        """Load a cited 12-6 model, optionally changing individual parameters."""
+        key = substance.strip().casefold() if isinstance(substance, str) else ""
+        if key not in _PRESETS:
+            available = ", ".join(sorted(_PRESETS))
+            raise ValueError(
+                f"Unknown Lennard-Jones substance {substance!r}. Available: {available}."
+            )
+        base = _PRESETS[key].defaults
+        model = cls(base.epsilon, base.sigma, base.cutoff, base.shift, _preset_key=key)
+        return model.with_parameters(**changes)
+
+    def with_parameters(self, **changes: Unpack[_Changes]) -> Self:
+        """Return a checked copy. Changing sigma leaves the absolute cutoff fixed."""
+        unknown = changes.keys() - self.parameters.keys()
+        if unknown:
+            raise TypeError(
+                f"Unknown Lennard-Jones parameters: {', '.join(sorted(unknown))}."
+            )
+        return replace(self, **changes)
+
+    @property
+    def parameters(self) -> dict[str, Quantity | bool]:
+        """Inspect the active values without mutating the model or the catalogue."""
+        return {
+            "epsilon": self.epsilon,
+            "sigma": self.sigma,
+            "cutoff": self.cutoff,
+            "shift": self.shift,
+        }
+
+    @property
+    def preset(self) -> Preset[LennardJones] | None:
+        """Return the original entry, including its scope and database version."""
+        return _PRESETS[self._preset_key] if self._preset_key is not None else None
+
+    @property
+    def source(self) -> str | None:
+        """Identify the starting model. An explicit manual model has no citation."""
+        return self.preset.source if self.preset is not None else None
+
+    @property
+    def overrides(self) -> dict[str, Quantity | bool]:
+        """Return effective departures from the preset, even after dataclass replacement."""
+        if self.preset is None:
+            return {}
+        defaults = self.preset.defaults.parameters
+        return {
+            key: value for key, value in self.parameters.items() if value != defaults[key]
+        }
 
     def _ratio6(self, distance: Quantity) -> float:
         r = magnitude(distance, nm, "Pair distance")
@@ -46,3 +112,23 @@ class LennardJones:
         if distance >= self.cutoff:
             return 0 * kJ_per_mol / nm
         return 24 * self.epsilon.to(kJ_per_mol) * q * (2 * q - 1) / distance.to(nm)
+
+
+_PRESETS = {
+    "argon": Preset(
+        name="argon-lj-12-6",
+        substance="argon",
+        database_version="1",
+        form="U(r) = 4 epsilon [(sigma/r)^12 - (sigma/r)^6]",
+        source=(
+            "Ishiyama, Yano and Fujikawa (2004), Phys. Fluids 16, Eq. (10), "
+            "https://doi.org/10.1063/1.1763936 (sigma and epsilon/kB)."
+        ),
+        notes=(
+            "Neutral single-species benchmark. Kidepolku rounds 119.8 K times R "
+            "to 0.996 kJ/mol and chooses a 2.5 sigma cutoff with energy shifting "
+            "and no tail correction. Check phase, cutoff sensitivity and equilibration."
+        ),
+        defaults=LennardJones(0.996 * kJ_per_mol, 0.3405 * nm, 2.5 * 0.3405 * nm, True),
+    ),
+}

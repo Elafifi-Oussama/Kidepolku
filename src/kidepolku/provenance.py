@@ -29,6 +29,34 @@ def _source_hash() -> str:
     return digest.hexdigest()
 
 
+def _lj_parameters(lj: LennardJones) -> dict[str, float | bool]:
+    return {
+        "epsilon_kJ_per_mol": lj.epsilon.to(kJ_per_mol).value,
+        "sigma_nm": lj.sigma.to(nm).value,
+        "cutoff_nm": lj.cutoff.to(nm).value,
+        "shift": lj.shift,
+    }
+
+
+def _lj_record(lj: LennardJones) -> dict[str, object]:
+    active = _lj_parameters(lj)
+    record: dict[str, object] = {"name": "lj/cut", **active, "tail": False}
+    entry = lj.preset
+    if entry is not None:
+        defaults = _lj_parameters(entry.defaults)
+        record["preset"] = {
+            "name": entry.name,
+            "substance": entry.substance,
+            "database_version": entry.database_version,
+            "form": entry.form,
+            "source": entry.source,
+            "notes": entry.notes,
+            "defaults": defaults,
+            "overrides": {k: v for k, v in active.items() if v != defaults[k]},
+        }
+    return record
+
+
 def _inputs(simulation: Simulation) -> dict[str, object]:
     ensemble = simulation.ensemble
     controls: dict[str, object] = {"name": "NVE"}
@@ -77,15 +105,7 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
         "provided, unevaluated" if simulation.potential is not None else None
     )
     if isinstance(simulation.potential, LennardJones):
-        lj = simulation.potential
-        potential = {
-            "name": "lj/cut",
-            "epsilon_kJ_per_mol": lj.epsilon.to(kJ_per_mol).value,
-            "sigma_nm": lj.sigma.to(nm).value,
-            "cutoff_nm": lj.cutoff.to(nm).value,
-            "shift": lj.shift,
-            "tail": False,
-        }
+        potential = _lj_record(simulation.potential)
     return {
         "molecules": molecules,
         "box_nm": simulation.system.box.lengths_nm,

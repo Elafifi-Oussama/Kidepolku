@@ -1,0 +1,69 @@
+"""Run both guides in isolated directories without contacting data providers."""
+
+import json
+import re
+import runpy
+import shutil
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from kidepolku import LAMMPSPlan, LennardJones, nm
+
+
+@pytest.fixture(params=["LANGUAGE_GUIDE.md", "LANGUAGE_GUIDE_AR.md"])
+def guide(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, object]:
+    source = Path(__file__).parents[1] / "docs" / request.param
+    blocks = re.findall(
+        r"^```python\n(.*?)^```$", source.read_text(encoding="utf-8"), re.S | re.M
+    )
+    script = tmp_path / "guide.py"
+    script.write_text("\n".join(blocks), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return runpy.run_path(str(script))
+
+
+def test_guide_plan(guide: dict[str, object]) -> None:
+    plan = guide["plan"]
+    variant = guide["variant"]
+    assert isinstance(plan, LAMMPSPlan) and plan.report.status == "ok"
+    assert isinstance(variant, LennardJones) and variant.cutoff == 0.9 * nm
+    assert {p.name for p in plan.directory.iterdir()} == {
+        "in.lammps",
+        "system.data",
+        "provenance.json",
+    }
+    assert "216 atoms" in (plan.directory / "system.data").read_text()
+    assert "run 20000" in (plan.directory / "in.lammps").read_text()
+
+
+def test_guide_offline_calls(guide: dict[str, object]) -> None:
+    inspect_records = guide["inspect_records"]
+    assert callable(inspect_records)
+    with (
+        patch.object(guide["Protein"], "from_rcsb", autospec=True) as rcsb,
+        patch.object(guide["Protein"], "from_alphafold", autospec=True) as alphafold,
+        patch.object(guide["UniProt"], "fetch", autospec=True) as uniprot,
+        patch.object(guide["Ligand"], "from_pubchem", autospec=True) as pubchem,
+    ):
+        inspect_records(offline=True)
+        rcsb.assert_called_once_with("1UBQ", offline=True)
+        alphafold.assert_called_once_with("P0CG48", offline=True)
+        uniprot.assert_called_once_with("P0CG48", offline=True)
+        pubchem.assert_called_once_with("caffeine", offline=True)
+
+
+@pytest.mark.skipif(shutil.which("lmp") is None, reason="Optional local lmp not installed")
+def test_guide_measure(guide: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    measure = guide["measure"]
+    assert callable(measure)
+    study = json.loads(measure().read_text(encoding="utf-8"))
+    assert study["mode"] == "local-execution"
+    research = study["research"]
+    assert research["claims"] == [{"id": "C1", "evidence": ["R1"]}]
+    assert research["results"][0]["observable"] == "Temperature"
+    assert research["results"][0]["uncertainty"] > 0

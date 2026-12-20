@@ -1,0 +1,131 @@
+# Kidepolku language guide · [العربية](LANGUAGE_GUIDE_AR.md)
+
+## Available now · Prepare an argon simulation in five minutes
+
+From the repository root, install once with `python -m pip install .` in a Python 3.11+ environment. Run the Python blocks in order in one notebook or script. After installation, the first four steps work offline without LAMMPS.
+
+### 1. Give the time step a unit
+
+```python
+from kidepolku import fs, ps
+
+step = 2 * fs
+print(step.to(ps))  # 0.002 ps
+```
+
+### 2. Place 216 neutral atoms
+
+```python
+from kidepolku import Atom, Box, System, e, g_per_mol, nm
+
+argon = Atom("Ar", mass=39.948 * g_per_mol, charge=0 * e)
+box = Box.cubic(2.2 * nm)
+system = System.from_atoms([argon] * 216, box).on_grid((6, 6, 6))
+print(system.inspect())
+```
+
+Look for 216 atoms and a total charge of `0 e`. Repetition alone would put the atoms on top of each other. The grid gives each atom a starting position.
+
+### 3. Inspect the preset and try one change
+
+```python
+from kidepolku import LennardJones
+
+potential = LennardJones.for_substance("argon")
+print(potential.parameters)
+print(potential.source)
+variant = potential.with_parameters(cutoff=0.9 * nm)
+print(variant.overrides)
+```
+
+The [preset](PRESETS.md) supplies the equation and parameters. The copy keeps the source and records your change. Below we use the original. To test the longer cutoff, pass `potential=variant` instead.
+
+### 4. Check the setup and write the inputs
+
+```python
+from kidepolku import K, LAMMPS, NVT, Simulation
+
+simulation = Simulation(
+    system=system,
+    ensemble=NVT(temperature=85 * K),
+    timestep=step,
+    seed=42,
+    potential=potential,
+)
+report = simulation.check()
+print(report)
+if report.status != "ok":
+    raise ValueError("Review the findings before continuing.")
+
+backend = LAMMPS()
+plan = backend.prepare(simulation, steps=20_000)
+print(plan.directory)
+```
+
+Open the printed folder. You should see `in.lammps`, `system.data` and `provenance.json`. This is a dry run. The example stops on warnings too. **[OK] does not establish equilibration or validate the model.**
+
+## Optional · Run locally and link a claim to a result
+
+With a trusted [LAMMPS installation](RESEARCHER_QUICKSTART.md) providing `lmp` on your path, call `print(measure())` after defining this function. It prints the path to `study.json` in a fresh run directory.
+
+```python
+from kidepolku import Experiment
+
+
+def measure():
+    run = simulation.run(steps=20_000, backend=backend)
+    result = run.temperature
+    print(result)
+    if result.uncertainty is None:
+        raise ValueError("Review the sampling and run longer.")
+    study = Experiment(
+        question="What was the mean sampled temperature?",
+        hypothesis="The mean is near 85 K.",
+        simulation=simulation,
+        run=run,
+    )
+    study.add_result(result)
+    claim = f"The sampled mean was {result.value} ± {result.uncertainty}."
+    study.add_claim(claim, evidence=[result])
+    print(study.check())
+    return study.export_provenance(run.directory / "study.json", run)
+```
+
+By default, the estimate excludes the first 20% of steps and uses block means to estimate standard error. Check whether blocks are independent. The claim cites this run's result. It cannot establish that the system reached equilibrium.
+
+## Optional · Inspect public records
+
+Call `inspect_records()` to fetch the records. After a successful fetch, `inspect_records(offline=True)` uses only the local cache.
+
+```python
+from kidepolku.bio import Ligand, Protein, UniProt
+
+
+def inspect_records(offline=False):
+    protein = Protein.from_rcsb("1UBQ", offline=offline)
+    print(protein.inspect())
+    print(protein.assets[0].url, protein.assets[0].sha256)
+    predicted = Protein.from_alphafold("P0CG48", offline=offline)
+    print(predicted.confidence)
+    print(UniProt.fetch("P0CG48", offline=offline).name)
+    caffeine = Ligand.from_pubchem("caffeine", offline=offline)
+    print(caffeine.formula, caffeine.charge, caffeine.has_3d)
+```
+
+Treat [1UBQ](https://www.rcsb.org/structure/1UBQ) (one 76-residue ubiquitin chain) and [P0CG48](https://www.uniprot.org/uniprotkb/P0CG48/entry) (685-residue polyubiquitin-C) as separate examples. Comparing them residue by residue without mapping would be misleading. Records checked 2026-12-19.
+
+- `missing_residues=None` means completeness is unknown.
+- Mean pLDDT summarizes local prediction confidence and can hide low-confidence regions.
+- PubChem’s `charge` is formal charge in units of `e`. `has_3d` reports conformer availability from metadata.
+
+Check protonation and model compatibility separately. A download alone cannot make a structure simulation-ready.
+
+## Five rules for writing a study
+
+1. Give every physical value a unit. Counts and seeds are integers.
+2. Check before running. Read the suggested fixes.
+3. Write down the random seed.
+4. Report uncertainty for every result. If it is unavailable, say so.
+5. Link every claim to registered evidence.
+
+**Planned** · Protein preparation and simulation with OpenMM and additional engines remain future work. Kidepolku cannot submit cluster jobs. See the [integration roadmap](research/INTEGRATION_ROADMAP.md).

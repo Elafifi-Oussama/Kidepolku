@@ -1,0 +1,131 @@
+# دليل لغة Kidepolku · [English](LANGUAGE_GUIDE.md)
+
+## متاح الآن · جهّز محاكاة للأرجون في خمس دقائق
+
+افتح مجلد المشروع الذي يحتوي على `pyproject.toml` وثبّت الحزمة مرة واحدة بالأمر `python -m pip install .` في بيئة Python 3.11 أو أحدث. نفّذ المقاطع بالترتيب في دفتر واحد أو ملف واحد. بعد التثبيت، تعمل الخطوات الأربع الأولى دون إنترنت ودون تثبيت LAMMPS.
+
+### ١. حدّد وحدة الخطوة الزمنية
+
+```python
+from kidepolku import fs, ps
+
+step = 2 * fs
+print(step.to(ps))  # 0.002 ps
+```
+
+### ٢. وزّع 216 ذرة متعادلة
+
+```python
+from kidepolku import Atom, Box, System, e, g_per_mol, nm
+
+argon = Atom("Ar", mass=39.948 * g_per_mol, charge=0 * e)
+box = Box.cubic(2.2 * nm)
+system = System.from_atoms([argon] * 216, box).on_grid((6, 6, 6))
+print(system.inspect())
+```
+
+تأكد أن عدد الذرات 216 وأن الشحنة الكلية `0 e`. تكرار الذرة وحده يضع الذرات كلها في المكان نفسه. توزّعها الشبكة على مواضع بداية مختلفة.
+
+### ٣. افحص الإعداد الجاهز وجرّب تغيير معامل واحد
+
+```python
+from kidepolku import LennardJones
+
+potential = LennardJones.for_substance("argon")
+print(potential.parameters)
+print(potential.source)
+variant = potential.with_parameters(cutoff=0.9 * nm)
+print(variant.overrides)
+```
+
+يوفّر [الإعداد الجاهز](PRESETS.md) المعادلة ومعاملاتها. تحتفظ النسخة بالمصدر وتسجّل التعديل. سنستخدم الأصل في الخطوة التالية. لتجربة مسافة قطع أكبر، اكتب `potential=variant` مكان `potential=potential`.
+
+### ٤. افحص الإعداد واكتب ملفات الإدخال
+
+```python
+from kidepolku import K, LAMMPS, NVT, Simulation
+
+simulation = Simulation(
+    system=system,
+    ensemble=NVT(temperature=85 * K),
+    timestep=step,
+    seed=42,
+    potential=potential,
+)
+report = simulation.check()
+print(report)
+if report.status != "ok":
+    raise ValueError("Review the findings before continuing.")
+
+backend = LAMMPS()
+plan = backend.prepare(simulation, steps=20_000)
+print(plan.directory)
+```
+
+افتح المجلد الذي طبع البرنامج مساره. ستجد `in.lammps` و`system.data` و`provenance.json`. جهّزنا المدخلات فقط. يتوقف هذا المثال حتى عند ظهور تحذير. **ظهور [OK] لا يثبت وصول النظام إلى الاتزان أو صلاحية النموذج.**
+
+## اختياري · شغّل المحاكاة محليًا واربط ادعاءً بنتيجة
+
+بعد [تثبيت LAMMPS](RESEARCHER_QUICKSTART.md) من مصدر موثوق والتأكد من توفر الأمر `lmp`، نفّذ `print(measure())` بعد تعريف الدالة التالية. سيظهر مسار ملف `study.json` في مجلد جديد للتجربة.
+
+```python
+from kidepolku import Experiment
+
+
+def measure():
+    run = simulation.run(steps=20_000, backend=backend)
+    result = run.temperature
+    print(result)
+    if result.uncertainty is None:
+        raise ValueError("Review the sampling and run longer.")
+    study = Experiment(
+        question="What was the mean sampled temperature?",
+        hypothesis="The mean is near 85 K.",
+        simulation=simulation,
+        run=run,
+    )
+    study.add_result(result)
+    claim = f"The sampled mean was {result.value} ± {result.uncertainty}."
+    study.add_claim(claim, evidence=[result])
+    print(study.check())
+    return study.export_provenance(run.directory / "study.json", run)
+```
+
+يستبعد البرنامج افتراضيًا أول 20% من الخطوات ثم يقدّر الخطأ المعياري من متوسطات مجموعات متتالية من القراءات. تحقّق من استقلال المجموعات. يستند الادعاء إلى نتيجة هذه التجربة وحدها ولا يُثبت أن النظام بلغ الاتزان.
+
+## اختياري · افحص سجلات من قواعد بيانات عامة
+
+استدعِ `inspect_records()` لجلب السجلات. بعد نجاح الجلب، يمكنك قراءة النسخ المحفوظة محليًا دون اتصال باستدعاء `inspect_records(offline=True)`.
+
+```python
+from kidepolku.bio import Ligand, Protein, UniProt
+
+
+def inspect_records(offline=False):
+    protein = Protein.from_rcsb("1UBQ", offline=offline)
+    print(protein.inspect())
+    print(protein.assets[0].url, protein.assets[0].sha256)
+    predicted = Protein.from_alphafold("P0CG48", offline=offline)
+    print(predicted.confidence)
+    print(UniProt.fetch("P0CG48", offline=offline).name)
+    caffeine = Ligand.from_pubchem("caffeine", offline=offline)
+    print(caffeine.formula, caffeine.charge, caffeine.has_3d)
+```
+
+نتعامل مع [1UBQ](https://www.rcsb.org/structure/1UBQ) و[P0CG48](https://www.uniprot.org/uniprotkb/P0CG48/entry) كمثالين منفصلين. الأول سلسلة يوبيكويتين واحدة تضم 76 حمضًا أمينيًا، والثاني بروتين أطول يضم 685 حمضًا أمينيًا. قبل المقارنة، حدّد المواضع المتناظرة بينهما. راجعنا السجلين في 2026-12-19.
+
+- إذا كانت قيمة `missing_residues` هي `None` فلا نعرف ما إذا كانت البنية مكتملة.
+- يلخّص متوسط `pLDDT` الثقة المحلية في التنبؤ وقد يخفي مناطق ضعيفة الثقة.
+- في PubChem تعبّر `charge` عن الشحنة الشكلية بوحدة الشحنة الأولية `e`. تشير `has_3d` إلى توفّر بنية ثلاثية الأبعاد بحسب بيانات السجل.
+
+راجع حالة البروتنة وتوافق النموذج بشكل منفصل. تنزيل البنية وحده لا يجعلها جاهزة للمحاكاة.
+
+## خمس قواعد لكتابة دراسة
+
+1. اكتب وحدة كل قيمة فيزيائية. استخدم أعدادًا صحيحة للعدّ والبذور.
+2. افحص قبل التشغيل واقرأ الإصلاحات المقترحة.
+3. اكتب بذرة الأعداد العشوائية صراحةً.
+4. اذكر عدم اليقين لكل نتيجة وصرّح بتعذّر تقديره عند نقص البيانات.
+5. اربط كل ادعاء بدليل مسجّل في التجربة.
+
+**مخطط للمستقبل** · تحضير البروتينات ومحاكاتها عبر OpenMM ودعم محركات أخرى. لا يرسل Kidepolku مهام إلى الحواسيب الفائقة. راجع [خطة التكامل](research/INTEGRATION_ROADMAP.md).

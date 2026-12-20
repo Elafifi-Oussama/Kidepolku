@@ -4,7 +4,13 @@ Kidepolku checks molecular simulation inputs in Python and records a research pl
 
 The design target is **90% familiar Python and 10% scientific checks and research structure**. Use regular scripts, notebooks and dataclasses. Put units on scalars, inspect a system, then link each scientific claim to the result that supports it. The 90/10 ratio is a design goal to test with researchers.
 
-## Researcher pilot
+## Start with the 3A development version
+
+Follow the [English language guide](docs/LANGUAGE_GUIDE.md) or [دليل اللغة بالعربية](docs/LANGUAGE_GUIDE_AR.md). Try `LennardJones.for_substance("argon")` and inspect its [parameters, source and overrides](docs/PRESETS.md). The optional `kidepolku.bio` clients fetch and cache public RCSB PDB, AlphaFold DB, UniProtKB and PubChem records using the standard library. **Downloaded records require scientific review before simulation.** See the [examples, limits and planned integrations](docs/research/INTEGRATION_ROADMAP.md).
+
+The development version `0.3.0.dev0` distinguishes the new APIs and recorded provenance from the 0.2.0 pilot. See the [3A verification results](docs/MILESTONE_3A_VERIFICATION.md), [language study design](docs/research/LANGUAGE_USABILITY.md) and [researcher priorities](docs/research/RESEARCHER_PROBLEMS_AND_SOLUTIONS.md).
+
+## Researcher pilot (0.2.0)
 
 Start with the [researcher quick-start](docs/RESEARCHER_QUICKSTART.md). Facilitators can use the [15-session kit](docs/VALIDATION.md), [export and GitHub instructions](docs/EXPORT_AND_GITHUB.md) and [licence comparison](docs/LICENCE_OPTIONS.md). The seven files under `examples/validation/` intentionally stop on review findings. Keep all participant records outside this repository.
 
