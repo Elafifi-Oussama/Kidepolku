@@ -13,6 +13,8 @@ from pathlib import Path
 from .backends import DryRun, Local, Slurm
 from .ensembles import NPT, NVE, NVT
 from .experiment import Experiment
+from .feynman_hibbs import FeynmanHibbsLennardJones
+from .lammps import fh_table
 from .lammps.runner import ARGUMENTS, LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lj import LennardJones
 from .simulation import Simulation
@@ -29,18 +31,34 @@ def _source_hash() -> str:
     return digest.hexdigest()
 
 
-def _lj_parameters(lj: LennardJones) -> dict[str, float | bool]:
-    return {
+def _lj_parameters(lj: LennardJones | FeynmanHibbsLennardJones) -> dict[str, float | bool]:
+    values: dict[str, float | bool] = {
         "epsilon_kJ_per_mol": lj.epsilon.to(kJ_per_mol).value,
         "sigma_nm": lj.sigma.to(nm).value,
         "cutoff_nm": lj.cutoff.to(nm).value,
         "shift": lj.shift,
     }
 
+    if isinstance(lj, FeynmanHibbsLennardJones):
+        values.update(
+            temperature_K=lj.temperature.to(K).value,
+            reduced_mass_g_per_mol=lj.reduced_mass.to(g_per_mol).value,
+            order=lj.order,
+        )
+    return values
 
-def _lj_record(lj: LennardJones) -> dict[str, object]:
+
+def _lj_record(lj: LennardJones | FeynmanHibbsLennardJones) -> dict[str, object]:
     active = _lj_parameters(lj)
     record: dict[str, object] = {"name": "lj/cut", **active, "tail": False}
+    if isinstance(lj, FeynmanHibbsLennardJones):
+        record.update(
+            name="FeynmanHibbsLennardJones",
+            coefficient_nm2=lj.coefficient.value,
+            source=lj.source,
+            limits=lj.limits,
+            order_convention="highest retained power of hbar",
+        )
     entry = lj.preset
     if entry is not None:
         defaults = _lj_parameters(entry.defaults)
@@ -108,7 +126,7 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
     potential: object = (
         "provided, unevaluated" if simulation.potential is not None else None
     )
-    if isinstance(simulation.potential, LennardJones):
+    if isinstance(simulation.potential, (LennardJones, FeynmanHibbsLennardJones)):
         potential = _lj_record(simulation.potential)
     return {
         "molecules": molecules,
@@ -191,6 +209,17 @@ class Provenance:
                 "block_size": backend.block_size,
                 "arguments": ARGUMENTS,
             }
+            model = plan.simulation.potential
+            if isinstance(model, FeynmanHibbsLennardJones):
+                settings["pair_table"] = dict(
+                    file=fh_table.FILENAME,
+                    points=fh_table.POINTS,
+                    interpolation="linear",
+                    grid="RSQ",
+                    inner_nm=model.inner_radius.to(nm).value,
+                    cutoff_nm=model.cutoff.to(nm).value,
+                    outer_node="left limit",
+                )
             ensemble = plan.simulation.ensemble
             if isinstance(ensemble, NVT) and ensemble.thermostat is not None:
                 damping = (

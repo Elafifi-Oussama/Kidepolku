@@ -11,6 +11,7 @@ from typing import Any
 
 from ._engine import Dynamics, record
 from .ensembles import NVE
+from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lammps.analysis import summarize
 from .lammps.parse import Thermo
 from .lj import LennardJones
@@ -40,6 +41,13 @@ class State:
 
 def validate(sim: Simulation, report: Report) -> None:
     """Always fail closed outside the verified cross-engine protocol."""
+    if isinstance(sim.potential, FeynmanHibbsLennardJones):
+        report.error(
+            "portable.fh2",
+            "OpenMM and GROMACS do not implement FH2.",
+            "Use LAMMPS with matching NVT temperature.",
+        )
+        return
     ensemble = sim.ensemble
     if (
         not isinstance(ensemble, NVE)

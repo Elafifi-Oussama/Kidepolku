@@ -201,6 +201,10 @@ bash -n water-output/water.sbatch
 
 The core uses only the standard library. Real execution tests require their optional engines and any documented fixture opt-ins. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
 
+## Feynman–Hibbs argon in LAMMPS
+
+Use `FeynmanHibbsLennardJones.for_substance("argon", temperature=85*K, order=2)` with a matching NVT target. See the [order convention, table and checks](docs/FEYNMAN_HIBBS.md). Run `python examples/feynman_hibbs_argon.py` for six paired comparisons against the classical model. Only LAMMPS supports this correction.
+
 ## Matching an argon calculation across engines
 
 Run [one script](examples/compare_engines.py) with local LAMMPS, OpenMM and GROMACS. [The shared NVE protocol](docs/GROMACS.md) uses the same initial velocities and shifted cutoff. It rejects incompatible models before running. [Numerical comparisons](docs/ENGINE_VERIFICATION.md) include all 101 sampled steps. Only the local execution adapters run dynamics.

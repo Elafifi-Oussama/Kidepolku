@@ -7,10 +7,11 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, overload
 
 from .ensembles import NPT, NVE, NVT, Ensemble
+from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lj import LennardJones
 from .report import Report
 from .system import DEFAULT_DISTANCE, System
-from .units import Quantity, fs, nm
+from .units import K, Quantity, fs, nm
 
 if TYPE_CHECKING:
     from ._engine import Dynamics
@@ -40,7 +41,7 @@ class Simulation:
     ensemble: Ensemble
     timestep: Quantity
     seed: int | None = None
-    potential: Potential | LennardJones | None = None
+    potential: Potential | LennardJones | FeynmanHibbsLennardJones | None = None
     min_distance: Quantity = field(default_factory=lambda: DEFAULT_DISTANCE)
 
     def check(self, backend: LAMMPS | OpenMM | GROMACS | None = None) -> Report:
@@ -111,6 +112,39 @@ class Simulation:
                 )
         from .lammps.runner import LAMMPS
 
+        if isinstance(self.potential, FeynmanHibbsLennardJones):
+            model = self.potential
+            if (
+                not isinstance(self.ensemble, NVT)
+                or not isinstance(self.ensemble.temperature, Quantity)
+                or self.ensemble.temperature.unit.dimensions != K.dimensions
+                or self.ensemble.temperature != model.temperature
+            ):
+                report.error(
+                    "fh2.temperature",
+                    "FH2 requires NVT at the fixed potential temperature.",
+                    "Match the NVT target to the FH2 temperature.",
+                )
+            if any(atom.mass != 2 * model.reduced_mass for atom in self.system.atoms()):
+                report.error(
+                    "fh2.mass",
+                    "FH2 reduced mass must equal half the site mass.",
+                    "Set identical site masses and the corresponding reduced mass.",
+                )
+            if model.cutoff > 4 * model.sigma or 2 * model.cutoff.to(nm).value >= min(
+                self.system.box.lengths_nm
+            ):
+                report.error(
+                    "fh2.cutoff",
+                    "FH2 table cutoff exceeds 4 sigma or reaches half the box.",
+                    "Use a shorter cutoff or a larger box.",
+                )
+            if self.system.first_overlap(model.inner_radius) is not None:
+                report.error(
+                    "fh2.core",
+                    "Initial pair inside the FH2 table core.",
+                    "Keep all pair distances at least 0.65 sigma.",
+                )
         if (
             isinstance(self.ensemble, NVE) and self.ensemble.shared_velocities is not False
         ) or (backend is not None and not isinstance(backend, LAMMPS)):

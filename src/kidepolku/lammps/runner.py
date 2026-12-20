@@ -15,6 +15,7 @@ from ..academic import Result
 from ..report import Report
 from ..simulation import Simulation
 from .analysis import Sampling, summarize
+from .fh_table import FILENAME
 from .inputs import render_inputs
 from .parse import Frame, Thermo, parse_dump, parse_thermo
 
@@ -128,7 +129,10 @@ class LAMMPS:
                 raise FileExistsError(
                     f"Keep previous data in {directory}. Choose an empty output directory."
                 )
-        for name, text in zip(INPUTS, (files.script, files.data), strict=True):
+        contents = dict(zip(INPUTS, (files.script, files.data), strict=True))
+        if files.table is not None:
+            contents[FILENAME] = files.table
+        for name, text in contents.items():
             with (directory / name).open("x", encoding="utf-8", newline="\n") as out:
                 out.write(text)
         plan = LAMMPSPlan(
@@ -137,7 +141,7 @@ class LAMMPS:
             self,
             directory,
             simulation.check(),
-            _hashes(directory, INPUTS),
+            _hashes(directory, tuple(contents)),
             datetime.now(UTC),
         )
         Provenance(plan).export(directory / "provenance.json")

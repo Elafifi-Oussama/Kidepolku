@@ -6,6 +6,7 @@ from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .experiment import Experiment
+from .feynman_hibbs import FeynmanHibbsLennardJones
 from .gromacs import GROMACS
 from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
@@ -59,6 +60,7 @@ __all__ = [
     "parse_dump",
     "parse_thermo",
     "LennardJones",
+    "FeynmanHibbsLennardJones",
     "g_per_mol",
     "kJ_per_mol",
     "Atom",

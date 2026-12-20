@@ -1,6 +1,6 @@
 # Inspecting a potential before a run
 
-The bundled catalogue has one entry, `argon-lj-12-6` in database version `1`. It reproduces the [argon example](../examples/lennard_jones_lammps.py) offline. Use the resulting object as the `potential` in a `Simulation`. Keep the atom mass, charge, initial positions, box and run protocol explicit.
+The classical LJ catalogue has one entry, `argon-lj-12-6` in database version `1`. It reproduces the [argon example](../examples/lennard_jones_lammps.py) offline. Use the resulting object as the `potential` in a `Simulation`. Keep the atom mass, charge, initial positions, box and run protocol explicit.
 
 ```python
 from kidepolku import LennardJones, nm
@@ -39,3 +39,11 @@ This is a neutral, single-species benchmark. Inspect phase behavior, sampling an
 In `provenance.json`, `inputs.potential` contains the effective values. Its optional `preset` entry contains the original name, substance, database version, formula, source, limitations, defaults and effective overrides. Quantities use the units in the keys, including `cutoff_nm` and `epsilon_kJ_per_mol`. The override list records net differences from the reference. Restoring a value removes that difference. The citation always applies to the starting parameters. A manual potential has `source is None` and no preset in provenance, even if its numbers match exactly.
 
 Each model family can own a separate catalogue of immutable `Preset` records with typed defaults. Changed reference values or scientific attribution require a new database version and tests. Water models, force fields and protocol presets are future work.
+
+
+## Temperature-dependent argon
+
+[The FH2 model](FEYNMAN_HIBBS.md) uses the cited argon parameters above.
+The temperature is a required input. The first chosen temperature becomes
+the baseline for tracking changes made by `with_parameters`. Changing
+the temperature changes the pair interaction. Keep the NVT target in sync.

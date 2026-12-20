@@ -3,9 +3,11 @@
 from dataclasses import dataclass
 
 from ..ensembles import NPT, NVE, NVT
+from ..feynman_hibbs import FeynmanHibbsLennardJones
 from ..lj import LennardJones
 from ..simulation import Simulation
 from ..units import K, angstrom, e, fs, g_per_mol
+from . import fh_table
 from .real import to_kcal_per_mol
 
 
@@ -15,6 +17,7 @@ class InputFiles:
 
     script: str
     data: str
+    table: str | None = None
 
 
 def _data(sim: Simulation) -> str:
@@ -110,7 +113,7 @@ def render_inputs(
         raise ValueError(f"Fix the setup before LAMMPS execution.\n{report}")
     temp, integrator = _controls(sim)
     lj = sim.potential
-    if not isinstance(lj, LennardJones):
+    if not isinstance(lj, (LennardJones, FeynmanHibbsLennardJones)):
         raise ValueError("Specify a LennardJones potential for this LAMMPS adapter.")
     if sim.seed is None or not 1 <= sim.seed <= 900_000_000:
         raise ValueError("LAMMPS velocity initialization needs a seed from 1 to 900000000.")
@@ -126,15 +129,26 @@ def render_inputs(
         columns += " vx vy vz"
     if forces:
         columns += " fx fy fz"
+    table = None
+    if isinstance(lj, FeynmanHibbsLennardJones):
+        pair_commands = [
+            f"pair_style table linear {fh_table.POINTS}",
+            f"pair_coeff 1 1 {fh_table.FILENAME} FH2",
+        ]
+        table = fh_table.render(lj)
+    else:
+        pair_commands = [
+            f"pair_style lj/cut {lj.cutoff.to(angstrom).value:.15g}",
+            f"pair_coeff 1 1 {to_kcal_per_mol(lj.epsilon):.16g} {lj.sigma.to(angstrom).value:.15g}",
+            f"pair_modify shift {'yes' if lj.shift else 'no'} tail no",
+        ]
     commands = [
         "# Kidepolku single-species Lennard-Jones",
         "units real",
         "atom_style atomic",
         "boundary p p p",
         "read_data system.data",
-        f"pair_style lj/cut {lj.cutoff.to(angstrom).value:.15g}",
-        f"pair_coeff 1 1 {to_kcal_per_mol(lj.epsilon):.16g} {lj.sigma.to(angstrom).value:.15g}",
-        f"pair_modify shift {'yes' if lj.shift else 'no'} tail no",
+        *pair_commands,
         "neigh_modify delay 0 every 1 check yes",
         f"timestep {sim.timestep.to(fs).value:.16g}",
         f"velocity all create {temp:.16g} {sim.seed} mom yes rot no dist gaussian",
@@ -148,4 +162,4 @@ def render_inputs(
     ]
     if isinstance(sim.ensemble, NVE) and sim.ensemble.shared_velocities:
         commands = [c for c in commands if not c.startswith("velocity all create ")]
-    return InputFiles("\n".join(commands) + "\n", _data(sim))
+    return InputFiles("\n".join(commands) + "\n", _data(sim), table)

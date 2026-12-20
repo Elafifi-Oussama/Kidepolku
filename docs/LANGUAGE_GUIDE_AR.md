@@ -183,3 +183,30 @@ def compare_argon():
         result = common.run(steps=100, backend=engine)
         print(result.temperature, result.pressure, result.total_energy, result.directory)
 ```
+
+## يعمل اليوم · تصحيح فاينمان–هيبس للأرجون عبر LAMMPS
+
+استخدم نظام الأرجون المكوّن من 216 ذرة من الخطوة الثانية. بعد تثبيت `lmp` نفّذ المثال ثم استدعِ `print(fh_argon())` لعرض مسار الجدول. تغيير مسافة القطع يوضّح كيف تنشئ نسخة معدّلة. التشغيل يستخدم القيم الأصلية. يجب أن تطابق حرارة التصحيح الثابتة، 85 كلفن، الحرارة المطلوبة في NVT.
+
+```python
+from kidepolku import FeynmanHibbsLennardJones
+
+
+def fh_argon():
+    potential = FeynmanHibbsLennardJones.for_substance("argon", temperature=85 * K, order=2)
+    print(potential.parameters)
+    print(potential.source)
+    print(potential.with_parameters(cutoff=0.9 * nm).overrides)
+    study = Simulation(system, NVT(85 * K), 2 * fs, 42, potential)
+    engine = LAMMPS()
+    checks = study.check(engine)
+    if checks.status != "ok":
+        raise ValueError(str(checks))
+    run = study.run(steps=20_000, backend=engine)
+    print(run.temperature, run.pressure, run.potential_energy)
+    return run.directory / "fh2.table"
+```
+
+تعني `order=2` إدراج الحد المتناسب مع ℏ². راجع [المعادلة والحدود](FEYNMAN_HIBBS.md). الطاقة تخص النموذج الفعّال، ولا يمكن اعتبارها قياسًا مباشرًا للطاقة الداخلية الكمومية.
+
+**غير متاح حاليًا** · يرفض البرنامج الرتب الأعلى وتشغيل FH2 عبر OpenMM أو GROMACS.

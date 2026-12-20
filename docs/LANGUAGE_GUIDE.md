@@ -183,3 +183,35 @@ def compare_argon():
         result = common.run(steps=100, backend=engine)
         print(result.temperature, result.pressure, result.total_energy, result.directory)
 ```
+
+## Works today · A fixed-temperature FH2 pair in LAMMPS
+
+Use the 216-site argon system from step 2. Run the block, then call
+`print(fh_argon())` with `lmp` installed. It prints the table path.
+The cutoff change demonstrates an override. The run uses the original
+preset. The fixed 85 K in the correction must match the thermostat target.
+
+```python
+from kidepolku import FeynmanHibbsLennardJones
+
+
+def fh_argon():
+    potential = FeynmanHibbsLennardJones.for_substance("argon", temperature=85 * K, order=2)
+    print(potential.parameters)
+    print(potential.source)
+    print(potential.with_parameters(cutoff=0.9 * nm).overrides)
+    study = Simulation(system, NVT(85 * K), 2 * fs, 42, potential)
+    engine = LAMMPS()
+    checks = study.check(engine)
+    if checks.status != "ok":
+        raise ValueError(str(checks))
+    run = study.run(steps=20_000, backend=engine)
+    print(run.temperature, run.pressure, run.potential_energy)
+    return run.directory / "fh2.table"
+```
+
+Here `order=2` includes the term proportional to ℏ². Inspect the
+[formula and limits](FEYNMAN_HIBBS.md). The energy describes the effective
+model. It cannot be interpreted directly as quantum internal energy.
+
+**Not available** · Higher orders and FH2 on OpenMM or GROMACS are rejected.
