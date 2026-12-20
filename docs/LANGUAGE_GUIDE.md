@@ -215,3 +215,6 @@ Here `order=2` includes the term proportional to ℏ². Inspect the
 model. It cannot be interpreted directly as quantum internal energy.
 
 **Not available** · Higher orders and FH2 on OpenMM or GROMACS are rejected.
+
+**Planned · Liquid neon** · [The article package has been audited](NEON_BENCHMARK_AUDIT.md).
+The benchmark cannot run in Kidepolku yet.
