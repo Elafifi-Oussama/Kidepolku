@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark light" />
-<meta name="description" content="Kidepolku — write molecular simulations in scientific words close to Python. Install from GitHub on Windows or Linux, run on CSC Roihu, or try a simulated browser demo. A genome analysis module calling R and Bioconductor is planned." />
+<meta name="description" content="Kidepolku — write molecular simulations in scientific words close to Python. Install from GitHub on Windows or Linux, run on CSC Roihu, or try a simulated browser demo. A genome analysis module calling R and Bioconductor is planned, as is Article Check for researchers, journals and reviewers: does a published article reproduce its own results?" />
 <link rel="icon" href="data:," />
 <title>Kidepolku — simulations in the researcher's own words</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -309,6 +309,105 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 @media (max-width:980px){.md-grid{grid-template-columns:1fr}.md-legend{min-height:0}}
 @media (max-width:520px){.md-stage canvas{aspect-ratio:1/1}.md-controls{padding:20px}.md-sys button{font-size:.8rem}}
 
+
+/* article check (planned flagship) */
+.ac{background:radial-gradient(860px 480px at 12% 0%,rgba(242,176,78,.12),transparent 60%),radial-gradient(760px 460px at 95% 20%,rgba(79,195,232,.16),transparent 60%),linear-gradient(180deg,var(--ink),var(--ink2))}
+.ac .pill-plan{background:rgba(242,176,78,.18);color:var(--amber);vertical-align:middle;margin-left:10px}
+.ac-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.ac-verdicts h3,.ac-how h3,.ac-ideas h3{font-family:var(--serif);font-size:1.3rem;font-weight:600;margin:2px 0 16px}
+.ac-vgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ac-v{background:rgba(168,220,240,.055);border:1px solid var(--line-dark);border-radius:16px;padding:18px}
+.ac-v .ac-dot{display:block;width:14px;height:14px;border-radius:50%;margin-bottom:11px}
+.ac-v1 .ac-dot{background:var(--teal);box-shadow:0 0 0 5px rgba(55,208,180,.16)}
+.ac-v2 .ac-dot{background:var(--cyan);box-shadow:0 0 0 5px rgba(79,195,232,.16)}
+.ac-v3 .ac-dot{background:var(--amber);box-shadow:0 0 0 5px rgba(242,176,78,.16)}
+.ac-v4 .ac-dot{background:#e06c5b;box-shadow:0 0 0 5px rgba(224,108,91,.16)}
+.ac-v h4{margin:0 0 7px;font-size:1rem;line-height:1.35}
+.ac-v p{margin:0;color:var(--muted-light);font-size:.93rem}
+.ac-how{margin-top:44px}
+.ac-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0;padding:0;list-style:none}
+.ac-step{background:rgba(168,220,240,.045);border:1px solid var(--line-dark);border-radius:var(--radius);padding:22px 20px}
+.ac-step .num{font-family:var(--mono);font-weight:600;color:var(--amber);font-size:.9rem}
+.ac-step h4{margin:9px 0 8px;font-size:1.02rem;line-height:1.35}
+.ac-step p{margin:0;color:var(--muted-light);font-size:.93rem}
+.ac-lower{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:22px;margin-top:44px;align-items:start}
+.ac-case{background:linear-gradient(160deg,rgba(242,176,78,.13),rgba(168,220,240,.05));border:1px solid rgba(242,176,78,.35);border-radius:var(--radius);padding:28px}
+.ac-case h3{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:0 0 10px}
+.ac-case p{color:var(--muted-light);margin:0 0 16px}
+.ac-case ul{margin:0 0 16px;padding:0;list-style:none;display:grid;gap:11px}
+.ac-case li{display:flex;gap:10px;font-size:.97rem}
+.ac-case li::before{content:"◆";color:var(--amber);font-size:.7rem;margin-top:.45em;flex:none}
+.ac-case .doi{font-family:var(--mono);font-size:.86rem;word-break:break-all}
+.ac-case a{color:var(--ice);font-weight:600}
+.ac-case-note{margin:0!important;background:rgba(7,24,38,.45);border-radius:12px;padding:14px 16px;color:var(--text-light)!important;font-size:.96rem}
+.ac-ideas{background:rgba(168,220,240,.045);border:1px solid var(--line-dark);border-radius:var(--radius);padding:28px}
+.ac-ideas>p{color:var(--muted-light);margin:0 0 16px}
+.ac-ideas ul{margin:0;padding:0;list-style:none;display:grid;gap:13px}
+.ac-ideas li{display:flex;gap:10px;color:var(--muted-light);font-size:.97rem}
+.ac-ideas li::before{content:"◇";color:var(--cyan);margin-top:.05em;flex:none}
+.ac-ideas strong{color:var(--text-light)}
+.ac-request{margin-top:44px;background:rgba(168,220,240,.06);border:1px solid rgba(79,195,232,.35);border-radius:var(--radius);padding:28px}
+.ac-request h3{font-family:var(--serif);font-size:1.4rem;font-weight:600;margin:0 0 8px}
+.ac-request p{color:var(--muted-light);margin:0 0 18px;max-width:46em}
+.ac-request form{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.ac-field{flex:1 1 300px}
+.ac-field label{display:block;font-weight:700;font-size:.94rem;margin-bottom:8px}
+.ac-field input{width:100%;font-family:var(--mono);font-size:16px;color:#fff;background:rgba(7,24,38,.6);border:1.5px solid rgba(168,220,240,.4);border-radius:12px;padding:13px 15px;min-height:52px}
+.ac-field input::placeholder{color:var(--muted-light)}
+.ac-field input:focus{outline:3px solid rgba(79,195,232,.45);border-color:var(--cyan)}
+.ac-request .btn{border:0}
+.ac-req-note{margin:14px 0 0!important;font-size:.9rem}
+.ac-req-err{display:none;margin:14px 0 0!important;color:#ffb4a3;font-weight:600;font-size:.94rem}
+.ac-req-err.show{display:block}
+@media (max-width:980px){.ac-grid,.ac-lower{grid-template-columns:1fr}.ac-steps{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.ac-vgrid,.ac-steps{grid-template-columns:1fr}.ac-case,.ac-ideas,.ac-request{padding:22px 20px}.ac-request .btn{width:100%;justify-content:center}}
+
+
+/* journals & reviewers (planned pilot) */
+.jr{background:linear-gradient(180deg,#fbfcfe,var(--paper));color:var(--text-dark);scroll-margin-top:150px}
+@media (max-width:760px){.jr{scroll-margin-top:118px}}
+.jr .pill-plan{background:#f7e3bd;color:#7a4d08;vertical-align:middle;margin-left:10px}
+.jr-head{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);gap:36px;align-items:start}
+.jr-head .sub{margin-bottom:0}
+.jr-pilot-note{margin-top:22px;border-top:2px solid var(--ink);padding-top:16px;font-size:.98rem;color:var(--text-dark);max-width:42em}
+.jr-pilot-note strong{color:#0d6e57}
+.jr-packet{background:var(--ink);color:var(--text-light);border-radius:6px;padding:26px 28px 22px;box-shadow:14px 14px 0 rgba(79,195,232,.28);transform:rotate(.4deg)}
+.jr-packet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line-dark);padding-bottom:16px;margin-bottom:6px}
+.jr-packet h3{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:0;line-height:1.3}
+.jr-stamp{flex:none;font-family:var(--mono);font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--amber);border:1.5px solid rgba(242,176,78,.65);border-radius:4px;padding:5px 8px;transform:rotate(3deg)}
+.jr-packet ol{margin:0;padding:0;list-style:none;counter-reset:jr}
+.jr-packet li{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:13px 0;border-bottom:1px dashed var(--line-dark)}
+.jr-packet li:last-child{border-bottom:0}
+.jr-packet li::before{counter-increment:jr;content:counter(jr,decimal-leading-zero);font-family:var(--mono);font-size:.82rem;color:var(--cyan);padding-top:2px}
+.jr-packet li strong{display:block;color:#fff;font-size:.98rem}
+.jr-packet li span{color:var(--muted-light);font-size:.92rem}
+.jr-packet-foot{margin:14px 0 0;background:rgba(242,176,78,.12);border-radius:8px;padding:13px 15px;color:#f4e3c2;font-size:.94rem}
+.jr-lanes{display:grid;grid-template-columns:repeat(3,1fr);margin-top:52px;border-top:2px solid var(--ink);border-bottom:1px solid var(--line-light)}
+.jr-lane{padding:28px 26px 30px;display:flex;flex-direction:column}
+.jr-lane+.jr-lane{border-left:1px solid var(--line-light)}
+.jr-role{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1d7ea6;margin:0 0 10px}
+.jr-lane:nth-child(2) .jr-role{color:#0d6e57}
+.jr-lane:nth-child(3) .jr-role{color:#a86f10}
+.jr-lane h3{font-family:var(--serif);font-size:1.42rem;font-weight:600;line-height:1.25;margin:0 0 11px}
+.jr-lane>p{color:var(--muted-dark);margin:0 0 17px}
+.jr-lane ul{margin:0 0 26px;padding:0;list-style:none;display:grid;gap:10px}
+.jr-lane li{display:flex;gap:10px;font-size:.96rem}
+.jr-lane li::before{content:"◆";font-size:.68rem;margin-top:.48em;flex:none;color:#1d7ea6}
+.jr-lane:nth-child(2) li::before{color:#0d6e57}
+.jr-lane:nth-child(3) li::before{color:#b57a14}
+.jr-cta{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border-radius:11px;padding:12px 18px;min-height:48px;background:var(--ink);color:#fff}
+.jr-cta:hover{background:var(--ink3)}
+.jr-trust{margin-top:44px;background:#fdf6e9;border:1px solid #f0ddba;border-radius:var(--radius);padding:28px}
+.jr-trust h3{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:0 0 18px}
+.jr-trust-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 34px}
+.jr-trust-item{display:flex;gap:12px}
+.jr-trust-item::before{content:"◇";color:#b57a14;flex:none;margin-top:.1em}
+.jr-trust-item p{margin:0;color:var(--muted-dark);font-size:.96rem}
+.jr-trust-item strong{color:var(--text-dark)}
+.jr-limit{margin:22px 0 0;padding-top:18px;border-top:1px dashed #e3cf9f;color:var(--text-dark);font-size:.97rem}
+@media (max-width:980px){.jr-head{grid-template-columns:1fr}.jr-packet{transform:none;box-shadow:8px 8px 0 rgba(79,195,232,.28)}.jr-lanes{grid-template-columns:1fr}.jr-lane+.jr-lane{border-left:0;border-top:1px solid var(--line-light)}}
+@media (max-width:640px){.jr-trust-grid{grid-template-columns:1fr}.jr-packet,.jr-trust{padding:22px 20px}.jr-lane{padding:24px 2px 26px}.jr-cta{width:100%;justify-content:center}}
+
 /* instructions by domain */
 .guide-note{background:var(--paper2);border-radius:14px;padding:18px 22px;font-size:.98rem;color:var(--text-dark);margin:-18px 0 30px}
 .guide-note strong{color:#0d6e57}
@@ -506,6 +605,8 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
       <a href="#idea" data-t="nav_language">Language</a>
       <a href="#md-box" data-t="nav_md">MD box</a>
       <a href="#examples" data-t="nav_examples">Examples</a>
+      <a href="#article-check" data-t="nav_article">Article Check</a>
+      <a href="#journals-reviewers" data-t="nav_journals">Journals &amp; Reviewers</a>
       <a href="#instructions" data-t="nav_guide">Instructions</a>
       <a href="#install" data-t="nav_install">Download / Install</a>
       <a href="#genome" data-t="nav_genome">Genome</a>
@@ -544,6 +645,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
           <span data-t="hero_github">See the code on GitHub</span>
         </a>
         <a class="btn btn-ghost" href="#examples" data-t="hero_examples">Look at examples</a>
+        <a class="btn btn-ghost" href="#article-check" data-t="hero_article">Article Check — new</a>
         <a class="btn btn-ghost" href="#install" data-t="hero_install">Download / install</a>
       </div>
       <p class="hero-note" data-t-html="hero_note">Design target: <strong>90% familiar Python, 10% scientific checks</strong> — a goal we will measure with researchers, not just claim. Python 3.11+.</p>
@@ -900,6 +1002,181 @@ result = simulation.run(
           </ul>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ARTICLE CHECK (PLANNED FLAGSHIP) -->
+<section class="dark ac" id="article-check">
+  <div class="wrap">
+    <p class="kicker" data-t="ac_kicker">New direction · reproducibility</p>
+    <h2><span data-t-html="ac_title">Before you cite it, check it: <em>does the article reproduce?</em></span><span class="pill pill-plan" data-t="pill_plan">Planned</span></h2>
+    <p class="sub" data-t="ac_sub">Give Kidepolku an article's DOI together with its repository and data. Article Check audits what was published, reruns the calculation, and compares the outcome with the article's own numbers within their uncertainty — so you know whether the results can be trusted before you build on them. This is a planned feature in development; the first case is the author's own neon article, because we test ourselves first.</p>
+    <div class="ac-grid">
+      <div class="code-card">
+        <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">article_check.py — planned</span>
+          <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code><span class="c"># Planned: one DOI in, an honest verdict out.</span>
+<span class="k">from</span> kidepolku <span class="k">import</span> Article
+
+report = Article.from_doi(
+    <span class="s">"10.1016/j.molliq.2026.129940"</span>
+).check()
+
+<span class="f">print</span>(report.verdict)  <span class="c"># graded verdict</span>
+<span class="f">print</span>(report.compared) <span class="c"># article vs. rerun ± σ</span>
+<span class="f">print</span>(report.missing)  <span class="c"># what data lacks</span>
+<span class="f">print</span>(report.provenance)</code></pre>
+        <div class="code-out" data-t="ac_code_out">→ Planned API, not in 0.2.0. No article is checked automatically today — the neon case below is being done step by step.</div>
+      </div>
+      <div class="ac-verdicts">
+        <h3 data-t="ac_verdict_t">Four verdicts, not one misleading yes or no</h3>
+        <div class="ac-vgrid">
+          <article class="ac-v ac-v1"><span class="ac-dot" aria-hidden="true"></span>
+            <h4 data-t="ac_v1_t">Reproduced</h4>
+            <p data-t="ac_v1_p">The rerun matches the article's numbers within their stated uncertainty.</p></article>
+          <article class="ac-v ac-v2"><span class="ac-dot" aria-hidden="true"></span>
+            <h4 data-t="ac_v2_t">Partially reproduced</h4>
+            <p data-t="ac_v2_p">Some results match and some do not — the report says exactly which.</p></article>
+          <article class="ac-v ac-v3"><span class="ac-dot" aria-hidden="true"></span>
+            <h4 data-t="ac_v3_t">Not reproducible from published data</h4>
+            <p data-t="ac_v3_p">Parameters, seeds or files are missing. You get the list of what is missing — that, too, is a useful answer.</p></article>
+          <article class="ac-v ac-v4"><span class="ac-dot" aria-hidden="true"></span>
+            <h4 data-t="ac_v4_t">Discrepancy found</h4>
+            <p data-t="ac_v4_p">A documented conflict — for example between the repository and the final article — shown with its evidence.</p></article>
+        </div>
+      </div>
+    </div>
+    <div class="ac-how">
+      <h3 data-t="ac_how_t">How a check would run</h3>
+      <ol class="ac-steps">
+        <li class="ac-step"><span class="num">01</span>
+          <h4 data-t="ac_s1_t">Find the sources</h4>
+          <p data-t="ac_s1_p">DOI, repository and data archive (for example Zenodo) are gathered together; hashes and licences are recorded. Nothing licensed is copied.</p></li>
+        <li class="ac-step"><span class="num">02</span>
+          <h4 data-t="ac_s2_t">Audit completeness</h4>
+          <p data-t="ac_s2_p">Parameters, units, seeds, software versions and missing pieces are listed before any compute is spent.</p></li>
+        <li class="ac-step"><span class="num">03</span>
+          <h4 data-t="ac_s3_t">Rerun the smallest decisive calculation first</h4>
+          <p data-t="ac_s3_p">First the cheapest test that can confirm or refute a claim. A full HPC rerun only if needed — with its cost shown before you spend.</p></li>
+        <li class="ac-step"><span class="num">04</span>
+          <h4 data-t="ac_s4_t">Compare and report</h4>
+          <p data-t="ac_s4_p">Results beside the article's numbers, with uncertainty and provenance. No tuning parameters to force agreement.</p></li>
+      </ol>
+    </div>
+    <div class="ac-lower">
+      <article class="ac-case">
+        <h3 data-t="ac_case_t">First real case: our own neon article</h3>
+        <p data-t="ac_case_p">Journal of Molecular Liquids 460, 129940 (2026) — liquid neon at 30.26 K, data on Zenodo. The audit is under way step by step and no verdict has been issued yet. That is the whole idea.</p>
+        <ul>
+          <li data-t="ac_case1">Internal audit so far (not yet independently verified): pressure RMSE recomputed from the published data, 6.775 → 0.882 MPa, matching the article.</li>
+          <li data-t="ac_case2">The same audit found a discrepancy: older GitHub P10 viscosity values differ from the final article — the final article wins.</li>
+          <li data-t="ac_case3">The M1 pair-potential table was verified by hash and run in LAMMPS in a small test; the full pressure and viscosity reproduction is still in progress.</li>
+        </ul>
+        <p class="doi"><a href="https://doi.org/10.1016/j.molliq.2026.129940" target="_blank" rel="noopener">doi.org/10.1016/j.molliq.2026.129940</a><br>
+        <a href="https://doi.org/10.5281/zenodo.22110423" target="_blank" rel="noopener">doi.org/10.5281/zenodo.22110423</a></p>
+        <p class="ac-case-note" data-t-html="ac_case_note">No verdict yet — <strong>that is exactly why this can be trusted.</strong> When the reproduction finishes, the result is published as it is.</p>
+      </article>
+      <div class="ac-ideas">
+        <h3 data-t="ac_ideas_t">More trust-building ideas on the table</h3>
+        <p data-t="ac_ideas_p">Ideas, not promises. Tell us in your Join message which would help you most — researchers' answers decide the order.</p>
+        <ul>
+          <li data-t-html="ac_i1"><strong>Check before you cite</strong> — for a reader about to build on another group's result.</li>
+          <li data-t-html="ac_i2"><strong>A shareable reproducibility report</strong> — for an author, a link or badge showing the article was checked.</li>
+          <li data-t-html="ac_i3"><strong>Pre-submission check</strong> — a missing-parameters list to fix before peer review, not after it.</li>
+          <li data-t-html="ac_i4"><strong>Cross-engine check</strong> — the same definition in LAMMPS, OpenMM and GROMACS; differences explained, not hidden.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="ac-request">
+      <h3 data-t="ac_req_t">Bring us an article to check</h3>
+      <p data-t="ac_req_p">Is there an article whose results you would like to trust — your own, or another group's? Leave its DOI and we will prepare your Join message. Pilot checks are done by hand, one at a time, while the feature is built.</p>
+      <form id="ac-request-form" novalidate>
+        <div class="ac-field">
+          <label for="ac-doi" data-t="ac_req_label">Article DOI</label>
+          <input type="text" id="ac-doi" name="doi" inputmode="url" autocomplete="off" placeholder="10.xxxx/…">
+        </div>
+        <button type="submit" class="btn btn-primary" data-t="ac_req_btn">Request this check</button>
+      </form>
+      <p class="ac-req-err" id="ac-req-err" role="alert"></p>
+      <p class="ac-req-note" data-t="ac_req_note">This does not run a check in your browser and sends nothing — it only fills in your Join message ready to send.</p>
+    </div>
+  </div>
+</section>
+
+
+<!-- JOURNALS, REVIEWERS & RESEARCHERS (PLANNED PILOT) -->
+<section class="jr" id="journals-reviewers">
+  <div class="wrap">
+    <div class="jr-head">
+      <div>
+        <p class="kicker" data-t="jr_kicker">For journals · reviewers · researchers</p>
+        <h2><span data-t-html="jr_title">Peer review with evidence: <em>can this manuscript be reproduced?</em></span><span class="pill pill-plan" data-t="pill_plan">Planned</span></h2>
+        <p class="sub" data-t="jr_sub">Reviewers are asked to judge computational results they rarely have time to rerun, and editors cannot tell from a data-availability statement whether the package is actually complete. Article Check is being built to give editors, reviewers and authors the same evidence packet — what was published, what is missing, what was rerun, and how the numbers compare. It supports peer review; it never replaces scientific judgement.</p>
+        <p class="jr-pilot-note" data-t-html="jr_pilot"><strong>We are looking for the first pilot partners.</strong> No journal uses this yet and there is no submission-system integration today. Pilot checks would be done by hand, one manuscript or article at a time, while the feature is built — starting with our own neon article above.</p>
+      </div>
+      <aside class="jr-packet" aria-labelledby="jr-packet-title">
+        <div class="jr-packet-head">
+          <h3 id="jr-packet-title" data-t="jr_packet_t">The reviewer packet</h3>
+          <span class="jr-stamp" data-t="jr_packet_stamp">Planned pilot</span>
+        </div>
+        <ol>
+          <li><div><strong data-t="jr_p1_t">Inventory</strong><span data-t="jr_p1_p">Manuscript, repository, data archive, licences and file hashes, gathered in one place.</span></div></li>
+          <li><div><strong data-t="jr_p2_t">Completeness gaps</strong><span data-t="jr_p2_p">Missing parameters, seeds, units, software versions or files — listed before compute is spent.</span></div></li>
+          <li><div><strong data-t="jr_p3_t">Smallest decisive rerun</strong><span data-t="jr_p3_p">The cheapest calculation that can confirm or refute a claim first, with time and cost shown in advance.</span></div></li>
+          <li><div><strong data-t="jr_p4_t">Comparison with uncertainty</strong><span data-t="jr_p4_p">Manuscript numbers beside rerun numbers, value ± uncertainty, with full provenance.</span></div></li>
+          <li><div><strong data-t="jr_p5_t">Questions for the authors</strong><span data-t="jr_p5_p">Precise, answerable questions linked to evidence — not a vague request to “share more data”.</span></div></li>
+        </ol>
+        <p class="jr-packet-foot" data-t="jr_packet_foot">The outcome is a graded reproducibility verdict — never an accept or reject recommendation.</p>
+      </aside>
+    </div>
+
+    <div class="jr-lanes">
+      <article class="jr-lane">
+        <p class="jr-role" data-t="jr_e_role">Editors &amp; journals</p>
+        <h3 data-t="jr_e_t">Before reviewer time is spent</h3>
+        <p data-t="jr_e_p">At submission or revision, see whether the data package is complete enough to review — and ask for what is missing once, precisely, instead of across three rounds.</p>
+        <ul>
+          <li data-t="jr_e_l1">A consistent completeness check across submissions</li>
+          <li data-t="jr_e_l2">Fewer rounds chasing missing parameters and files</li>
+          <li data-t="jr_e_l3">An optional reproducibility report or badge after acceptance, under the journal's own policy</li>
+        </ul>
+        <a class="jr-cta" href="#join" data-jr-cta="journal"><span data-t="jr_e_btn">Discuss a journal pilot</span><span aria-hidden="true">→</span></a>
+      </article>
+      <article class="jr-lane">
+        <p class="jr-role" data-t="jr_r_role">Reviewers</p>
+        <h3 data-t="jr_r_t">Judge the science, not the file archaeology</h3>
+        <p data-t="jr_r_p">No installing the author's software stack, no guessing a missing seed. The packet shows what could be checked, what could not, and why.</p>
+        <ul>
+          <li data-t="jr_r_l1">An evidence packet beside the manuscript</li>
+          <li data-t="jr_r_l2">Exact gaps and discrepancies, with provenance</li>
+          <li data-t="jr_r_l3">Focused questions you can send to the authors</li>
+        </ul>
+        <a class="jr-cta" href="#join" data-jr-cta="reviewer"><span data-t="jr_r_btn">Join as a reviewer</span><span aria-hidden="true">→</span></a>
+      </article>
+      <article class="jr-lane">
+        <p class="jr-role" data-t="jr_a_role">Authors &amp; researchers</p>
+        <h3 data-t="jr_a_t">Fix it before review — or before you cite</h3>
+        <p data-t="jr_a_p">Check your own package before submission, answer revision questions with rerun evidence, and check another group's article before you build on it.</p>
+        <ul>
+          <li data-t="jr_a_l1">A missing-parameters list you can fix early</li>
+          <li data-t="jr_a_l2">Revision answers backed by evidence, not memory</li>
+          <li data-t="jr_a_l3">A shareable report showing your article was checked</li>
+        </ul>
+        <a class="jr-cta" href="#join" data-jr-cta="researcher"><span data-t="jr_a_btn">Check my article first</span><span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+
+    <div class="jr-trust">
+      <h3 data-t="jr_trust_t">Trust rules for editorial use</h3>
+      <div class="jr-trust-grid">
+        <div class="jr-trust-item"><p data-t-html="jr_t1"><strong>Confidential by design.</strong> Unpublished manuscripts and data are handled only with permission, and no verdict is made public without consent and the journal's policy.</p></div>
+        <div class="jr-trust-item"><p data-t-html="jr_t2"><strong>Reproducibility is not correctness.</strong> A result can reproduce and still be wrong or unimportant — editors and reviewers keep that judgement.</p></div>
+        <div class="jr-trust-item"><p data-t-html="jr_t3"><strong>Authors can respond.</strong> Every discrepancy is shown with its evidence, and the authors' explanation becomes part of the record.</p></div>
+        <div class="jr-trust-item"><p data-t-html="jr_t4"><strong>Licences and cost stay visible.</strong> Nothing licensed is copied, and compute time and cost are agreed before any rerun.</p></div>
+      </div>
+      <p class="jr-limit" data-t="jr_limit">Honest limit: this is a planned pilot, not a service a journal can switch on today. The first step is one willing editor, reviewer or author and one article — checked by hand, reported as it is.</p>
     </div>
   </div>
 </section>
@@ -1555,6 +1832,7 @@ python /projappl/&lt;your-project&gt;/Kidepolku/examples/lennard_jones_lammps.py
           <li><span class="mark">…</span><span data-t-html="next4"><strong>Liquid-neon benchmark</strong><small>Reproduce published results, including Green–Kubo viscosity</small></span></li>
           <li><span class="mark">…</span><span data-t-html="next5"><strong>Proteins with OpenMM</strong><small>Then GROMACS; protein simulation does not work yet</small></span></li>
           <li><span class="mark">…</span><span data-t-html="next6"><strong>Optional adapters &amp; AI assistant</strong><small>Gaussian / Schrödinger for licensed users; AI that proposes, physics that decides</small></span></li>
+          <li><span class="mark">…</span><span data-t-html="next8"><strong>Article Check</strong><small>Does an article reproduce its own results? Audit, rerun and a graded verdict — the neon article is the first case</small></span></li>
           <li><span class="mark">…</span><span data-t-html="next7"><strong>Genome analysis with R</strong><small>Optional kidepolku.genome: RNA-seq with DESeq2 first, visible generated R scripts; not built yet</small></span></li>
         </ul>
       </div>
@@ -1583,8 +1861,8 @@ python /projappl/&lt;your-project&gt;/Kidepolku/examples/lennard_jones_lammps.py
         <h3 data-t="step4_t">Simple Slurm and resource advisor</h3>
         <p data-t="step4_p">Submit in three human lines. Before spending, see CPU/GPU options, estimated time and cost, and a warning when a request would waste resources.</p></div></li>
       <li class="step"><div class="node"><span>5</span></div><div>
-        <h3 data-t="step5_t">Liquid-neon benchmark</h3>
-        <p data-t="step5_p">Reproduce a published article's pressure and Green–Kubo viscosity — a real scientific test, differences reported honestly.</p></div></li>
+        <h3 data-t="step5_t">Neon benchmark → Article Check</h3>
+        <p data-t="step5_p">Reproduce the published article's pressure and Green–Kubo viscosity, then turn those steps into a general Article Check: DOI in, graded verdict and report out.</p></div></li>
       <li class="step"><div class="node"><span>6</span></div><div>
         <h3 data-t="step6_t">Proteins: OpenMM, then GROMACS</h3>
         <p data-t="step6_p">Protein-in-water workflows, trajectory analysis and ligands — the same researcher words, new engines underneath.</p></div></li>
@@ -1734,6 +2012,8 @@ result = study.run(backend=<span class="s">"r-deseq2"</span>)
             <label><input type="radio" name="role" value="researcher"><span data-t="role_researcher">Researcher</span></label>
             <label><input type="radio" name="role" value="student"><span data-t="role_student">Student</span></label>
             <label><input type="radio" name="role" value="institution"><span data-t="role_institution">Institution</span></label>
+            <label><input type="radio" name="role" value="journal"><span data-t="role_journal">Journal / editor</span></label>
+            <label><input type="radio" name="role" value="reviewer"><span data-t="role_reviewer">Reviewer</span></label>
             <label><input type="radio" name="role" value="company"><span data-t="role_company">Company</span></label>
             <label><input type="radio" name="role" value="other"><span data-t="role_other">Other</span></label>
           </div>
@@ -1759,6 +2039,8 @@ result = study.run(backend=<span class="s">"r-deseq2"</span>)
             <label class="check-item"><input type="checkbox" name="interest" value="learn"><span data-t="int_learn">Learning scientific computing step by step</span></label>
             <label class="check-item"><input type="checkbox" name="interest" value="workshop"><span data-t="int_workshop">A workshop for my group or class</span></label>
             <label class="check-item"><input type="checkbox" name="interest" value="pilot"><span data-t="int_pilot">A pilot project with my institution or company</span></label>
+            <label class="check-item"><input type="checkbox" name="interest" value="article"><span data-t="int_article">Checking whether an article reproduces (Article Check)</span></label>
+            <label class="check-item"><input type="checkbox" name="interest" value="journal"><span data-t="int_journal">An Article Check pilot for a journal or peer review</span></label>
             <label class="check-item"><input type="checkbox" name="interest" value="updates"><span data-t="int_updates">Project updates as Kidepolku grows</span></label>
           </div>
         </fieldset>
@@ -1807,6 +2089,8 @@ result = study.run(backend=<span class="s">"r-deseq2"</span>)
       <a href="#rules" data-t="nav_rules">Five rules</a> ·
       <a href="#instructions" data-t="nav_guide">Instructions</a> ·
       <a href="#install" data-t="nav_install">Download / Install</a> ·
+      <a href="#article-check" data-t="nav_article">Article Check</a> ·
+      <a href="#journals-reviewers" data-t="nav_journals">Journals &amp; Reviewers</a> ·
       <a href="#status" data-t="nav_status">Status</a> ·
       <a href="#join" data-t="nav_join">Join / Sign in</a> ·
       <a href="https://github.com/Elafifi-Oussama/Kidepolku" target="_blank" rel="noopener">GitHub</a> ·
@@ -1951,8 +2235,8 @@ step3_t:"Esiasetukset ja avoimet tietokannat",
 step3_p:"Dokumentoidut parametrit lähteineen; RCSB PDB-, AlphaFold- ja PubChem-liittimet välimuistilla ja laatutarkistuksilla.",
 step4_t:"Yksinkertainen Slurm ja resurssineuvoja",
 step4_p:"Lähetä kolmella ihmisrivillä. Ennen kulutusta näet CPU/GPU-vaihtoehdot, arvioidun ajan ja kustannuksen sekä varoituksen, kun pyyntö tuhlaisi resursseja.",
-step5_t:"Nestemäisen neonin vertailu",
-step5_p:"Toista julkaistun artikkelin paine ja Green–Kubo-viskositeetti — oikea tieteellinen testi, erot raportoidaan rehellisesti.",
+step5_t:"Neonvertailu → Article Check",
+step5_p:"Toista julkaistun artikkelin paine ja Green–Kubo-viskositeetti ja muuta vaiheet yleiseksi Article Check -ominaisuudeksi: DOI sisään, porrastettu arvosana ja raportti ulos.",
 step6_t:"Proteiinit: OpenMM, sitten GROMACS",
 step6_p:"Proteiini vedessä -työnkulut, trajektorianalyysi ja ligandit — samat tutkijan sanat, uudet moottorit alla.",
 step7_t:"Valinnaiset adapterit ja tekoälyavustaja",
@@ -2201,7 +2485,89 @@ g_ac2_p:"Toimii tänään perusmuodossa. Kieli kieltäytyy kantamasta tukematont
 g_ai1_t:"1 · Pilviavustaja luonnostelee koodin",
 g_ai1_p:"Suunnitelma. Yksi pieni rajapinta, vaihdettavat tarjoajat — jos hinnat tai mallit muuttuvat, vaihdat yhdellä rivillä. Luonnos selitetään rivi riviltä eikä mikään aja ennen kuin check() menee läpi ja hyväksyt.",
 g_ai2_t:"2 · Paikallinen avustaja pitää datan kotona",
-g_ai2_p:"Suunnitelma. Paikallinen malli (Ollama tai llama.cpp, esimerkiksi Qwen tai Llama) ei maksa kysymystä kohden ja sopii julkaisemattomaan tutkimukseen, yleensä heikommalla laadulla kuin vahvimmat pilvimallit. Tarjoaja, malli ja päivämäärä menevät alkuperätietoihin joka tapauksessa."
+g_ai2_p:"Suunnitelma. Paikallinen malli (Ollama tai llama.cpp, esimerkiksi Qwen tai Llama) ei maksa kysymystä kohden ja sopii julkaisemattomaan tutkimukseen, yleensä heikommalla laadulla kuin vahvimmat pilvimallit. Tarjoaja, malli ja päivämäärä menevät alkuperätietoihin joka tapauksessa.",
+nav_article:"Artikkelitarkistus",hero_article:"Artikkelitarkistus — uutta",
+ac_kicker:"Uusi suunta · toistettavuus",
+ac_title:"Ennen kuin viittaat siihen, tarkista se: <em>toistuuko artikkeli?</em>",
+ac_sub:"Anna Kidepolulle artikkelin DOI sekä sen repositorio ja data. Article Check auditoi, mitä on julkaistu, ajaa laskennan uudelleen ja vertaa tuloksia artikkelin omiin lukuihin epävarmuuden sisällä — jotta tiedät, voiko tuloksiin luottaa ennen kuin rakennat niiden varaan. Suunniteltu ominaisuus, kehitteillä; ensimmäinen tapaus on tekijän oma neonartikkeli, koska testaamme ensin itseämme.",
+ac_code_out:"→ Suunniteltu rajapinta, ei versiossa 0.2.0. Tänään mikään artikkeli ei tarkistu automaattisesti — alla oleva neontapaus tehdään vaihe vaiheelta.",
+ac_verdict_t:"Neljä arvosanaa, ei yhtä harhaanjohtavaa kyllä/ei-vastausta",
+ac_v1_t:"Toistettu",ac_v1_p:"Uudelleenlaskenta täsmää artikkelin lukuihin niiden epävarmuuden sisällä.",
+ac_v2_t:"Osittain toistettu",ac_v2_p:"Osa tuloksista täsmää, osa ei — raportti sanoo tarkalleen mitkä.",
+ac_v3_t:"Ei toistettavissa julkaistulla datalla",ac_v3_p:"Parametrit, siemenet tai tiedostot puuttuvat. Saat listan siitä, mitä puuttuu — sekin on hyödyllinen vastaus.",
+ac_v4_t:"Ero löydetty",ac_v4_p:"Dokumentoitu ristiriita, esimerkiksi repositorion ja lopullisen artikkelin välillä, näytettynä näyttöineen.",
+ac_how_t:"Näin tarkistus etenisi",
+ac_s1_t:"Löydä lähteet",ac_s1_p:"DOI, repositorio ja data-arkisto (esimerkiksi Zenodo) kootaan yhteen; tiivisteet ja lisenssit kirjataan. Mitään lisensoitua ei kopioida.",
+ac_s2_t:"Auditoi täydellisyys",ac_s2_p:"Parametrit, yksiköt, siemenet, ohjelmistoversiot ja puuttuvat palat listataan ennen laskennan kulutusta.",
+ac_s3_t:"Aja pienin ratkaiseva laskenta ensin",ac_s3_p:"Ensin halvin testi, joka voi vahvistaa tai kumota väitteen. Koko HPC-ajo vain tarvittaessa — hinta näytetään ennen kulutusta.",
+ac_s4_t:"Vertaa ja raportoi",ac_s4_p:"Tulokset artikkelin lukujen rinnalla, epävarmuuksineen ja alkuperätietoineen. Ei parametrien viritystä sopimuksen pakottamiseksi.",
+ac_case_t:"Ensimmäinen oikea tapaus: oma neonartikkelimme",
+ac_case_p:"Journal of Molecular Liquids 460, 129940 (2026) — nestemäinen neon 30,26 K:ssä, data Zenodossa. Auditointi on käynnissä vaiheittain, eikä arvosanaa ole vielä annettu. Se on koko idea.",
+ac_case1:"Sisäinen auditointi tähän mennessä (ei vielä riippumattomasti varmistettu): paineen RMSE laskettiin uudelleen julkaistusta datasta, 6,775 → 0,882 MPa, kuten artikkelissa.",
+ac_case2:"Sama auditointi löysi eron: vanhemmat GitHubin P10-viskositeettiarvot eroavat lopullisesta artikkelista — lopullinen artikkeli voittaa.",
+ac_case3:"M1-paripotentiaalin taulukko varmistettiin tiivisteellä ja ajettiin LAMMPSissa pienessä testissä; koko paineen ja viskositeetin toisto on vielä kesken.",
+ac_case_note:"Ei arvosanaa vielä — <strong>juuri siksi tämä on uskottavaa.</strong> Kun toisto valmistuu, tulos julkaistaan sellaisena kuin se on.",
+ac_ideas_t:"Lisää luottamusta rakentavia ideoita pöydällä",
+ac_ideas_p:"Ideoita, ei lupauksia. Kerro liittymisviestissäsi, mikä niistä auttaisi sinua eniten — tutkijoiden vastaukset päättävät järjestyksen.",
+ac_i1:"<strong>Tarkista ennen viittausta</strong> — lukijalle, joka on rakentamassa toisen ryhmän tuloksen varaan.",
+ac_i2:"<strong>Jaettava toistettavuusraportti</strong> — tekijälle linkki tai merkki, joka näyttää, että artikkeli on tarkistettu.",
+ac_i3:"<strong>Tarkistus ennen lähetystä</strong> — puuttuvien parametrien lista korjattavaksi ennen vertaisarviointia, ei sen jälkeen.",
+ac_i4:"<strong>Moottorien ristikkäistarkistus</strong> — sama määritelmä LAMMPSissa, OpenMMissa ja GROMACSissa; erot selitetään, ei piiloteta.",
+ac_req_t:"Tuo meille artikkeli tarkistettavaksi",
+ac_req_p:"Onko artikkeli, jonka tuloksiin haluaisit luottaa — oma tai toisen ryhmän? Jätä sen DOI, niin valmistelemme liittymisviestisi. Pilottitarkistukset tehdään käsin, yksi kerrallaan, kun ominaisuus rakentuu.",
+ac_req_label:"Artikkelin DOI",ac_req_btn:"Pyydä tämä tarkistus",
+ac_req_note:"Tämä ei aja tarkistusta selaimessasi eikä lähetä mitään — se vain täyttää liittymisviestisi valmiiksi.",
+int_article:"Artikkelin toistettavuuden tarkistaminen (Article Check)",
+nav_journals:"Lehdet ja arvioijat",
+jr_kicker:"Lehdille · arvioijille · tutkijoille",
+jr_title:"Vertaisarviointi näytöllä: <em>voidaanko tämä käsikirjoitus toistaa?</em>",
+jr_sub:"Arvioijia pyydetään arvioimaan laskennallisia tuloksia, joita heillä harvoin on aikaa ajaa uudelleen, eikä toimittaja näe datailmoituksesta, onko paketti oikeasti täydellinen. Article Check rakennetaan antamaan toimittajille, arvioijille ja tekijöille sama näyttöpaketti — mitä julkaistiin, mitä puuttuu, mitä ajettiin uudelleen ja miten luvut vertautuvat. Se tukee vertaisarviointia; se ei koskaan korvaa tieteellistä harkintaa.",
+jr_pilot:"<strong>Etsimme ensimmäisiä pilottikumppaneita.</strong> Mikään lehti ei käytä tätä vielä, eikä lähetysjärjestelmäintegraatiota ole tänään. Pilottitarkistukset tehtäisiin käsin, yksi käsikirjoitus tai artikkeli kerrallaan, kun ominaisuus rakentuu — alkaen omasta neonartikkelistamme yllä.",
+jr_packet_t:"Arvioijan näyttöpaketti",
+jr_packet_stamp:"Suunniteltu pilotti",
+jr_p1_t:"Inventaario",
+jr_p1_p:"Käsikirjoitus, repositorio, data-arkisto, lisenssit ja tiedostotiivisteet yhdessä paikassa.",
+jr_p2_t:"Täydellisyyden aukot",
+jr_p2_p:"Puuttuvat parametrit, siemenet, yksiköt, ohjelmistoversiot tai tiedostot — listattuina ennen laskennan kulutusta.",
+jr_p3_t:"Pienin ratkaiseva uudelleenajo",
+jr_p3_p:"Halvin laskenta, joka voi vahvistaa tai kumota väitteen, ensin — aika ja kustannus näytetään etukäteen.",
+jr_p4_t:"Vertailu epävarmuuksineen",
+jr_p4_p:"Käsikirjoituksen luvut uudelleenajon lukujen rinnalla, arvo ± epävarmuus, täysillä alkuperätiedoilla.",
+jr_p5_t:"Kysymykset tekijöille",
+jr_p5_p:"Tarkkoja, vastattavia kysymyksiä näyttöön kytkettyinä — ei epämääräinen pyyntö ”jakaa lisää dataa”.",
+jr_packet_foot:"Tulos on porrastettu toistettavuusarvosana — ei koskaan hyväksymis- tai hylkäyssuositus.",
+jr_e_role:"Toimittajat ja lehdet",
+jr_e_t:"Ennen kuin arvioijan aikaa kuluu",
+jr_e_p:"Lähetyksessä tai korjauskierroksella näe, onko datapaketti tarpeeksi täydellinen arvioitavaksi — ja pyydä puuttuvaa kerran, tarkasti, kolmen kierroksen sijaan.",
+jr_e_l1:"Yhtenäinen täydellisyystarkistus lähetysten välillä",
+jr_e_l2:"Vähemmän kierroksia puuttuvien parametrien ja tiedostojen perässä",
+jr_e_l3:"Valinnainen toistettavuusraportti tai merkki hyväksymisen jälkeen, lehden oman käytännön mukaan",
+jr_e_btn:"Keskustele lehtipilotista",
+jr_r_role:"Arvioijat",
+jr_r_t:"Arvioi tiedettä, älä tiedostoarkeologiaa",
+jr_r_p:"Ei tekijän ohjelmistopinon asentamista, ei puuttuvan siemenen arvaamista. Paketti näyttää, mitä voitiin tarkistaa, mitä ei ja miksi.",
+jr_r_l1:"Näyttöpaketti käsikirjoituksen rinnalla",
+jr_r_l2:"Tarkat aukot ja erot alkuperätietoineen",
+jr_r_l3:"Kohdistetut kysymykset tekijöille lähetettäväksi",
+jr_r_btn:"Liity arvioijana",
+jr_a_role:"Tekijät ja tutkijat",
+jr_a_t:"Korjaa ennen arviointia — tai ennen viittausta",
+jr_a_p:"Tarkista oma pakettisi ennen lähetystä, vastaa korjauskysymyksiin uudelleenajon näytöllä ja tarkista toisen ryhmän artikkeli ennen kuin rakennat sen varaan.",
+jr_a_l1:"Puuttuvien parametrien lista, jonka voit korjata aikaisin",
+jr_a_l2:"Korjausvastaukset näyttöön perustuen, ei muistista",
+jr_a_l3:"Jaettava raportti, joka näyttää, että artikkelisi tarkistettiin",
+jr_a_btn:"Tarkista artikkelini ensin",
+jr_trust_t:"Luottamussäännöt toimitukselliseen käyttöön",
+jr_t1:"<strong>Luottamuksellista suunnittelusta lähtien.</strong> Julkaisemattomia käsikirjoituksia ja dataa käsitellään vain luvalla, eikä arvosanaa julkaista ilman suostumusta ja lehden käytäntöä.",
+jr_t2:"<strong>Toistettavuus ei ole oikeellisuutta.</strong> Tulos voi toistua ja silti olla väärä tai merkityksetön — se harkinta jää toimittajille ja arvioijille.",
+jr_t3:"<strong>Tekijät voivat vastata.</strong> Jokainen ero näytetään näyttöineen, ja tekijöiden selitys tulee osaksi aineistoa.",
+jr_t4:"<strong>Lisenssit ja kustannus pysyvät näkyvissä.</strong> Mitään lisensoitua ei kopioida, ja laskenta-ajasta ja kustannuksesta sovitaan ennen uudelleenajoa.",
+jr_limit:"Rehellinen raja: tämä on suunniteltu pilotti, ei palvelu, jonka lehti voi kytkeä päälle tänään. Ensimmäinen askel on yksi halukas toimittaja, arvioija tai tekijä ja yksi artikkeli — käsin tarkistettuna, raportoituna sellaisena kuin se on.",
+role_journal:"Lehti / toimittaja",
+role_reviewer:"Arvioija",
+int_journal:"Article Check -pilotti lehdelle tai vertaisarviointiin",
+
+next8:"<strong>Article Check</strong><small>Toistaako artikkeli omat tuloksensa? Auditointi, uudelleenajo ja porrastettu arvosana — neonartikkeli ensimmäisenä tapauksena</small>"
 },
 sv:{
 skip:"Hoppa till innehållet",
@@ -2300,8 +2666,8 @@ step3_t:"Förinställningar och öppna databaser",
 step3_p:"Dokumenterade parametrar med källor; RCSB PDB-, AlphaFold- och PubChem-kopplingar med cache och kvalitetskontroller.",
 step4_t:"Enkel Slurm och resursrådgivare",
 step4_p:"Skicka in med tre mänskliga rader. Innan du spenderar ser du CPU/GPU-alternativ, uppskattad tid och kostnad samt en varning när en begäran skulle slösa resurser.",
-step5_t:"Jämförelse med flytande neon",
-step5_p:"Reproducera en publicerad artikels tryck och Green–Kubo-viskositet — ett riktigt vetenskapligt test, skillnader rapporteras ärligt.",
+step5_t:"Neonjämförelse → Article Check",
+step5_p:"Reproducera den publicerade artikelns tryck och Green–Kubo-viskositet och gör stegen till en allmän Article Check: DOI in, graderat betyg och rapport ut.",
 step6_t:"Proteiner: OpenMM, sedan GROMACS",
 step6_p:"Arbetsflöden för protein i vatten, trajektoranalys och ligander — samma forskarord, nya motorer under.",
 step7_t:"Valfria adaptrar och AI-assistent",
@@ -2550,7 +2916,89 @@ g_ac2_p:"Fungerar i dag i grundform. Språket vägrar bära ett ostött tal in i
 g_ai1_t:"1 · En molnassistent utkastar koden",
 g_ai1_p:"Planerat. Ett litet gränssnitt, utbytbara leverantörer — om priser eller modeller ändras byter du på en rad. Utkastet förklaras rad för rad och inget körs innan check() godkänns och du godkänner.",
 g_ai2_t:"2 · En lokal assistent håller data hemma",
-g_ai2_p:"Planerat. En lokal modell (Ollama eller llama.cpp, till exempel Qwen eller Llama) kostar inget per fråga och passar opublicerad forskning, oftast med lägre kvalitet än de starkaste molnmodellerna. Leverantör, modell och datum hamnar i proveniensen i vilket fall."
+g_ai2_p:"Planerat. En lokal modell (Ollama eller llama.cpp, till exempel Qwen eller Llama) kostar inget per fråga och passar opublicerad forskning, oftast med lägre kvalitet än de starkaste molnmodellerna. Leverantör, modell och datum hamnar i proveniensen i vilket fall.",
+nav_article:"Artikelkontroll",hero_article:"Artikelkontroll — nytt",
+ac_kicker:"Ny riktning · reproducerbarhet",
+ac_title:"Innan du citerar den, kontrollera den: <em>reproducerar artikeln?</em>",
+ac_sub:"Ge Kidepolku en artikels DOI tillsammans med dess arkiv och data. Article Check granskar det publicerade, kör beräkningen igen och jämför resultatet med artikelns egna siffror inom deras osäkerhet — så att du vet om resultaten går att lita på innan du bygger på dem. En planerad funktion under utveckling; det första fallet är författarens egen neonartikel, eftersom vi testar oss själva först.",
+ac_code_out:"→ Planerat API, inte i 0.2.0. Ingen artikel kontrolleras automatiskt i dag — neonfallet nedan görs steg för steg.",
+ac_verdict_t:"Fyra betyg, inte ett vilseledande ja eller nej",
+ac_v1_t:"Reproducerad",ac_v1_p:"Omkörningen matchar artikelns siffror inom deras angivna osäkerhet.",
+ac_v2_t:"Delvis reproducerad",ac_v2_p:"Vissa resultat matchar och andra inte — rapporten säger exakt vilka.",
+ac_v3_t:"Inte reproducerbar från publicerade data",ac_v3_p:"Parametrar, frön eller filer saknas. Du får listan över vad som saknas — det är också ett användbart svar.",
+ac_v4_t:"Avvikelse funnen",ac_v4_p:"En dokumenterad konflikt — till exempel mellan arkivet och den slutliga artikeln — visad med sina bevis.",
+ac_how_t:"Så skulle en kontroll gå till",
+ac_s1_t:"Hitta källorna",ac_s1_p:"DOI, arkiv och dataarkiv (till exempel Zenodo) samlas ihop; hashvärden och licenser registreras. Inget licensierat kopieras.",
+ac_s2_t:"Granska fullständigheten",ac_s2_p:"Parametrar, enheter, frön, programversioner och saknade delar listas innan någon beräkning spenderas.",
+ac_s3_t:"Kör den minsta avgörande beräkningen först",ac_s3_p:"Först det billigaste testet som kan bekräfta eller vederlägga ett påstående. En full HPC-omkörning bara vid behov — med kostnaden visad innan du spenderar.",
+ac_s4_t:"Jämför och rapportera",ac_s4_p:"Resultat bredvid artikelns siffror, med osäkerhet och proveniens. Ingen parameterjustering för att tvinga fram överensstämmelse.",
+ac_case_t:"Första riktiga fallet: vår egen neonartikel",
+ac_case_p:"Journal of Molecular Liquids 460, 129940 (2026) — flytande neon vid 30,26 K, data på Zenodo. Granskningen pågår steg för steg och inget betyg har utfärdats ännu. Det är hela idén.",
+ac_case1:"Intern granskning hittills (ännu inte oberoende verifierad): tryckets RMSE räknades om från publicerade data, 6,775 → 0,882 MPa, som i artikeln.",
+ac_case2:"Samma granskning fann en avvikelse: äldre GitHub-värden för P10-viskositet skiljer sig från den slutliga artikeln — den slutliga artikeln vinner.",
+ac_case3:"M1-parpotentialens tabell verifierades med hash och kördes i LAMMPS i ett litet test; den fulla reproduktionen av tryck och viskositet pågår fortfarande.",
+ac_case_note:"Inget betyg ännu — <strong>det är precis därför detta går att lita på.</strong> När reproduktionen är klar publiceras resultatet som det är.",
+ac_ideas_t:"Fler förtroendebyggande idéer på bordet",
+ac_ideas_p:"Idéer, inte löften. Berätta i ditt meddelande vilken som skulle hjälpa dig mest — forskarnas svar avgör ordningen.",
+ac_i1:"<strong>Kontrollera innan du citerar</strong> — för en läsare som ska bygga på en annan grupps resultat.",
+ac_i2:"<strong>En delbar reproducerbarhetsrapport</strong> — för en författare, en länk eller ett märke som visar att artikeln kontrollerats.",
+ac_i3:"<strong>Kontroll före inskickning</strong> — en lista över saknade parametrar att rätta före peer review, inte efter.",
+ac_i4:"<strong>Korskontroll mellan motorer</strong> — samma definition i LAMMPS, OpenMM och GROMACS; skillnader förklaras, inte göms.",
+ac_req_t:"Ta med en artikel att kontrollera",
+ac_req_p:"Finns det en artikel vars resultat du vill kunna lita på — din egen eller en annan grupps? Lämna dess DOI så förbereder vi ditt meddelande. Pilotkontroller görs för hand, en i taget, medan funktionen byggs.",
+ac_req_label:"Artikelns DOI",ac_req_btn:"Begär den här kontrollen",
+ac_req_note:"Detta kör ingen kontroll i din webbläsare och skickar inget — det fyller bara i ditt meddelande färdigt att skicka.",
+int_article:"Att kontrollera om en artikel reproducerar (Article Check)",
+nav_journals:"Tidskrifter och granskare",
+jr_kicker:"För tidskrifter · granskare · forskare",
+jr_title:"Peer review med bevis: <em>kan det här manuskriptet reproduceras?</em>",
+jr_sub:"Granskare ombeds bedöma beräkningsresultat som de sällan har tid att köra igen, och redaktörer kan inte se av en datadeklaration om paketet faktiskt är komplett. Article Check byggs för att ge redaktörer, granskare och författare samma bevismapp — vad som publicerades, vad som saknas, vad som kördes igen och hur siffrorna jämförs. Den stöder peer review; den ersätter aldrig vetenskapligt omdöme.",
+jr_pilot:"<strong>Vi söker de första pilotpartnerna.</strong> Ingen tidskrift använder detta ännu och det finns ingen integration med inskickningssystem i dag. Pilotkontroller skulle göras för hand, ett manuskript eller en artikel i taget, medan funktionen byggs — med början i vår egen neonartikel ovan.",
+jr_packet_t:"Granskarens bevismapp",
+jr_packet_stamp:"Planerad pilot",
+jr_p1_t:"Inventering",
+jr_p1_p:"Manuskript, arkiv, dataarkiv, licenser och filhashvärden samlade på ett ställe.",
+jr_p2_t:"Kompletthetsluckor",
+jr_p2_p:"Saknade parametrar, frön, enheter, programversioner eller filer — listade innan beräkning spenderas.",
+jr_p3_t:"Minsta avgörande omkörning",
+jr_p3_p:"Den billigaste beräkningen som kan bekräfta eller vederlägga ett påstående först, med tid och kostnad visade i förväg.",
+jr_p4_t:"Jämförelse med osäkerhet",
+jr_p4_p:"Manuskriptets siffror bredvid omkörningens, värde ± osäkerhet, med full proveniens.",
+jr_p5_t:"Frågor till författarna",
+jr_p5_p:"Precisa, besvarbara frågor länkade till bevis — inte en vag begäran om att ”dela mer data”.",
+jr_packet_foot:"Resultatet är ett graderat reproducerbarhetsbetyg — aldrig en rekommendation om antagande eller avslag.",
+jr_e_role:"Redaktörer och tidskrifter",
+jr_e_t:"Innan granskarens tid spenderas",
+jr_e_p:"Vid inskickning eller revision, se om datapaketet är komplett nog att granska — och be om det som saknas en gång, precist, i stället för över tre rundor.",
+jr_e_l1:"En konsekvent kompletthetskontroll mellan inskickningar",
+jr_e_l2:"Färre rundor i jakt på saknade parametrar och filer",
+jr_e_l3:"En valfri reproducerbarhetsrapport eller ett märke efter antagande, enligt tidskriftens egen policy",
+jr_e_btn:"Diskutera en tidskriftspilot",
+jr_r_role:"Granskare",
+jr_r_t:"Bedöm vetenskapen, inte filarkeologin",
+jr_r_p:"Ingen installation av författarens programstack, ingen gissning av ett saknat frö. Mappen visar vad som kunde kontrolleras, vad som inte kunde det och varför.",
+jr_r_l1:"En bevismapp bredvid manuskriptet",
+jr_r_l2:"Exakta luckor och avvikelser, med proveniens",
+jr_r_l3:"Fokuserade frågor att skicka till författarna",
+jr_r_btn:"Gå med som granskare",
+jr_a_role:"Författare och forskare",
+jr_a_t:"Rätta före granskning — eller före citering",
+jr_a_p:"Kontrollera ditt eget paket före inskickning, svara på revisionsfrågor med omkörningsbevis och kontrollera en annan grupps artikel innan du bygger på den.",
+jr_a_l1:"En lista över saknade parametrar som du kan rätta tidigt",
+jr_a_l2:"Revisionssvar med bevis, inte ur minnet",
+jr_a_l3:"En delbar rapport som visar att din artikel kontrollerats",
+jr_a_btn:"Kontrollera min artikel först",
+jr_trust_t:"Förtroenderegler för redaktionell användning",
+jr_t1:"<strong>Konfidentiellt från grunden.</strong> Opublicerade manuskript och data hanteras bara med tillstånd, och inget betyg offentliggörs utan samtycke och tidskriftens policy.",
+jr_t2:"<strong>Reproducerbarhet är inte korrekthet.</strong> Ett resultat kan reproduceras och ändå vara fel eller oviktigt — det omdömet behåller redaktörer och granskare.",
+jr_t3:"<strong>Författare kan svara.</strong> Varje avvikelse visas med sina bevis, och författarnas förklaring blir en del av underlaget.",
+jr_t4:"<strong>Licenser och kostnad förblir synliga.</strong> Inget licensierat kopieras, och beräkningstid och kostnad avtalas före varje omkörning.",
+jr_limit:"Ärlig gräns: detta är en planerad pilot, inte en tjänst en tidskrift kan slå på i dag. Första steget är en villig redaktör, granskare eller författare och en artikel — kontrollerad för hand, rapporterad som den är.",
+role_journal:"Tidskrift / redaktör",
+role_reviewer:"Granskare",
+int_journal:"En Article Check-pilot för en tidskrift eller peer review",
+
+next8:"<strong>Article Check</strong><small>Reproducerar en artikel sina egna resultat? Granskning, omkörning och graderat betyg — neonartikeln är det första fallet</small>"
 }
 };
 var current="en";
@@ -2718,28 +3166,87 @@ document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&mainMenu.classList.contains("open")){ closeMenu(); menuBtn.focus(); }
 });
 
+
+/* article check request: fills the Join form, sends nothing */
+var AC_MSG={
+ en:{err:"Please paste the article's DOI first — it looks like 10.xxxx/…",msg:function(d){return "I would like an Article Check pilot for this article: "+d+" — does it reproduce its own results?";}},
+ fi:{err:"Liitä ensin artikkelin DOI — se näyttää tältä: 10.xxxx/…",msg:function(d){return "Haluaisin Article Check -pilotin tälle artikkelille: "+d+" — toistaako se omat tuloksensa?";}},
+ sv:{err:"Klistra först in artikelns DOI — den ser ut så här: 10.xxxx/…",msg:function(d){return "Jag vill ha en Article Check-pilot för den här artikeln: "+d+" — reproducerar den sina egna resultat?";}}
+};
+document.getElementById("ac-request-form").addEventListener("submit",function(e){
+  e.preventDefault();
+  var input=document.getElementById("ac-doi");
+  var err=document.getElementById("ac-req-err");
+  var doi=input.value.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").replace(/^doi:\s*/i,"");
+  if(!/^10\.\S+\/\S+$/.test(doi)){
+    err.textContent=(AC_MSG[current]||AC_MSG.en).err;
+    err.classList.add("show"); input.focus(); return;
+  }
+  err.classList.remove("show");
+  var box=document.querySelector('input[name="interest"][value="article"]');
+  if(box) box.checked=true;
+  var area=document.getElementById("f-message");
+  var line=(AC_MSG[current]||AC_MSG.en).msg(doi);
+  if(area.value.indexOf(doi)<0) area.value=area.value?area.value+"\n"+line:line;
+  document.getElementById("join").scrollIntoView({behavior:"smooth"});
+  setTimeout(function(){ document.getElementById("f-name").focus({preventScroll:true}); },600);
+});
+
+
+/* journals & reviewers CTAs: preselect role/interest and prefill the Join message */
+var JR_MSG={
+ en:{journal:"I work with a journal and would like to discuss an Article Check pilot for peer review: a completeness audit and reviewer evidence packet for computational manuscripts.",
+     reviewer:"I review computational manuscripts and would like to join as a reviewer interested in Article Check evidence packets.",
+     researcher:"I would like my own article checked before submission (Article Check pre-submission pilot)."},
+ fi:{journal:"Työskentelen lehdessä ja haluaisin keskustella Article Check -pilotista vertaisarviointiin: täydellisyysauditoinnista ja arvioijan näyttöpaketista laskennallisille käsikirjoituksille.",
+     reviewer:"Arvioin laskennallisia käsikirjoituksia ja haluaisin liittyä arvioijana, jota kiinnostavat Article Check -näyttöpaketit.",
+     researcher:"Haluaisin oman artikkelini tarkistettavaksi ennen lähetystä (Article Check -pilotti ennen lähetystä)."},
+ sv:{journal:"Jag arbetar med en tidskrift och vill diskutera en Article Check-pilot för peer review: en kompletthetsgranskning och bevismapp för granskare av beräkningsmanuskript.",
+     reviewer:"Jag granskar beräkningsmanuskript och vill gå med som granskare intresserad av Article Check-bevismappar.",
+     researcher:"Jag vill få min egen artikel kontrollerad före inskickning (Article Check-pilot före inskickning)."}
+};
+document.querySelectorAll("[data-jr-cta]").forEach(function(a){
+  a.addEventListener("click",function(e){
+    e.preventDefault();
+    var kind=a.getAttribute("data-jr-cta");
+    var r=document.querySelector('input[name="role"][value="'+kind+'"]');
+    if(r) r.checked=true;
+    var box=document.querySelector('input[name="interest"][value="journal"]');
+    if(box) box.checked=true;
+    if(kind==="researcher"){
+      var abox=document.querySelector('input[name="interest"][value="article"]');
+      if(abox) abox.checked=true;
+    }
+    var area=document.getElementById("f-message");
+    var line=(JR_MSG[current]||JR_MSG.en)[kind];
+    if(line&&area.value.indexOf(line)<0) area.value=area.value?area.value+"\n"+line:line;
+    document.getElementById("join").scrollIntoView({behavior:"smooth"});
+    setTimeout(function(){ document.getElementById("f-name").focus({preventScroll:true}); },600);
+  });
+});
+
 /* join form */
 var FORM={
  en:{subject:"Joining Kidepolku",hello:"Hello Kidepolku team,",role:"I am a",name:"Name",email:"Email",institution:"Institution / organisation",interests:"Interested in",message:"Message",none:"—",
-   roles:{researcher:"Researcher",student:"Student",institution:"Educational institution / research group",company:"Company",other:"Other"},
-   ints:{test:"Testing Kidepolku on a real workflow",learn:"Learning scientific computing step by step",workshop:"A workshop for my group or class",pilot:"A pilot project",updates:"Project updates"},
-   err_role:"Please choose who you are (researcher, student, institution, company or other).",
+   roles:{researcher:"Researcher",student:"Student",institution:"Educational institution / research group",journal:"Journal / editor",reviewer:"Reviewer",company:"Company",other:"Other"},
+   ints:{test:"Testing Kidepolku on a real workflow",learn:"Learning scientific computing step by step",workshop:"A workshop for my group or class",pilot:"A pilot project",article:"Checking whether an article reproduces (Article Check)",journal:"An Article Check pilot for a journal or peer review",updates:"Project updates"},
+   err_role:"Please choose who you are (researcher, student, institution, journal/editor, reviewer, company or other).",
    err_name:"Please add your name.",err_email:"Please add a valid email address.",
    err_consent:"Please tick the consent box so we may reply to you.",
    copied:"Copied ✓",copy:"Copy message",
    ph_name:"e.g. Aino Korhonen",ph_email:"you@university.fi",ph_inst:"e.g. University of Helsinki",ph_msg:"What would you like to test, learn or build with Kidepolku?"},
  fi:{subject:"Liityn Kidepolkuun",hello:"Hei Kidepolku-tiimi,",role:"Olen",name:"Nimi",email:"Sähköposti",institution:"Oppilaitos / organisaatio",interests:"Kiinnostunut",message:"Viesti",none:"—",
-   roles:{researcher:"Tutkija",student:"Opiskelija",institution:"Oppilaitos / tutkimusryhmä",company:"Yritys",other:"Muu"},
-   ints:{test:"Kidepolun testaaminen oikealla työnkululla",learn:"Tieteellisen laskennan oppiminen askel askeleelta",workshop:"Työpaja ryhmälleni tai luokalleni",pilot:"Pilottiprojekti",updates:"Projektin kuulumiset"},
-   err_role:"Valitse, kuka olet (tutkija, opiskelija, oppilaitos, yritys tai muu).",
+   roles:{researcher:"Tutkija",student:"Opiskelija",institution:"Oppilaitos / tutkimusryhmä",journal:"Lehti / toimittaja",reviewer:"Arvioija",company:"Yritys",other:"Muu"},
+   ints:{test:"Kidepolun testaaminen oikealla työnkululla",learn:"Tieteellisen laskennan oppiminen askel askeleelta",workshop:"Työpaja ryhmälleni tai luokalleni",pilot:"Pilottiprojekti",article:"Artikkelin toistettavuuden tarkistaminen (Article Check)",journal:"Article Check -pilotti lehdelle tai vertaisarviointiin",updates:"Projektin kuulumiset"},
+   err_role:"Valitse, kuka olet (tutkija, opiskelija, oppilaitos, lehti/toimittaja, arvioija, yritys tai muu).",
    err_name:"Lisää nimesi.",err_email:"Lisää kelvollinen sähköpostiosoite.",
    err_consent:"Rastita suostumusruutu, jotta voimme vastata sinulle.",
    copied:"Kopioitu ✓",copy:"Kopioi viesti",
    ph_name:"esim. Aino Korhonen",ph_email:"sinä@yliopisto.fi",ph_inst:"esim. Helsingin yliopisto",ph_msg:"Mitä haluaisit testata, oppia tai rakentaa Kidepolulla?"},
  sv:{subject:"Jag går med i Kidepolku",hello:"Hej Kidepolku-teamet,",role:"Jag är",name:"Namn",email:"E-post",institution:"Institution / organisation",interests:"Intresserad av",message:"Meddelande",none:"—",
-   roles:{researcher:"Forskare",student:"Student",institution:"Utbildningsinstitution / forskargrupp",company:"Företag",other:"Annat"},
-   ints:{test:"Att testa Kidepolku på ett riktigt arbetsflöde",learn:"Att lära mig vetenskapliga beräkningar steg för steg",workshop:"En workshop för min grupp eller klass",pilot:"Ett pilotprojekt",updates:"Projektuppdateringar"},
-   err_role:"Välj vem du är (forskare, student, institution, företag eller annat).",
+   roles:{researcher:"Forskare",student:"Student",institution:"Utbildningsinstitution / forskargrupp",journal:"Tidskrift / redaktör",reviewer:"Granskare",company:"Företag",other:"Annat"},
+   ints:{test:"Att testa Kidepolku på ett riktigt arbetsflöde",learn:"Att lära mig vetenskapliga beräkningar steg för steg",workshop:"En workshop för min grupp eller klass",pilot:"Ett pilotprojekt",article:"Att kontrollera om en artikel reproducerar (Article Check)",journal:"En Article Check-pilot för en tidskrift eller peer review",updates:"Projektuppdateringar"},
+   err_role:"Välj vem du är (forskare, student, institution, tidskrift/redaktör, granskare, företag eller annat).",
    err_name:"Lägg till ditt namn.",err_email:"Lägg till en giltig e-postadress.",
    err_consent:"Kryssa i samtyckesrutan så att vi kan svara dig.",
    copied:"Kopierat ✓",copy:"Kopiera meddelandet",
@@ -2831,19 +3338,19 @@ var AUI={
   placeholder:"Ask about Kidepolku…",send:"Send",inputLabel:"Ask about Kidepolku",chipsLabel:"Suggested questions",logLabel:"Assistant conversation",
   privacy:"Guided demo from this site's own content — no live AI model yet. Nothing you type is sent or stored; a real assistant comes later via a provider-neutral API or a local model.",
   fallback:"I don't have a guided answer for that yet. I know most about these topics — pick one, or rephrase with words like install, CSC, protein, genome or licence:",
-  chips:[["what","What is Kidepolku?"],["today","What works today?"],["install","Install: Windows / Linux / CSC"],["md","Molecular dynamics example"],["protein","Protein plan"],["genome","Genome / R plan"],["join","Join: researcher / student / institution"],["licence","Licence & status"]]},
+  chips:[["what","What is Kidepolku?"],["today","What works today?"],["install","Install: Windows / Linux / CSC"],["md","Molecular dynamics example"],["protein","Protein plan"],["genome","Genome / R plan"],["articlecheck","Article Check: does it reproduce?"],["join","Join: researcher / student / institution"],["licence","Licence & status"]]},
  fi:{fab:"Kysy Kidepolusta",title:"Kidepolku-avustaja",sub:"Ohjattu demo · ei vielä oikea tekoäly",close:"Sulje avustaja",
   greeting:"Hei! Ohjaan sinua Kidepolun ympäri — mikä se on, mikä toimii tänään, miten se asennetaan ja mitä on suunniteltu. Valitse kysymys alta tai kirjoita omasi.",
   placeholder:"Kysy Kidepolusta…",send:"Lähetä",inputLabel:"Kysy Kidepolusta",chipsLabel:"Ehdotetut kysymykset",logLabel:"Keskustelu avustajan kanssa",
   privacy:"Ohjattu demo tämän sivuston omasta sisällöstä — ei vielä oikeaa tekoälymallia. Mitään kirjoittamaasi ei lähetetä eikä tallenneta; oikea avustaja tulee myöhemmin toimittajariippumattoman API:n tai paikallisen mallin kautta.",
   fallback:"Minulla ei ole vielä ohjattua vastausta tuohon. Tunnen parhaiten nämä aiheet — valitse yksi tai muotoile kysymys sanoilla kuten asennus, CSC, proteiini, genomi tai lisenssi:",
-  chips:[["what","Mikä Kidepolku on?"],["today","Mikä toimii tänään?"],["install","Asennus: Windows / Linux / CSC"],["md","Molekyylidynamiikkaesimerkki"],["protein","Proteiinisuunnitelma"],["genome","Genomi- / R-suunnitelma"],["join","Liity: tutkija / opiskelija / oppilaitos"],["licence","Lisenssi ja tilanne"]]},
+  chips:[["what","Mikä Kidepolku on?"],["today","Mikä toimii tänään?"],["install","Asennus: Windows / Linux / CSC"],["md","Molekyylidynamiikkaesimerkki"],["protein","Proteiinisuunnitelma"],["genome","Genomi- / R-suunnitelma"],["articlecheck","Article Check: toistuuko artikkeli?"],["join","Liity: tutkija / opiskelija / oppilaitos"],["licence","Lisenssi ja tilanne"]]},
  sv:{fab:"Fråga om Kidepolku",title:"Kidepolku-assistent",sub:"Guidad demo · ännu ingen riktig AI",close:"Stäng assistenten",
   greeting:"Hej! Jag guidar dig runt Kidepolku — vad det är, vad som fungerar i dag, hur du installerar det och vad som planeras. Välj en fråga nedan eller skriv din egen.",
   placeholder:"Fråga om Kidepolku…",send:"Skicka",inputLabel:"Fråga om Kidepolku",chipsLabel:"Föreslagna frågor",logLabel:"Samtal med assistenten",
   privacy:"Guidad demo från webbplatsens eget innehåll — ännu ingen riktig AI-modell. Inget du skriver skickas eller lagras; en riktig assistent kommer senare via ett leverantörsneutralt API eller en lokal modell.",
   fallback:"Jag har ännu inget guidat svar på det. Jag kan mest om dessa ämnen — välj ett, eller formulera om med ord som installation, CSC, protein, genom eller licens:",
-  chips:[["what","Vad är Kidepolku?"],["today","Vad fungerar i dag?"],["install","Installation: Windows / Linux / CSC"],["md","Exempel på molekyldynamik"],["protein","Proteinplanen"],["genome","Genom- / R-planen"],["join","Gå med: forskare / student / institution"],["licence","Licens och status"]]}
+  chips:[["what","Vad är Kidepolku?"],["today","Vad fungerar i dag?"],["install","Installation: Windows / Linux / CSC"],["md","Exempel på molekyldynamik"],["protein","Proteinplanen"],["genome","Genom- / R-planen"],["articlecheck","Article Check: reproducerar den?"],["join","Gå med: forskare / student / institution"],["licence","Licens och status"]]}
 };
 var ACODE={
  argon:"simulation = Simulation(\n    system=system,  # 216 Ar\n    ensemble=NVT(temperature=85 * K),\n    timestep=2 * fs, seed=42,\n    potential=LennardJones(\n        epsilon=0.996 * kJ_per_mol,\n        sigma=0.3405 * nm, ...))\n\nsimulation.check()  # check first\nrun = simulation.run(steps=20_000,\n                     backend=LAMMPS())\nprint(run.temperature, run.pressure)\n# 84.80 ± 0.26 K · 7.29 ± 1.06 MPa",
@@ -2932,6 +3439,10 @@ var ATOPICS={
   en:{t:"The academic layer works today in basic form: question and hypothesis are written before the claim, every claim points to the result that supports it, and an unsupported number is refused entry into your draft. The draft exports with provenance — settings, versions, seed, timestamps and file hashes.",links:[["Academic instructions","#instructions"],["Five rules","#rules"]]},
   fi:{t:"Akateeminen kerros toimii tänään perusmuodossa: kysymys ja hypoteesi kirjoitetaan ennen väitettä, jokainen väite osoittaa sitä tukevaan tulokseen ja tukematon luku evätään luonnoksestasi. Luonnos viedään alkuperätietoineen — asetukset, versiot, siemen, aikaleimat ja tiedostotiivisteet.",links:[["Akateemiset ohjeet","#instructions"],["Viisi sääntöä","#rules"]]},
   sv:{t:"Det akademiska lagret fungerar i dag i grundform: frågan och hypotesen skrivs före påståendet, varje påstående pekar på resultatet som stöder det och ett ostött tal vägras inträde i ditt utkast. Utkastet exporteras med proveniens — inställningar, versioner, frö, tidsstämplar och filhashvärden.",links:[["Akademiska instruktioner","#instructions"],["Fem regler","#rules"]]}},
+ articlecheck:{keys:["article check","reproduc","toistettavuus","toistuuko","reproducerbar","doi","cite","viittaus","citering","trust this paper","luottaa","journal","reviewer","peer review","editor","lehti","arvioija","vertaisarviointi","toimittaja","tidskrift","granskare","redaktör"],
+  en:{t:"Article Check is a planned flagship feature: give Kidepolku an article's DOI with its repository and data, and it audits what was published, reruns the smallest decisive calculation first, and compares with the article's own numbers within uncertainty. The verdict is graded — Reproduced, Partially reproduced, Not reproducible from published data, or Discrepancy found. It does not run automatically today; the first case is the author's own 2026 liquid-neon article, audited step by step with no verdict yet. Bring a DOI to the Article Check section and it prepares your Join message for a hand-done pilot check. For journals and reviewers there is a planned pilot too: a completeness audit and reviewer evidence packet that supports peer review without replacing scientific judgement — no journal uses it yet, and we are looking for the first pilot partners.",links:[["Article Check","#article-check"],["Journals & Reviewers","#journals-reviewers"],["Join form","#join"]]},
+  fi:{t:"Article Check on suunniteltu lippulaivaominaisuus: anna Kidepolulle artikkelin DOI sekä sen repositorio ja data, niin se auditoi julkaistun, ajaa ensin pienimmän ratkaisevan laskennan ja vertaa artikkelin omiin lukuihin epävarmuuden sisällä. Arvosana on porrastettu — Toistettu, Osittain toistettu, Ei toistettavissa julkaistulla datalla tai Ero löydetty. Se ei aja automaattisesti tänään; ensimmäinen tapaus on tekijän oma vuoden 2026 nestemäisen neonin artikkeli, auditoituna vaiheittain ilman arvosanaa vielä. Tuo DOI Article Check -osioon, niin se valmistelee liittymisviestisi käsin tehtävää pilottitarkistusta varten. Lehdille ja arvioijille on myös suunniteltu pilotti: täydellisyysauditointi ja arvioijan näyttöpaketti, joka tukee vertaisarviointia korvaamatta tieteellistä harkintaa — mikään lehti ei käytä sitä vielä, ja etsimme ensimmäisiä pilottikumppaneita.",links:[["Article Check","#article-check"],["Lehdet ja arvioijat","#journals-reviewers"],["Liittymisolomake","#join"]]},
+  sv:{t:"Article Check är en planerad flaggskeppsfunktion: ge Kidepolku en artikels DOI med dess arkiv och data, så granskar den det publicerade, kör först den minsta avgörande beräkningen och jämför med artikelns egna siffror inom osäkerheten. Betyget är graderat — Reproduced, Delvis reproducerad, Inte reproducerbar från publicerade data eller Avvikelse funnen. Den körs inte automatiskt i dag; det första fallet är författarens egen artikel om flytande neon från 2026, granskad steg för steg utan betyg ännu. Ta med en DOI till Article Check-sektionen så förbereder den ditt meddelande för en handgjord pilotkontroll. För tidskrifter och granskare finns också en planerad pilot: en kompletthetsgranskning och bevismapp som stöder peer review utan att ersätta vetenskapligt omdöme — ingen tidskrift använder den ännu, och vi söker de första pilotpartnerna.",links:[["Article Check","#article-check"],["Tidskrifter och granskare","#journals-reviewers"],["Formuläret","#join"]]}},
  github:{keys:["github","source code","lahdekoodi","kallkod","repository","repositorio","repo"],
   en:{t:"The code is public on GitHub — version 0.2.0, 148 automated tests. Install from there today, since there is no PyPI package yet, and check the licence status before redistributing.",links:[["GitHub repository","https://github.com/Elafifi-Oussama/Kidepolku"],["Install","#install"]]},
   fi:{t:"Koodi on julkinen GitHubissa — versio 0.2.0, 148 automaattista testiä. Asenna sieltä tänään, sillä PyPI-pakettia ei vielä ole, ja tarkista lisenssin tilanne ennen uudelleenjakelua.",links:[["GitHub-repositorio","https://github.com/Elafifi-Oussama/Kidepolku"],["Asennus","#install"]]},
