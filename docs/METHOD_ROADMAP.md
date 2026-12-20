@@ -151,7 +151,7 @@ Read a dependency such as 02a as V02a. IDs in the second column refer to the cat
 
 | Session | Methods | Depends on | Hours | Outcome and acceptance evidence |
 |---|---|---|---:|---|
-| V01 | M71 | baseline | 1 | One LAMMPS preflight decision for the four observed invalid cases. Golden positive input unchanged. |
+| V01 | M71 | baseline | 1 | **Complete.** LAMMPS preflight and rendering [reject all four cases before I/O](../tests/test_lammps_preflight.py). The [golden inputs](../tests/test_lammps_inputs.py) are unchanged. |
 | V02a | M44 | 01 | 2 | A two-frame MDAnalysis import of a labelled topology and DCD. Reject missing atom correspondence. Return frame indices and input hashes. |
 | V02b | M44 | 02a | 1 | Convert the same two frames to nm and ps against MDTraj. Require 10 Å = 1 nm and reject missing time origins. |
 | V03 | M45 | 02b | 2 | One orthorhombic no-jump trajectory with boundary crossing, known images and refusal of ambiguous displacements. |

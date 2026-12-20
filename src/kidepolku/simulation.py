@@ -131,6 +131,11 @@ class Simulation:
                 )
         from .lammps.runner import LAMMPS
 
+        if isinstance(backend, LAMMPS):
+            from .lammps.inputs import input_errors
+
+            report.findings.extend(input_errors(self))
+
         if isinstance(self.potential, NeonHellmann2021):
             neon = self.potential
             report.warn(
@@ -163,7 +168,7 @@ class Simulation:
                         "M3 requires at least three atoms.",
                         "Supply a neon trimer or larger system.",
                     )
-                if isinstance(backend, LAMMPS):
+                if isinstance(backend, LAMMPS) and report.ok:
                     from .lammps.ne3 import verified_root
 
                     try:

@@ -1,11 +1,13 @@
 """Deterministic LAMMPS input for a fixed periodic cell with one neutral species."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from .. import neon
 from ..ensembles import NPT, NVE, NVT
 from ..feynman_hibbs import FeynmanHibbsLennardJones
 from ..lj import LennardJones
+from ..report import Finding
 from ..simulation import Simulation
 from ..units import K, angstrom, e, fs, g_per_mol
 from . import fh_table, ne3, stress
@@ -20,6 +22,42 @@ class InputFiles:
     data: str
     table: str | None = None
     table_filename: str = fh_table.FILENAME
+
+
+def input_errors(sim: Simulation) -> Iterator[Finding]:
+    """Check LAMMPS inputs without rendering, resolving plugins or calling check()."""
+    if type(sim.seed) is not int or not 1 <= sim.seed <= 900_000_000:
+        yield Finding(
+            "lammps.seed",
+            "error",
+            "LAMMPS velocity initialization needs an integer seed from 1 to 900000000.",
+            "Set seed=42 or another integer in that range.",
+        )
+    if isinstance(sim.ensemble, NVE) and sim.ensemble.initial_temperature is None:
+        yield Finding(
+            "lammps.initial_temperature",
+            "error",
+            "NVE needs an initial temperature to initialize velocities.",
+            "Set the starting temperature, for example NVE(initial_temperature=85*K).",
+        )
+    model = sim.potential
+    box = sim.system.box
+    if not isinstance(
+        model, (LennardJones, FeynmanHibbsLennardJones, neon.NeonHellmann2021)
+    ):
+        yield Finding(
+            "lammps.potential",
+            "error",
+            "LAMMPS requires a supported potential.",
+            "Specify LennardJones, FeynmanHibbsLennardJones or NeonHellmann2021.",
+        )
+    elif any(2 * model.cutoff >= side for side in (box.x, box.y, box.z)):
+        yield Finding(
+            "lammps.cutoff",
+            "error",
+            f"The cutoff {model.cutoff} reaches or exceeds half the shortest box length.",
+            "Use a cutoff strictly below half the shortest periodic box length.",
+        )
 
 
 def _data(sim: Simulation) -> str:
@@ -79,10 +117,7 @@ def _data(sim: Simulation) -> str:
 def _controls(sim: Simulation) -> tuple[float, str]:
     ensemble = sim.ensemble
     if isinstance(ensemble, NVE):
-        if ensemble.initial_temperature is None:
-            raise ValueError(
-                "Use NVE(initial_temperature=85*K) to initialize velocities without a thermostat."
-            )
+        assert ensemble.initial_temperature is not None
         return ensemble.initial_temperature.to(K).value, "nve"
     if not isinstance(ensemble, NVT):
         raise ValueError("Use NVE or NVT for this adapter.")
@@ -114,25 +149,11 @@ def render_inputs(
     if isinstance(sim.ensemble, NPT):
         raise ValueError("LAMMPS NPT is unsupported. Choose NVE or NVT with a fixed cell.")
     report = sim.check()
+    report.findings.extend(input_errors(sim))
     if not report.ok:
         raise ValueError(f"Fix the setup before LAMMPS execution.\n{report}")
     temp, integrator = _controls(sim)
     model = sim.potential
-    if not isinstance(
-        model, (LennardJones, FeynmanHibbsLennardJones, neon.NeonHellmann2021)
-    ):
-        raise ValueError(
-            "Specify LennardJones, FeynmanHibbsLennardJones or NeonHellmann2021."
-        )
-    if sim.seed is None or not 1 <= sim.seed <= 900_000_000:
-        raise ValueError("LAMMPS velocity initialization needs a seed from 1 to 900000000.")
-    if any(
-        2 * model.cutoff >= side
-        for side in (sim.system.box.x, sim.system.box.y, sim.system.box.z)
-    ):
-        raise ValueError(
-            "Use a cutoff strictly below half the shortest periodic box length."
-        )
     columns = "id x y z"
     if velocities:
         columns += " vx vy vz"
@@ -169,6 +190,7 @@ def render_inputs(
         ]
         table = fh_table.render(model)
     else:
+        assert isinstance(model, LennardJones)
         pair_commands = [
             f"pair_style lj/cut {model.cutoff.to(angstrom).value:.15g}",
             f"pair_coeff 1 1 {to_kcal_per_mol(model.epsilon):.16g} {model.sigma.to(angstrom).value:.15g}",
