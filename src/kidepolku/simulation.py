@@ -13,8 +13,11 @@ from .system import DEFAULT_DISTANCE, System
 from .units import Quantity, fs, nm
 
 if TYPE_CHECKING:
+    from ._engine import Dynamics
     from .backends import Backend, DryRun
+    from .gromacs import GROMACS
     from .lammps.runner import LAMMPS, LAMMPSRun
+    from .openmm_backend import OpenMM
 
 
 class Potential(Protocol):
@@ -40,7 +43,7 @@ class Simulation:
     potential: Potential | LennardJones | None = None
     min_distance: Quantity = field(default_factory=lambda: DEFAULT_DISTANCE)
 
-    def check(self) -> Report:
+    def check(self, backend: LAMMPS | OpenMM | GROMACS | None = None) -> Report:
         """Collect all independent scientific checks without invoking a potential."""
         report = Report()
         if isinstance(self.ensemble, (NVE, NVT, NPT)):
@@ -106,21 +109,37 @@ class Simulation:
                     "overlap",
                     f"No pair closer than {self.min_distance} under periodic boundaries.",
                 )
+        from .lammps.runner import LAMMPS
+
+        if (
+            isinstance(self.ensemble, NVE) and self.ensemble.shared_velocities is not False
+        ) or (backend is not None and not isinstance(backend, LAMMPS)):
+            from ._portable import validate
+
+            validate(self, report)
+        elif isinstance(backend, LAMMPS) and isinstance(self.ensemble, NPT):
+            report.error(
+                "lammps.ensemble", "LAMMPS NPT is unsupported.", "Select NVE or NVT."
+            )
         return report
 
+    @overload
+    def run(self, steps: int, backend: GROMACS | OpenMM) -> Dynamics: ...
     @overload
     def run(self, steps: int, backend: LAMMPS) -> LAMMPSRun: ...
     @overload
     def run(self, steps: int, backend: Backend | None = None) -> DryRun: ...
 
     def run(
-        self, steps: int, backend: Backend | LAMMPS | None = None
-    ) -> DryRun | LAMMPSRun:
-        """Execute only an explicit LAMMPS backend. Local and Slurm remain dry runs."""
+        self, steps: int, backend: Backend | LAMMPS | GROMACS | OpenMM | None = None
+    ) -> DryRun | LAMMPSRun | Dynamics:
+        """Execute only an explicit engine. Local and Slurm remain dry runs."""
         from .backends import DryRun, Local
+        from .gromacs import GROMACS
         from .lammps.runner import LAMMPS
+        from .openmm_backend import OpenMM
 
-        if isinstance(backend, LAMMPS):
+        if isinstance(backend, (LAMMPS, GROMACS, OpenMM)):
             return backend.execute(self, steps)
 
         if type(steps) is not int or steps <= 0:

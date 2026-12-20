@@ -107,3 +107,19 @@ directory. The protein workflow returns ordinary academic `Result` objects.
 Its native run record is independent of the LAMMPS-specific experiment
 exporter. In particular, an explicit-solvent protein cannot be supplied to
 the single-species LJ adapter.
+
+### Matched monatomic NVE
+
+`_portable.py` draws a single Gaussian velocity set, removes translation,
+then rescales to the requested initial temperature using 3N−3 degrees of
+freedom. This optional protocol writes the velocities directly into the
+LAMMPS data file in Å/fs, the GROMACS GRO in nm/ps and the OpenMM state.
+The original LAMMPS velocity command remains the default for other studies.
+Use `simulation.check(backend)` when testing a change of engine.
+
+The native LAMMPS log and the two other adapters' `thermo.csv` series
+use the same `Thermo` and block analysis after conversion. All five
+estimates are academic `Result` objects. For a matched comparison choose
+the LAMMPS reporting intervals and block size shown in the example. Output
+trajectories keep their native formats. Confirm units, cell and sampling
+before further analysis.

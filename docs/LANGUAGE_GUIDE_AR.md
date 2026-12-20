@@ -157,3 +157,29 @@ def protein_study():
 بعد المراجعة شغّل `print(protein_study())`. يطبع مسار DCD بوحدة أنغستروم. هذه التجربة قصيرة جدًا لإثبات الاتزان أو استقلال الكتل الإحصائية.
 
 **مخطط للمستقبل** · دعم بنى أخرى. لا يرسل Kidepolku مهام للحواسيب الفائقة.
+
+## يعمل اليوم · مقارنة الأرجون بثلاثة محركات
+
+ثبّت المحركات الثلاثة محليًا وشغّل `compare_argon()` بعد التعريف. نستخدم السرعات نفسها وخطوة زمنية واحدة ونموذجًا محايدًا بلا منظم حرارة أو ضغط. الحرارة 85 كلفن عند البداية فقط. راجع [الملفات والحدود](GROMACS.md).
+
+```python
+from kidepolku import GROMACS, NVE
+
+
+def compare_argon():
+    common = Simulation(
+        system=system,
+        ensemble=NVE(initial_temperature=85 * K, shared_velocities=True),
+        timestep=1 * fs,
+        seed=42,
+        potential=potential,
+    )
+    for engine in (
+        LAMMPS(thermo_every=1, dump_every=1, block_size=10),
+        OpenMM(),
+        GROMACS(),
+    ):
+        print(common.check(engine))
+        result = common.run(steps=100, backend=engine)
+        print(result.temperature, result.pressure, result.total_energy, result.directory)
+```

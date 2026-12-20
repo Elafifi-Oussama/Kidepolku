@@ -58,6 +58,14 @@ def _data(sim: Simulation) -> str:
     for i, atom in enumerate(atoms, 1):
         xyz = " ".join(f"{p.to(angstrom).value:.15g}" for p in atom.position)
         lines.append(f"{i} 1 {xyz}")
+    if isinstance(sim.ensemble, NVE) and sim.ensemble.shared_velocities:
+        from .._portable import initial_state
+
+        lines.extend(["", "Velocities", ""])
+        for i, velocity in enumerate(initial_state(sim, 1).velocities, 1):
+            # One nm/ps is 0.01 angstrom/fs in units real.
+            xyz = " ".join(f"{v * 0.01:.17g}" for v in velocity)
+            lines.append(f"{i} {xyz}")
     return "\n".join(lines) + "\n"
 
 
@@ -138,4 +146,6 @@ def render_inputs(
         "dump_modify frames sort id pbc yes format float %.16g",
         f"run {steps}",
     ]
+    if isinstance(sim.ensemble, NVE) and sim.ensemble.shared_velocities:
+        commands = [c for c in commands if not c.startswith("velocity all create ")]
     return InputFiles("\n".join(commands) + "\n", _data(sim))

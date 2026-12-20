@@ -201,6 +201,10 @@ bash -n water-output/water.sbatch
 
 The core uses only the standard library. Real execution tests require their optional engines and any documented fixture opt-ins. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
 
+## Matching an argon calculation across engines
+
+Run [one script](examples/compare_engines.py) with local LAMMPS, OpenMM and GROMACS. [The shared NVE protocol](docs/GROMACS.md) uses the same initial velocities and shifted cutoff. It rejects incompatible models before running. [Numerical comparisons](docs/ENGINE_VERIFICATION.md) include all 101 sampled steps. Only the local execution adapters run dynamics.
+
 ## Optional protein example
 
 Install with `python -m pip install '.[openmm]'`. Follow the [1UBQ review and run instructions](docs/OPENMM.md) before running the [protein example](examples/protein_in_water.py). It uses Amber14, TIP3P, PME and a short local NVT to NPT protocol on the CPU. Review the [verification log](docs/ENGINE_VERIFICATION.md) for measured results.

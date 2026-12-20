@@ -19,6 +19,7 @@ from .academic import Result
 from .bio import Protein
 from .ensembles import NPT, Ensemble
 from .report import Report
+from .simulation import Simulation
 from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m
 
 _PREPARATION = threading.Lock()
@@ -140,6 +141,12 @@ class OpenMM:
     """Run on OpenMM's CPU platform in a fresh local directory."""
 
     directory: str | Path | None = None
+
+    def execute(self, simulation: Simulation, steps: int) -> Dynamics:
+        """Run the shared NVE Lennard-Jones protocol."""
+        from ._openmm_lj import execute
+
+        return execute(simulation, steps, self.directory)
 
     def _protein(self, spec: ProteinSimulation, steps: int, report: Report) -> ProteinRun:
         try:

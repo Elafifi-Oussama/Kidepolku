@@ -157,3 +157,29 @@ def protein_study():
 After review, call `print(protein_study())` to locate the DCD in angstroms. This short run cannot establish equilibrium or independence of the blocks.
 
 **Planned** · Other protein structures. Kidepolku cannot submit cluster jobs.
+
+## Works today · Three local argon engines
+
+Install all three engines locally, then call `compare_argon()`. Only the initial temperature is set. The cell, shifted neutral model and velocities match. There is no thermostat or barostat. Inspect the [native files and limits](GROMACS.md).
+
+```python
+from kidepolku import GROMACS, NVE
+
+
+def compare_argon():
+    common = Simulation(
+        system=system,
+        ensemble=NVE(initial_temperature=85 * K, shared_velocities=True),
+        timestep=1 * fs,
+        seed=42,
+        potential=potential,
+    )
+    for engine in (
+        LAMMPS(thermo_every=1, dump_every=1, block_size=10),
+        OpenMM(),
+        GROMACS(),
+    ):
+        print(common.check(engine))
+        result = common.run(steps=100, backend=engine)
+        print(result.temperature, result.pressure, result.total_energy, result.directory)
+```

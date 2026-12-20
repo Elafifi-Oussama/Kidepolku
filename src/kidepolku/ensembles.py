@@ -28,6 +28,7 @@ class NVE:
     barostat: Barostat | None = None
 
     initial_temperature: Quantity | None = None
+    shared_velocities: bool = False
 
     def check(self) -> Report:
         """Check that no bath exchanges energy or changes the cell."""

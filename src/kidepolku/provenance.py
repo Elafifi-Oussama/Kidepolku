@@ -62,6 +62,10 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
     controls: dict[str, object] = {"name": "NVE"}
     if isinstance(ensemble, NVE) and ensemble.initial_temperature is not None:
         controls["initial_temperature_K"] = ensemble.initial_temperature.to(K).value
+        if ensemble.shared_velocities:
+            controls["shared_velocities"] = (
+                "Gaussian, remove COM, rescale to 3N-3 degrees of freedom"
+            )
     if isinstance(ensemble, (NVT, NPT)):
         controls["name"] = "NPT" if isinstance(ensemble, NPT) else "NVT"
         if ensemble.temperature is not None:
