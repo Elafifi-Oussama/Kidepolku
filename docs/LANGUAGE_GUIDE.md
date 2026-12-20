@@ -128,4 +128,32 @@ Check protonation and model compatibility separately. A download alone cannot ma
 4. Report uncertainty for every result. If it is unavailable, say so.
 5. Link every claim to registered evidence.
 
-**Planned** · Protein preparation and simulation with OpenMM and additional engines remain future work. Kidepolku cannot submit cluster jobs. See the [integration roadmap](research/INTEGRATION_ROADMAP.md).
+## Works today · Optional 1UBQ in water
+
+Install with `python -m pip install '.[openmm]'` and call `inspect_records()` once. Read the [assumptions](OPENMM.md) before accepting `reviewed=True`. We keep low-occupancy sites 73–76, replace crystal waters and add hydrogens at pH 7 and 0.15 M NaCl. Only chain A of 1UBQ is supported.
+
+```python
+from kidepolku import Amber14, TIP3P, OpenMM, ProteinSimulation, NPT, bar
+
+
+def protein_study():
+    sample = Protein.from_rcsb("1UBQ", offline=True)
+    study = ProteinSimulation(
+        protein=sample,
+        force_field=Amber14(),
+        water=TIP3P(),
+        ensemble=NPT(300 * K, 1 * bar),
+        timestep=2 * fs,
+        seed=42,
+        nvt_steps=100,
+        reviewed=True,
+    )
+    print(study.check())
+    run = study.run(steps=350, backend=OpenMM())
+    print(run.temperature, run.pressure, run.density, run.potential_energy)
+    return run.trajectory
+```
+
+After review, call `print(protein_study())` to locate the DCD in angstroms. This short run cannot establish equilibrium or independence of the blocks.
+
+**Planned** · Other protein structures. Kidepolku cannot submit cluster jobs.

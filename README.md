@@ -4,7 +4,7 @@ Kidepolku checks molecular simulation inputs in Python and records a research pl
 
 The design target is **90% familiar Python and 10% scientific checks and research structure**. Use regular scripts, notebooks and dataclasses. Put units on scalars, inspect a system, then link each scientific claim to the result that supports it. The 90/10 ratio is a design goal to test with researchers.
 
-## Start with the 3A development version
+## Start with the development version
 
 Follow the [English language guide](docs/LANGUAGE_GUIDE.md) or [دليل اللغة بالعربية](docs/LANGUAGE_GUIDE_AR.md). Try `LennardJones.for_substance("argon")` and inspect its [parameters, source and overrides](docs/PRESETS.md). The optional `kidepolku.bio` clients fetch and cache public RCSB PDB, AlphaFold DB, UniProtKB and PubChem records using the standard library. **Downloaded records require scientific review before simulation.** See the [examples, limits and planned integrations](docs/research/INTEGRATION_ROADMAP.md).
 
@@ -199,10 +199,14 @@ python -m build
 bash -n water-output/water.sbatch
 ```
 
-The core uses only the standard library. The test suite skips only tests that need a real engine when `lmp` is absent. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
+The core uses only the standard library. Real execution tests require their optional engines and any documented fixture opt-ins. The source distribution includes tests, docs and examples. A wheel installs the library and CLI.
+
+## Optional protein example
+
+Install with `python -m pip install '.[openmm]'`. Follow the [1UBQ review and run instructions](docs/OPENMM.md) before running the [protein example](examples/protein_in_water.py). It uses Amber14, TIP3P, PME and a short local NVT to NPT protocol on the CPU. Review the [verification log](docs/ENGINE_VERIFICATION.md) for measured results.
 
 ## Limits and next steps
 
-The parsers target the format generated here and load the small run into memory. The package does not infer a force field, model a liquid water trajectory, perform static unit inference, handle long-range electrostatics or submit jobs. Incorrectly labeled inputs can pass dimension checks. Check physical scales independently.
+The parsers target the format generated here and load the small run into memory. The package does not infer a force field, prepare arbitrary proteins, perform static unit inference or submit jobs. Incorrectly labeled inputs can pass dimension checks. Check physical scales independently.
 
-Next, measure usability with researchers before adding a second engine or cluster execution. Read the [starting audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [validation protocol](docs/VALIDATION.md) and [future OpenMM questions](docs/OPENMM_LATER.md).
+Next, measure usability with researchers before expanding the model catalogue. Read the [starting audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [validation protocol](docs/VALIDATION.md) and [future OpenMM questions](docs/OPENMM_LATER.md).

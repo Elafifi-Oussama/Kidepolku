@@ -1,0 +1,104 @@
+"""Small local run directories, unit-bearing estimates and artifact inventories."""
+
+import hashlib
+import json
+import math
+import statistics
+import tempfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+from .academic import Result
+from .units import Unit
+
+
+def fresh(directory: str | Path | None, engine: str) -> Path:
+    """Reserve a new output directory or accept a previously empty one."""
+    if directory is None:
+        return Path(tempfile.mkdtemp(prefix=f"kidepolku-{engine}-", dir=Path.cwd()))
+    path = Path(directory).resolve()
+    path.mkdir(parents=True, exist_ok=True)
+    if any(path.iterdir()):
+        raise FileExistsError(f"Choose an empty directory to preserve files in {path}.")
+    return path
+
+
+def record(directory: Path, metadata: dict[str, Any], results: tuple[Result, ...]) -> None:
+    """Hash the files from the completed run and include the estimator definitions."""
+    hashes = {}
+    for item in sorted(directory.iterdir()):
+        if item.is_file() and item.name != "provenance.json":
+            with item.open("rb") as stream:
+                hashes[item.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    data = dict(
+        metadata,
+        kidepolku=version("kidepolku"),
+        finished_at=datetime.now(UTC).isoformat(),
+        sha256=hashes,
+        results=[
+            dict(
+                name=r.name,
+                unit=str(r.unit),
+                value=r.value.value,
+                uncertainty=r.uncertainty.value if r.uncertainty is not None else None,
+                method=r.uncertainty_note,
+            )
+            for r in results
+        ],
+    )
+    (directory / "provenance.json").write_text(
+        json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+
+
+@dataclass(frozen=True)
+class Dynamics:
+    """A local trajectory and estimates from the sampled production interval."""
+
+    directory: Path
+    trajectory: Path
+    temperature: Result
+    pressure: Result
+    potential_energy: Result
+    kinetic_energy: Result
+    total_energy: Result
+
+    @property
+    def results(self) -> tuple[Result, ...]:
+        """Return the five common observables."""
+        return (
+            self.temperature,
+            self.pressure,
+            self.potential_energy,
+            self.kinetic_energy,
+            self.total_energy,
+        )
+
+
+def estimate(name: str, values: list[float], unit: Unit, block: int = 10) -> Result:
+    """Discard the initial fifth, then use complete blocks only for long series."""
+    if not values or not all(math.isfinite(x) for x in values):
+        raise ValueError(f"No valid finite time series for {name}.")
+    skipped = len(values) // 5
+    retained = values[skipped:]
+    n = len(retained) // block
+    error = None
+    if n >= 5 and n * block >= 50:
+        retained = retained[: n * block]
+        means = [
+            statistics.fmean(retained[i : i + block])
+            for i in range(0, len(retained), block)
+        ]
+        se = statistics.stdev(means) / math.sqrt(n)
+        if se > 0:
+            error = se * unit
+    method = (
+        f"Block SE from {n} blocks of {block}. Independence unverified."
+        if error is not None
+        else "SE unavailable. Too few samples or distinct blocks. Run longer."
+    )
+    note = f"Skipped {skipped} initial samples. Used {len(retained)} of {len(values)}. {method}"
+    return Result(name, statistics.fmean(retained) * unit, error, note)

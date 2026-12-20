@@ -1,0 +1,324 @@
+"""Optional explicit-solvent CPU protocol. The base import never loads OpenMM."""
+
+from __future__ import annotations
+
+import csv
+import math
+import random
+import threading
+import warnings
+from dataclasses import dataclass
+from importlib import import_module
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+from ._engine import Dynamics, estimate, fresh, record
+from ._prepare_protein import prepare, validate_source
+from .academic import Result
+from .bio import Protein
+from .ensembles import NPT, Ensemble
+from .report import Report
+from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m
+
+_PREPARATION = threading.Lock()
+
+
+@dataclass(frozen=True)
+class Amber14:
+    """Amber ff14SB protein parameters distributed with OpenMM."""
+
+
+@dataclass(frozen=True)
+class TIP3P:
+    """Amber14 TIP3P water with its matching monovalent ion definitions."""
+
+
+@dataclass(frozen=True)
+class ProteinRun(Dynamics):
+    """NPT estimates and a DCD trajectory in angstroms with periodic boxes."""
+
+    density: Result
+
+    @property
+    def results(self) -> tuple[Result, ...]:
+        """Return common observables and mass density."""
+        return (*super().results, self.density)
+
+
+@dataclass(frozen=True)
+class ProteinSimulation:
+    """Review a specific structure, then minimise and warm up before NPT sampling."""
+
+    protein: Protein
+    force_field: Amber14
+    water: TIP3P
+    ensemble: Ensemble
+    timestep: Quantity
+    seed: int
+    nvt_steps: int
+    reviewed: bool = False
+
+    def check(self) -> Report:
+        """Reject unsupported physical combinations before loading an engine."""
+        r = Report()
+        if not isinstance(self.ensemble, NPT):
+            r.error(
+                "ensemble",
+                "This protocol requires NPT after NVT.",
+                "Choose NPT with temperature and pressure.",
+            )
+        else:
+            r = self.ensemble.check()
+            for bath in (self.ensemble.thermostat, self.ensemble.barostat):
+                if bath is not None and getattr(bath, "coupling_time", None) is not None:
+                    r.error(
+                        "controls",
+                        "Custom coupling times are unsupported.",
+                        "Use the documented Langevin and Monte Carlo controls.",
+                    )
+            if (
+                self.ensemble.pressure is not None
+                and r.ok
+                and self.ensemble.pressure.to(bar).value <= 0
+            ):
+                r.error(
+                    "pressure", "Positive pressure is required.", "Review the NPT target."
+                )
+        if type(self.force_field) is not Amber14 or type(self.water) is not TIP3P:
+            r.error(
+                "model",
+                "Unsupported force field and water combination.",
+                "Use Amber14() and TIP3P() together.",
+            )
+        dt = r.scalar("timestep", self.timestep, fs)
+        if dt is not None and dt > 2:
+            r.error(
+                "timestep",
+                "Step exceeds 2 fs with constrained hydrogen bonds.",
+                "Use 1 or 2 fs.",
+            )
+        if type(self.seed) is not int or not 1 <= self.seed <= 2147483645:
+            r.error(
+                "seed",
+                "Seed must be an integer from 1 through 2147483645.",
+                "Reserve two following seeds for dynamics.",
+            )
+        if type(self.nvt_steps) is not int or self.nvt_steps < 1:
+            r.error("nvt", "A positive integer NVT warmup is required.", "Set nvt_steps.")
+        try:
+            validate_source(self.protein)
+        except ValueError as exc:
+            r.error("structure", str(exc), "Use a reviewed 1UBQ chain A from RCSB.")
+        r.warn(
+            "review",
+            "Downloaded structures are not automatically simulation-ready. Review 1UBQ A73–76 low occupancies, gaps, waters and pH 7 protonation.",
+            "Check the deposited coordinates and preparation assumptions.",
+        )
+        if self.reviewed is not True:
+            r.error(
+                "approval",
+                "Structure review is required.",
+                "Set reviewed=True only after reviewing the model choices.",
+            )
+        return r
+
+    def run(self, steps: int, backend: OpenMM) -> ProteinRun:
+        """Sample the NPT segment only, with at least one barostat attempt."""
+        report = self.check()
+        if not report.ok:
+            raise ValueError(str(report))
+        if not isinstance(backend, OpenMM):
+            raise ValueError("This protein protocol requires OpenMM().")
+        if type(steps) is not int or steps < 25 or steps % 5:
+            raise ValueError("Use at least 25 NPT steps in multiples of five.")
+        return backend._protein(self, steps, report)
+
+
+@dataclass(frozen=True)
+class OpenMM:
+    """Run on OpenMM's CPU platform in a fresh local directory."""
+
+    directory: str | Path | None = None
+
+    def _protein(self, spec: ProteinSimulation, steps: int, report: Report) -> ProteinRun:
+        try:
+            mm = import_module("openmm")
+            app = import_module("openmm.app")
+            import_module("pdbfixer")
+        except ImportError as exc:
+            raise RuntimeError(
+                "Install the optional dependencies with pip install 'kidepolku[openmm]'."
+            ) from exc
+        u = mm.unit
+        platform = mm.Platform.getPlatformByName("CPU")
+        directory = fresh(self.directory, "openmm")
+        with _PREPARATION:
+            state = random.getstate()
+            try:
+                random.seed(spec.seed)
+                model, ff, preparation = prepare(
+                    spec.protein, directory, spec.seed, platform
+                )
+            finally:
+                random.setstate(state)
+        ensemble = spec.ensemble
+        assert (
+            isinstance(ensemble, NPT)
+            and ensemble.temperature is not None
+            and ensemble.pressure is not None
+        )
+        temp = ensemble.temperature.to(K).value
+        pressure = ensemble.pressure.to(bar).value
+        timestep = spec.timestep.to(fs).value
+        system = ff.createSystem(
+            model.topology,
+            nonbondedMethod=app.PME,
+            nonbondedCutoff=1 * u.nanometer,
+            constraints=app.HBonds,
+            rigidWater=True,
+            removeCMMotion=True,
+            ewaldErrorTolerance=0.0005,
+        )
+        nonbonded = next(f for f in system.getForces() if isinstance(f, mm.NonbondedForce))
+        net = math.fsum(
+            nonbonded.getParticleParameters(i)[0].value_in_unit(u.elementary_charge)
+            for i in range(system.getNumParticles())
+        )
+        if not math.isclose(net, 0, abs_tol=1e-6):
+            raise ValueError(f"Solvated cell is not neutral ({net:g} e). Review the ions.")
+        preparation["net_charge_e"] = net
+        barostat = mm.MonteCarloBarostat(pressure * u.bar, temp * u.kelvin, 0)
+        barostat.setRandomNumberSeed(spec.seed + 2)
+        system.addForce(barostat)
+        integrator = mm.LangevinMiddleIntegrator(
+            temp * u.kelvin, 1 / u.picosecond, timestep * u.femtosecond
+        )
+        integrator.setRandomNumberSeed(spec.seed + 1)
+
+        def save(name: str, obj: Any) -> None:
+            (directory / name).write_text(mm.XmlSerializer.serialize(obj), encoding="utf-8")
+
+        save("integrator.xml", integrator)
+        save("nvt.xml", system)
+        properties = {"Threads": "1", "DeterministicForces": "true"}
+        sim = app.Simulation(model.topology, system, integrator, platform, properties)
+        context = sim.context
+        context.setPositions(model.positions)
+        sim.minimizeEnergy(
+            maxIterations=100, tolerance=10 * u.kilojoules_per_mole / u.nanometer
+        )
+        context.setVelocitiesToTemperature(temp * u.kelvin, spec.seed)
+        context.applyVelocityConstraints(integrator.getConstraintTolerance())
+        sim.saveState(str(directory / "minimized.xml"))
+        sim.step(spec.nvt_steps)
+        sim.saveState(str(directory / "after-nvt.xml"))
+        barostat.setFrequency(25)
+        save("npt.xml", system)
+        context.reinitialize(preserveState=True)
+        mass = sum(
+            system.getParticleMass(i).value_in_unit(u.dalton)
+            for i in range(system.getNumParticles())
+        )
+        dof = 3 * system.getNumParticles() - system.getNumConstraints() - 3
+        gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(u.kilojoules_per_mole / u.kelvin)
+        trajectory = directory / "npt.dcd"
+        rows: list[tuple[float, ...]] = []
+        with (
+            trajectory.open("xb") as stream,
+            (directory / "npt.csv").open("x", newline="") as out,
+        ):
+            dcd = app.DCDFile(
+                stream,
+                model.topology,
+                timestep * u.femtosecond,
+                firstStep=spec.nvt_steps + 5,
+                interval=5,
+            )
+            writer = csv.writer(out)
+            writer.writerow(
+                (
+                    "npt_step",
+                    "K",
+                    "bar",
+                    "potential_kJ_mol",
+                    "kinetic_kJ_mol",
+                    "total_kJ_mol",
+                    "kg_m3",
+                    "volume_nm3",
+                )
+            )
+            for step in range(5, steps + 1, 5):
+                sim.step(5)
+                obs = context.getState(
+                    getPositions=True, getEnergy=True, enforcePeriodicBox=True
+                )
+                dcd.writeModel(
+                    obs.getPositions(), periodicBoxVectors=obs.getPeriodicBoxVectors()
+                )
+                volume = obs.getPeriodicBoxVolume().value_in_unit(u.nanometer**3)
+                pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
+                ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
+                p = barostat.computeCurrentPressure(context).value_in_unit(u.bar)
+                rows.append(
+                    (2 * ke / (dof * gas), p, pe, ke, pe + ke, mass / volume / 0.602214076)
+                )
+                writer.writerow((step, *rows[-1], volume))
+        sim.saveState(str(directory / "final.xml"))
+        names = (
+            "Temperature",
+            "Pressure",
+            "Potential energy",
+            "Kinetic energy",
+            "Total energy",
+            "Density",
+        )
+        units = (K, bar, kJ_per_mol, kJ_per_mol, kJ_per_mol, kg / m**3)
+        results = [
+            estimate(name, [row[i] for row in rows], units[i])
+            for i, name in enumerate(names)
+        ]
+        run = ProteinRun(directory, trajectory, *results)
+        record(
+            directory,
+            dict(
+                engine="OpenMM",
+                version=version("openmm"),
+                build=mm.version.full_version,
+                pdbfixer=version("pdbfixer"),
+                preparation=preparation,
+                platform=platform.getName(),
+                properties=properties,
+                reviewed=spec.reviewed,
+                check=str(report),
+                force_field="amber14/protein.ff14SB.xml",
+                water="amber14/tip3p.xml",
+                nonbonded="PME",
+                cutoff_nm=1,
+                ewald_tolerance=0.0005,
+                constraints="HBonds and rigid water",
+                degrees_of_freedom=dof,
+                minimization=dict(max_iterations=100, tolerance_kJ_mol_nm=10),
+                nvt_steps=spec.nvt_steps,
+                npt_steps=steps,
+                timestep_fs=timestep,
+                sample_every=5,
+                target_K=temp,
+                target_bar=pressure,
+                seed=spec.seed,
+                langevin_seed=spec.seed + 1,
+                barostat_seed=spec.seed + 2,
+                friction_per_ps=1,
+                barostat_interval=25,
+                trajectory_unit="angstrom",
+                pressure_method="instantaneous molecular virial via MonteCarloBarostat",
+            ),
+            run.results,
+        )
+        if any(result.uncertainty is None for result in run.results):
+            warnings.warn(
+                "Short or constant NPT series. Standard errors unavailable. Run longer.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        return run

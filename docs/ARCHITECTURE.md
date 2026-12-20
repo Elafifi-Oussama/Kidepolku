@@ -90,3 +90,20 @@ The record omits paths, free-form prose, shell variables, hostnames, raw file co
 - **B** — infer common dimension and shape mistakes in clearly supported code, preserve runtime checks for dynamic inputs.
 - **C** — profile realistic workflows. Compile isolated hot operations only when a measured bottleneck warrants the maintenance cost.
 - **D** — validate scheduler state tracking and other engines separately. The verified local LAMMPS path provides a reference for later comparisons.
+
+### Explicit-solvent boundary
+
+The verified [1UBQ protocol](OPENMM.md) separates a deposited `Protein` from
+a prepared system. `ProteinSimulation.check()` can reject a model pair,
+sequence gap, unsupported controls or missing acknowledgement using only the
+standard library. `_prepare_protein.py` imports the optional tools at execution
+and preserves the unmodified PDB before adding atoms and solvent. OpenMM's
+system XML defines the resolved interactions. The MC barostat stays disabled
+during minimisation and NVT. The NPT stage preserves the state across context
+reinitialisation. The DCD must stay paired with the solvated topology.
+
+`_engine.py` records raw-file hashes and typed estimates in the working
+directory. The protein workflow returns ordinary academic `Result` objects.
+Its native run record is independent of the LAMMPS-specific experiment
+exporter. In particular, an explicit-solvent protein cannot be supplied to
+the single-species LJ adapter.

@@ -128,4 +128,32 @@ def inspect_records(offline=False):
 4. اذكر عدم اليقين لكل نتيجة وصرّح بتعذّر تقديره عند نقص البيانات.
 5. اربط كل ادعاء بدليل مسجّل في التجربة.
 
-**مخطط للمستقبل** · تحضير البروتينات ومحاكاتها عبر OpenMM ودعم محركات أخرى. لا يرسل Kidepolku مهام إلى الحواسيب الفائقة. راجع [خطة التكامل](research/INTEGRATION_ROADMAP.md).
+## يعمل اليوم اختياريًا · بروتين 1UBQ في الماء
+
+ثبّت `python -m pip install '.[openmm]'` وشغّل `inspect_records()` مرة واحدة. راجع [الافتراضات](OPENMM.md) قبل قبول `reviewed=True`. نحتفظ بإحداثيات البقايا 73–76 منخفضة الإشغال، ونستبدل مياه البلورة، ونضيف الهيدروجين عند pH 7 وملح NaCl بتركيز 0.15 مول/لتر. هذه التجربة مخصصة للسلسلة A من 1UBQ فقط.
+
+```python
+from kidepolku import Amber14, TIP3P, OpenMM, ProteinSimulation, NPT, bar
+
+
+def protein_study():
+    sample = Protein.from_rcsb("1UBQ", offline=True)
+    study = ProteinSimulation(
+        protein=sample,
+        force_field=Amber14(),
+        water=TIP3P(),
+        ensemble=NPT(300 * K, 1 * bar),
+        timestep=2 * fs,
+        seed=42,
+        nvt_steps=100,
+        reviewed=True,
+    )
+    print(study.check())
+    run = study.run(steps=350, backend=OpenMM())
+    print(run.temperature, run.pressure, run.density, run.potential_energy)
+    return run.trajectory
+```
+
+بعد المراجعة شغّل `print(protein_study())`. يطبع مسار DCD بوحدة أنغستروم. هذه التجربة قصيرة جدًا لإثبات الاتزان أو استقلال الكتل الإحصائية.
+
+**مخطط للمستقبل** · دعم بنى أخرى. لا يرسل Kidepolku مهام للحواسيب الفائقة.

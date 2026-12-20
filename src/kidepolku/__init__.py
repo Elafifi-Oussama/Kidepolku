@@ -11,6 +11,7 @@ from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lj import LennardJones
 from .molecule import Atom, Bond, Molecule
 from .observables import check_observables
+from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .provenance import Provenance
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
@@ -42,6 +43,11 @@ from .units import (
 __version__ = version("kidepolku")
 
 __all__ = [
+    "Amber14",
+    "TIP3P",
+    "ProteinSimulation",
+    "ProteinRun",
+    "OpenMM",
     "__version__",
     "LAMMPS",
     "LAMMPSRun",
