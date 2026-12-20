@@ -14,6 +14,7 @@ from .lammps.stress import PressureTensor, StressSample
 from .lj import LennardJones
 from .molecule import Atom, Bond, Molecule
 from .neon import NeonHellmann2021
+from .neon_pressure import NeonLiquid, PressureMeasurement
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .provenance import Provenance
@@ -33,6 +34,7 @@ from .units import (
     e,
     fs,
     g,
+    g_per_cm3,
     g_per_mol,
     kg,
     kJ,
@@ -65,6 +67,9 @@ __all__ = [
     "LennardJones",
     "FeynmanHibbsLennardJones",
     "NeonHellmann2021",
+    "NeonLiquid",
+    "PressureMeasurement",
+    "g_per_cm3",
     "g_per_mol",
     "kJ_per_mol",
     "Atom",

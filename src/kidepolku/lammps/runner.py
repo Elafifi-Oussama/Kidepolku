@@ -102,6 +102,7 @@ class LAMMPS:
     equilibration_fraction: float = 0.2
     block_size: int = 100
     neon_plugin: Path | str | None = None
+    monitor_minimum: bool = False
 
     def __post_init__(self) -> None:
         if not 0 <= self.equilibration_fraction < 1:
@@ -124,6 +125,7 @@ class LAMMPS:
             dump_every=self.dump_every,
             velocities=self.velocities,
             forces=self.forces,
+            monitor_minimum=self.monitor_minimum,
         )
         if self.directory is None:
             directory = Path(tempfile.mkdtemp(prefix="kidepolku-lammps-", dir=Path.cwd()))
@@ -247,6 +249,8 @@ def _read_completed(plan: LAMMPSPlan, finished: datetime) -> LAMMPSRun:
             thermo=rows,
         )
         outputs += (stress_io.FILENAME,)
+    if config.monitor_minimum:
+        outputs += ("minimum.dat",)
     hashes = {**plan.hashes, **_hashes(directory, outputs)}
     temperature, pressure, potential, kinetic, total = results
     return LAMMPSRun(

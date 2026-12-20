@@ -9,7 +9,8 @@ GROMACS share a classical argon NVE comparison. The FH2 argon example
 and small neon checks use LAMMPS. M1 tests a pair and M3 adds a classical
 Ne₃ interaction for a three-atom check. The optional 1UBQ example runs
 with OpenMM after review. Both neon models support local pressure tensors.
-Green–Kubo viscosity and liquid-neon pressure reproduction remain planned.
+An independent pressure pilot is available. The full campaign and
+Green–Kubo viscosity remain planned.
 
 [Apache-2.0](../LICENSE) covers Kidepolku's own code. The external
 GPL-2.0-only Ne₃ plugin is neither included nor relicensed. See
@@ -389,5 +390,36 @@ guard remains active. OpenMM and GROMACS reject this request.
 This short NVT run checks [tensor identities](NEON_STRESS.md). Its
 cadence matches the article's NVE stream. The article's NVT pressure
 sampling interval was 50 fs. The short run cannot estimate a liquid
-pressure or uncertainty. Pressure reproduction and Green–Kubo viscosity
-remain planned.
+pressure or uncertainty. Use the separate pressure protocol below.
+
+## Independent neon pressure pilot
+
+With local LAMMPS, call `p10_pressure()` to generate a disordered P10
+candidate, run continuous NVT at 30.26 K and sample the pressure tensor
+every 50 fs. This M1 pilot takes several minutes on one CPU.
+
+```python
+from kidepolku import LAMMPS, NeonLiquid, g_per_cm3, ps
+
+
+def p10_pressure():
+    liquid = NeonLiquid(density=1.20894944082 * g_per_cm3, atoms=1100, seed=940038)
+    result = liquid.measure_pressure(
+        backend=LAMMPS(), equilibration=1 * ps, window=2.5 * ps, block_samples=10
+    )
+    print(result.density, result.temperature, result.minimum_distance)
+    print(result.pressure, result.standard_error)
+    return result.run.directory
+```
+
+Read `pressure.json` for the inclusive mean of 51 samples and a provisional
+standard error from five blocks. Inspect `minimum.dat` for the closest
+pair at every step. The 1.21 Å guard stays active. The small pilot
+cannot establish equilibration or reproduce the article.
+
+For M3, use a larger box. For example, create
+`NeonLiquid(1.20894944082 * g_per_cm3, atoms=4000, seed=941038, three_body=True)`
+and pass `LAMMPS(neon_plugin="plugin")` to `measure_pressure`.
+With the default durations this is an expensive 100 ps run. Review
+[the timing, independent starts and Slurm instructions](NEON_PRESSURE.md)
+before launching. OpenMM and GROMACS do not support this protocol.

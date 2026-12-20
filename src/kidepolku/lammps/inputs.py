@@ -101,6 +101,7 @@ def render_inputs(
     dump_every: int = 500,
     velocities: bool = False,
     forces: bool = False,
+    monitor_minimum: bool = False,
 ) -> InputFiles:
     """Validate the setup and render both files without a LAMMPS installation."""
     for name, value in (
@@ -173,6 +174,16 @@ def render_inputs(
             f"pair_coeff 1 1 {to_kcal_per_mol(model.epsilon):.16g} {model.sigma.to(angstrom).value:.15g}",
             f"pair_modify shift {'yes' if model.shift else 'no'} tail no",
         ]
+    neighbors = "neigh_modify delay 0 every 1 check yes"
+    if monitor_minimum:
+        if not isinstance(model, neon.NeonHellmann2021):
+            raise ValueError("Minimum distance monitoring requires a neon table.")
+        if not model.three_body:
+            pair_commands.append("neighbor 2.0 bin")
+        neighbors += " one 5000 page 500000"
+        sampling.append(
+            'fix nearest all ave/time 1 1 1 c_closest file minimum.dat format " %.17g"'
+        )
     commands = [
         title,
         "units real",
@@ -180,7 +191,7 @@ def render_inputs(
         "boundary p p p",
         "read_data system.data",
         *pair_commands,
-        "neigh_modify delay 0 every 1 check yes",
+        neighbors,
         f"timestep {sim.timestep.to(fs).value:.16g}",
         f"velocity all create {temp:.16g} {sim.seed} mom yes rot no dist gaussian",
         f"fix integrate all {integrator}",

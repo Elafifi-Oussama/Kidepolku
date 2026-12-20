@@ -18,8 +18,9 @@ Start with a local plan or choose an installed engine to run a small study.
 
 For small M1 and M3 systems, `simulation.sample_stress(every=5)` requests
 [instantaneous pressure tensors in MPa](docs/NEON_STRESS.md) from LAMMPS.
-Green–Kubo viscosity and reproduction of liquid-neon pressure remain
-planned. Local and Slurm planning backends generate files only. Kidepolku
+The [independent pressure pilot](docs/NEON_PRESSURE.md) uses newly generated
+starts at the article densities. The full pressure campaign and Green–Kubo
+viscosity remain planned. Local and Slurm planning backends generate files only. Kidepolku
 does not submit cluster jobs.
 
 ## Licence and attribution

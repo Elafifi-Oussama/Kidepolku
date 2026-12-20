@@ -264,6 +264,10 @@ class Provenance:
                     inner_nm=model.inner_radius.to(nm).value,
                     cutoff_nm=model.cutoff.to(nm).value,
                 )
+                if backend.monitor_minimum:
+                    settings["minimum_distance"] = dict(
+                        file="minimum.dat", every_steps=1, unit="angstrom"
+                    )
                 every = plan.simulation.stress_every
                 if every is not None:
                     settings["stress"] = dict(

@@ -1,8 +1,9 @@
 include README.md
 recursive-include docs *.md
 recursive-include tests *.py
-recursive-include examples *.py *.xyz
+recursive-include examples *.py *.xyz *.sbatch
 recursive-include tests/fixtures/lammps *.lammps *.data *.dump
 include docs/validation/SESSION_DATA.csv
 include docs/validation/summarize.py
 include docs/NEON_PLUGIN_INVENTORY.csv
+include docs/NEON_PRESSURE_PILOT.csv
