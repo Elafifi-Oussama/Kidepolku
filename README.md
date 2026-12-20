@@ -1,12 +1,38 @@
 # Kidepolku
 
-Kidepolku checks molecular simulation inputs in Python and records a research plan before you request compute time. **Milestone 2A supports local LAMMPS execution for a small, single-species Lennard-Jones system.** The default Local and Slurm backends still generate plans only. No jobs are submitted.
+[Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
-The design target is **90% familiar Python and 10% scientific checks and research structure**. Use regular scripts, notebooks and dataclasses. Put units on scalars, inspect a system, then link each scientific claim to the result that supports it. The 90/10 ratio is a design goal to test with researchers.
+Kidepolku helps researchers describe a molecular simulation in Python,
+check units and geometry, and trace results back to the inputs and engine.
+Start with a local plan or choose an installed engine to run a small study.
+
+## What works today
+
+| Study | Verified scope | Where to start |
+| --- | --- | --- |
+| Classical argon | Inspect the cited Lennard-Jones preset, override a parameter or specify your own. Compare matched NVE trajectories in LAMMPS, OpenMM and GROMACS. | [Preset](docs/PRESETS.md) · [Three-engine comparison](examples/compare_engines.py) |
+| Feynman–Hibbs argon | LAMMPS tables for the second-order correction at a fixed NVT target | [FH2 checks](docs/FEYNMAN_HIBBS.md) |
+| Neon at 30.26 K | Local LAMMPS checks for an M1 pair and an M3 trimer. M3 adds the external classical Ne₃ plugin to M1. | [M1](docs/NEON_M1.md) · [M3 and plugin requirements](docs/NEON_M3.md) |
+| Public database records | Fetch, inspect and cache RCSB PDB, AlphaFold DB, UniProtKB and PubChem records | [Study guide](docs/LANGUAGE_GUIDE.md#optional--inspect-public-records) |
+| Protein in water | Reviewed 1UBQ example with OpenMM, Amber14 and TIP3P | [Review and run](docs/OPENMM.md) |
+
+The neon checks establish small-system behaviour only. Stress tensor sampling,
+Green–Kubo viscosity and reproduction of the liquid-neon article remain
+planned. Local and Slurm planning backends generate files only. Kidepolku
+does not submit cluster jobs.
+
+## Licence and attribution
+
+Kidepolku’s own code uses the [Apache License 2.0](LICENSE).
+The distribution also contains an unchanged [CC BY 4.0 neon table](src/kidepolku/data/ATTRIBUTION.md),
+so the package metadata lists both licences. The [NOTICE](NOTICE) credits
+the [Zenodo data and documentation](https://doi.org/10.5281/zenodo.22110423)
+and explains database terms. The optional GPL-2.0-only Ne₃ plugin stays
+external and is neither bundled nor relicensed.
 
 ## Start with the development version
 
-Follow the [English language guide](docs/LANGUAGE_GUIDE.md) or [دليل اللغة بالعربية](docs/LANGUAGE_GUIDE_AR.md). Try `LennardJones.for_substance("argon")` and inspect its [parameters, source and overrides](docs/PRESETS.md). The optional `kidepolku.bio` clients fetch and cache public RCSB PDB, AlphaFold DB, UniProtKB and PubChem records using the standard library. **Downloaded records require scientific review before simulation.** See the [examples, limits and planned integrations](docs/research/INTEGRATION_ROADMAP.md).
+Follow the [English language guide](docs/LANGUAGE_GUIDE.md) or [دليل اللغة بالعربية](docs/LANGUAGE_GUIDE_AR.md). Try `LennardJones.for_substance("argon")` and inspect its [parameters, source and overrides](docs/PRESETS.md). **Downloaded records require scientific review before simulation.** See the [examples, limits and planned integrations](docs/research/INTEGRATION_ROADMAP.md).
 
 The development version `0.3.0.dev0` distinguishes the new APIs and recorded provenance from the 0.2.0 pilot. See the [3A verification results](docs/MILESTONE_3A_VERIFICATION.md), [language study design](docs/research/LANGUAGE_USABILITY.md) and [researcher priorities](docs/research/RESEARCHER_PROBLEMS_AND_SOLUTIONS.md).
 
@@ -181,7 +207,7 @@ print(run.thermo[0].step, run.trajectory[0].positions[0])
 
 `run.thermo` contains integer steps and quantities in K, Pa and kJ/mol. Energies refer to a mole of copies of the **entire cell**. Frames carry wrapped positions in nm, optional velocities in nm/ps and optional forces in kJ/(mol nm). To initialize velocities at 85 K without a bath use `NVE(initial_temperature=85 * K)`. NPT, mixtures, explicit charges other than zero, bonded molecules and variable cells are rejected. Only one monatomic species is supported. If charge is omitted the general checker warns that net charge is unknown. The LJ engine uses no electrostatics.
 
-`in.lammps` and `system.data` are written before executable lookup. A missing executable raises a clear error with the directory. Successful runs retain `log.lammps`, `screen.txt`, `trajectory.dump` and their SHA-256 digests in `provenance.json`. Inspect the log for engine warnings. You can reopen a generated dump with `parse_dump(path, units="real")` and a generated log with `parse_thermo(path)`.
+`in.lammps` and `system.data` are written before executable lookup. A missing executable raises a clear error with the directory. Successful runs retain `log.lammps`, `screen.txt`, `trajectory.dump` and their SHA-256 digests in `provenance.json`. Inspect the log for engine warnings. You can reopen a generated dump with `parse_dump(path, units="real")` and a generated log with `parse_thermo(path)`. For M3 logs pass `three_body=True` to read and verify the three energy components.
 
 The default analysis discards steps through 20% of the requested run, then groups samples every 10 steps into consecutive blocks of 100 samples. At least five complete blocks and 50 samples in those blocks are required. The standard error is the sample standard deviation of block means divided by the square root of the block count. Short runs warn and leave uncertainty unset. The example writes a review draft and exports linked `study.json` only when the evidence passes checks.
 
@@ -217,4 +243,4 @@ Install with `python -m pip install '.[openmm]'`. Follow the [1UBQ review and ru
 
 The parsers target the format generated here and load the small run into memory. The package does not infer a force field, prepare arbitrary proteins, perform static unit inference or submit jobs. Incorrectly labeled inputs can pass dimension checks. Check physical scales independently.
 
-Next, measure usability with researchers before expanding the model catalogue. Read the [starting audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [validation protocol](docs/VALIDATION.md) and [future OpenMM questions](docs/OPENMM_LATER.md).
+Next, measure usability with researchers before expanding the model catalogue. Read the [starting audit](docs/AUDIT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [validation protocol](docs/VALIDATION.md) and [current OpenMM limits](docs/OPENMM.md).

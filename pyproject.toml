@@ -5,7 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kidepolku"
 version = "0.3.0.dev0"
-description = "Check molecular setups and run local Lennard-Jones studies with optional LAMMPS"
+description = "Check molecular setups and run local studies with LAMMPS, OpenMM or GROMACS"
+license = "Apache-2.0 AND CC-BY-4.0"
+license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

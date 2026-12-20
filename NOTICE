@@ -1,0 +1,34 @@
+Kidepolku
+
+Kidepolku's own code is licensed under the Apache License, Version 2.0.
+See LICENSE for the complete terms. The following material retains its
+own terms.
+
+Neon data and documentation
+
+Oussama Elafifi (2026), Scientific reproducibility package for nonadditive
+three-body interactions in semiclassical liquid neon, version 2.0.0-reviewer.
+https://doi.org/10.5281/zenodo.22110423
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The numerical table Ne_Hellmann2021_FH2_T30.2600K.table is redistributed
+unchanged. See kidepolku/data/ATTRIBUTION.md in the installed package.
+The verification documentation and tests use selected reference values,
+unit conversions and comparisons. Keep the source credit, licence link
+and a description of any changes when sharing these data or adaptations.
+
+External software
+
+The optional Ne3 plugin (neon3bplugin.so) and its source code remain
+GPL-2.0-only. Neither is included in Kidepolku or relicensed under
+Apache-2.0. Users supply the plugin and its parameter file separately.
+Kidepolku invokes a compatible external LAMMPS executable to load it.
+The simulation engines and their dependencies retain their own licences.
+
+Database content
+
+Records obtained from RCSB PDB, AlphaFold DB, UniProtKB and PubChem
+remain subject to their source licences, attribution requirements and
+any applicable depositor terms. The Apache licence for the connector
+code does not cover downloaded records. Check each record before reuse.

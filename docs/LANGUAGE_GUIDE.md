@@ -1,5 +1,22 @@
 # Kidepolku language guide · [العربية](LANGUAGE_GUIDE_AR.md)
 
+[Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
+
+## Scope and licences
+
+Use the argon preset or supply your own parameters. LAMMPS, OpenMM and
+GROMACS share a classical argon NVE comparison. The FH2 argon example
+and small neon checks use LAMMPS. M1 tests a pair and M3 adds a classical
+Ne₃ interaction for a three-atom check. The optional 1UBQ example runs
+with OpenMM after review. Stress sampling, Green–Kubo viscosity and the
+liquid-neon benchmark remain planned.
+
+[Apache-2.0](../LICENSE) covers Kidepolku's own code. The external
+GPL-2.0-only Ne₃ plugin is neither included nor relicensed. See
+[NOTICE](../NOTICE) for attribution of [CC BY 4.0 neon data and documentation](https://doi.org/10.5281/zenodo.22110423).
+Records fetched from RCSB PDB, AlphaFold DB, UniProtKB and PubChem keep
+their source licences.
+
 ## Available now · Prepare an argon simulation in five minutes
 
 From the repository root, install once with `python -m pip install .` in a Python 3.11+ environment. Run the Python blocks in order in one notebook or script. After installation, the first four steps work offline without LAMMPS.

@@ -1,6 +1,6 @@
 # From a public record to a defensible simulation
 
-**Scope.** Only 3A is implemented here. A structure download does not establish a biological assembly, chemical state, topology, force field or simulation protocol. External sources and example response sizes for the database review were checked **2026-12-19**. These are point-in-time observations. Recheck terms before redistributing data. No licence for this project is selected by this review.
+**Scope.** This historical review covers Milestone 3A. See the [current feature list](../../README.md). A structure download does not establish a biological assembly, chemical state, topology, force field or simulation protocol. External sources and example response sizes for the database review were checked **2026-12-19**. These are point-in-time observations. Recheck terms before redistributing data. The [Apache-2.0 licence](../../LICENSE) covers Kidepolku’s own code. [Source terms](../../NOTICE) apply to database records.
 
 ## Sequence and decision criteria
 
