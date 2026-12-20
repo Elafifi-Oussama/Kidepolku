@@ -45,7 +45,7 @@ def validate(sim: Simulation, report: Report) -> None:
     if isinstance(sim.potential, NeonHellmann2021):
         report.error(
             "portable.m1",
-            "OpenMM and GROMACS do not implement the M1 neon table.",
+            f"OpenMM and GROMACS do not implement the {sim.potential.model} neon model.",
             "Use LAMMPS with NVT at 30.26 K.",
         )
         return

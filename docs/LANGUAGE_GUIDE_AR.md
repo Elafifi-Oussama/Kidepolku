@@ -261,5 +261,56 @@ def neon_pair():
 راجع تحذيرات الجدول في `screen.txt` و[حدود التحقق](NEON_M1.md).
 عشر خطوات لذرتين لا تكفي لتقدير عدم اليقين أو استنتاج خصائص السائل.
 
-**مخطط للمستقبل** · جهد Ne₃ ونموذج M3 وسلسلة موتر الإجهاد ولزوجة غرين–كوبو.
+## متاح الآن · نموذج M3 مع إضافة Ne₃ الخارجية
+
+تحتاج إلى نسخة متوافقة من `lmp` وإلى [مجلد الإضافة الأصلي](NEON_M3.md).
+بعد تعريف الدالة، نفّذ `print(neon_trimer("plugin"))` من المجلد الذي يحتوي
+على مجلد `plugin`. يستخدم المثال مواضع الذرات الثلاث من اختبار الحزمة.
+لتجربة M1 وحده، غيّر `three_body=True` إلى `False` واطبع
+`row.potential_energy` بدل طاقات المكوّنات.
+
+```python
+from kidepolku import (
+    K,
+    LAMMPS,
+    NVT,
+    Atom,
+    Box,
+    NeonHellmann2021,
+    Simulation,
+    System,
+    Thermostat,
+    angstrom,
+    e,
+    fs,
+    nm,
+)
+
+
+def neon_trimer(plugin_dir):
+    potential = NeonHellmann2021.feynman_hibbs(temperature=30.26 * K, three_body=True)
+    print(potential.parameters)
+    print(potential.source)
+    xy = [(0, 0), (3, 0), (0.875, 3.3888604279314896)]
+    atoms = [
+        Atom("Ne", (x * angstrom, y * angstrom, 0 * angstrom), 0 * e, potential.mass)
+        for x, y in xy
+    ]
+    system = System.from_atoms(atoms, Box.cubic(5 * nm))
+    bath = NVT(potential.temperature, Thermostat(100 * fs))
+    study = Simulation(system, bath, 0.5 * fs, 42, potential)
+    engine = LAMMPS(neon_plugin=plugin_dir, forces=True, thermo_every=1, dump_every=1)
+    print(study.check(engine))
+    run = study.run(steps=10, backend=engine)
+    row = run.thermo[0]
+    print(row.pair_energy, row.damped_atm_energy, row.short_range_energy)
+    return run.directory
+```
+
+يخصّ تصحيح FH2 التفاعل الثنائي فقط. استخدم NVT عند 30.26 كلفن
+وأطوال صندوق أكبر من 40 أنغستروم. يتوقف التشغيل إذا نزلت المسافة بين
+ذرتين عن 1.21 أنغستروم. عشر خطوات لا تكفي لتقدير عدم اليقين.
+يرفض OpenMM وGROMACS نموذج M3.
+
+**مخطط للمستقبل** · سلسلة موتر الإجهاد ولزوجة غرين–كوبو.
 لم نُعِد إنتاج نتائج الضغط أو اللزوجة في [المقال](NEON_BENCHMARK_AUDIT.md).

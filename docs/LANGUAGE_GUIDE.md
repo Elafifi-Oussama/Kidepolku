@@ -266,6 +266,56 @@ The included M1 table applies only at 30.26 K. An energy jump near
 table warnings in `screen.txt` and the [verification limits](NEON_M1.md).
 Ten steps for two atoms cannot estimate uncertainty or bulk properties.
 
-**Planned** · Ne₃, M3, stress tensor sampling and Green–Kubo viscosity.
+## Works today · M3 with the external Ne₃ plugin
+
+Use a compatible local `lmp` and the original [reviewer plugin directory](NEON_M3.md).
+After defining the function, run `print(neon_trimer("plugin"))` from the
+directory containing that folder. This uses the package's three-atom
+geometry. For M1 alone, change `three_body=True` to `False` and print
+`row.potential_energy` instead of the component fields.
+
+```python
+from kidepolku import (
+    K,
+    LAMMPS,
+    NVT,
+    Atom,
+    Box,
+    NeonHellmann2021,
+    Simulation,
+    System,
+    Thermostat,
+    angstrom,
+    e,
+    fs,
+    nm,
+)
+
+
+def neon_trimer(plugin_dir):
+    potential = NeonHellmann2021.feynman_hibbs(temperature=30.26 * K, three_body=True)
+    print(potential.parameters)
+    print(potential.source)
+    xy = [(0, 0), (3, 0), (0.875, 3.3888604279314896)]
+    atoms = [
+        Atom("Ne", (x * angstrom, y * angstrom, 0 * angstrom), 0 * e, potential.mass)
+        for x, y in xy
+    ]
+    system = System.from_atoms(atoms, Box.cubic(5 * nm))
+    bath = NVT(potential.temperature, Thermostat(100 * fs))
+    study = Simulation(system, bath, 0.5 * fs, 42, potential)
+    engine = LAMMPS(neon_plugin=plugin_dir, forces=True, thermo_every=1, dump_every=1)
+    print(study.check(engine))
+    run = study.run(steps=10, backend=engine)
+    row = run.thermo[0]
+    print(row.pair_energy, row.damped_atm_energy, row.short_range_energy)
+    return run.directory
+```
+
+Only the pair has FH2. Use NVT at 30.26 K and box sides above 40 Å.
+The 1.21 Å guard stays active. Ten steps cannot estimate statistical
+uncertainty. OpenMM and GROMACS reject M3.
+
+**Planned** · Stress tensor sampling and Green–Kubo viscosity.
 The [article pressure and viscosity](NEON_BENCHMARK_AUDIT.md) have not
 been reproduced.

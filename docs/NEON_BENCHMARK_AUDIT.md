@@ -1,5 +1,17 @@
 # Liquid neon at 30.26 K · Stage 4a audit
 
+**Stage 4c update.** The owner supplied the original reviewer plugin.
+The binary and ATM parameter hashes match the campaign. The owner
+approved 13 source differences against GitHub v1. In each case removing
+the extra 237-byte GPL notice from the GitHub copy leaves identical
+bytes. For example, the reviewer copy of `neon3b_short_analytic.cpp`
+has SHA-256 `f61d1f4d5d70ddec13e2d460a85b1667cada2511e02c184db9f188994a4e9cfc`.
+See [all 117 file digests and comparisons](NEON_PLUGIN_INVENTORY.csv).
+The five Fortran dependencies listed in the historical checklist are
+absent from both releases. The owner selected the [external binary
+route](NEON_M3.md) for a three-atom check. No reconstruction or build
+was attempted. This leaves the liquid benchmark unverified.
+
 **Stage 4b update.** The owner subsequently supplied the M1 table.
 Its hash matches the audit. See [the two-site verification and limits](NEON_M1.md).
 The checklist and capability map below record the earlier Stage 4a baseline.
@@ -68,8 +80,8 @@ digest matters when the object itself is unavailable.
 | neon-jml-code-v1.0.0.tar.gz | `4217c588ce23038323f1f40dcad190ed3b7386e8bc47b041c92d8ef388e9060a` | Release list verified |
 | neon-jml-data-v1.0.0.zip | `b3155a71fbaadba1b61cb0642b9c37ca6ac00fad8a4e527c1c1b623bebf3eb3e` | Release list only |
 | [MANIFEST.sha256](https://github.com/Elafifi-Oussama/liquid-neon-ne3-green-kubo/blob/173f938ca92be2edb97f73b678f98c8c43cd51fe/MANIFEST.sha256) | `8d3d7858c72a96619bde4daa91233ae9cbaff1f2ae7298302fe2feddedcc2042` | All 228 entries verified |
-| Ne_Hellmann2021_FH2_T30.2600K.table | `639dc514efc7b966239b6bc0a4b58b9a6831d95d11e40b646287c07b7acbabc5` | Expected only |
-| neon3bplugin.so | `3666fb984740936774aa2c349c1b1a1b265f00ff22f04afbe8f7817da6ddc6a5` | Expected only |
+| Ne_Hellmann2021_FH2_T30.2600K.table | `639dc514efc7b966239b6bc0a4b58b9a6831d95d11e40b646287c07b7acbabc5` | Verified in Stage 4b |
+| neon3bplugin.so | `3666fb984740936774aa2c349c1b1a1b265f00ff22f04afbe8f7817da6ddc6a5` | Verified in Stage 4c |
 | plugin/parameters/Ne.atm.params | `d8af3f5723330e5a2714d2e1f0d4db8cb44941985236e22209c2058842c4b103` | Verified |
 | plugin/src/neon3b_short_analytic.cpp | `7edc87f75f0124764d6a004e60ebe518b7d8871d088d5f4fafa948107a5a0b9e` | Verified |
 | Both metadata/base_liquids.sha256 lists | `2e5fa10d8f6bfe05c35d7cb3b6aa8d994a36758f14e1b62adc2547765bb692e4` | Lists verified, base files external |
@@ -347,7 +359,7 @@ Summing each 4×4 mean matrix recovers M3 within 10⁻⁸ µPa·s. The final
 P10 replacement comes directly from the PDF. These checks do not verify
 raw stress correlations, per-replica fractions or the new restart.
 
-## Manual download checklist
+## Manual download checklist at Stage 4a
 
 Open [Zenodo 2.0.0-reviewer](https://doi.org/10.5281/zenodo.22110423)
 manually. If the files are bundled, search the extracted archive by
@@ -371,10 +383,10 @@ unit and rounding conventions. Include these if available. Their filenames
 are unknown. The article PDF is already available. No Ne₃ library, liquid
 configurations or stress streams are needed for the isolated M1 pair check.
 
-### Later M3 work · Collect if available
+### M3 source build · Superseded by the external route
 
 The companion's `plugin/CMakeLists.txt` requires five Fortran sources
-missing from the GitHub release. Look for each of the following files.
+missing from both releases. Stage 4c does not require these files.
 
 - `neon3b_lite/src/dual3_mod.f90`
 - `neon3b_lite/src/pes3b_dual_core.f90`

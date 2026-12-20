@@ -5,3 +5,4 @@ recursive-include examples *.py *.xyz
 recursive-include tests/fixtures/lammps *.lammps *.data *.dump
 include docs/validation/SESSION_DATA.csv
 include docs/validation/summarize.py
+include docs/NEON_PLUGIN_INVENTORY.csv

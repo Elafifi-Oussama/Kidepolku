@@ -133,7 +133,7 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
         m1 = simulation.potential
         potential = dict(
             name="NeonHellmann2021",
-            model="M1",
+            model=m1.model,
             order=2,
             temperature_K=m1.temperature.to(K).value,
             mass_g_per_mol=m1.mass.to(g_per_mol).value,
@@ -148,6 +148,19 @@ def _inputs(simulation: Simulation) -> dict[str, object]:
             dynamics_minimum_angstrom=m1.dynamics_minimum.to(angstrom).value,
             excluded_interval_rows=[1277, 1278],
         )
+        if m1.three_body:
+            potential["ne3"] = dict(
+                surface_doi="10.1063/5.0324867",
+                fh_correction=False,
+                atm_nu_K_A9=neon.NU.value,
+                damping_b_Ainv=neon.DAMPING.value,
+                edge_A=[r.value for r in neon.EDGE],
+                geometric_mean_A=[r.value for r in neon.GEOMETRIC],
+                perimeter_A=[r.value for r in neon.PERIMETER],
+                switch="quintic decreasing",
+                styles=[neon.ATM_STYLE, neon.SHORT_STYLE],
+                source="Ne.atm.params schema 1 and in.nvt.m3",
+            )
     return {
         "molecules": molecules,
         "box_nm": simulation.system.box.lengths_nm,
@@ -251,6 +264,23 @@ class Provenance:
                     inner_nm=model.inner_radius.to(nm).value,
                     cutoff_nm=model.cutoff.to(nm).value,
                 )
+                if model.three_body:
+                    settings["arguments"] = (
+                        *ARGUMENTS,
+                        "-var",
+                        "ne3_root",
+                        "<plugin directory>",
+                    )
+                    settings["external_plugin"] = dict(
+                        license="GPL-2.0-only",
+                        archive="neon3b-plugin.zip",
+                        archive_sha256="04e238c71e49ca99bfa82a8a4c14ee2e8b932ecbc47ee874fa1063f10c8022fc",
+                        required_sha256={
+                            neon.PLUGIN: neon.PLUGIN_SHA256,
+                            neon.PARAMS: neon.PARAMS_SHA256,
+                        },
+                        verified_before_launch=execution is not None,
+                    )
             ensemble = plan.simulation.ensemble
             if isinstance(ensemble, NVT) and ensemble.thermostat is not None:
                 damping = (

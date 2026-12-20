@@ -23,6 +23,9 @@ class Thermo:
     potential_energy: Quantity
     kinetic_energy: Quantity
     total_energy: Quantity
+    pair_energy: Quantity | None = None
+    damped_atm_energy: Quantity | None = None
+    short_range_energy: Quantity | None = None
 
 
 @dataclass(frozen=True)
@@ -36,7 +39,7 @@ class Frame:
     forces: Vectors | None
 
 
-def parse_thermo(path: Path | str) -> tuple[Thermo, ...]:
+def parse_thermo(path: Path | str, *, three_body: bool = False) -> tuple[Thermo, ...]:
     """Read one completed thermo table with explicit units real and no normalization."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     if [line.split() for line in lines if line.split()[:1] == ["units"]] != [
@@ -48,13 +51,12 @@ def parse_thermo(path: Path | str) -> tuple[Thermo, ...]:
     ]
     if normalizations != [["thermo_modify", "norm", "no"]]:
         raise ValueError("Require 'thermo_modify norm no' for extensive cell energies.")
-    headers = [
-        i
-        for i, line in enumerate(lines)
-        if line.split() == ["Step", "Temp", "Press", "PotEng", "KinEng", "TotEng"]
-    ]
+    columns = ["Step", "Temp", "Press", "PotEng", "KinEng", "TotEng"]
+    if three_body:
+        columns += ["c_m1", "c_atm", "c_short"]
+    headers = [i for i, line in enumerate(lines) if line.split() == columns]
     if len(headers) != 1:
-        raise ValueError("Expected one table with Step Temp Press PotEng KinEng TotEng.")
+        raise ValueError(f"Expected one table with {' '.join(columns)}.")
     rows: list[Thermo] = []
     for i in range(headers[0] + 1, len(lines)):
         text = lines[i].strip()
@@ -63,7 +65,10 @@ def parse_thermo(path: Path | str) -> tuple[Thermo, ...]:
         if not text or text.startswith("WARNING:"):
             continue
         try:
-            step, t, p, pe, ke, total = text.split()
+            fields = text.split()
+            if len(fields) != len(columns):
+                raise ValueError("Wrong number of thermo fields.")
+            step, t, p, pe, ke, total = fields[:6]
             row = Thermo(
                 int(step),
                 float(t) * K,
@@ -71,11 +76,21 @@ def parse_thermo(path: Path | str) -> tuple[Thermo, ...]:
                 real.energy(float(pe)),
                 real.energy(float(ke)),
                 real.energy(float(total)),
+                *(real.energy(float(x)) for x in fields[6:]),
             )
         except ValueError as exc:
             raise ValueError(
                 f"Malformed or nonfinite thermo data on log line {i + 1}."
             ) from exc
+        if three_body:
+            assert row.pair_energy is not None
+            assert row.damped_atm_energy is not None
+            assert row.short_range_energy is not None
+            reconstructed = row.pair_energy + row.damped_atm_energy + row.short_range_energy
+            if not math.isclose(
+                reconstructed.value, row.potential_energy.value, rel_tol=1e-10, abs_tol=1e-9
+            ):
+                raise ValueError(f"M3 energy components disagree at step {row.step}.")
         if row.step < 0 or (rows and row.step <= rows[-1].step):
             raise ValueError("Thermo steps must increase strictly.")
         if not math.isclose(

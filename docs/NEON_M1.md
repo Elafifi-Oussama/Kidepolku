@@ -4,8 +4,8 @@ Use the [English](LANGUAGE_GUIDE.md) or [Arabic](LANGUAGE_GUIDE_AR.md)
 `neon_pair()` example. The pair methods work offline without an engine.
 Local dynamics require LAMMPS with table, pair/local, reduce and halt
 support. OpenMM and GROMACS reject M1 before launch. The only supported
-ensemble here is NVT at 30.26 K. There is no Ne₃ term, M3, stress sampling
-or Green–Kubo calculation. This test cannot establish the article's liquid
+ensemble here is NVT at 30.26 K. See [Stage 4c](NEON_M3.md) for the
+optional Ne₃ overlay. Stress sampling and Green–Kubo remain planned. This test cannot establish the article's liquid
 pressure or viscosity.
 
 ## Identity and reuse

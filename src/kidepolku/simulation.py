@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Protocol, overload
 from .ensembles import NPT, NVE, NVT, Ensemble
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lj import LennardJones
-from .neon import NeonHellmann2021
+from .neon import EDGE, NeonHellmann2021
 from .report import Report
 from .system import DEFAULT_DISTANCE, System
 from .units import K, Quantity, e, fs, nm
@@ -140,11 +140,30 @@ class Simulation:
                     "M1 requires neutral natural Ne.",
                     "Use Ne with 20.1797 g/mol and charge=0*e.",
                 )
-            if 2 * neon.cutoff.to(nm).value >= min(self.system.box.lengths_nm):
+            if neon.three_body:
+                if self.system.inspect().atoms < 3:
+                    report.error(
+                        "m3.atoms",
+                        "M3 requires at least three atoms.",
+                        "Supply a neon trimer or larger system.",
+                    )
+                if isinstance(backend, LAMMPS):
+                    from .lammps.ne3 import verified_root
+
+                    try:
+                        verified_root(backend.neon_plugin)
+                    except (ValueError, OSError) as exc:
+                        report.error(
+                            "m3.plugin",
+                            str(exc),
+                            "Set neon_plugin to the original plugin directory.",
+                        )
+            cutoff = EDGE[1] if neon.three_body else neon.cutoff
+            if 2 * cutoff.to(nm).value >= min(self.system.box.lengths_nm):
                 report.error(
-                    "m1.cutoff",
-                    "M1 cutoff reaches half the box.",
-                    "Use box sides above 30 angstrom.",
+                    f"{neon.model.lower()}.cutoff",
+                    f"{neon.model} cutoff reaches half the box.",
+                    f"Use box sides above {2 * cutoff}.",
                 )
             if self.system.first_overlap(neon.dynamics_minimum) is not None:
                 report.error(

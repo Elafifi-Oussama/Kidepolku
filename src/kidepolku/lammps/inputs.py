@@ -8,7 +8,7 @@ from ..feynman_hibbs import FeynmanHibbsLennardJones
 from ..lj import LennardJones
 from ..simulation import Simulation
 from ..units import K, angstrom, e, fs, g_per_mol
-from . import fh_table
+from . import fh_table, ne3
 from .real import to_kcal_per_mol
 
 
@@ -41,7 +41,7 @@ def _data(sim: Simulation) -> str:
         )
     box = sim.system.box
     lines = [
-        "Kidepolku M1 neon (real units)"
+        f"Kidepolku {sim.potential.model} neon (real units)"
         if isinstance(sim.potential, neon.NeonHellmann2021)
         else "Kidepolku monatomic LJ (real units)",
         "",
@@ -138,15 +138,21 @@ def render_inputs(
     if forces:
         columns += " fx fy fz"
     table = None
+    extra_thermo = ""
     table_filename = fh_table.FILENAME
     title = "# Kidepolku single-species Lennard-Jones"
     if isinstance(model, neon.NeonHellmann2021):
-        title = f"# Kidepolku M1 neon. {model.source}"
+        title = f"# Kidepolku {model.model} neon. {model.source}"
         table = model.table
         table_filename = neon.FILENAME
         pair_commands = [
             f"pair_style table linear {neon.POINTS}",
             f"pair_coeff 1 1 {table_filename} {neon.SECTION}",
+        ]
+        if model.three_body:
+            pair_commands = ne3.commands()
+            extra_thermo = " c_m1 c_atm c_short"
+        pair_commands += [
             "compute distances all pair/local dist",
             "compute closest all reduce min c_distances inputs local",
             "variable min_pair equal c_closest",
@@ -176,7 +182,7 @@ def render_inputs(
         f"velocity all create {temp:.16g} {sim.seed} mom yes rot no dist gaussian",
         f"fix integrate all {integrator}",
         f"thermo {thermo_every}",
-        "thermo_style custom step temp press pe ke etotal",
+        "thermo_style custom step temp press pe ke etotal" + extra_thermo,
         "thermo_modify norm no lost error format float %.16g",
         f"dump frames all custom {dump_every} trajectory.dump {columns}",
         "dump_modify frames sort id pbc yes format float %.16g",

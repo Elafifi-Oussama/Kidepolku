@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import shutil
 import subprocess
 import tempfile
@@ -12,10 +13,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..academic import Result
+from ..neon import NeonHellmann2021
 from ..report import Report
 from ..simulation import Simulation
 from .analysis import Sampling, summarize
 from .inputs import render_inputs
+from .ne3 import verified_root
 from .parse import Frame, Thermo, parse_dump, parse_thermo
 
 INPUTS = ("in.lammps", "system.data")
@@ -96,6 +99,7 @@ class LAMMPS:
     forces: bool = False
     equilibration_fraction: float = 0.2
     block_size: int = 100
+    neon_plugin: Path | str | None = None
 
     def __post_init__(self) -> None:
         if not 0 <= self.equilibration_fraction < 1:
@@ -155,15 +159,30 @@ class LAMMPS:
             raise FileNotFoundError(
                 f"LAMMPS executable {self.executable!r} not found. Install LAMMPS or set executable to its path. Dry-run inputs are in {directory}."
             )
+        model = simulation.potential
+        arguments = list(ARGUMENTS)
+        environment = None
+        m3 = isinstance(model, NeonHellmann2021) and model.three_body
+        if m3:
+            root = verified_root(self.neon_plugin)
+            arguments.extend(("-var", "ne3_root", str(root)))
+            environment = os.environ.copy()
+            environment.pop("LAMMPS_PLUGIN_PATH", None)
         with (directory / "screen.txt").open("xb") as screen:
             completed = subprocess.run(
-                [str(Path(executable).absolute()), *ARGUMENTS],
+                [str(Path(executable).absolute()), *arguments],
+                env=environment,
                 cwd=directory,
                 stdout=screen,
                 stderr=subprocess.STDOUT,
                 check=False,
             )
         if completed.returncode:
+            if m3:
+                raise RuntimeError(
+                    f"LAMMPS M3 failed (exit {completed.returncode}). Check Ne3 plugin compatibility, "
+                    f"required styles and pair-distance guard in {directory / 'screen.txt'}."
+                )
             raise RuntimeError(
                 f"LAMMPS exited with code {completed.returncode}. Inspect {directory / 'screen.txt'} and log.lammps."
             )
@@ -179,7 +198,11 @@ class LAMMPS:
 def _read_completed(plan: LAMMPSPlan, finished: datetime) -> LAMMPSRun:
     config = plan.backend
     directory = plan.directory
-    rows = parse_thermo(directory / "log.lammps")
+    model = plan.simulation.potential
+    rows = parse_thermo(
+        directory / "log.lammps",
+        three_body=isinstance(model, NeonHellmann2021) and model.three_body,
+    )
     frames = parse_dump(directory / "trajectory.dump", units="real")
     expected = list(range(0, plan.steps, config.thermo_every)) + [plan.steps]
     if [r.step for r in rows] != expected:
