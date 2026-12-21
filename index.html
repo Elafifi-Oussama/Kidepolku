@@ -5,111 +5,214 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark light" />
 <meta name="description" content="Kidepolku — scientific simulations in the researcher's own words; a Python-close language and tool for molecular simulation and HPC." />
-<link rel="icon" href="data:," />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 44'%3E%3Cpath fill='%23047877' d='M20 0L40 11v22L20 44 0 33V11Z'/%3E%3Cpath stroke='white' stroke-width='3' fill='none' d='M1 33L20 22 39 33M20 0V22'/%3E%3C/svg%3E" />
 <title>Kidepolku — simulations in the researcher's own words</title> <link rel="canonical" href="https://kidepolku.fi/" /> <meta property="og:title" content="Kidepolku — simulations in the researcher's own words" /> <meta property="og:description" content="Kidepolku — scientific simulations in the researcher's own words; a Python-close language and tool for molecular simulation and HPC." /> <meta property="og:url" content="https://kidepolku.fi/" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" /></noscript>
 <style>
 :root{
-  --ink:#071826; --ink2:#0b2438; --ink3:#10334d;
-  --ice:#a8dcf0; --cyan:#4fc3e8; --teal:#37d0b4; --amber:#f2b04e;
-  --paper:#f3f7fa; --paper2:#e8f0f5; --card:#ffffff;
-  --text-dark:#12293c; --muted-dark:#4d6579;
-  --text-light:#eaf4fa; --muted-light:#a9c3d4;
-  --line-dark:rgba(168,220,240,.16); --line-light:#d5e2eb;
-  --radius:18px;
-  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --serif:"IBM Plex Serif",Georgia,serif;
-  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ink:#0c2336; --ink2:#102c40; --ink3:#163c51; --brand:#007972;
+  --ice:#b6dfef; --cyan:#74e0db; --teal:#60dec4; --amber:#ffc267;
+  --paper:#f5f8fa; --paper2:#e9f1f5; --card:#fff;
+  --text-dark:#10293c; --muted-dark:#496074;
+  --text-light:#edf7fb; --muted-light:#bbcfdb;
+  --line-dark:#ffffff2e; --line-light:#dce6eb;
+  --radius:14px; --gutter:clamp(18px,4.6vw,72px);
+  --font:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:var(--font);
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:var(--nav-height,76px)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 body{margin:0;font-family:var(--font);background:var(--ink);color:var(--text-light);line-height:1.6;-webkit-font-smoothing:antialiased;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 ::selection{background:var(--cyan);color:var(--ink)}
 a{color:inherit}
 button{font-family:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
-.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+.wrap{max-width:calc(1180px + 2 * var(--gutter));margin:0 auto;padding-inline:var(--gutter)}
 .skip{position:absolute;left:-9999px;top:0;background:var(--amber);color:var(--ink);padding:10px 16px;z-index:99;font-weight:600}
 .skip:focus{left:10px;top:10px}
 
-/* ---------- nav ---------- */
-nav{position:sticky;top:0;z-index:50;background:rgba(7,24,38,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line-dark)}
-.nav-in{display:flex;align-items:center;gap:18px;min-height:62px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;font-size:1.12rem;letter-spacing:.01em;min-height:40px}
-.brand svg{flex:none}
-.brand small{display:block;font-weight:500;font-size:.68rem;color:var(--muted-light);letter-spacing:.08em;text-transform:uppercase;line-height:1.2}
-.nav-links{display:flex;gap:2px;flex-wrap:wrap;order:3;flex:1 1 100%;border-top:1px solid var(--line-dark);padding-top:6px;margin-top:2px}
-.nav-links a{text-decoration:none;color:var(--muted-light);font-size:.9rem;font-weight:500;padding:9px 10px;border-radius:9px;min-height:40px;display:inline-flex;align-items:center}
-.nav-links a:hover{color:#fff;background:rgba(168,220,240,.1)}
-.nav-links a.nav-join{margin-left:auto;background:var(--cyan);color:var(--ink);font-weight:700;padding:9px 16px}
-.nav-links a.nav-join:hover{background:#74d2f2;color:var(--ink)}
-.menu-btn{display:none;margin-left:auto;border:1px solid var(--line-dark);background:rgba(168,220,240,.07);color:var(--text-light);border-radius:10px;font-weight:600;font-size:.92rem;padding:10px 16px;min-height:44px;align-items:center;gap:9px}
-.menu-btn .bars{display:inline-flex;flex-direction:column;gap:4px}
-.menu-btn .bars span{display:block;width:18px;height:2px;background:var(--cyan);border-radius:2px}
-.lang{display:flex;margin-left:auto;background:rgba(168,220,240,.1);border:1px solid var(--line-dark);border-radius:999px;padding:3px;gap:2px}
-.lang button{border:0;background:transparent;color:var(--muted-light);font-weight:600;font-size:.85rem;padding:8px 14px;border-radius:999px;min-height:36px;min-width:48px}
-.lang button[aria-pressed="true"]{background:var(--cyan);color:var(--ink)}
-.lang button:hover{color:#fff}
-.lang button[aria-pressed="true"]:hover{color:var(--ink)}
+/* One row remains visible. The same links are available from the small-screen menu. */
+nav{position:sticky;top:0;z-index:50;background:#fff;color:var(--ink);border-bottom:1px solid var(--line-light)}
+.nav-in,.brand,.navigation,.primary-links,.menu-btn,.lang{display:flex;align-items:center}
+.nav-in{gap:20px;min-height:75px}
+.brand{font-size:1.45rem;font-weight:750;letter-spacing:-.055em;gap:10px;text-decoration:none;line-height:1}
+.navigation{margin-inline:auto;position:relative}
+.primary-links a,.menu-btn,.nav-links a{font-size:.92rem;font-weight:550;color:#32485b;text-decoration:none;padding:11px clamp(9px,1.05vw,19px);border-radius:7px;line-height:1.4}
+.menu-btn{border:0;background:transparent;gap:5px}
+.menu-btn[aria-expanded=true] svg{transform:rotate(180deg)}
+.navigation a:hover,.menu-btn:hover,.menu-btn[aria-expanded=true],.lang button:hover{background:#e8f6f4;color:#006560}
+.lang{gap:2px;border-radius:9px;padding:3px;background:#eff4f6}
+.lang button{border:0;min-width:37px;min-height:32px;border-radius:6px;color:#425666;background:none;font-size:.8rem;font-weight:650}
+.lang button[aria-pressed=true]{background:white;color:#006f69;box-shadow:0 1px 4px #163c512e}
+.menu-label{display:none}
+@media (max-width:1040px){.menu-label{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.nav-links{display:none;position:absolute;top:calc(100% + 10px);right:0;width:min(510px,94vw);max-height:calc(100dvh - var(--nav-height,76px) - 18px);overflow-y:auto;overscroll-behavior:contain;padding:12px;border-radius:14px;border:1px solid var(--line-light);background:#fff;box-shadow:0 18px 48px #102f4929}
+.nav-links.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.nav-links a{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.nav-links .nav-join{color:var(--brand);font-weight:700}
+.mobile-links{display:none}
+@media(max-width:1040px){
+  .nav-in{min-height:65px;gap:14px;position:relative}
+  .navigation{order:3;position:static;margin:0}
+  .primary-links,.menu-btn svg,.more{display:none}
+  .lang{margin-left:auto}
+  .mobile-links{display:contents}
+  .mobile-links a{color:var(--brand);font-weight:650}
+  .nav-links{right:var(--gutter);top:100%;width:min(510px,100% - var(--gutter) * 2)}
+  .menu-btn{min-width:40px;height:42px;padding:10px;justify-content:center}
+  .bars{width:20px;border-block:2px solid currentColor;padding-block:5px}
+  .bars::before{content:"";height:2px;background:currentColor;display:block}
+  .menu-btn[aria-expanded=true] .bars{border-color:transparent;transform:rotate(45deg)}
+  .menu-btn[aria-expanded=true] .bars::after{content:"";display:block;width:20px;border-top:2px solid currentColor;margin-top:-2px;transform:rotate(90deg)}
+}
+@media(max-width:570px){
+  .brand{gap:6px;font-size:1.18rem}
+  .brand svg{width:28px;height:32px}
+  .lang button{min-width:31px;padding:4px}
+  .nav-in{gap:6px}
+  .menu-btn{min-width:36px;padding:8px}
+  .nav-links.open{grid-template-columns:1fr}
+}
+@media(max-width:360px){
+  .brand{font-size:1.04rem;gap:4px}
+  .brand svg{width:23px}
+  .lang button{min-width:28px}
+}
 
-/* ---------- hero ---------- */
-.hero{position:relative;overflow:hidden;background:
-  radial-gradient(900px 520px at 85% -10%,rgba(79,195,232,.22),transparent 60%),
-  radial-gradient(700px 500px at -10% 110%,rgba(55,208,180,.14),transparent 60%),
-  linear-gradient(165deg,var(--ink2),var(--ink) 70%)}
-.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(168,220,240,.16) 1.2px,transparent 1.3px);background-size:34px 34px;mask-image:linear-gradient(180deg,rgba(0,0,0,.7),transparent 85%);pointer-events:none}
-.hero-in{position:relative;padding:64px 22px 56px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:44px;align-items:center}
-.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-dark);background:rgba(168,220,240,.08);color:var(--ice);border-radius:999px;padding:6px 14px;font-size:.83rem;font-weight:600}
-.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 4px rgba(55,208,180,.18)}
-h1{font-family:var(--serif);font-weight:600;font-size:clamp(2.1rem,5.2vw,3.55rem);line-height:1.12;margin:20px 0 18px;letter-spacing:-.01em}
-h1 em{font-style:italic;color:var(--cyan)}
-.lede{font-size:1.13rem;color:var(--muted-light);max-width:34em;margin:0 0 28px}
-.lede strong{color:var(--text-light)}
-.cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.btn{display:inline-flex;align-items:center;gap:9px;text-decoration:none;font-weight:600;border-radius:12px;padding:13px 20px;min-height:48px;font-size:.98rem;border:1px solid transparent;transition:transform .15s ease,background .15s ease}
-.btn-primary{background:var(--cyan);color:var(--ink)}
-.btn-primary:hover{background:#74d2f2}
-.btn-ghost{border-color:var(--line-dark);color:var(--text-light);background:rgba(168,220,240,.05)}
-.btn-ghost:hover{background:rgba(168,220,240,.13)}
-.hero-note{margin-top:18px;font-size:.9rem;color:var(--muted-light)}
-.hero-note code{font-family:var(--mono);color:var(--ice);font-size:.86em}
-.crystal{position:absolute;right:-70px;top:-40px;width:460px;opacity:.5;pointer-events:none}
-.stats{position:relative;border-top:1px solid var(--line-dark)}
-.stats-in{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
-.stat{padding:20px 22px;border-left:1px solid var(--line-dark)}
-.stat:first-child{border-left:0;padding-left:0}
-.stat b{display:block;font-family:var(--mono);font-size:1.45rem;font-weight:600;color:#fff;line-height:1.2}
-.stat span{font-size:.85rem;color:var(--muted-light)}
+/* The crystal extends past the page edge, but the live content never does. */
+.hero{color:var(--ink);background:white}
+.cover{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 86% 108%,#d1f4ef,transparent 58%),linear-gradient(115deg,#f9fcff 10%,#f4fafd 50%,#e0f3f6)}
+.cover::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#5f9dad66 .92px,transparent 1.15px) center / 21px 21px;mask-image:linear-gradient(100deg,transparent 10%,#0001 32%,#000 85%)}
+.lattice{position:absolute;overflow:visible;pointer-events:none;z-index:-1;top:50%;left:calc(50% - 167px);width:910px;transform:translateY(-50%)}
+.hero-in{padding-block:clamp(72px,7vw,114px);display:grid;grid-template-columns:minmax(0,1.035fr) minmax(0,1fr);gap:clamp(42px,5vw,86px);align-items:center}
+.pitch{padding-bottom:12px}
+.release{display:inline-flex;align-items:center;gap:11px;font:650 .78rem/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;color:#006c68}
+.release:hover{text-decoration:underline;text-underline-offset:5px}
+.dot{width:8px;height:8px;border-radius:50%;background:#05998a;box-shadow:0 0 0 5px #d6f4ef;margin-left:5px}
+h1{font-size:clamp(2.4rem,4.12vw,3.53rem);letter-spacing:-.06em;line-height:1.08;margin:22px 0;font-weight:740;text-wrap:balance}
+h1 em{display:block;color:var(--brand);font-style:normal}
+.lede{margin:0 0 31px;color:#42586b;font-size:clamp(1.05rem,1.34vw,1.17rem);line-height:1.65;max-width:28em}
+.cta-row{display:flex;gap:13px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:630;border-radius:9px;padding:12px 20px;min-height:48px;font-size:.97rem;border:1px solid transparent;transition:background .15s ease}
+.btn-primary{background:var(--brand);color:white;box-shadow:0 3px 6px #006a6620}
+.btn-primary:hover{background:#005e5c}
+.btn-ghost{background:white;border-color:#c3d2db;color:var(--ink)}
+.btn-ghost:hover{background:#eff7f8;border-color:#95b9bd}
+.hero .btn{min-height:52px;padding-inline:23px}
+.hero .btn-primary{gap:18px}
+.hero-example{position:relative}
+.hero-example .code-card{box-shadow:0 26px 52px -16px #0e435354,0 6px 12px -4px #0f39511c;border-radius:16px}
+.hero-example .code-head{color:var(--teal);gap:11px;padding:12px 22px}
+.hero-example .code-file{color:#e0eaf2;font-size:.9rem}
+.hero-example pre{padding:24px 23px}
+.hero-example code{font-size:clamp(.8rem,1.12vw, .956rem);line-height:1.82}
+.run-out{border-top:1px solid #284356;display:flex;align-items:flex-start;gap:12px;padding:18px 23px 20px;color:#7fefda;background:#103042;font:.97rem/1.6 var(--mono)}
+.run-out svg{background:#164f54;border-radius:50%;margin-top:3px;flex:none}
+.run-out small{display:block;font:normal .865rem/1.5 var(--font);margin-top:3px;color:#c3d3de}
+.source{font-size:.815rem;line-height:1.45;color:#354f5e;text-align:center;margin:14px auto 0;width:fit-content;padding:3px 9px;border-radius:4px;background:#effafbda}
+.stats{border-block:1px solid var(--line-light);background:white}
+.stats-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-block:27px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:5px 15px;align-content:center;padding-inline:clamp(15px,1.45vw,22px);border-left:1px solid var(--line-light)}
+.stat:first-child{border:0;padding-left:0}
+.stat:last-child{padding-right:0}
+.stat svg{grid-row:span 2;color:var(--brand);align-self:center}
+.stat b{font-size:1.42rem;line-height:1.12;letter-spacing:-.035em;font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{font-size:.835rem;color:var(--muted-dark);line-height:1.38}
+@media(max-width:1040px){
+ .hero-in{gap:26px;padding-block:58px}
+ .lattice{left:35%;width:850px}
+ .hero .btn{padding-inline:15px;gap:9px}
+ .hero-example pre{padding:19px 15px}
+ .stat{gap:6px 10px}
+ .stat span{font-size:.8rem}
+}
+@media(max-width:900px){
+ .hero-in{grid-template-columns:minmax(0,1fr);gap:36px;padding-block:52px}
+ .pitch,.hero-example{width:100%;max-width:600px;justify-self:center;padding:0}
+ h1{font-size:clamp(2rem,8vw,3.8rem)}
+ .lattice{left:50%;width:860px;mask-image:linear-gradient(transparent,#000 36%);top:auto;bottom:-76px;transform:translateX(-50%)}
+ .cover::before{mask-image:linear-gradient(transparent 25%,black)}
+ .hero-example pre{padding:20px 22px}
+ .hero-example code{font-size:.93rem}
+ .stats-in{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:24px}
+ .stat:nth-child(3){border:0;padding-left:0}
+}
+@media(max-width:570px){
+ .hero-in{padding-block:40px 32px;gap:29px}
+ h1{font-size:clamp(1.8rem,9vw,3.12rem);margin:17px 0}
+ .release{font-size:.7rem}
+ .lede{font-size:1rem;margin-bottom:23px;line-height:1.57}
+ .hero .cta-row{gap:9px}
+ .hero .btn{font-size:.87rem;gap:7px;padding:10px 13px;min-height:46px}
+ .hero-example .code-head{padding:8px 14px}
+ .hero-example pre{padding:16px 14px}
+ .hero-example code{font-size:.8rem;line-height:1.68}
+ .run-out{font-size:.825rem;padding:13px 15px;gap:8px}
+ .source,.run-out small{font-size:.8rem}
+ .source{margin-top:11px}
+ .stats-in{padding-block:22px;row-gap:20px}
+ .stat{padding-inline:14px;grid-template-columns:1fr}
+ .stat svg{display:none}
+ .stat:nth-child(even){padding-right:0}
+ .stat b{font-size:1.15rem}
+}
+@media(max-width:365px){
+ .hero .btn{padding-inline:9px;font-size:.8rem}
+ .hero .btn-primary svg,.run-out svg{display:none}
+}
+@media(max-width:490px){
+  .continuation:not(.short){display:block;padding-left:1.5ch}
+}
+@media(max-width:360px){
+  .continuation.short{display:block;padding-left:1.5ch}
+  .hero-example code{font-size:.75rem}
+  .run-out{font-size:.766rem}
+}
 
-/* ---------- code ---------- */
-.code-card{min-width:0;max-width:100%;background:#081c2e;border:1px solid var(--line-dark);border-radius:var(--radius);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.code-head{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid var(--line-dark);background:rgba(168,220,240,.05)}
-.code-head .tdot{width:11px;height:11px;border-radius:50%;background:#2a4a61}
-.code-head .tdot:nth-child(1){background:#e06c5b}.code-head .tdot:nth-child(2){background:var(--amber)}.code-head .tdot:nth-child(3){background:var(--teal)}
-.code-file{font-family:var(--mono);font-size:.82rem;color:var(--muted-light);margin-left:6px}
-.copy-btn{margin-left:auto;border:1px solid var(--line-dark);background:transparent;color:var(--ice);border-radius:8px;font-size:.8rem;font-weight:600;padding:7px 12px;min-height:36px}
-.copy-btn:hover{background:rgba(168,220,240,.12)}
-pre{margin:0;padding:18px 20px;overflow-x:auto}
-code{font-family:var(--mono);font-size:.86rem;line-height:1.65;color:#dceef7;white-space:pre}
-.k{color:#7cc7ea}.s{color:#ffd9a0}.n{color:#8fe3c8}.c{color:#7d99ad;font-style:italic}.f{color:#c9b8f5}.o{color:#f2b04e}
-.code-out{border-top:1px dashed var(--line-dark);padding:14px 20px;font-family:var(--mono);font-size:.84rem;color:#bfe8d8;background:rgba(55,208,180,.05);white-space:pre-wrap;word-break:break-word}
+/* Code and results */
+.code-card{min-width:0;max-width:100%;background:#0b2031;border:1px solid #264153;border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 24px #0e324114}
+.code-head{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line-dark);background:#122c40;color:var(--teal)}
+.code-head svg,.copy-btn{flex:none}
+.code-file{font:500 .84rem/1.5 var(--mono);color:#e0eaf2;overflow-wrap:anywhere;min-width:0}
+.copy-btn{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:#dfedf7;background:transparent;border:1px solid #557080;border-radius:7px;min-height:34px;padding:5px 11px;font-size:.81rem;font-weight:550}
+.copy-btn::before{content:"";box-sizing:border-box;width:10px;height:12px;border:1.4px solid currentColor;border-radius:2px;box-shadow:-3px -3px 0 -1px #122c40,-3px -3px 0 0 currentColor;margin:3px 0 0 3px}
+.copy-btn:hover{color:white;background:#2c4b60}
+pre{margin:0;padding:20px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;line-height:1.55}
+code{font:normal .865rem/1.7 var(--mono)}
+pre code{color:#e6f3fb;white-space:inherit}
+.k{color:#bbadff}.s{color:#ffd697}.n{color:#ffcb89}.c{color:#a6c1d1;font-style:italic}.f{color:#6be1d2}.o{color:#ffca66}
+.code-out{border-top:1px solid var(--line-dark);padding:14px 20px;font:.84rem/1.6 var(--mono);color:#b0f1dc;background:#103042;white-space:pre-wrap;overflow-wrap:anywhere}
+.full-argon{margin-top:24px}
+.full-argon summary{cursor:pointer;color:var(--cyan);font-weight:600;padding-block:10px}
 
-/* ---------- sections ---------- */
-section{padding:76px 0}
+/* Section rhythm */
+main section{padding:clamp(64px,6.6vw,100px) 0}
 .light{background:var(--paper);color:var(--text-dark)}
 .light2{background:var(--card);color:var(--text-dark)}
-.dark{background:linear-gradient(180deg,var(--ink),var(--ink2))}
-.kicker{font-family:var(--mono);font-size:.8rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#1d7ea6;margin:0 0 12px}
-.dark .kicker,.hero .kicker{color:var(--cyan)}
-h2{font-family:var(--serif);font-weight:600;font-size:clamp(1.7rem,3.6vw,2.5rem);line-height:1.18;margin:0 0 14px;letter-spacing:-.01em}
-h2 em{font-style:italic;color:#1d7ea6}
+.dark{background:var(--ink)}
+.kicker{display:flex;align-items:center;gap:11px;font:650 .76rem/1.45 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:#006962;margin:0 0 16px}
+.kicker::before{content:"";width:24px;flex:none;border-top:2px solid currentColor}
+.dark .kicker{color:var(--teal)}
+h2{font-size:clamp(1.85rem,3.3vw,2.7rem);font-weight:700;line-height:1.15;letter-spacing:-.043em;margin:0 0 18px;max-width:31ch;text-wrap:balance}
+h2 em{font-style:normal;color:var(--brand)}
 .dark h2 em{color:var(--cyan)}
-.sub{font-size:1.06rem;color:var(--muted-dark);max-width:44em;margin:0 0 40px}
+h3,h4{letter-spacing:-.022em;line-height:1.35}
+.sub{font-size:1.06rem;color:var(--muted-dark);max-width:47em;margin:0 0 38px;line-height:1.68}
 .dark .sub{color:var(--muted-light)}
+.idea-summary{margin:0 0 30px;border-left:3px solid var(--brand);padding-left:24px}
+.idea-summary h3{margin:0;font-size:1.25rem}
+.idea-summary h3 em{font-style:normal}
+.idea-summary p{margin:10px 0;font-size:1rem}
+.idea-summary .lede{max-width:48em}
+.idea-summary .btn{font-size:.92rem;padding:8px 14px;min-height:40px}
+@media(max-width:570px){
+  .code-head{padding:9px 12px;gap:7px}
+  .code-file{font-size:.765rem}
+  pre,.code-out{padding:14px}
+  code,.code-out{font-size:.79rem}
+  .sub{font-size:1rem;margin-bottom:26px}
+}
 
 /* comparison */
 .vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:stretch}
@@ -127,7 +230,7 @@ h2 em{font-style:italic;color:#1d7ea6}
 /* rules */
 .rules{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
 .rule{background:var(--paper);border:1px solid var(--line-light);border-radius:var(--radius);padding:22px 20px}
-.rule .num{font-family:var(--mono);font-weight:600;color:#1d7ea6;font-size:.85rem}
+.rule .num{font-family:var(--mono);font-weight:600;color:#006e70;font-size:.85rem}
 .rule .glyph{font-family:var(--mono);font-size:1.5rem;color:var(--ink3);margin:10px 0 8px;line-height:1}
 .rule h3{margin:0 0 8px;font-size:1.02rem;line-height:1.35}
 .rule p{margin:0;font-size:.92rem;color:var(--muted-dark)}
@@ -141,8 +244,8 @@ h2 em{font-style:italic;color:#1d7ea6}
 .pill{font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
 .pill-now{background:rgba(55,208,180,.18);color:#5fe6c9}
 .pill-plan{background:rgba(242,176,78,.18);color:var(--amber)}
-.tab[aria-selected="true"] .pill-now{background:rgba(7,24,38,.16);color:#075e4a}
-.tab[aria-selected="true"] .pill-plan{background:rgba(7,24,38,.16);color:#7a4d08}
+.tab[aria-selected="true"] .pill-now{background:#e0faf0;color:#075541}
+.tab[aria-selected="true"] .pill-plan{background:#ffefd2;color:#684308}
 .ex-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;align-items:start}
 .ex-text h3{font-family:var(--serif);font-size:1.45rem;font-weight:600;margin:4px 0 10px}
 .ex-text p{color:var(--muted-light);margin:0 0 16px}
@@ -151,36 +254,58 @@ h2 em{font-style:italic;color:#1d7ea6}
 .ex-text li::before{content:"◆";color:var(--teal);font-size:.7rem;margin-top:.45em;flex:none}
 .ex-panel[hidden]{display:none}
 
-/* Short Python examples use the existing code cards and copy controls. */
-#try .install-note code,.install-status code{white-space:normal;overflow-wrap:anywhere;color:var(--text-dark)}
+/* Working methods and the roadmap deliberately use different layouts. */
+#status{background:#fff;padding-top:clamp(50px,5vw,76px)}
+#status h2{max-width:100%}
+#status .sub{margin-bottom:26px}
+.status-card h3{display:flex;align-items:center;gap:12px;margin:0;font-size:1.42rem;flex-wrap:wrap}
+.ver{padding:4px 8px;background:#dff5ee;color:#006250;border-radius:6px;letter-spacing:normal;font:600 .8rem/1.4 var(--mono)}
+.status-card .intro{color:var(--muted-dark);font-size:.96rem;margin:10px 0 0}
+.status-card ul{margin:23px 0 0;list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.status-card li{display:flex;align-items:flex-start;gap:16px;min-width:0;overflow-wrap:anywhere}
+.now li{padding:24px;background:#fbfdfe;border:1px solid #d5e3e9;border-radius:var(--radius)}
+.now li:last-child{grid-column:1/-1}
+.now li:has(details[open]){border-color:#5aa7a5;background:#f6fafb}
+.now .mark{display:grid;place-items:center;flex:none;color:#067773;background:#e1f4ef;border-radius:10px;width:42px;height:42px}
+.method{flex:1;min-width:0}
+.method strong{display:block;font-size:1.125rem;line-height:1.35;letter-spacing:-.026em}
+.status-card li small{display:block;font-size:.928rem;line-height:1.62;color:var(--muted-dark);margin-top:7px}
+.method summary{cursor:pointer;display:flex;align-items:center;gap:6px;color:#006c68;list-style:none;font-size:.86rem;font-weight:600;padding:11px 0 5px}
+.method summary::-webkit-details-marker{display:none}
+.method summary::after{content:"";width:6px;height:6px;margin:-3px 3px 0 5px;border-right:1.8px solid;border-bottom:1.8px solid;transform:rotate(45deg)}
+.method details[open] summary::after{transform:rotate(225deg);margin-top:3px}
+.method .code-card{margin:12px 0 0 -58px;max-width:none;box-shadow:none}
+.method pre{padding:16px}
+.method code{font-size:.805rem}
+.next{background:#fffbf3;border:1px solid #e8dcc5;padding:30px;border-radius:var(--radius);margin-top:36px}
+.next h3{color:#895002}
+.next ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.next li{display:block;border-top:1px solid #e2d7bd;padding-top:16px}
+.next .mark{display:none}
+.next li small{font-size:.9rem}
+.status-foot{margin:22px 0 0;color:var(--muted-dark);font-size:.95rem}
+.status-foot a,#try .install-text a{color:#006a65;font-weight:600;text-underline-offset:3px}
 #try .install-note{margin:24px 0 16px}
-#try .install-text a,.method summary{color:#0d6e57;font-weight:600}
 #try .code-card{align-self:center}
-.method{min-width:0;flex:1}
-.method summary{cursor:pointer;font-size:.88rem;padding:6px 0}
-.method .code-card{box-shadow:none;margin:6px 0 12px}
-.method pre{padding:14px}
-.method code{font-size:.8rem}
-.status-card,.status-card li,.status-card li>span,.status-card ul{min-width:0;overflow-wrap:anywhere}
-.status-card ul{grid-template-columns:minmax(0,1fr)}
-.status-card h3{flex-wrap:wrap}
-.status-card.next{align-self:start}
-/* status */
-.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.status-card{border-radius:var(--radius);padding:28px;border:1px solid var(--line-light)}
-.status-card.now{background:#eefaf5;border-color:#bfe6d6}
-.status-card.next{background:#fdf6e9;border-color:#f0ddba}
-.status-card h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:1.15rem}
-.status-card .ver{font-family:var(--mono);font-size:.8rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--ink);color:#fff}
-.status-card p.intro{margin:0 0 16px;color:var(--muted-dark);font-size:.95rem}
-.status-card ul{margin:0;padding:0;list-style:none;display:grid;gap:11px}
-.status-card li{display:flex;gap:11px;font-size:.97rem;align-items:flex-start}
-.status-card li .mark{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700;margin-top:2px}
-.now .mark{background:#0d6e57;color:#fff}
-.next .mark{background:#fff;border:2px dashed #d99a2b;color:#a86f10}
-.status-card li small{display:block;color:var(--muted-dark);font-size:.88rem}
-.status-foot{margin-top:22px;font-size:.95rem;color:var(--muted-dark)}
-.status-foot strong{color:var(--text-dark)}
+#try .install-note code,.install-status code{white-space:normal;overflow-wrap:anywhere;color:var(--text-dark)}
+@media(max-width:980px){
+ .next ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .now li{padding:19px}
+}
+@media(max-width:810px){
+ .now ul{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:570px){
+ .next ul{grid-template-columns:minmax(0,1fr)}
+ .next{padding:22px}
+ .now li{gap:10px;padding:16px 14px;position:relative}
+ .now .mark{position:absolute;height:34px;width:34px}
+ .now .mark svg{width:20px}
+ .method strong{display:flex;align-items:center;min-height:34px;padding-left:44px;font-size:1.02rem}
+ .method .code-card{margin-left:0}
+ .method pre{padding:12px}
+ .method .code-head svg{display:none}
+}
 
 /* roadmap */
 .path{position:relative;margin:10px 0 0;padding:0;list-style:none}
@@ -202,7 +327,7 @@ h2 em{font-style:italic;color:#1d7ea6}
 .chip{font-family:var(--mono);font-size:.82rem;font-weight:500;background:#fff;border:1px solid var(--line-light);border-radius:999px;padding:6px 13px;color:var(--text-dark)}
 .chip.opt{border-style:dashed;color:var(--muted-dark)}
 .panel .doi{font-family:var(--mono);font-size:.88rem;word-break:break-all}
-.panel a{color:#1d7ea6;font-weight:600}
+.panel a{color:#006e70;font-weight:600}
 
 /* genome (planned) */
 .genome .ex-text p{color:var(--muted-dark)}
@@ -239,7 +364,7 @@ h2 em{font-style:italic;color:#1d7ea6}
 .install .code-out{color:#bfe8d8}
 .csc-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:26px 0 30px;padding:0;list-style:none;counter-reset:csc}
 .csc-step{background:var(--paper);border:1px solid var(--line-light);border-radius:var(--radius);padding:22px 20px}
-.csc-step .num{font-family:var(--mono);font-weight:600;color:#1d7ea6;font-size:.85rem}
+.csc-step .num{font-family:var(--mono);font-weight:600;color:#006e70;font-size:.85rem}
 .csc-step h4{margin:8px 0 8px;font-size:1.02rem;line-height:1.35}
 .csc-step p{margin:0;font-size:.93rem;color:var(--muted-dark)}
 .csc-step a{color:#146c8c;font-weight:700;word-break:break-word}
@@ -379,14 +504,13 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 
 
 /* journals & reviewers (planned pilot) */
-.jr{background:linear-gradient(180deg,#fbfcfe,var(--paper));color:var(--text-dark);scroll-margin-top:150px}
-@media (max-width:760px){.jr{scroll-margin-top:118px}}
+.jr{background:linear-gradient(180deg,#fbfcfe,var(--paper));color:var(--text-dark);scroll-margin-top:12px}
 .jr .pill-plan{background:#f7e3bd;color:#7a4d08;vertical-align:middle;margin-left:10px}
 .jr-head{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);gap:36px;align-items:start}
 .jr-head .sub{margin-bottom:0}
 .jr-pilot-note{margin-top:22px;border-top:2px solid var(--ink);padding-top:16px;font-size:.98rem;color:var(--text-dark);max-width:42em}
 .jr-pilot-note strong{color:#0d6e57}
-.jr-packet{background:var(--ink);color:var(--text-light);border-radius:6px;padding:26px 28px 22px;box-shadow:14px 14px 0 rgba(79,195,232,.28);transform:rotate(.4deg)}
+.jr-packet{background:var(--ink);color:var(--text-light);border-radius:6px;padding:26px 28px 22px;box-shadow:14px 14px 0 rgba(79,195,232,.28);}
 .jr-packet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line-dark);padding-bottom:16px;margin-bottom:6px}
 .jr-packet h3{font-family:var(--serif);font-size:1.35rem;font-weight:600;margin:0;line-height:1.3}
 .jr-stamp{flex:none;font-family:var(--mono);font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--amber);border:1.5px solid rgba(242,176,78,.65);border-radius:4px;padding:5px 8px;transform:rotate(3deg)}
@@ -400,14 +524,14 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .jr-lanes{display:grid;grid-template-columns:repeat(3,1fr);margin-top:52px;border-top:2px solid var(--ink);border-bottom:1px solid var(--line-light)}
 .jr-lane{padding:28px 26px 30px;display:flex;flex-direction:column}
 .jr-lane+.jr-lane{border-left:1px solid var(--line-light)}
-.jr-role{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1d7ea6;margin:0 0 10px}
+.jr-role{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#006e70;margin:0 0 10px}
 .jr-lane:nth-child(2) .jr-role{color:#0d6e57}
 .jr-lane:nth-child(3) .jr-role{color:#a86f10}
 .jr-lane h3{font-family:var(--serif);font-size:1.42rem;font-weight:600;line-height:1.25;margin:0 0 11px}
 .jr-lane>p{color:var(--muted-dark);margin:0 0 17px}
 .jr-lane ul{margin:0 0 26px;padding:0;list-style:none;display:grid;gap:10px}
 .jr-lane li{display:flex;gap:10px;font-size:.96rem}
-.jr-lane li::before{content:"◆";font-size:.68rem;margin-top:.48em;flex:none;color:#1d7ea6}
+.jr-lane li::before{content:"◆";font-size:.68rem;margin-top:.48em;flex:none;color:#006e70}
 .jr-lane:nth-child(2) li::before{color:#0d6e57}
 .jr-lane:nth-child(3) li::before{color:#b57a14}
 .jr-cta{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border-radius:11px;padding:12px 18px;min-height:48px;background:var(--ink);color:#fff}
@@ -436,7 +560,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .guide-who h3,.guide-steps-wrap h3,.guide-mistakes h3{font-family:var(--serif);font-size:1.22rem;font-weight:600;margin:0 0 10px}
 .guide-who p{margin:0;color:var(--muted-dark)}
 .guide-steps{margin:0;padding-left:22px;display:grid;gap:9px;color:var(--text-dark);font-size:.97rem}
-.guide-steps li::marker{font-family:var(--mono);font-weight:600;color:#1d7ea6}
+.guide-steps li::marker{font-family:var(--mono);font-weight:600;color:#006e70}
 .guide-examples{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start}
 .guide-ex{min-width:0}
 .guide-ex-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:12px}
@@ -454,7 +578,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 
 /* audience */
 .aud-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-.aud-card{border-radius:var(--radius);padding:30px 28px;border:1px solid var(--line-light);background:var(--paper);display:flex;flex-direction:column;scroll-margin-top:140px}
+.aud-card{border-radius:var(--radius);padding:30px 28px;border:1px solid var(--line-light);background:var(--paper);display:flex;flex-direction:column;scroll-margin-top:12px}
 .aud-card .aud-glyph{font-family:var(--mono);font-size:1.05rem;font-weight:600;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
 .aud-researcher .aud-glyph{background:#e1f2fa;color:#146c8c}
 .aud-student .aud-glyph{background:#dcf4ec;color:#0d6e57}
@@ -464,7 +588,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .aud-card ul{margin:0 0 24px;padding:0;list-style:none;display:grid;gap:10px}
 .aud-card li{display:flex;gap:10px;font-size:.96rem;color:var(--text-dark)}
 .aud-card li::before{content:"◆";font-size:.7rem;margin-top:.45em;flex:none}
-.aud-researcher li::before{color:#1d7ea6}.aud-student li::before{color:#0d6e57}.aud-institution li::before{color:#b57a14}
+.aud-researcher li::before{color:#006e70}.aud-student li::before{color:#0d6e57}.aud-institution li::before{color:#b57a14}
 .aud-cta{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border-radius:11px;padding:12px 18px;min-height:48px;background:var(--ink);color:#fff}
 .aud-cta:hover{background:var(--ink3)}
 .aud-note{margin-top:24px;font-size:.95rem;color:var(--muted-dark)}
@@ -485,7 +609,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .join-form input[type="text"],.join-form input[type="email"],.join-form textarea{width:100%;font-family:inherit;font-size:1rem;color:var(--text-dark);background:#fff;border:1.5px solid var(--line-light);border-radius:11px;padding:12px 14px;min-height:48px}
 .join-form textarea{min-height:110px;resize:vertical;line-height:1.55}
-.join-form input:focus,.join-form textarea:focus{outline:3px solid rgba(79,195,232,.45);border-color:#1d7ea6}
+.join-form input:focus,.join-form textarea:focus{outline:3px solid rgba(79,195,232,.45);border-color:#006e70}
 .check-list{display:grid;gap:6px}
 .check-item{display:flex;gap:12px;align-items:flex-start;padding:9px 12px;border-radius:11px;background:var(--paper);cursor:pointer;font-size:.96rem;color:var(--text-dark)}
 .check-item:hover{background:var(--paper2)}
@@ -514,11 +638,22 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .signin-pill{display:inline-block;font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;background:rgba(242,176,78,.18);color:var(--amber);padding:4px 10px;border-radius:999px;margin-bottom:16px}
 
 /* guided assistant */
-.assistant-fab{position:fixed;right:18px;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:80;display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(168,220,240,.45);background:linear-gradient(150deg,var(--ink3),var(--ink));color:#fff;border-radius:999px;padding:9px 18px 9px 10px;min-height:56px;font-weight:700;font-size:.95rem;box-shadow:0 16px 38px rgba(3,14,24,.45);transition:transform .15s ease,background .15s ease}
-.assistant-fab:hover{transform:translateY(-2px);background:linear-gradient(150deg,#174a6b,var(--ink2))}
-.assistant-fab .fab-icon{flex:none;width:38px;height:38px;border-radius:50%;background:rgba(79,195,232,.16);display:flex;align-items:center;justify-content:center}
-.assistant-fab .fab-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);flex:none}
-.assistant-panel{position:fixed;right:18px;bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:81;width:min(408px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 120px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))));display:flex;flex-direction:column;background:#0a2236;color:var(--text-light);border:1px solid rgba(168,220,240,.32);border-radius:22px;overflow:hidden;box-shadow:0 30px 70px rgba(3,14,24,.55)}
+.assistant-fab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:39px;border:0;background:var(--ink);border-radius:8px;color:white;font-size:.84rem;font-weight:600;padding:8px 14px}
+.assistant-fab:hover{background:#005e5c}
+@media(max-width:1200px){
+  .assistant-fab{width:37px;padding:6px}
+  #assistant-fab-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-width:365px){
+  nav .nav-in{gap:4px;padding-inline:12px}
+  nav .assistant-fab{width:33px;min-height:34px}
+  nav .menu-btn{min-width:30px;padding:5px}
+}
+.assistant-panel{position:fixed;right:max(12px,(100% - 1180px)/2);top:calc(var(--nav-height,76px) + 10px);z-index:81;width:min(408px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 120px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))));display:flex;flex-direction:column;background:#0a2236;color:var(--text-light);border:1px solid rgba(168,220,240,.32);border-radius:22px;overflow:hidden;box-shadow:0 30px 70px rgba(3,14,24,.55)}
+@media(max-height:520px){
+ .assistant-panel{overflow-y:auto}
+ .assistant-messages{flex:none;min-height:0;max-height:45dvh}
+}
 .assistant-panel[hidden]{display:none}
 .assistant-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line-dark);background:linear-gradient(150deg,rgba(79,195,232,.16),rgba(55,208,180,.07))}
 .assistant-head .fab-icon{flex:none;width:42px;height:42px;border-radius:50%;background:rgba(79,195,232,.16);display:flex;align-items:center;justify-content:center}
@@ -526,7 +661,7 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .assistant-head p{margin:2px 0 0;font-size:.8rem;color:var(--amber);font-weight:600}
 .assistant-close{margin-left:auto;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-dark);background:rgba(168,220,240,.07);color:var(--text-light);font-size:1.25rem;line-height:1;display:flex;align-items:center;justify-content:center}
 .assistant-close:hover{background:rgba(168,220,240,.16)}
-.assistant-messages{flex:1;overflow-y:auto;padding:16px 16px 6px;display:flex;flex-direction:column;gap:12px;min-height:150px}
+.assistant-messages{flex:1;overflow-y:auto;padding:16px 16px 6px;display:flex;flex-direction:column;gap:12px;min-height:110px}
 .msg{max-width:88%;padding:11px 14px;border-radius:16px;font-size:.93rem;line-height:1.55;white-space:pre-wrap;word-break:break-word}
 .msg p{margin:0}
 .msg-user{align-self:flex-end;background:var(--cyan);color:var(--ink);border-bottom-right-radius:5px;font-weight:500}
@@ -548,184 +683,348 @@ footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:34px 
 .assistant-privacy{margin:0;padding:4px 18px 14px;font-size:.78rem;line-height:1.5;color:var(--muted-light)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (max-width:760px){
-  .assistant-fab{right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding-right:15px}
-  .assistant-panel{right:12px;left:12px;width:auto;bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:calc(100dvh - 104px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .assistant-panel{right:12px;left:12px;width:auto;max-height:calc(100dvh - var(--nav-height,66px) - 24px)}
   .msg{max-width:94%}
 }
 
 @media (max-width:980px){
-  .hero-in{grid-template-columns:1fr;gap:34px;padding:46px 22px 44px}
-  .crystal{opacity:.28;width:340px}
   .rules{grid-template-columns:repeat(2,1fr)}
   .rule:last-child{grid-column:span 2}
   .ex-grid,.cta-in,.join-grid,.install-grid,.browser-grid,.csc-code-grid{grid-template-columns:1fr}
   .csc-steps{grid-template-columns:repeat(2,1fr)}
   .aud-grid{grid-template-columns:1fr}
   .signin-panel{position:static}
-  .stats-in{grid-template-columns:repeat(2,1fr)}
-  .stat{padding:16px 18px}
-  .stat:nth-child(3){border-left:0;padding-left:0}
 }
 @media (max-width:760px){
-  section{padding:54px 0}
-  .menu-btn{display:inline-flex}
-  .lang{margin-left:0}
-  .brand small{display:none}
-  .nav-links{display:none;flex-direction:column;align-items:stretch;gap:2px;padding:10px 0 8px}
-  .nav-links.open{display:flex}
-  .nav-links a{min-height:48px;padding:12px 12px;font-size:1rem}
-  .nav-links a.nav-join{margin-left:0;justify-content:center;margin-top:8px}
+  main section{padding-block:54px}
   .field-row{grid-template-columns:1fr}
   .join-form,.signin-panel{padding:24px 20px}
-  .aud-card{scroll-margin-top:90px}
   .vs{grid-template-columns:1fr}
   .vs-arrow{transform:rotate(90deg);margin:0 auto}
-  .status-grid,.two,.csc-steps{grid-template-columns:1fr}
+  .two,.csc-steps{grid-template-columns:1fr}
   .install-status{padding:17px}
   .demo-body{min-height:260px;padding:16px 16px 6px}
   .sim-badge{margin-left:0}
-  code{font-size:.76rem}
-  pre{padding:16px}
   .step{gap:16px}
 }
 @media (max-width:520px){
   .rules{grid-template-columns:1fr}
   .rule:last-child{grid-column:auto}
-  .stats-in{grid-template-columns:1fr 1fr}
-  .lang button{padding:8px 11px;min-width:44px}
-  .menu-btn{order:1}
-  .lang{order:2}
 }
-/* Keep anchor targets visible below the sticky navigation. */
-section[id]{scroll-margin-top:var(--nav-height,175px)}
 .md-field input[type="range"]{margin-inline:0}
 .jr-packet-head{flex-wrap:wrap}
-@media (max-width:980px){
-  .hero-in>div,.md-grid>*,.ac-lower>*,.jr-head>*,.two>*{min-width:0}
-  .hero-in,.md-controls,.ac-lower,.jr-head,.two,.step,.guide-ex-head,.code-head,.install-text,.status-card{overflow-wrap:anywhere}
-  .code-head .tdot,.copy-btn{flex:none}
-  .code-file{min-width:0}
+
+:focus-visible{outline:3px solid #007571;outline-offset:3px;box-shadow:0 0 0 3px white}
+.code-card :focus-visible,.dark :focus-visible,.cta :focus-visible,footer :focus-visible,.assistant-panel :focus-visible{outline-color:#ffcd7d;box-shadow:0 0 0 3px var(--ink)}
+:where(main,footer){overflow-wrap:anywhere}
+:where(main,footer) :is(.btn,.tab,.guide-tab,.install-tab){max-width:100%;white-space:normal}
+:where(.tab,.guide-tab,.install-tab,.btn) svg{flex:none}
+:where(.guide-examples,.guide-ex-head,.md-grid,.ex-grid,.install-grid,.join-grid,.vs,.cta-in,.jr-head,.ac-lower,.two,.ac-grid)>*{min-width:0}
+.md-badge{background:#332d22;max-width:calc(100% - 28px);pointer-events:none}
+.md-stage canvas:focus-visible{outline-offset:-5px}
+@media(max-width:760px){
+ .hero-example,.pitch{min-width:0}
+ .vs-label,.guide-ex-head,.code-head,.md-actions,.tab{flex-wrap:wrap}
 }
-@media (max-width:760px){
-  .nav-links.open{max-height:calc(100dvh - 146px);overflow-y:auto;overscroll-behavior:contain}
-  .stat b{font-size:clamp(1rem,4.6vw,1.45rem)}
-  .status-card{padding:22px 18px}
-  .method .tdot{display:none}
-}
+
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="code-icon" viewBox="0 0 24 24">
+    <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-14-3 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
 
 <nav aria-label="Kidepolku">
   <div class="wrap nav-in">
-    <a class="brand" href="#top" aria-label="Kidepolku">
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 12v16L20 37 5 28V12Z" fill="none" stroke="#4fc3e8" stroke-width="2.4"/><path d="M20 3v34M5 12l30 16M35 12L5 28" stroke="#37d0b4" stroke-width="1.6" opacity=".75"/><circle cx="20" cy="20" r="3.4" fill="#f2b04e"/></svg>
-      <span>Kidepolku<small data-t="brand_sub">Crystal path · simulations</small></span>
-    </a>
+    <a class="brand" href="#top" aria-label="Kidepolku"><svg width="36" height="40" viewBox="0 0 38 42" aria-hidden="true">
+        <path fill="#118d8b" d="M19 1 36.5 11v20L19 41 1.5 31V11Z"/>
+        <path fill="#52d4c3" d="M19 1 36.5 11 19 21 1.5 11Z"/>
+        <path fill="#11aca4" d="M1.5 11 19 21V1Z"/>
+        <path fill="#0b586a" d="M19 21 36.5 11v20L19 41Z"/>
+        <path fill="#10354c" d="M19 21v20L36.5 31Z"/>
+        <path d="M2 31 19 21V1M19 21l17 10" fill="none" stroke="white" stroke-width="2.1"/>
+        <circle cx="19" cy="21" r="3.1" fill="#fff"/>
+      </svg>Kidepolku</a>
+    <div class="navigation">
+      <div class="primary-links">
+        <a href="#status" data-t="now_t">Works today</a>
+        <a href="#examples" data-t="nav_examples">Examples</a>
+        <a href="#md-box" data-t="nav_md">MD box</a>
+        <a href="#instructions" data-t="nav_guide">Instructions</a>
+      </div>
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-menu">
+        <span class="bars" aria-hidden="true"></span>
+        <span class="menu-label" data-t="nav_menu">Menu</span>
+        <span class="more" data-t="more">More</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="nav-links" id="main-menu">
+        <div class="mobile-links">
+          <a href="#status" data-t="now_t">Works today</a>
+          <a href="#examples" data-t="nav_examples">Examples</a>
+          <a href="#md-box" data-t="nav_md">MD box</a>
+          <a href="#instructions" data-t="nav_guide">Instructions</a>
+        </div>
+        <a href="#top" data-t="nav_home">Home</a>
+        <a href="#try" data-t="hero_install">Try it in 15 minutes</a>
+        <a href="#install" data-t="nav_install">Download / Install</a>
+        <a href="#idea" data-t="nav_language">Language</a>
+        <a href="#rules" data-t="nav_rules">Five rules</a>
+        <a href="#roadmap" data-t="nav_roadmap">Roadmap</a>
+        <a href="#article-check" data-t="nav_article">Article Check</a>
+        <a href="#journals-reviewers" data-t="nav_journals">Journals &amp; Reviewers</a>
+        <a href="#genome" data-t="nav_genome">Genome</a>
+        <a href="#researchers" data-t="nav_researchers">For Researchers</a>
+        <a href="#students" data-t="nav_students">For Students</a>
+        <a href="#institutions" data-t="nav_institutions">For Institutions</a>
+        <a href="#join" class="nav-join" data-t="nav_join">Join / Sign in</a>
+        <a href="https://github.com/Elafifi-Oussama/Kidepolku" data-t="hero_github">See the code on GitHub</a>
+      </div>
+    </div>
     <div class="lang" role="group" aria-label="Language / Kieli / Språk">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="fi" aria-pressed="false">FI</button>
       <button type="button" data-lang="sv" aria-pressed="false">SV</button>
     </div>
-    <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-menu">
-      <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span data-t="nav_menu">Menu</span>
+    <button type="button" class="assistant-fab" id="assistant-fab" aria-haspopup="dialog" aria-expanded="false" aria-controls="assistant-panel">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H4l1.5-3.1A9 9 0 1 1 21 11Zm-13-1h8m-8 4h5"/></svg><span id="assistant-fab-label">Ask Kidepolku</span>
     </button>
-    <div class="nav-links" id="main-menu">
-      <a href="#top" data-t="nav_home">Home</a>
-      <a href="#idea" data-t="nav_language">Language</a>
-      <a href="#md-box" data-t="nav_md">MD box</a>
-      <a href="#examples" data-t="nav_examples">Examples</a>
-      <a href="#status" data-t="now_t">Works today</a>
-      <a href="#article-check" data-t="nav_article">Article Check</a>
-      <a href="#journals-reviewers" data-t="nav_journals">Journals &amp; Reviewers</a>
-      <a href="#instructions" data-t="nav_guide">Instructions</a>
-      <a href="#install" data-t="nav_install">Download / Install</a>
-      <a href="#genome" data-t="nav_genome">Genome</a>
-      <a href="#roadmap" data-t="nav_roadmap">Roadmap</a>
-      <a href="#researchers" data-t="nav_researchers">For Researchers</a>
-      <a href="#students" data-t="nav_students">For Students</a>
-      <a href="#institutions" data-t="nav_institutions">For Institutions</a>
-      <a href="#join" class="nav-join" data-t="nav_join">Join / Sign in</a>
-    </div>
   </div>
 </nav>
 
 <header class="hero" id="top">
-  <svg class="crystal" viewBox="0 0 400 400" aria-hidden="true">
-    <g fill="none" stroke="#4fc3e8" stroke-width="1.4" opacity=".8">
-      <path d="M200 30 330 105v150L200 330 70 255V105Z"/>
-      <path d="M200 30v300M70 105l260 150M330 105L70 255"/>
-      <path d="M200 95 275 138v84l-75 43-75-43v-84Z" stroke="#37d0b4"/>
-      <path d="M200 95v170M125 138l150 84M275 138l-150 84" stroke="#37d0b4" opacity=".7"/>
+  <div class="cover">
+  <!-- Static crystal lattice. The highlighted route is decorative, not a trajectory. -->
+  <svg class="lattice" viewBox="0 0 900 600" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="glass" cx=".28" cy=".22" r=".82">
+        <stop stop-color="#f8ffff"/><stop offset=".2" stop-color="#b6f3eb"/>
+        <stop offset=".58" stop-color="#55cfc6"/><stop offset=".9" stop-color="#15979e"/><stop offset="1" stop-color="#15787c"/>
+      </radialGradient>
+      <radialGradient id="ice" cx=".28" cy=".22" r=".85">
+        <stop stop-color="#fff"/><stop offset=".25" stop-color="#d8efff"/>
+        <stop offset=".7" stop-color="#85bcd6"/><stop offset="1" stop-color="#48819c"/>
+      </radialGradient>
+      <g id="cell">
+        <path d="M0 0 104 -60 208 0v120l-104 60L0 120Z M0 0l104 60L208 0M104 60v120" fill="none" stroke="#429d9f" stroke-opacity=".53"/>
+        <path d="M0 120l104-60 104 60M104-60V60" fill="none" stroke="#3b9fa4" stroke-opacity=".38" stroke-dasharray="4 5"/>
+        <path d="M0 0l104 60L208 0 104-60Z" fill="#6accca" opacity=".09"/>
+        <path d="M104 60 208 0v120l-104 60Z" fill="#72b3d6" opacity=".07"/>
+        <g fill="url(#ice)"><circle r="7"/><circle cx="104" cy="-60" r="6"/><circle cx="208" r="5"/>
+          <circle cy="120" r="6"/><circle cx="104" cy="180" r="8"/><circle cx="208" cy="120" r="7"/></g>
+        <circle cx="104" cy="60" r="11" fill="url(#glass)"/>
+      </g>
+    </defs>
+    <g transform="translate(52 32) rotate(-8 450 300)">
+      <g opacity=".43"><use href="#cell" x="416" y="-120"/><use href="#cell" x="104" y="-60"/><use href="#cell" x="624" y="0"/>
+        <use href="#cell" x="0" y="360"/><use href="#cell" x="104" y="540"/><use href="#cell" x="520" y="420"/></g>
+      <use href="#cell" x="520" y="60"/><use href="#cell" x="624" y="240"/>
+      <use href="#cell" x="104" y="300"/><use href="#cell" x="208" y="480"/>
+      <path d="M-50 571 104 480 208 540 312 480 416 540 624 420 728 480 832 420M104-60 312 60 416 0 624 120 728 60 832 120"
+        fill="none" stroke="#46bcb2" stroke-width="1.7" stroke-opacity=".72"/>
+      <g fill="url(#glass)"><circle cx="104" cy="480" r="13"/><circle cx="312" cy="480" r="9"/>
+        <circle cx="728" cy="60" r="13"/><circle cx="728" cy="300" r="15"/><circle cx="624" cy="120" r="17"/></g>
     </g>
-    <g fill="#a8dcf0">
-      <circle cx="200" cy="30" r="5"/><circle cx="330" cy="105" r="5"/><circle cx="330" cy="255" r="5"/>
-      <circle cx="200" cy="330" r="5"/><circle cx="70" cy="255" r="5"/><circle cx="70" cy="105" r="5"/>
-      <circle cx="200" cy="180" r="7" fill="#f2b04e"/>
-    </g>
-    <path d="M40 360 C120 320 170 300 200 262 C235 218 300 205 365 215" fill="none" stroke="#f2b04e" stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round"/>
   </svg>
-  <div class="wrap hero-in">
-    <div>
-      <span class="badge"><span class="dot"></span><span data-t="hero_badge">V07 · Replica analysis</span></span>
-      <h1 data-t-html="hero_title">Write the simulation in <em>your scientific words</em> — not in engine commands.</h1>
-      <p class="lede" data-t-html="hero_lede">Kidepolku is a Python-close language for molecular simulation. You describe the system, the temperature and what to measure; <strong>Kidepolku checks the setup, translates it to an engine such as LAMMPS, and brings back results with uncertainty and provenance.</strong></p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Elafifi-Oussama/Kidepolku" target="_blank" rel="noopener">
-          <svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-          <span data-t="hero_github">See the code on GitHub</span>
-        </a>
-        <a class="btn btn-ghost" href="#examples" data-t="hero_examples">Look at examples</a>
-        <a class="btn btn-ghost" href="#article-check" data-t="hero_article">Article Check · Planned</a>
-        <a class="btn btn-ghost" href="#try" data-t="hero_install">Try it in 15 minutes</a>
+    <div class="wrap hero-in">
+      <div class="pitch">
+        <a class="release" href="#status"><span class="dot"></span><span data-t="hero_badge">V07 · Replica analysis</span></a>
+        <h1 data-t-html="headline">Molecular simulation <em>in your own words.</em></h1>
+        <p class="lede" data-t="intro_text">Kidepolku is a Python-like language that checks your setup, runs simulations with engines such as LAMMPS and reports results with uncertainty and provenance.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#try"><span data-t="hero_install">Try it in 15 minutes</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          <a class="btn btn-ghost" href="https://github.com/Elafifi-Oussama/Kidepolku" target="_blank" rel="noopener"><svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+        </div>
       </div>
-      <p class="hero-note" data-t-html="hero_note">Design target: <strong>90% familiar Python, 10% scientific checks</strong> — a goal we will measure with researchers, not just claim. Python 3.11+.</p>
-    </div>
-    <div class="code-card">
-      <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">argon.py</span>
-        <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code><span class="k">from</span> kidepolku <span class="k">import</span> (
-    Atom, Box, K, LAMMPS, LennardJones,
-    NVT, Simulation, System, e, fs,
-    g_per_mol, kJ_per_mol, nm,
-)
+      <div class="hero-example">
+        <div class="code-card">
+          <div class="code-head"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-14-3 18"/></svg>
+            <span class="code-file">argon.py</span><button type="button" class="copy-btn" data-copy data-t="copy">Copy</button>
+          </div>
+<pre><code><span class="k">from</span> kidepolku <span class="k">import</span> LAMMPS
+<span class="k">from</span> examples <span class="k">import</span> (<span class="continuation">lennard_jones_lammps <span class="k">as</span> lj</span>)
 
-argon = Atom(<span class="s">"Ar"</span>, mass=<span class="n">39.948</span> * g_per_mol,
-             charge=<span class="n">0</span> * e)
-system = System.from_atoms(
-    [argon] * <span class="n">216</span>, box=Box.cubic(<span class="n">2.2</span> * nm)
-).on_grid((<span class="n">6</span>, <span class="n">6</span>, <span class="n">6</span>))
+argon = lj.<span class="f">argon_simulation</span>()
+run = argon.<span class="f">run</span>(<span class="continuation">steps=<span class="n">20_000</span>, backend=<span class="f">LAMMPS</span>()</span>)
 
-simulation = Simulation(
-    system=system,
-    ensemble=NVT(temperature=<span class="n">85</span> * K),
-    timestep=<span class="n">2</span> * fs,
-    seed=<span class="n">42</span>,
-    potential=LennardJones(
-        epsilon=<span class="n">0.996</span> * kJ_per_mol,
-        sigma=<span class="n">0.3405</span> * nm,
-        cutoff=<span class="n">2.5</span> * <span class="n">0.3405</span> * nm,
-        shift=<span class="k">True</span>,
-    ),
-)
-
-<span class="f">print</span>(simulation.check(LAMMPS()))   <span class="c"># check first</span>
-run = simulation.run(steps=<span class="n">20_000</span>,
-                     backend=LAMMPS())
-<span class="f">print</span>(run.temperature, run.pressure)</code></pre>
-      <div class="code-out" data-t="hero_out">→ 84.80 ± 0.26 K · 7.29 ± 1.06 MPa (216 argon atoms, LAMMPS block averages)</div>
+<span class="k">print</span>(run.temperature, <span class="continuation short">run.pressure</span>)</code></pre>
+          <div class="run-out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><div><b data-t="run_values">84.80 ± 0.26 K · 7.29 ± 1.06 MPa</b><small data-t="run_label">216 argon atoms · LAMMPS block averages</small></div></div>
+        </div>
+        <p class="source" data-t="run_at_root">Run from the repository root with LAMMPS installed.</p>
+      </div>
     </div>
   </div>
   <div class="stats"><div class="wrap stats-in">
-    <div class="stat"><b>0.3.0.dev0</b><span data-t="stat1">development version on GitHub</span></div>
-    <div class="stat"><b>559</b><span data-t="stat2">tests passed in the V07 run</span></div>
-    <div class="stat"><b>216 Ar</b><span data-t="stat3">real LAMMPS NVT + NVE runs done</span></div>
-    <div class="stat"><b>90 / 10</b><span data-t="stat4">Python / science design target</span></div>
+    <div class="stat"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5M12 12v10m-4.5-17.5 9 5"/></svg><b>0.3.0.dev0</b><span data-t="stat1">development version on GitHub</span></div>
+    <div class="stat"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5Zm-4 9 3 3 5-5"/></svg><b>559</b><span data-t="stat2">tests passed in the V07 run</span></div>
+    <div class="stat"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="11" ry="4.7" transform="rotate(-45 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="4.7" transform="rotate(45 12 12)"/></svg><b>216 Ar</b><span data-t="stat3">real LAMMPS NVT + NVE runs done</span></div>
+    <div class="stat"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><b>90 / 10</b><span data-t="stat4">Python / science design target</span></div>
   </div></div>
 </header>
 
 <main id="main">
+
+<!-- STATUS -->
+<section class="light" id="status">
+  <div class="wrap">
+    <p class="kicker" data-t="status_kicker">Honest status</p>
+    <h2 data-t-html="status_title">What works today, <em>and what does not — yet</em></h2>
+    <p class="sub" data-t="status_sub">Open a Python example to see the inputs behind each result. Run it from the repository root. The trajectory examples use the bundled test files and the MDAnalysis extra.</p>
+    <div class="status-grid">
+      <div class="status-card now">
+        <h3><span data-t="now_t">Works today</span><span class="ver">0.3.0.dev0</span></h3>
+        <p class="intro" data-t="now_intro">V01–V07 · 559 tests passed. These checks cover specific inputs. A passing check cannot establish equilibrium or model validity.</p>
+        <p class="intro" data-t="now_base">The core checks units, charge and overlaps. Try the 1,000-molecule water check, the argon preset or a small LAMMPS run with block errors and file hashes. Slurm templates are for inspection only.</p>
+        <ul>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5Zm-4 9 3 3 5-5"/></svg></span><div class="method">
+            <div data-t-html="now1"><strong>Preflight validation</strong><small>Before writing LAMMPS files, check the seed (1–900,000,000), NVE starting temperature, potential and cutoff. A 1.1 nm cutoff fails in a 2.2 nm cubic box.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V01</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">preflight.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from examples.lennard_jones_lammps import argon_simulation
+from kidepolku import LAMMPS
+
+simulation = argon_simulation()
+print(simulation.check(LAMMPS()))</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 9 5 9-5M3 12l9 5 9-5M3 7l9 5 9-5-9-5Z"/></svg></span><div class="method">
+            <div data-t-html="now2"><strong>Import a labelled trajectory</strong><small>Kidepolku uses MDAnalysis 2.11.0 and requires a labelled PDB, its DCD and a trusted .dcd.atoms.json file binding the DCD hash to atom order and time. Without image flags, only two frames are accepted. Test times were 0 and 0.01 ps, with 10 Å = 1 nm.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V02</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">import_dcd.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from pathlib import Path
+from kidepolku import Trajectory
+
+root = Path("tests/fixtures/trajectory")
+trace = Trajectory.open(root / "sites.pdb",
+                        root / "two.dcd")
+for frame in trace.frames:
+    print(frame.time, frame.positions[0])</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18m16-18v18M1 12h8l6-6h8m-3-3 3 3-3 3M5 9l-3 3 3 3"/></svg></span><div class="method">
+            <div data-t-html="now3"><strong>Unwrap periodic crossings (PBC)</strong><small>With image flags in a fixed orthorhombic box, 1.9 → 0.1 nm becomes 1.9 → 2.1 nm. A corrected displacement of half a box side or more is rejected.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V03</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">unwrap.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from pathlib import Path
+from kidepolku import Trajectory
+
+root = Path("tests/fixtures/trajectory")
+trace = Trajectory.open(root / "sites.pdb",
+                        root / "crossing.dcd")
+for frame in trace.unwrap().frames:
+    print(frame.time, frame.positions[0][0])</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></svg></span><div class="method">
+            <div data-t-html="now4"><strong>Atom selection and Kabsch alignment</strong><small>Select by element, name, residue or index. Fit at least three non-collinear sites with equal weights and no reflection. Four ALA sites recovered the rigid test coordinates within 10⁻¹² nm per component.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V04</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">align.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from pathlib import Path
+from kidepolku import Trajectory
+
+root = Path("tests/fixtures/trajectory")
+trace = Trajectory.open(root / "rigid.pdb",
+                        root / "rigid.dcd")
+ala = trace.select(residue_name="ALA", residue_number=7)
+fit = ala.and_(trace.select(element="H").not_())
+aligned = trace.align(fit, reference=0)
+print(aligned.frames[1].positions[5])</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h4l3-9 5 16 3-10 2 3h3"/></svg></span><div class="method">
+            <div data-t-html="now5"><strong>Equilibration diagnostics and corrected uncertainty</strong><small>Compare the two halves for drift. After explicitly skipping 401 readings in one argon log, 1,600 readings gave 71.26 effective samples. Correcting for time correlation raised the standard error from 0.2723 to 1.2904 MPa.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V05</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">diagnose.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from kidepolku import MPa, diagnose, fs, parse_thermo
+
+rows = parse_thermo("argon-run/log.lammps")
+report = diagnose(
+    [r.pressure.to(MPa) for r in rows],
+    times=[r.step * 2 * fs for r in rows],
+    discard=401,
+)
+print(report, report.warnings)</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19h20M4 14l5-8 6 6 5-7"/><g fill="currentColor"><circle cx="4" cy="14" r="1.25"/><circle cx="9" cy="6" r="1.25"/><circle cx="15" cy="12" r="1.25"/><circle cx="20" cy="5" r="1.25"/></g></svg></span><div class="method">
+            <div data-t-html="now6"><strong>RMSD by frame</strong><small>Choose alignment explicitly. Moving one oxygen by 0.5 nm in a 12-site test gave 0.144338 nm without fitting and 0.129560 nm with fitting. Five frames are too few for an uncertainty estimate.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V06</summary>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">rmsd.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from pathlib import Path
+from kidepolku import Trajectory
+
+root = Path("tests/fixtures/trajectory")
+trace = Trajectory.open(root / "backbone.pdb",
+                        root / "backbone.dcd").unwrap()
+backbone = (
+    trace.select(atom_name="N")
+    .or_(trace.select(atom_name="CA"))
+    .or_(trace.select(atom_name="C"))
+    .or_(trace.select(atom_name="O"))
+)
+for fit in (False, True):
+    result = trace.rmsd(backbone, reference=0, align=fit)
+    print(result.values, result.warnings)</code></pre>
+            </div>
+            </details>
+          </div></li>
+          <li><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V9h4v10Zm7 0V4h4v15Zm7 0v-7h4v7Z"/></svg></span><div class="method">
+            <div data-t-html="now7"><strong>Combine seeded replicas</strong><small>For completed classical LJ runs in LAMMPS, Kidepolku checks protocol fingerprints, seeds and file hashes. Each mean has equal weight. Three short argon runs gave 8.3488 MPa (SEM 1.1256 MPa, 95% Student-t interval 3.5056–13.1920 MPa). All three triggered warnings. These numbers are descriptive only.</small></div>
+            <details><summary><span data-t="show_python">Python example</span> · V07</summary>
+              <small data-t="rep_input">Use three complete 10,000-step folders with seeds 41–43, saved every 10 steps. One run copied three times will fail the checks.</small>
+              <div class="code-card">
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">replicas.py</span>
+                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code>from kidepolku import MPa, Replica, combine_replicas
+
+folders = ["argon-41", "argon-42", "argon-43"]
+runs = [Replica(d, "pressure", MPa, start_step=2000)
+        for d in folders]
+result = combine_replicas(runs)
+print(result.mean, result.sem, result.interval95)
+print(result.warnings)</code></pre>
+            </div>
+            </details>
+          </div></li>
+        </ul>
+      </div>
+      <div class="status-card next" id="planned">
+        <h3><span data-t="next_t">Planned</span></h3>
+        <p class="intro" data-t="next_intro">Designed and queued step by step. None of this should be read as available today.</p>
+        <ul>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next1"><strong>More trajectory inputs</strong><small>Verified atom identities from a topology or an explicit signed map.</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next2"><strong>Mass-weighted alignment</strong><small>The current Kabsch fit gives every selected atom equal weight.</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next3"><strong>Simple Slurm + resource advisor</strong><small>A few human lines instead of a batch script; plans with time and cost before you spend</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next4"><strong>Liquid-neon benchmark</strong><small>Reproduce published results, including Green–Kubo viscosity</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next5"><strong>More protein systems</strong><small>The current OpenMM example is limited to chain A of 1UBQ in water.</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next6"><strong>Optional adapters &amp; AI assistant</strong><small>Gaussian / Schrödinger for licensed users; AI that proposes, physics that decides</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next8"><strong>Article Check</strong><small>Does an article reproduce its own results? Audit, rerun and a graded verdict — the neon article is the first case</small></span></li>
+          <li><span class="mark" aria-hidden="true">…</span><span data-t-html="next7"><strong>Genome analysis with R</strong><small>Optional kidepolku.genome: RNA-seq with DESeq2 first, visible generated R scripts; not built yet</small></span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="status-foot" data-t-html="status_foot"><a href="https://github.com/Elafifi-Oussama/Kidepolku/blob/main/docs/METHOD_COVERAGE_MATRIX.md">See the tests and limits for each method</a> · The water example checks the setup. The Slurm template is a dry run. Neither submits jobs.</p>
+  </div>
+</section>
 
 <!-- INTERACTIVE MD BOX -->
 <section class="dark mdbox" id="md-box">
@@ -824,11 +1123,19 @@ run = simulation.run(steps=<span class="n">20_000</span>,
     <p class="kicker" data-t="idea_kicker">The problem</p>
     <h2 data-t-html="idea_title">Every engine speaks its own difficult language. <em>The researcher shouldn't have to.</em></h2>
     <p class="sub" data-t="idea_sub">Today a small simulation means a data file, an input script full of engine commands, a long Slurm batch script, and then your own analysis — 60 to 100 lines across three or four files, where one silent unit mistake can waste hours of HPC time. Kidepolku keeps the science in one readable file and generates the rest.</p>
+    <div class="idea-summary">
+      <h3 data-t-html="hero_title">Write the simulation in <em>your scientific words</em> — not in engine commands.</h3>
+      <p class="lede" data-t-html="hero_lede">Kidepolku is a Python-close language for molecular simulation. You describe the system, the temperature and what to measure; <strong>Kidepolku checks the setup, translates it to an engine such as LAMMPS, and brings back results with uncertainty and provenance.</strong></p>
+      <p class="hero-note" data-t-html="hero_note">Design target: <strong>90% familiar Python, 10% scientific checks</strong> — a goal we will measure with researchers, not just claim. Python 3.11+.</p>
+      <div class="cta-row"><a class="btn btn-ghost" href="#examples" data-t="hero_examples">Look at examples</a>
+        <a class="btn btn-ghost" href="#article-check" data-t="hero_article">Article Check · Planned</a>
+        </div>
+    </div>
     <div class="vs">
       <div class="vs-col">
         <div class="vs-label"><span data-t="vs_before">The engine's words</span><span class="tag tag-hard" data-t="vs_before_tag">you write all of this</span></div>
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">in.lammps + job.sbatch</span></div>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">in.lammps + job.sbatch</span><button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>units           real
 boundary        p p p
 atom_style      atomic
@@ -849,7 +1156,7 @@ run             20000
       <div class="vs-col">
         <div class="vs-label"><span data-t="vs_after">The researcher's words</span><span class="tag tag-easy" data-t="vs_after_tag">Kidepolku translates</span></div>
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">argon.py</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">argon.py</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>simulation = Simulation(
     system=system,        <span class="c"># 216 Ar</span>
@@ -915,7 +1222,7 @@ run.pressure              <span class="c"># value ± σ</span></code></pre>
     <div class="ex-panel" id="panel-water" role="tabpanel" aria-labelledby="tab-water">
       <div class="ex-grid">
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">water_check.py</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">water_check.py</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code><span class="k">from</span> kidepolku <span class="k">import</span> (
     Box, K, Molecule, NVT, Simulation,
@@ -954,7 +1261,7 @@ simulation = Simulation(
     <div class="ex-panel" id="panel-argon" role="tabpanel" aria-labelledby="tab-argon" hidden>
       <div class="ex-grid">
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">lennard_jones_lammps.py</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">lennard_jones_lammps.py</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from examples.lennard_jones_lammps import argon_simulation
 from kidepolku import LAMMPS
@@ -979,12 +1286,49 @@ run = simulation.run(steps=<span class="n">20_000</span>,
           </ul>
         </div>
       </div>
+      <details class="full-argon">
+        <summary data-t="full_argon">Full argon.py with system and potential</summary>
+        <div class="code-card">
+      <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">argon.py</span>
+        <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
+<pre><code><span class="k">from</span> kidepolku <span class="k">import</span> (
+    Atom, Box, K, LAMMPS, LennardJones,
+    NVT, Simulation, System, e, fs,
+    g_per_mol, kJ_per_mol, nm,
+)
+
+argon = Atom(<span class="s">"Ar"</span>, mass=<span class="n">39.948</span> * g_per_mol,
+             charge=<span class="n">0</span> * e)
+system = System.from_atoms(
+    [argon] * <span class="n">216</span>, box=Box.cubic(<span class="n">2.2</span> * nm)
+).on_grid((<span class="n">6</span>, <span class="n">6</span>, <span class="n">6</span>))
+
+simulation = Simulation(
+    system=system,
+    ensemble=NVT(temperature=<span class="n">85</span> * K),
+    timestep=<span class="n">2</span> * fs,
+    seed=<span class="n">42</span>,
+    potential=LennardJones(
+        epsilon=<span class="n">0.996</span> * kJ_per_mol,
+        sigma=<span class="n">0.3405</span> * nm,
+        cutoff=<span class="n">2.5</span> * <span class="n">0.3405</span> * nm,
+        shift=<span class="k">True</span>,
+    ),
+)
+
+<span class="f">print</span>(simulation.check(LAMMPS()))   <span class="c"># check first</span>
+run = simulation.run(steps=<span class="n">20_000</span>,
+                     backend=LAMMPS())
+<span class="f">print</span>(run.temperature, run.pressure)</code></pre>
+      <div class="code-out" data-t="hero_out">→ 84.80 ± 0.26 K · 7.29 ± 1.06 MPa (216 argon atoms, LAMMPS block averages)</div>
+    </div>
+      </details>
     </div>
 
     <div class="ex-panel" id="panel-preset" role="tabpanel" aria-labelledby="tab-preset" hidden>
       <div class="ex-grid">
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">preset.py</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">preset.py</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from kidepolku import LennardJones, nm
 
@@ -1010,7 +1354,7 @@ print(variant.overrides)</code></pre>
     <div class="ex-panel" id="panel-gk" role="tabpanel" aria-labelledby="tab-gk" hidden>
       <div class="ex-grid">
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">viscosity.py — planned</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">viscosity.py — planned</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code><span class="c"># Planned: you ask for viscosity.</span>
 <span class="c"># Kidepolku writes the LAMMPS</span>
@@ -1051,7 +1395,7 @@ result = simulation.run(
     <p class="sub" data-t="ac_sub">Give Kidepolku an article's DOI together with its repository and data. Article Check audits what was published, reruns the calculation, and compares the outcome with the article's own numbers within their uncertainty — so you know whether the results can be trusted before you build on them. This is a planned feature in development; the first case is the author's own neon article, because we test ourselves first.</p>
     <div class="ac-grid">
       <div class="code-card">
-        <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">article_check.py — planned</span>
+        <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">article_check.py — planned</span>
           <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code><span class="c"># Planned: one DOI in, an honest verdict out.</span>
 <span class="k">from</span> kidepolku <span class="k">import</span> Article
@@ -1243,7 +1587,7 @@ report = Article.from_doi(
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_md1_t">1 · Check a water system before spending computer time</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">water_check.py — works today</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">water_check.py — works today</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from kidepolku import (
     Box, K, Molecule, NVT, Simulation,
@@ -1271,7 +1615,7 @@ print(simulation.check())</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_md2_t">2 · A real small simulation with LAMMPS</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">argon_lammps.py — works today</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">argon_lammps.py — works today</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from kidepolku import (
     Atom, Box, K, LAMMPS, LennardJones,
@@ -1305,7 +1649,7 @@ print(run.temperature, run.pressure)</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_md3_t">3 · Presets instead of remembered equations</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">preset.py</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">preset.py</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from kidepolku import LennardJones, nm
 
@@ -1320,7 +1664,7 @@ print(variant.overrides)</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_md4_t">4 · Measure viscosity in scientific words</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">viscosity.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">viscosity.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned: you ask for viscosity.
 # Kidepolku writes the LAMMPS correlation
@@ -1343,7 +1687,7 @@ print(result.shear_viscosity)
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_md5_t">5 · HPC with simple Slurm</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">slurm.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">slurm.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned: three human lines instead of
 # a long batch script. Preview never submits.
@@ -1377,7 +1721,7 @@ print(job.id, job.status())</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_pr1_t">1 · Fetch and inspect a structure</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">fetch_protein.py</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">fetch_protein.py</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>from kidepolku.bio import Ligand, Protein
 
@@ -1393,7 +1737,7 @@ print(caffeine.formula, caffeine.charge)</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_pr2_t">2 · Other proteins in water</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">protein_openmm.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">protein_openmm.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned: solvation and ensemble in
 # researcher words, OpenMM underneath.
@@ -1422,7 +1766,7 @@ print(result.rmsd, result.radius_of_gyration)</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_pr3_t">3 · Analyse run output directly</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">trajectory.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">trajectory.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned: analysis words, MDAnalysis
 # and RDKit underneath, uncertainty kept.
@@ -1458,7 +1802,7 @@ print(caffeine.descriptors())
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ge1_t">1 · RNA-seq differential expression with DESeq2</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">rna_seq.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">rna_seq.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned: you describe the experiment.
 # Kidepolku writes — and shows — the R script.
@@ -1489,7 +1833,7 @@ print(result.r_script) # the exact R that ran</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ge2_t">2 · Regions and variants</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">variants.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">variants.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned later slice: intervals and VCF
 # in the same words, checks first.
@@ -1512,7 +1856,7 @@ print(hits.table)</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ge3_t">3 · Single-cell and pathways</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">single_cell.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">single_cell.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned later slices, same pattern:
 # describe, check, run, inspect.
@@ -1551,7 +1895,7 @@ print(pathways.table)  # effect + adjusted p</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ac1_t">1 · From question to claim</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">experiment.py — works today (basic)</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">experiment.py — works today (basic)</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>experiment = Experiment(
     question="How does pressure change "
@@ -1575,7 +1919,7 @@ print(experiment.to_paper_draft())</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ac2_t">2 · A claim without evidence is rejected</h4><span class="pill pill-now" data-t="pill_now">Works today</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">claim_check.py — works today (basic)</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">claim_check.py — works today (basic)</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># A claim must point at its evidence.
 experiment.add_claim(
@@ -1608,7 +1952,7 @@ print(experiment.check())
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ai1_t">1 · A cloud assistant drafts the code</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">assistant_cloud.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">assistant_cloud.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned, optional: a ready-made cloud
 # model, your own API key, one interface.
@@ -1630,7 +1974,7 @@ print(draft.explanation)  # line by line</code></pre>
         <article class="guide-ex">
           <div class="guide-ex-head"><h4 data-t="g_ai2_t">2 · A local assistant keeps data at home</h4><span class="pill pill-plan" data-t="pill_plan">Planned</span></div>
           <div class="code-card">
-            <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">assistant_local.py — planned</span>
+            <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">assistant_local.py — planned</span>
               <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code># Planned, optional: a local open model
 # via Ollama — data never leaves the machine.
@@ -1670,7 +2014,7 @@ print(draft.code)
         <a href="#install" data-t="nav_install">Download / Install</a> · Windows / Linux
       </div>
       <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">bash</span>
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">bash</span>
                 <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>git clone https://github.com/Elafifi-Oussama/Kidepolku.git
 cd Kidepolku
@@ -1684,7 +2028,7 @@ python examples/lennard_jones_lammps.py --dry-run --output argon-plan</code></pr
         <p data-t="try_second">If lmp is on your PATH, run the second command block in the same terminal. It runs 20,000 NVT steps. Use a new output directory for each run. The pressure diagnostic below reads argon-run/log.lammps.</p>
       </div>
       <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">bash</span>
+              <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">bash</span>
                 <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>python examples/lennard_jones_lammps.py --output argon-run</code></pre>
             </div>
@@ -1729,7 +2073,7 @@ python examples/lennard_jones_lammps.py --dry-run --output argon-plan</code></pr
           <div class="install-note" data-t-html="win_note"><strong>Do not install in <code>C:\Windows\system32</code></strong> and do not run PowerShell as administrator for this. No admin rights are needed; your own Documents folder is the right place.</div>
         </div>
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">PowerShell</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">PowerShell</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>cd $HOME\Documents
 git clone https://github.com/Elafifi-Oussama/Kidepolku.git
@@ -1756,7 +2100,7 @@ py -m venv .venv
           <div class="install-note" data-t-html="linux_note"><strong>Later sessions:</strong> return to the <code>Kidepolku</code> folder and run <code>source .venv/bin/activate</code> again before using the <code>kidepolku</code> command.</div>
         </div>
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">bash</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">bash</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>git clone https://github.com/Elafifi-Oussama/Kidepolku.git
 cd Kidepolku
@@ -1797,7 +2141,7 @@ kidepolku check examples/water_check.py</code></pre>
       </ol>
       <div class="csc-code-grid">
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file" data-t="csc_code1">Roihu terminal · install</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file" data-t="csc_code1">Roihu terminal · install</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>cd /projappl/&lt;your-project&gt;
 git clone https://github.com/Elafifi-Oussama/Kidepolku.git
@@ -1811,7 +2155,7 @@ kidepolku check examples/water_check.py</code></pre>
           <div class="code-out" data-t="csc_out1">→ Expect: kidepolku 0.3.0.dev0 and [OK] water-check lines. This light check is fine on the login node.</div>
         </div>
         <div class="code-card">
-          <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">run-argon.sbatch</span>
+          <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">run-argon.sbatch</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>#!/bin/bash
 #SBATCH --account=&lt;your-project&gt;
@@ -1855,7 +2199,7 @@ python /projappl/&lt;your-project&gt;/Kidepolku/examples/lennard_jones_lammps.py
           <div class="demo-note" data-t-html="browser_note"><strong>This is a simulated demo, not a remote shell.</strong> A real browser shell would need a secure sandbox backend — isolated sessions, time and resource limits, abuse controls and a privacy policy. That may come later; until then, install Kidepolku locally or on CSC to run your own work.</div>
         </div>
         <div class="demo-terminal">
-          <div class="demo-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="demo-title">demo@kidepolku:~</span><span class="sim-badge" data-t="sim_badge">Simulated demo</span></div>
+          <div class="demo-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="demo-title">demo@kidepolku:~</span><span class="sim-badge" data-t="sim_badge">Simulated demo</span></div>
           <div class="demo-body"><pre><code id="demo-output" aria-live="polite"></code></pre></div>
           <div class="demo-actions" role="group" aria-label="Demo commands">
             <button type="button" class="demo-btn" data-demo="version" aria-pressed="false">kidepolku --version</button>
@@ -1866,166 +2210,6 @@ python /projappl/&lt;your-project&gt;/Kidepolku/examples/lennard_jones_lammps.py
         </div>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- STATUS -->
-<section class="light" id="status">
-  <div class="wrap">
-    <p class="kicker" data-t="status_kicker">Honest status</p>
-    <h2 data-t-html="status_title">What works today, <em>and what does not — yet</em></h2>
-    <p class="sub" data-t="status_sub">Open a Python example to see the inputs behind each result. Run it from the repository root. The trajectory examples use the bundled test files and the MDAnalysis extra.</p>
-    <div class="status-grid">
-      <div class="status-card now">
-        <h3><span data-t="now_t">Works today</span><span class="ver">0.3.0.dev0</span></h3>
-        <p class="intro" data-t="now_intro">V01–V07 · 559 tests passed. These checks cover specific inputs. A passing check cannot establish equilibrium or model validity.</p>
-        <p class="intro" data-t="now_base">The core checks units, charge and overlaps. Try the 1,000-molecule water check, the argon preset or a small LAMMPS run with block errors and file hashes. Slurm templates are for inspection only.</p>
-        <ul>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now1"><strong>Preflight validation</strong><small>Before writing LAMMPS files, check the seed (1–900,000,000), NVE starting temperature, potential and cutoff. A 1.1 nm cutoff fails in a 2.2 nm cubic box.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V01</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">preflight.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from examples.lennard_jones_lammps import argon_simulation
-from kidepolku import LAMMPS
-
-simulation = argon_simulation()
-print(simulation.check(LAMMPS()))</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now2"><strong>Import a labelled trajectory</strong><small>Kidepolku uses MDAnalysis 2.11.0 and requires a labelled PDB, its DCD and a trusted .dcd.atoms.json file binding the DCD hash to atom order and time. Without image flags, only two frames are accepted. Test times were 0 and 0.01 ps, with 10 Å = 1 nm.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V02</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">import_dcd.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from pathlib import Path
-from kidepolku import Trajectory
-
-root = Path("tests/fixtures/trajectory")
-trace = Trajectory.open(root / "sites.pdb",
-                        root / "two.dcd")
-for frame in trace.frames:
-    print(frame.time, frame.positions[0])</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now3"><strong>Unwrap periodic crossings (PBC)</strong><small>With image flags in a fixed orthorhombic box, 1.9 → 0.1 nm becomes 1.9 → 2.1 nm. A corrected displacement of half a box side or more is rejected.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V03</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">unwrap.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from pathlib import Path
-from kidepolku import Trajectory
-
-root = Path("tests/fixtures/trajectory")
-trace = Trajectory.open(root / "sites.pdb",
-                        root / "crossing.dcd")
-for frame in trace.unwrap().frames:
-    print(frame.time, frame.positions[0][0])</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now4"><strong>Atom selection and Kabsch alignment</strong><small>Select by element, name, residue or index. Fit at least three non-collinear sites with equal weights and no reflection. Four ALA sites recovered the rigid test coordinates within 10⁻¹² nm per component.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V04</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">align.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from pathlib import Path
-from kidepolku import Trajectory
-
-root = Path("tests/fixtures/trajectory")
-trace = Trajectory.open(root / "rigid.pdb",
-                        root / "rigid.dcd")
-ala = trace.select(residue_name="ALA", residue_number=7)
-fit = ala.and_(trace.select(element="H").not_())
-aligned = trace.align(fit, reference=0)
-print(aligned.frames[1].positions[5])</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now5"><strong>Equilibration diagnostics and corrected uncertainty</strong><small>Compare the two halves for drift. After explicitly skipping 401 readings in one argon log, 1,600 readings gave 71.26 effective samples. Correcting for time correlation raised the standard error from 0.2723 to 1.2904 MPa.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V05</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">diagnose.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from kidepolku import MPa, diagnose, fs, parse_thermo
-
-rows = parse_thermo("argon-run/log.lammps")
-report = diagnose(
-    [r.pressure.to(MPa) for r in rows],
-    times=[r.step * 2 * fs for r in rows],
-    discard=401,
-)
-print(report, report.warnings)</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now6"><strong>RMSD by frame</strong><small>Choose alignment explicitly. Moving one oxygen by 0.5 nm in a 12-site test gave 0.144338 nm without fitting and 0.129560 nm with fitting. Five frames are too few for an uncertainty estimate.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V06</summary>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">rmsd.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from pathlib import Path
-from kidepolku import Trajectory
-
-root = Path("tests/fixtures/trajectory")
-trace = Trajectory.open(root / "backbone.pdb",
-                        root / "backbone.dcd").unwrap()
-backbone = (
-    trace.select(atom_name="N")
-    .or_(trace.select(atom_name="CA"))
-    .or_(trace.select(atom_name="C"))
-    .or_(trace.select(atom_name="O"))
-)
-for fit in (False, True):
-    result = trace.rmsd(backbone, reference=0, align=fit)
-    print(result.values, result.warnings)</code></pre>
-            </div>
-            </details>
-          </div></li>
-          <li><span class="mark">✓</span><div class="method">
-            <div data-t-html="now7"><strong>Combine seeded replicas</strong><small>For completed classical LJ runs in LAMMPS, Kidepolku checks protocol fingerprints, seeds and file hashes. Each mean has equal weight. Three short argon runs gave 8.3488 MPa (SEM 1.1256 MPa, 95% Student-t interval 3.5056–13.1920 MPa). All three triggered warnings. These numbers are descriptive only.</small></div>
-            <details><summary><span data-t="show_python">Python example</span> · V07</summary>
-              <small data-t="rep_input">Use three complete 10,000-step folders with seeds 41–43, saved every 10 steps. One run copied three times will fail the checks.</small>
-              <div class="code-card">
-              <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">replicas.py</span>
-                <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
-<pre><code>from kidepolku import MPa, Replica, combine_replicas
-
-folders = ["argon-41", "argon-42", "argon-43"]
-runs = [Replica(d, "pressure", MPa, start_step=2000)
-        for d in folders]
-result = combine_replicas(runs)
-print(result.mean, result.sem, result.interval95)
-print(result.warnings)</code></pre>
-            </div>
-            </details>
-          </div></li>
-        </ul>
-      </div>
-      <div class="status-card next">
-        <h3><span data-t="next_t">Planned</span></h3>
-        <p class="intro" data-t="next_intro">Designed and queued step by step. None of this should be read as available today.</p>
-        <ul>
-          <li><span class="mark">…</span><span data-t-html="next1"><strong>More trajectory inputs</strong><small>Verified atom identities from a topology or an explicit signed map.</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next2"><strong>Mass-weighted alignment</strong><small>The current Kabsch fit gives every selected atom equal weight.</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next3"><strong>Simple Slurm + resource advisor</strong><small>A few human lines instead of a batch script; plans with time and cost before you spend</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next4"><strong>Liquid-neon benchmark</strong><small>Reproduce published results, including Green–Kubo viscosity</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next5"><strong>More protein systems</strong><small>The current OpenMM example is limited to chain A of 1UBQ in water.</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next6"><strong>Optional adapters &amp; AI assistant</strong><small>Gaussian / Schrödinger for licensed users; AI that proposes, physics that decides</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next8"><strong>Article Check</strong><small>Does an article reproduce its own results? Audit, rerun and a graded verdict — the neon article is the first case</small></span></li>
-          <li><span class="mark">…</span><span data-t-html="next7"><strong>Genome analysis with R</strong><small>Optional kidepolku.genome: RNA-seq with DESeq2 first, visible generated R scripts; not built yet</small></span></li>
-        </ul>
-      </div>
-    </div>
-    <p class="status-foot" data-t-html="status_foot"><a href="https://github.com/Elafifi-Oussama/Kidepolku/blob/main/docs/METHOD_COVERAGE_MATRIX.md">See the tests and limits for each method</a> · The water example checks the setup. The Slurm template is a dry run. Neither submits jobs.</p>
   </div>
 </section>
 
@@ -2111,7 +2295,7 @@ print(result.warnings)</code></pre>
     <p class="sub" data-t="genome_sub">R and Bioconductor are the home of genome analysis — but their syntax is another difficult language to learn. A planned optional kidepolku.genome module lets the researcher describe the experiment in scientific words; behind the scenes Kidepolku generates a visible R script, runs R, and brings back results with provenance. This is planned, not built yet.</p>
     <div class="ex-grid">
       <div class="code-card">
-        <div class="code-head"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="code-file">rna_seq.py — planned</span>
+        <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">rna_seq.py — planned</span>
           <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code><span class="c"># Planned: you describe the experiment.</span>
 <span class="c"># Kidepolku writes — and shows — the R script.</span>
@@ -2271,7 +2455,7 @@ result = study.run(backend=<span class="s">"r-deseq2"</span>)
 
 <footer>
   <div class="wrap foot">
-    <div><span class="name">Kidepolku</span> · <span data-t="foot_by">by Oussama Elafifi, Espoo, Finland</span><br>
+    <div><span class="name">Kidepolku</span> · <span data-t="brand_sub">Crystal path · simulations</span> · <span data-t="foot_by">by Oussama Elafifi, Espoo, Finland</span><br>
     <span data-t="foot_meaning">“Kidepolku” is Finnish for “crystal path” — a clear path through the crystal of simulation tools.</span></div>
     <div>
       <a href="#rules" data-t="nav_rules">Five rules</a> ·
@@ -2286,14 +2470,6 @@ result = study.run(backend=<span class="s">"r-deseq2"</span>)
     </div>
   </div>
 </footer>
-
-<button type="button" class="assistant-fab" id="assistant-fab" aria-haspopup="dialog" aria-expanded="false" aria-controls="assistant-panel">
-  <span class="fab-icon" aria-hidden="true">
-    <svg width="26" height="26" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 12v16L20 37 5 28V12Z" fill="none" stroke="#4fc3e8" stroke-width="2.4"/><path d="M20 3v34M5 12l30 16M35 12L5 28" stroke="#37d0b4" stroke-width="1.6" opacity=".75"/><path d="M9 33c5-3 8-5 11-9 3-4 7-5 12-4" fill="none" stroke="#f2b04e" stroke-width="2.2" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx="20" cy="20" r="3.2" fill="#f2b04e"/></svg>
-  </span>
-  <span id="assistant-fab-label">Ask Kidepolku</span>
-  <span class="fab-dot" aria-hidden="true"></span>
-</button>
 
 <section class="assistant-panel" id="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title" tabindex="-1" hidden>
   <div class="assistant-head">
@@ -2327,6 +2503,13 @@ var TITLES={
 };
 var I18N={
 fi:{
+more:"Lisää",
+full_argon:"Koko argon.py, järjestelmä ja potentiaali",
+headline:"Molekyylisimulaatio <em>omin sanoin.</em>",
+intro_text:"Kidepolku on Pythonin kaltainen kieli, joka tarkistaa asetukset, ajaa simulaatioita esimerkiksi LAMMPSilla ja raportoi tulokset, niiden epävarmuuden ja alkuperän.",
+run_at_root:"Aja projektin juurihakemistossa, kun LAMMPS on asennettu.",
+run_label:"216 argonatomia · LAMMPS-ajon lohkojen keskiarvot",
+run_values:"84,80 ± 0,26 K · 7,29 ± 1,06 MPa",
 show_python:"Python-esimerkki",
 now7:"<strong>Yhdistä rinnakkaisajot</strong><small>Kidepolku tarkistaa valmiiden klassisten LAMMPSin LJ-ajojen protokollien ja tiedostojen tiivisteet sekä siemenet. Keskiarvoilla on sama paino. Kolmen lyhyen argonajon tulos oli 8,3488 MPa (keskivirhe 1,1256 MPa, Studentin t-jakauman 95 %:n luottamusväli 3,5056–13,1920 MPa). Kaikki ajot antoivat varoituksia. Luvut ovat vain kuvailevia.</small>",
 try_title:"Kokeile <em>15 minuutissa</em>",
@@ -2773,6 +2956,13 @@ int_journal:"Article Check -pilotti lehdelle tai vertaisarviointiin",
 next8:"<strong>Article Check</strong><small>Toistaako artikkeli omat tuloksensa? Auditointi, uudelleenajo ja porrastettu arvosana — neonartikkeli ensimmäisenä tapauksena</small>"
 },
 sv:{
+more:"Mer",
+full_argon:"Hela argon.py med system och potential",
+headline:"Molekylsimulering <em>med egna ord.</em>",
+intro_text:"Kidepolku är ett Pythonliknande språk som kontrollerar inställningarna, kör simuleringar med till exempel LAMMPS och redovisar resultat, osäkerhet och ursprung.",
+run_at_root:"Kör från projektets rotkatalog med LAMMPS installerat.",
+run_label:"216 argonatomer · blockmedelvärden från LAMMPS",
+run_values:"84,80 ± 0,26 K · 7,29 ± 1,06 MPa",
 show_python:"Python-exempel",
 now7:"<strong>Slå ihop oberoende körningar</strong><small>Kidepolku kontrollerar protokollens och filernas kontrollsummor samt frön för slutförda klassiska LJ-körningar i LAMMPS. Varje medelvärde väger lika. Tre korta argonkörningar gav 8,3488 MPa (medelfel 1,1256 MPa, 95-procentigt Student-t-intervall 3,5056–13,1920 MPa). Alla tre gav varningar. Värdena är enbart beskrivande.</small>",
 try_title:"Prova på <em>15 minuter</em>",
@@ -3350,6 +3540,7 @@ document.querySelectorAll(".lang button").forEach(function(b){
 renderDemo();
 /* copy buttons */
 document.querySelectorAll("[data-copy]").forEach(function(btn){
+  btn.setAttribute("aria-live","polite");
   btn.addEventListener("click",function(){
     var card=btn.closest(".code-card");
     var code=card?card.querySelector("pre code"):null;
@@ -3361,23 +3552,25 @@ document.querySelectorAll("[data-copy]").forEach(function(btn){
         btn.textContent=(current!=="en"&&I18N[current].copy)?I18N[current].copy:"Copy";
       },1600);
     };
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(code.textContent).then(done).catch(done);
-    }else{
-      var ta=document.createElement("textarea");
-      ta.value=code.textContent;document.body.appendChild(ta);
-      ta.select();try{document.execCommand("copy");}catch(e){}
-      document.body.removeChild(ta);done();
+    function fallback(){
+      var range=document.createRange(),selection=window.getSelection();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try{
+        if(document.execCommand("copy")){selection.removeAllRanges();done();}
+      }catch(e){ /* Leave the text selected for manual copying. */ }
     }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code.textContent).then(done).catch(fallback);
+    }else{ fallback(); }
   });
 });
 /* Account for line wrapping in each language, including after fonts load. */
 var siteNav=document.querySelector("nav");
 if("ResizeObserver" in window){
   new ResizeObserver(function(){
-    if(!document.getElementById("main-menu").classList.contains("open")){
-      document.documentElement.style.setProperty("--nav-height",siteNav.offsetHeight+"px");
-    }
+    document.documentElement.style.setProperty("--nav-height",siteNav.offsetHeight+"px");
   }).observe(siteNav);
 }
 /* mobile menu */
@@ -3393,6 +3586,14 @@ document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&mainMenu.classList.contains("open")){ closeMenu(); menuBtn.focus(); }
 });
 
+
+document.addEventListener("click",function(event){
+  if(!event.target.closest(".navigation")) closeMenu();
+  if(!aPanel.hidden && !event.target.closest("#assistant-panel,#assistant-fab,.lang")) aClose(false);
+});
+document.querySelector(".navigation").addEventListener("focusout",function(event){
+  if(event.relatedTarget && !this.contains(event.relatedTarget)) closeMenu();
+});
 
 /* article check request: fills the Join form, sends nothing */
 var AC_MSG={
@@ -3415,7 +3616,7 @@ document.getElementById("ac-request-form").addEventListener("submit",function(e)
   var area=document.getElementById("f-message");
   var line=(AC_MSG[current]||AC_MSG.en).msg(doi);
   if(area.value.indexOf(doi)<0) area.value=area.value?area.value+"\n"+line:line;
-  document.getElementById("join").scrollIntoView({behavior:"smooth"});
+  document.getElementById("join").scrollIntoView({behavior:"auto"});
   setTimeout(function(){ document.getElementById("f-name").focus({preventScroll:true}); },600);
 });
 
@@ -3447,7 +3648,7 @@ document.querySelectorAll("[data-jr-cta]").forEach(function(a){
     var area=document.getElementById("f-message");
     var line=(JR_MSG[current]||JR_MSG.en)[kind];
     if(line&&area.value.indexOf(line)<0) area.value=area.value?area.value+"\n"+line:line;
-    document.getElementById("join").scrollIntoView({behavior:"smooth"});
+    document.getElementById("join").scrollIntoView({behavior:"auto"});
     setTimeout(function(){ document.getElementById("f-name").focus({preventScroll:true}); },600);
   });
 });
@@ -3520,7 +3721,7 @@ function buildSummary(scroll){
   document.getElementById("mailto-link").href="mailto:?subject="+encodeURIComponent(f.subject)+"&body="+encodeURIComponent(text);
   var box=document.getElementById("summary-box");
   box.classList.add("show");
-  if(scroll) box.scrollIntoView({behavior:"smooth",block:"nearest"});
+  if(scroll) box.scrollIntoView({behavior:"auto",block:"nearest"});
 }
 document.getElementById("join-form").addEventListener("submit",function(e){
   e.preventDefault();
@@ -3535,7 +3736,7 @@ document.getElementById("join-form").addEventListener("submit",function(e){
   if(errors.length){
     errBox.textContent=errors.join(" ");
     errBox.classList.add("show");
-    errBox.scrollIntoView({behavior:"smooth",block:"nearest"});
+    errBox.scrollIntoView({behavior:"auto",block:"nearest"});
     return;
   }
   errBox.classList.remove("show");
@@ -3682,7 +3883,7 @@ var aChips=document.getElementById("assistant-chips");
 var aInput=document.getElementById("assistant-input");
 var aGreeting=null;
 function aLang(){ return AUI[current]||AUI.en; }
-function aScroll(){ aMsgs.scrollTop=aMsgs.scrollHeight; }
+function aScroll(){ aMsgs.scrollTop=aMsgs.querySelector(".msg-user")?aMsgs.scrollHeight:0; }
 function aAddMsg(role,text,links,code){
   var div=document.createElement("div");
   div.className="msg "+(role==="user"?"msg-user":"msg-bot");
@@ -3742,6 +3943,7 @@ function aMatch(query){
 function aRenderUI(){
   var ui=aLang();
   document.getElementById("assistant-fab-label").textContent=ui.fab;
+  aFab.title=ui.fab;
   document.getElementById("assistant-title").textContent=ui.title;
   document.getElementById("assistant-subtitle").textContent=ui.sub;
   document.getElementById("assistant-close").setAttribute("aria-label",ui.close);
@@ -3807,7 +4009,10 @@ var playBtn=document.getElementById("md-play"),resetBtn=document.getElementById(
 var roTemp=document.getElementById("md-ro-temp"),roSpeed=document.getElementById("md-ro-speed"),
     roTime=document.getElementById("md-ro-time"),roWraps=document.getElementById("md-ro-wraps");
 var sysBtns=Array.prototype.slice.call(document.querySelectorAll("[data-md-system]"));
-var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+if(motion.addEventListener) motion.addEventListener("change",function(event){
+  if(event.matches){ running=false;syncTexts();draw(); }
+});
 var TXT={
  en:{pause:"❚❚ Pause",play:"▶ Play",
    aria:"Animated illustration of atoms moving inside a periodic simulation box. Drag, or use arrow keys, to rotate the view.",
@@ -3827,7 +4032,7 @@ var TXT={
 };
 var DEFAULTS={argon:{temp:85,count:120},water:{temp:300,count:90},protein:{temp:310,count:150}};
 var MOLAR={argon:0.039948,water:0.018015,protein:0.018015};
-var system="argon",particles=[],wraps=0,simTime=0,running=!reduced,visible=true;
+var system="argon",particles=[],wraps=0,simTime=0,running=!motion.matches,visible=true;
 var rotX=-0.42,rotY=0.62,dragging=false,lastX=0,lastY=0,seed=42;
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
 function targetMean(){return 0.55*Math.sqrt((+tempEl.value)/300);}
@@ -3958,15 +4163,15 @@ function step(dt){
     if(p.y>1){p.y-=2;wraps++;}else if(p.y<-1){p.y+=2;wraps++;}
     if(p.z>1){p.z-=2;wraps++;}else if(p.z<-1){p.z+=2;wraps++;}
   }
-  if(system==="protein"&&!dragging&&!reduced)rotY+=dt*0.14;
+  if(system==="protein"&&!dragging&&!motion.matches)rotY+=dt*0.14;
   return mean;
 }
 var lastT=0,roTimer=0,lastMean=0;
 function frame(ts){
   requestAnimationFrame(frame);
-  if(!visible||document.hidden){lastT=ts;return;}
+  if(!visible||document.hidden||!running){lastT=ts;return;}
   var dt=Math.min(0.05,lastT?(ts-lastT)/1000:0.016);lastT=ts;
-  if(running&&dt>0)lastMean=step(dt);
+  if(dt>0)lastMean=step(dt);
   draw();
   if(ts-roTimer>160){roTimer=ts;updateReadouts();}
 }
