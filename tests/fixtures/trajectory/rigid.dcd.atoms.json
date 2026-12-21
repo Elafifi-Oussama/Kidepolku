@@ -1,0 +1,57 @@
+{
+  "dcd_sha256": "53e95a9fd94e5ad22345a6bd68ed67f0eed692bccd6eaf5e38e34174d0d27f49",
+  "length_unit": "angstrom",
+  "time_origin_step": 0,
+  "timestep_fs": 1.0,
+  "stride_steps": 10,
+  "atoms": [
+    {
+      "serial": 11,
+      "name": "N",
+      "element": "N",
+      "chain": "A",
+      "resid": 7,
+      "resname": "ALA"
+    },
+    {
+      "serial": 12,
+      "name": "CA",
+      "element": "C",
+      "chain": "A",
+      "resid": 7,
+      "resname": "ALA"
+    },
+    {
+      "serial": 13,
+      "name": "C",
+      "element": "C",
+      "chain": "A",
+      "resid": 7,
+      "resname": "ALA"
+    },
+    {
+      "serial": 14,
+      "name": "O",
+      "element": "O",
+      "chain": "A",
+      "resid": 7,
+      "resname": "ALA"
+    },
+    {
+      "serial": 15,
+      "name": "H",
+      "element": "H",
+      "chain": "A",
+      "resid": 7,
+      "resname": "ALA"
+    },
+    {
+      "serial": 16,
+      "name": "CA",
+      "element": "C",
+      "chain": "A",
+      "resid": 8,
+      "resname": "GLY"
+    }
+  ]
+}

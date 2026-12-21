@@ -216,6 +216,55 @@ The test uses the known writer settings for physical time.
 **Planned** · Topologies carrying verifiable atom identities linked to the
 coordinate order, or an explicit signed mapping declaration. Neither route is available yet.
 
+## Select atoms and align to a reference frame
+
+From the repository root install `python -m pip install -e '.[mdanalysis]'`.
+Define the function below, then call `align_example()`. The six sites in this
+[synthetic example](../tests/fixtures/trajectory/rigid.pdb) test geometry.
+Their residue labels do not imply a realistic peptide structure.
+
+```python
+from pathlib import Path
+from kidepolku import Trajectory
+
+
+def align_example(folder="tests/fixtures/trajectory"):
+    root = Path(folder)
+    trace = Trajectory.open(root / "rigid.pdb", root / "rigid.dcd")
+    alanine = trace.select(residue_name="ALA", residue_number=7)
+    fit = alanine.and_(trace.select(element="H").not_())
+    probe = trace.select(residue_name="GLY", atom_name="CA")
+    aligned = trace.align(fit, reference=0)
+    print(fit.indices, probe.indices)
+    print(aligned.frames[1].positions[probe.indices[0]])
+    return aligned
+```
+
+The four non-hydrogen sites of ALA 7 determine the fit, with indices
+`(0, 1, 2, 3)`. The transformation moves every site. GLY 8 CA at index
+`5` stays outside the fit. In frame 1 its position changes from
+`(0.7, 1.0, 0.9)` to `(0.5, 0.5, 0.7)` nm. The input stays unchanged.
+
+- Labels match exactly. Multiple criteria mean AND. Use `and_()`, `or_()`
+  and `not_()` for intersection, union and complement in topology order.
+  For example, `trace.select(atom_name="N").or_(trace.select(atom_name="O"))`
+  selects sites 0 and 3. Explicit `trace.select(indices=[5, 1])` preserves
+  the supplied order. Atom and frame indices start at zero. Residue numbers
+  come from the topology.
+- Empty selections, unknown labels, repeated or invalid indices and inconsistent
+  identities are rejected. DCD relies on the trusted writer map above. An
+  unreported permutation inside an incorrectly labelled export cannot be detected.
+- Choose at least three non-collinear sites. Kabsch fits a proper rotation and
+  translation with equal weights. `aligned.alignments[-1]` records the selected
+  indices and identities, reference frame, method and per-frame transforms.
+  For data with image flags, call `unwrap()` first. Aligned Cartesian snapshots
+  omit the original periodic box and images.
+
+**Verification** · The [rigid fixture](../tests/test_alignment.py) uses a 90° turn
+about z and a translation of (1.2, 0.5, 0.2) nm. Each fitted component must
+match the reference within 10⁻¹² nm and MDTraj superpose within 10⁻⁶ nm.
+Mass-weighted alignment and RMSD calculation are planned for later stages.
+
 ## Works today · Three local argon engines
 
 Install all three engines locally, then call `compare_argon()`. Only the initial temperature is set. The cell, shifted neutral model and velocities match. There is no thermostat or barostat. Inspect the [native files and limits](GROMACS.md).

@@ -76,3 +76,14 @@ def test_guide_measure(guide: dict[str, object], monkeypatch: pytest.MonkeyPatch
     assert research["claims"] == [{"id": "C1", "evidence": ["R1"]}]
     assert research["results"][0]["observable"] == "Temperature"
     assert research["results"][0]["uncertainty"] > 0
+
+
+def test_guide_alignment(guide: dict[str, object]) -> None:
+    pytest.importorskip("MDAnalysis")
+    align = guide["align_example"]
+    assert callable(align)
+    result = align(Path(__file__).parent / "fixtures" / "trajectory")
+    assert result.alignments[0].selection.indices == (0, 1, 2, 3)
+    assert [v.to(nm).value for v in result.frames[1].positions[5]] == pytest.approx(
+        [0.5, 0.5, 0.7], rel=0, abs=1e-12
+    )

@@ -1,4 +1,4 @@
-"""Order-checked PDB/DCD import and fixed orthorhombic no-jump paths."""
+"""Order-checked PDB/DCD import, no-jump paths and rigid alignment."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
+from ._alignment import Alignment, Selection, kabsch
 from .system import Box
 from .units import Quantity, angstrom, fs, nm, ps
 
@@ -51,6 +52,7 @@ class TrajectoryFrame:
     positions: tuple[tuple[Quantity, Quantity, Quantity], ...]
     box: Box | None = None
     image_flags: _Images | None = None
+    atoms: tuple[AtomIdentity, ...] = ()
 
 
 def _box(dimensions: Sequence[float] | None) -> Box | None:
@@ -196,11 +198,64 @@ class Trajectory:
     files_sha256: Mapping[str, str]
     reader_version: str
     transforms: tuple[str, ...] = ()
+    alignments: tuple[Alignment, ...] = ()
 
     @property
     def frame_indices(self) -> tuple[int, ...]:
         """Return the zero-based indices read from the DCD."""
         return tuple(frame.index for frame in self.frames)
+
+    def _check_identities(self) -> None:
+        for frame in self.frames:
+            if frame.atoms != self.atoms or len(frame.positions) != len(self.atoms):
+                raise ValueError(
+                    f"Frame {frame.index} does not match the ordered atom identities."
+                )
+
+    def select(
+        self,
+        *,
+        element: str | None = None,
+        atom_name: str | None = None,
+        residue_name: str | None = None,
+        residue_number: int | None = None,
+        indices: Sequence[int] | None = None,
+    ) -> Selection:
+        """Match all supplied labels exactly, preserving explicit zero-based order."""
+        self._check_identities()
+        if indices is None and all(
+            v is None for v in (element, atom_name, residue_name, residue_number)
+        ):
+            raise ValueError("An empty selection needs a label or explicit indices.")
+        if residue_number is not None and type(residue_number) is not int:
+            raise ValueError("Use an integer residue number.")
+        ordered = tuple(range(len(self.atoms))) if indices is None else tuple(indices)
+        # Validate all supplied indices before filtering can hide a duplicate.
+        selected = Selection(self.atoms, ordered)
+        for label, field, value in (
+            ("element", "element", element),
+            ("atom name", "name", atom_name),
+            ("residue name", "resname", residue_name),
+            ("residue number", "resid", residue_number),
+        ):
+            if value is None:
+                continue
+            matches = {
+                i for i, atom in enumerate(self.atoms) if getattr(atom, field) == value
+            }
+            if not matches:
+                raise ValueError(
+                    f"Selection contains unknown {label} {value!r}. Check the topology."
+                )
+            selected = Selection(
+                self.atoms, tuple(i for i in selected.indices if i in matches)
+            )
+        return selected
+
+    def align(self, selection: Selection, *, reference: int = 0) -> Trajectory:
+        """Return a new Cartesian trajectory fitted on selected atoms by Kabsch."""
+        self._check_identities()
+        return kabsch(self, selection, reference)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.
@@ -344,6 +399,7 @@ class Trajectory:
                         positions,
                         _box(ts.dimensions),
                         None if images is None else images[index],
+                        atoms,
                     )
                 )
         frames = tuple(snapshots)
