@@ -1,6 +1,6 @@
 # Kidepolku
 
-[Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
+[Project website](https://kidepolku.fi) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
 Kidepolku helps researchers describe a molecular simulation in Python,
 check units and geometry, and trace results back to the inputs and engine.
