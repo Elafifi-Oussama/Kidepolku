@@ -1,0 +1,4 @@
+HETATM   31 HE    HE A   1       1.000   2.000   3.000  1.00  0.00          HE
+HETATM    7 NE    NE A   2      11.000   2.000   3.000  1.00  0.00          NE
+HETATM   18 AR    AR A   3       1.000   8.000   4.000  1.00  0.00          AR
+END

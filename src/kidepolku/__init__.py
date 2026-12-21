@@ -21,6 +21,7 @@ from .provenance import Provenance
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
 from .system import Box, Inspection, Overlap, System
+from .trajectory import Trajectory
 from .units import (
     J,
     K,
@@ -61,6 +62,7 @@ __all__ = [
     "LAMMPSRun",
     "LAMMPSPlan",
     "Frame",
+    "Trajectory",
     "Thermo",
     "parse_dump",
     "parse_thermo",

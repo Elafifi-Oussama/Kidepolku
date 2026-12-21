@@ -1,0 +1,30 @@
+{
+  "dcd_sha256": "a8b7a678616b8fe528afb77013bdf86b4fbab02aabddb2b5e682c71ce80ddf42",
+  "length_unit": "angstrom",
+  "atoms": [
+    {
+      "serial": 31,
+      "name": "HE",
+      "element": "He",
+      "chain": "A",
+      "resid": 1,
+      "resname": "HE"
+    },
+    {
+      "serial": 7,
+      "name": "NE",
+      "element": "Ne",
+      "chain": "A",
+      "resid": 2,
+      "resname": "NE"
+    },
+    {
+      "serial": 18,
+      "name": "AR",
+      "element": "Ar",
+      "chain": "A",
+      "resid": 3,
+      "resname": "AR"
+    }
+  ]
+}
