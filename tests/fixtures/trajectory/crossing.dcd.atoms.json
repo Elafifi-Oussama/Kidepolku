@@ -1,0 +1,40 @@
+{
+  "dcd_sha256": "3850f2585fb0fd54744635c972098f44c5f3365bab757fbd0ae09ce5c7941215",
+  "length_unit": "angstrom",
+  "time_origin_step": 0,
+  "timestep_fs": 1.0,
+  "stride_steps": 10,
+  "atoms": [
+    {
+      "serial": 31,
+      "name": "HE",
+      "element": "He",
+      "chain": "A",
+      "resid": 1,
+      "resname": "HE"
+    },
+    {
+      "serial": 7,
+      "name": "NE",
+      "element": "Ne",
+      "chain": "A",
+      "resid": 2,
+      "resname": "NE"
+    },
+    {
+      "serial": 18,
+      "name": "AR",
+      "element": "Ar",
+      "chain": "A",
+      "resid": 3,
+      "resname": "AR"
+    }
+  ],
+  "image_flags": [
+    [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+    [[1, 0, 1], [-1, 1, 0], [0, 0, 0]],
+    [[1, -1, 1], [-1, 1, 0], [0, 0, 0]],
+    [[1, -1, 1], [-1, 1, 0], [0, 0, 0]],
+    [[1, -1, 1], [-2, 1, 0], [0, 0, 0]]
+  ]
+}

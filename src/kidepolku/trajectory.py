@@ -1,4 +1,4 @@
-"""Eager, order-checked import of a labelled PDB and a two-frame DCD."""
+"""Order-checked PDB/DCD import and fixed orthorhombic no-jump paths."""
 
 from __future__ import annotations
 
@@ -6,15 +6,18 @@ import hashlib
 import io
 import json
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from fractions import Fraction
 from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
+from .system import Box
 from .units import Quantity, angstrom, fs, nm, ps
 
 _READER_VERSION = "2.11.0"
+_Images = tuple[tuple[int, int, int], ...]
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,43 @@ class TrajectoryFrame:
     step: int
     time: Quantity
     positions: tuple[tuple[Quantity, Quantity, Quantity], ...]
+    box: Box | None = None
+    image_flags: _Images | None = None
+
+
+def _box(dimensions: Sequence[float] | None) -> Box | None:
+    if dimensions is None:
+        return None
+    x, y, z, alpha, beta, gamma = dimensions
+    if (alpha, beta, gamma) != (90, 90, 90):
+        raise ValueError(
+            "Only orthorhombic DCD cells with three 90-degree angles are supported."
+        )
+    return Box.orthorhombic(
+        (float(x) * angstrom).to(nm),
+        (float(y) * angstrom).to(nm),
+        (float(z) * angstrom).to(nm),
+    )
+
+
+def _images(raw: object, count: int) -> tuple[_Images, ...]:
+    if not isinstance(raw, list) or len(raw) < 2:
+        raise ValueError("Supply image flags for at least two frames.")
+    frames = []
+    for frame in raw:
+        if not isinstance(frame, list) or len(frame) != count:
+            raise ValueError("Supply image flags for each atom in DCD order.")
+        sites = []
+        for xyz in frame:
+            if (
+                not isinstance(xyz, list)
+                or len(xyz) != 3
+                or any(type(i) is not int for i in xyz)
+            ):
+                raise ValueError("Each atom needs three integer image flags.")
+            sites.append((xyz[0], xyz[1], xyz[2]))
+        frames.append(tuple(sites))
+    return tuple(frames)
 
 
 @dataclass(frozen=True)
@@ -78,7 +118,9 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _atom_map(raw: bytes, digest: str) -> tuple[tuple[AtomIdentity, ...], _Clock]:
+def _atom_map(
+    raw: bytes, digest: str
+) -> tuple[tuple[AtomIdentity, ...], _Clock, tuple[_Images, ...] | None]:
     try:
         record = json.loads(raw)
         expected_hash = record["dcd_sha256"]
@@ -105,7 +147,8 @@ def _atom_map(raw: bytes, digest: str) -> tuple[tuple[AtomIdentity, ...], _Clock
         raise ValueError("Supply the writer's stride_steps as a positive integer.")
     if type(dt) not in (int, float) or not math.isfinite(dt) or dt <= 0:
         raise ValueError("Supply the writer's positive, finite timestep_fs.")
-    return atoms, _Clock(origin, stride, dt * fs)
+    images = _images(record["image_flags"], len(atoms)) if "image_flags" in record else None
+    return atoms, _Clock(origin, stride, dt * fs), images
 
 
 def _check_pdb(text: str) -> None:
@@ -146,17 +189,71 @@ def _check_order(
 
 @dataclass(frozen=True)
 class Trajectory:
-    """Two snapshots in nm and ps with an explicit, header-checked writer clock."""
+    """Snapshots in nm and ps with an explicit, header-checked writer clock."""
 
     atoms: tuple[AtomIdentity, ...]
     frames: tuple[TrajectoryFrame, ...]
     files_sha256: Mapping[str, str]
     reader_version: str
+    transforms: tuple[str, ...] = ()
 
     @property
     def frame_indices(self) -> tuple[int, ...]:
         """Return the zero-based indices read from the DCD."""
         return tuple(frame.index for frame in self.frames)
+
+    def unwrap(self) -> Trajectory:
+        """Return a continuous path using absolute per-site image flags.
+
+        For each axis use wrapped x + image * L and require |delta| < L/2
+        between consecutive saved frames. Never infer images from positions.
+        """
+        if "no_jump" in self.transforms:
+            raise ValueError("This trajectory is already unwrapped.")
+        if len(self.frames) < 2:
+            raise ValueError("No-jump paths need at least two frames.")
+        previous: dict[tuple[int, int], Fraction] = {}
+        snapshots = []
+        for frame in self.frames:
+            if frame.box is None or frame.box != self.frames[0].box:
+                raise ValueError(
+                    "No-jump paths need a fixed orthorhombic cell in every frame."
+                )
+            if frame.image_flags is None:
+                raise ValueError(
+                    "No-jump paths require trusted image flags in the DCD atom map."
+                )
+            # Compare decimal nm values exactly so subtraction cannot round a
+            # half-box tie down to a nominally acceptable displacement.
+            lengths = tuple(Fraction(str(side)) for side in frame.box.lengths_nm)
+            positions = []
+            for site, (point, flags) in enumerate(
+                zip(frame.positions, frame.image_flags, strict=True)
+            ):
+                xyz = []
+                for axis, (x, image, length) in enumerate(
+                    zip(point, flags, lengths, strict=True)
+                ):
+                    wrapped = Fraction(str(x.to(nm).value))
+                    if not 0 <= wrapped < length:
+                        raise ValueError(
+                            "Supply wrapped coordinates in [0, L) on every axis."
+                        )
+                    value = wrapped + image * length
+                    key = (site, axis)
+                    if key in previous and 2 * abs(value - previous[key]) >= length:
+                        raise ValueError(
+                            f"Frame {frame.index}, site {site + 1}, axis {'xyz'[axis]}: "
+                            "displacement reaches or exceeds half the box length. "
+                            "Check image flags or save frames more frequently."
+                        )
+                    previous[key] = value
+                    xyz.append(float(value) * nm)
+                positions.append((xyz[0], xyz[1], xyz[2]))
+            snapshots.append(replace(frame, positions=tuple(positions)))
+        return replace(
+            self, frames=tuple(snapshots), transforms=(*self.transforms, "no_jump")
+        )
 
     @classmethod
     def open(
@@ -167,7 +264,9 @@ class Trajectory:
         DCD coordinates have no site labels. The map binds the exact DCD bytes
         to ordered identities at export. Never infer that map from the PDB
         being checked. The writer must also supply time_origin_step, stride_steps
-        and timestep_fs. No partial frames are exposed on failure.
+        and timestep_fs. For no-jump paths, image_flags[frame][site] contains
+        absolute integer x, y, z images in the same order as the DCD columns.
+        No partial frames are exposed on failure.
         """
         if reader.casefold() != "mdanalysis":
             raise ValueError("Only the MDAnalysis reader supports this PDB/DCD profile.")
@@ -182,7 +281,7 @@ class Trajectory:
                 f"Missing writer's atom map {sidecar.name}. DCD alone cannot prove atom order."
             ) from exc
         digest = _digest(dcd)
-        expected, clock = _atom_map(mapping, digest)
+        expected, clock, images = _atom_map(mapping, digest)
         raw = pdb.read_bytes()
         text = raw.decode("ascii")
         _check_pdb(text)
@@ -214,8 +313,15 @@ class Trajectory:
                 for a in universe.atoms
             )
             _check_order(atoms, expected)
-            if len(stream) != 2:
-                raise ValueError("This DCD profile requires exactly two frames.")
+            count = 2 if images is None else len(images)
+            if len(stream) != count:
+                if images is None:
+                    raise ValueError(
+                        "DCD import without image flags requires exactly two frames."
+                    )
+                raise ValueError(
+                    "The number of frames with image flags differs from the DCD."
+                )
             clock.check_header(stream.skip_timestep, stream.dt, stream.ts.time)
             # Copy each timestep before the reader advances its coordinate buffer.
             snapshots = []
@@ -231,11 +337,18 @@ class Trajectory:
                     for x, y, z in ts.positions
                 )
                 snapshots.append(
-                    TrajectoryFrame(index, step, (step * clock.timestep).to(ps), positions)
+                    TrajectoryFrame(
+                        index,
+                        step,
+                        (step * clock.timestep).to(ps),
+                        positions,
+                        _box(ts.dimensions),
+                        None if images is None else images[index],
+                    )
                 )
         frames = tuple(snapshots)
-        if tuple(f.index for f in frames) != (0, 1) or _digest(dcd) != digest:
-            raise ValueError("Incomplete or changed DCD. Supply the original two frames.")
+        if tuple(f.index for f in frames) != tuple(range(count)) or _digest(dcd) != digest:
+            raise ValueError("Incomplete or changed DCD. Supply the original frames.")
         hashes = {
             pdb.name: hashlib.sha256(raw).hexdigest(),
             dcd.name: digest,
