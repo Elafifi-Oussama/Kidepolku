@@ -87,3 +87,21 @@ def test_guide_alignment(guide: dict[str, object]) -> None:
     assert [v.to(nm).value for v in result.frames[1].positions[5]] == pytest.approx(
         [0.5, 0.5, 0.7], rel=0, abs=1e-12
     )
+
+
+def test_guide_pressure_review(guide: dict[str, object], tmp_path: Path) -> None:
+    from kidepolku import MPa, fs
+
+    review = guide["review_pressure"]
+    assert callable(review)
+    log = tmp_path / "log.lammps"
+    log.write_text(
+        "units real\nthermo_modify norm no\nStep Temp Press PotEng KinEng TotEng\n"
+        + "".join(f"{i * 10} 85 {i} -10 1 -9\n" for i in range(200))
+        + "Loop time of 1\n"
+    )
+    with pytest.warns(RuntimeWarning, match="drift"):
+        report = review(log, discard=20)
+    assert report.interval == 20 * fs
+    assert report.window.start == 20 and report.window.stop == 200
+    assert report.mean.unit == MPa and report.uncertainty is None

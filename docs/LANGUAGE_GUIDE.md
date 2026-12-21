@@ -111,6 +111,61 @@ def measure():
 
 By default, the estimate excludes the first 20% of steps and uses block means to estimate standard error. Check whether blocks are independent. The claim cites this run's result. It cannot establish that the system reached equilibrium.
 
+## Review correlations and drift in a saved series
+
+**Diagnostics warn. They cannot prove equilibration.** This separate review
+leaves the block estimates above unchanged. For the 2 fs argon run, use
+`review_pressure("argon-run/log.lammps")` with the actual path to the saved log.
+No engine is needed to read the log.
+
+```python
+from kidepolku import MPa, diagnose, fs, parse_thermo
+
+
+def review_pressure(log, *, discard=0):
+    rows = parse_thermo(log)
+    pressure = [row.pressure.to(MPa) for row in rows]
+    times = [row.step * 2 * fs for row in rows]
+    report = diagnose(pressure, times=times, discard=discard)
+    print(report)
+    print(report.g, report.effective_sample_size, report.autocorrelation_time)
+    for half in (report.first_half, report.second_half):
+        print(half.mean, half.corrected_sem)
+    return report
+```
+
+For example, one 20,000-step argon run printed every 10 steps. Reviewing
+all 2,001 samples gave 7.4759 ± 1.2921 MPa. Calling
+`review_pressure("argon-run/log.lammps", discard=401)` explicitly removes
+steps 0 through 4000, matching the earlier window. The remaining 1,600
+samples gave 7.2881 ± 1.2904 MPa with g = 22.45 and effective N = 71.26.
+The naive SEM was only 0.2723 MPa. These are one run's estimates.
+
+- Pass any compatible scalar quantities to `diagnose`, with timestamps
+  or a declared uniform interval such as `interval=20*fs`. The first sample
+  sets the output unit. Nonfinite, irregular, constant or insufficient data
+  are rejected. The minimum retained length is 100 samples.
+- For each window, center the data and divide each lag product sum by the
+  full sum of squared deviations. Sum positive-index lags up to the first
+  nonpositive term after lag 3, excluding that term. The finite-record taper
+  is already included. Use `g = max(1, 1 + 2 * sum)`, effective N = N/g and
+  correlation time `(g - 1) * interval / 2` excluding zero lag.
+  `naive_sem` is the sample SD divided by √N for comparison only.
+  `corrected_sem` multiplies it by √g.
+- Use `report.uncertainty` for reporting. It is withheld on warnings, even
+  when diagnostic SEMs are available. Each half gets its own g. A difference
+  above one combined SEM (quadrature, ignoring covariance between halves)
+  flags possible drift. This sensitive screen can flag stationary noise.
+  Any window reaching the lag cap (half its length or 4096, whichever is
+  smaller) or falling below 20 effective samples also blocks reporting.
+  Slow tails and trapped states can escape detection.
+- Nothing is discarded by default. With `suggest_discard=True`, inspect
+  `report.suggested_discard`, an absolute zero-based start or `None`.
+  The screen maximizes effective N among unflagged suffixes starting at
+  0–75% of the requested window in 5% increments. It can select a quiet
+  interval by chance. Decide independently before rerunning with an explicit `discard` count.
+  `report.provenance` records the method and half-open sample windows.
+
 ## Optional · Inspect public records
 
 Call `inspect_records()` to fetch the records. After a successful fetch, `inspect_records(offline=True)` uses only the local cache.

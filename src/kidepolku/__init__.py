@@ -4,6 +4,7 @@ from importlib.metadata import version
 
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
+from .diagnostics import Diagnostics, diagnose
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
@@ -51,6 +52,8 @@ from .units import (
 __version__ = version("kidepolku")
 
 __all__ = [
+    "Diagnostics",
+    "diagnose",
     "GROMACS",
     "Amber14",
     "TIP3P",
