@@ -172,6 +172,64 @@ The naive SEM was only 0.2723 MPa. These are one run's estimates.
   interval by chance. Decide independently before rerunning with an explicit `discard` count.
   `report.provenance` records the method and half-open sample windows.
 
+## Combine independently seeded replicas
+
+Use complete local Kidepolku LAMMPS directories for classical LJ with
+seeded NVE or NVT velocities. For example, call
+`review_replicas(["argon-41", "argon-42", "argon-43"], "replicas.json")`.
+Keep the source directories in that order. The new JSON file records the
+input and output hashes, protocol fingerprint, seed, selected values,
+units, V05 diagnostics, warnings and decisions. Recheck it later with
+`ReplicaResult.recheck("replicas.json", folders)` without running LAMMPS.
+
+```python
+from kidepolku import MPa, Replica, ReplicaResult, combine_replicas
+
+
+def review_replicas(folders, manifest):
+    runs = [Replica(d, "pressure", MPa, start_step=2000) for d in folders]
+    result = combine_replicas(runs)
+    print(result.mean, result.sem, result.interval95)
+    print(result.typical_within_sem, result.outliers, result.warnings)
+    result.export_provenance(manifest)
+    return ReplicaResult.recheck(manifest, folders)
+```
+
+For the argon setup above, seeds 41–43, 10,000 steps and thermo output
+every 10 steps, the inclusive window 2000–10000 gave 801 pressures per
+replica. Means were 8.5697, 6.2981 and 10.1786 MPa. The equal-weight
+mean was 8.3488 MPa, between-replica SEM 1.1256 MPa, 95% Student interval
+[3.5056, 13.1920] MPa and median within-run corrected SEM 1.8684 MPa.
+**Descriptive only.** All three had too few effective samples in a half
+and seed 43 showed possible drift. The median uses diagnostic SEMs even
+when V05 withholds reportable uncertainty. Always inspect the warnings.
+
+- Choose `pressure`, `temperature`, `potential_energy`, `kinetic_energy` or
+  `total_energy` and an explicit, identical output unit. Compare the system,
+  potential, ensemble, temperature, timestep, total steps, engine settings,
+  versions, script (velocity seed normalized), observable and start step.
+  Matched inputs such as `system.data` are expected. Duplicate seeds, output
+  hashes or full series, mismatches and thermo gaps fail even on excluded runs.
+  Hashes check consistency with trusted originals. They cannot establish
+  independent random streams or authenticate rewritten records.
+- Default `start_step=0` uses all saved rows. `keep_every=2` explicitly
+  retains alternate rows after checking the complete grid. Both window
+  endpoints must survive. This allows different sample counts at identical
+  simulated lengths. The mean gives each retained replica one vote.
+- For r ≥ 2 independent, approximately normal replica means of comparable
+  variance, use sample SD/√r and a two-sided 95% Student interval with
+  r−1 degrees of freedom. Below ten replicas the program warns about fragile
+  precision. Unequal precision, drift or data-dependent exclusions can
+  invalidate coverage. The median within-run SEM is a separate diagnostic.
+- With at least three submissions, compare each mean to the other m means
+  before exclusions. Divide the absolute difference by the contrast standard
+  error `SD(others) * sqrt(1 + 1/m)`. Flag scores above 3, including infinite
+  scores for a nonzero difference with zero peer spread. This review rule
+  can flag healthy runs, especially with few peers. Nothing is removed
+  automatically. Use `combine_replicas(runs, exclude={43: reason})` only with
+  an independently justified, nonempty reason. Keep the original manifest
+  and export the new decision separately. Both retain all submitted evidence.
+
 ## Optional · Inspect public records
 
 Call `inspect_records()` to fetch the records. After a successful fetch, `inspect_records(offline=True)` uses only the local cache.

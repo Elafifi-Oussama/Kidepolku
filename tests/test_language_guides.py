@@ -117,3 +117,37 @@ def test_guide_rmsd(guide: dict[str, object]) -> None:
     assert [v.to(nm).value for v in result.values] == pytest.approx(
         [0, 0, 0, 0.129559896, 0.050992009], rel=0, abs=1e-9
     )
+
+
+@pytest.mark.skipif(shutil.which("lmp") is None, reason="Optional local lmp not installed")
+def test_guide_replicas(
+    guide: dict[str, object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+    from statistics import fmean, stdev
+
+    from kidepolku import LAMMPS, MPa, Simulation
+
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    review = guide["review_replicas"]
+    sim = guide["simulation"]
+    assert isinstance(sim, Simulation) and callable(review)
+    folders = []
+    means = []
+    for seed in (41, 42, 43):
+        folder = tmp_path / f"argon-{seed}"
+        run = replace(sim, seed=seed).run(steps=10000, backend=LAMMPS(directory=folder))
+        means.append(
+            fmean(row.pressure.to(MPa).value for row in run.thermo if row.step >= 2000)
+        )
+        folders.append(folder)
+    path = tmp_path / "replicas.json"
+    with pytest.warns(RuntimeWarning) as alerts:
+        result = review(folders, path)
+    assert any("Few replicas" in str(w.message) for w in alerts)
+    assert result.mean.value == pytest.approx(fmean(means))
+    assert result.sem.value == pytest.approx(stdev(means) / 3**0.5)
+    assert result.mean.unit == result.sem.unit == MPa
+    assert [r.seed for r in result.replicas] == [41, 42, 43]
+    assert all(len(r.values) == 801 for r in result.replicas)
+    assert json.loads(path.read_text())["count"] == 3

@@ -20,6 +20,7 @@ from .neon_pressure import NeonLiquid, PressureMeasurement
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .provenance import Provenance
+from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
 from .system import Box, Inspection, Overlap, System
@@ -53,6 +54,9 @@ from .units import (
 __version__ = version("kidepolku")
 
 __all__ = [
+    "Replica",
+    "ReplicaResult",
+    "combine_replicas",
     "Diagnostics",
     "diagnose",
     "GROMACS",
