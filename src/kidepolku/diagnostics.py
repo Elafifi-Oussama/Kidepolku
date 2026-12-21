@@ -140,8 +140,8 @@ class Diagnostics:
 
     @property
     def drift(self) -> bool:
-        """Screen for a change larger than one combined corrected SEM."""
-        return abs(self.second_half.mean - self.first_half.mean) > self.difference_sem
+        """Screen for a change larger than twice the combined corrected SEM."""
+        return abs(self.second_half.mean - self.first_half.mean) > 2 * self.difference_sem
 
     @property
     def warnings(self) -> tuple[str, ...]:
@@ -149,7 +149,7 @@ class Diagnostics:
         issues = []
         if self.drift:
             issues.append(
-                "Possible drift: half means differ by more than one combined corrected SEM."
+                "Possible drift: half means differ by more than twice the combined corrected SEM."
             )
         for label, window in (
             ("full", self.window),
@@ -177,7 +177,7 @@ class Diagnostics:
             "sem_method": "Sample SD times sqrt(g/N), conditional on stationarity",
             "time_convention": "(g - 1) * interval / 2",
             "minimum_effective_per_window": _MIN_EFFECTIVE,
-            "drift_rule": "Absolute half difference > hypot(corrected SEMs)",
+            "drift_rule": "Absolute half difference > 2 * hypot(corrected SEMs)",
             "lag_limit": min((self.window.stop - self.window.start) // 2, _MAX_LAG),
             "interval_ps": self.interval.to(ps).value,
             "autocorrelation_time_ps": self.autocorrelation_time.to(ps).value,

@@ -154,8 +154,14 @@ The naive SEM was only 0.2723 MPa. These are one run's estimates.
   `corrected_sem` multiplies it by √g.
 - Use `report.uncertainty` for reporting. It is withheld on warnings, even
   when diagnostic SEMs are available. Each half gets its own g. A difference
-  above one combined SEM (quadrature, ignoring covariance between halves)
-  flags possible drift. This sensitive screen can flag stationary noise.
+  above twice the combined SEM (quadrature, ignoring covariance between
+  halves) flags possible drift. For a standard normal difference, the
+  two-sided tail falls from 31.73% at one SEM to 4.55% at two. Estimated
+  SEMs and residual correlations make these approximate benchmarks.
+  With seeds 0–999 and 4,096 samples each, false alarms fell from 30.1%
+  to 4.6% for independent Gaussian noise and from 31.1% to 4.9% for
+  stationary Gaussian AR(1) with ρ = 0.8. The higher threshold can miss
+  smaller shifts. The transient control still fails the effective count check.
   Any window reaching the lag cap (half its length or 4096, whichever is
   smaller) or falling below 20 effective samples also blocks reporting.
   Slow tails and trapped states can escape detection.

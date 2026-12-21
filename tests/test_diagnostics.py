@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from kidepolku import K, MPa, Quantity, UnitError, bar, diagnose, fs, kJ_per_mol, nm, ps
-from kidepolku.diagnostics import _window
+from kidepolku.diagnostics import Diagnostics, _window
 
 
 def _samples(kind: str, seed: int, n: int) -> list[float]:
@@ -36,14 +36,15 @@ def _pressure(kind: str, seed: int, n: int) -> list[Quantity]:
 def test_independent_noise() -> None:
     data = _pressure("iid", 2027, 100_000)
     # This fixed seed also demonstrates a false alarm at a one-SEM threshold.
-    with pytest.warns(RuntimeWarning, match="Possible drift"):
-        report = diagnose(data, interval=50 * fs)
+    report = diagnose(data, interval=50 * fs)
+    delta = abs(report.first_half.mean - report.second_half.mean)
     assert report.g == pytest.approx(1, abs=0.1)
     assert report.naive_sem.value == pytest.approx(
         statistics.stdev(x.value for x in data) / math.sqrt(len(data))
     )
     assert report.corrected_sem.value == pytest.approx(report.naive_sem.value, rel=0.05)
-    assert report.drift and report.uncertainty is None
+    assert report.difference_sem < delta < 2 * report.difference_sem
+    assert not report.warnings and report.uncertainty == report.corrected_sem
 
 
 def test_ar_control() -> None:
@@ -81,7 +82,7 @@ def test_linear_drift() -> None:
     with pytest.warns(RuntimeWarning, match="Possible drift"):
         report = diagnose(_pressure("drift", 52, 5000), interval=50 * fs)
     assert report.drift
-    assert report.second_half.mean - report.first_half.mean > report.difference_sem
+    assert report.second_half.mean - report.first_half.mean > 2 * report.difference_sem
     assert report.uncertainty is None
     assert "±" not in repr(report)
     assert report.provenance["reported_sem"] is None
@@ -94,7 +95,11 @@ def test_transient_suggestion_never_changes_window() -> None:
         report = diagnose(data, interval=50 * fs, suggest_discard=True)
     assert report.window.start == 0 and report.window.stop == 5000
     assert report.mean.value == pytest.approx(statistics.fmean(q.value for q in data))
-    assert report.uncertainty is None and report.drift
+    # The transient exceeds one SEM but not two. Low effective count still blocks it.
+    delta = abs(report.first_half.mean - report.second_half.mean)
+    assert report.difference_sem < delta < 2 * report.difference_sem
+    assert not report.drift and report.uncertainty is None
+    assert any("effective samples" in message for message in report.warnings)
     start = report.suggested_discard
     assert start is not None and 900 <= start < 2500
     reviewed = diagnose(data, interval=50 * fs, discard=start)
@@ -203,3 +208,22 @@ def test_unresolved_lag_limit(monkeypatch: pytest.MonkeyPatch) -> None:
         result = diagnose(_pressure("ar", 0, 2000), interval=1 * ps)
     assert result.window.last_lag == 4 and result.window.truncated
     assert result.uncertainty is None
+
+
+@pytest.mark.parametrize(("kind", "old", "new"), [("iid", 301, 46), ("ar", 311, 49)])
+def test_stationary_false_alarms(kind: str, old: int, new: int) -> None:
+    # Same seeds, windows and ACF estimator for the two decision rules.
+    previous = current = 0
+    for seed in range(1000):
+        samples = _samples(kind, seed, 4096)
+        report = Diagnostics(
+            _window(samples, 0, 4096, MPa),
+            _window(samples, 0, 2048, MPa),
+            _window(samples, 2048, 4096, MPa),
+            50 * fs,
+        )
+        delta = abs(report.first_half.mean - report.second_half.mean)
+        previous += delta > report.difference_sem
+        assert report.drift == (delta > 2 * report.difference_sem)
+        current += report.drift
+    assert (previous, current) == (old, new)
