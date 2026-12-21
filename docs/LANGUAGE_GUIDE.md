@@ -324,7 +324,57 @@ The four non-hydrogen sites of ALA 7 determine the fit, with indices
 **Verification** · The [rigid fixture](../tests/test_alignment.py) uses a 90° turn
 about z and a translation of (1.2, 0.5, 0.2) nm. Each fitted component must
 match the reference within 10⁻¹² nm and MDTraj superpose within 10⁻⁶ nm.
-Mass-weighted alignment and RMSD calculation are planned for later stages.
+Mass-weighted alignment remains planned.
+
+## Works today · Backbone RMSD
+
+Call `backbone_rmsd()` from the repository root with the MDAnalysis extra
+installed. The synthetic ALA–GLY–ALA fixture has 12 sites, a trusted DCD
+map and explicit image flags. Always call `unwrap()` first when flags are
+present. Without flags you must supply physically continuous coordinates.
+
+```python
+from pathlib import Path
+from kidepolku import Trajectory
+
+
+def backbone_rmsd(folder="tests/fixtures/trajectory"):
+    root = Path(folder)
+    trace = Trajectory.open(root / "backbone.pdb", root / "backbone.dcd").unwrap()
+    backbone = (
+        trace.select(atom_name="N")
+        .or_(trace.select(atom_name="CA"))
+        .or_(trace.select(atom_name="C"))
+        .or_(trace.select(atom_name="O"))
+    )
+    result = trace.rmsd(backbone, reference=0, align=True)
+    for time, value in zip(result.times, result.values):
+        print(time, value)
+    if result.summary is not None:
+        print(result.summary)
+    else:
+        print(result.warnings)
+    return result
+```
+
+- Choose `align=True` to fit the selected atoms to frame 0 by a proper
+  Kabsch rotation and translation before measuring those same sites.
+  Change `reference` to select another zero-based frame. Use `align=False`
+  to measure the current coordinates directly, retaining any earlier fit.
+  Neither mode mutates the input. The method is the square root of the
+  sum of squared Cartesian distances divided by the number of sites.
+  All sites have equal weight.
+- The identical frames give exactly zero. At 0.02 ps, rigid motion gives
+  0.825631 nm before fitting and less than 10⁻¹² nm after. At 0.03 ps,
+  moving one oxygen by 0.5 nm gives 0.144338 nm before fitting and
+  0.129560 nm after. The mirror retains 0.050992 nm after fitting.
+- Five frames give a short-series warning and `summary=None`. A constant
+  window also precludes inference. For 100 or more regularly sampled frames,
+  `result.summary` uses the correlation review above on all values, including
+  the reference frame. Check `summary.uncertainty` before quoting a mean
+  with a SEM. Warnings can withhold it. A plateau cannot prove equilibration.
+  `result.provenance` records the identities, reference, fit decision,
+  previous transforms, input hashes and diagnostic window.
 
 ## Works today · Three local argon engines
 

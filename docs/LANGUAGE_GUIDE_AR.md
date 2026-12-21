@@ -317,7 +317,54 @@ def align_example(folder="tests/fixtures/trajectory"):
 **التحقق** · يستخدم [الاختبار](../tests/test_alignment.py) دورانًا بمقدار 90° حول محور z
 وإزاحة `(1.2, 0.5, 0.2)` نانومتر. حدّ الخطأ لكل مركّبة هو 10⁻¹² نانومتر
 مقارنة بالمرجع و10⁻⁶ نانومتر مقارنة بمحاذاة MDTraj.
-المحاذاة المرجّحة بالكتلة وحساب RMSD مخطّطان لمراحل لاحقة.
+المحاذاة المرجّحة بالكتلة ما زالت مخطّطة.
+
+## متاح الآن · حساب RMSD للعمود الفقري البروتيني
+
+شغّل `backbone_rmsd()` من جذر المستودع بعد تثبيت إضافة MDAnalysis.
+يتضمن المثال الاصطناعي ALA–GLY–ALA اثنتي عشرة ذرة وخريطة موثوقة لملف DCD
+وعدّادات عبور. استخدم `unwrap()` أولًا عند وجود العدّادات. في غيابها تأكّد
+بنفسك من استمرارية الإحداثيات عبر الحدود.
+
+```python
+from pathlib import Path
+from kidepolku import Trajectory
+
+
+def backbone_rmsd(folder="tests/fixtures/trajectory"):
+    root = Path(folder)
+    trace = Trajectory.open(root / "backbone.pdb", root / "backbone.dcd").unwrap()
+    backbone = (
+        trace.select(atom_name="N")
+        .or_(trace.select(atom_name="CA"))
+        .or_(trace.select(atom_name="C"))
+        .or_(trace.select(atom_name="O"))
+    )
+    result = trace.rmsd(backbone, reference=0, align=True)
+    for time, value in zip(result.times, result.values):
+        print(time, value)
+    if result.summary is not None:
+        print(result.summary)
+    else:
+        print(result.warnings)
+    return result
+```
+
+- اختر `align=True` لمحاذاة الذرات المختارة على الإطار صفر بطريقة Kabsch
+  بالدوران والإزاحة دون انعكاس، ثم قياس الذرات نفسها. يمكنك تغيير `reference`
+  باختيار فهرس يبدأ من الصفر. يقيس `align=False` الإحداثيات الحالية مباشرة
+  ويحافظ على أي محاذاة سابقة. يبقى المسار الأصلي دون تغيير. نحسب الجذر
+  التربيعي لمجموع مربعات المسافات مقسومًا على عدد الذرات، بأوزان متساوية.
+- أعطى الإطاران المتطابقان صفرًا بالضبط. عند 0.02 بيكوثانية أعطت الحركة
+  الصلبة 0.825631 نانومتر قبل المحاذاة وأقل من 10⁻¹² بعدها. عند 0.03 بيكوثانية
+  أعطت إزاحة ذرة أكسجين واحدة بمقدار 0.5 نانومتر نتيجة 0.144338 قبل المحاذاة
+  و0.129560 بعدها. بقي للانعكاس فرق 0.050992 نانومتر بعد المحاذاة.
+- خمسة إطارات تعطي تحذيرًا بقصر السلسلة و`summary=None`. النافذة الثابتة تمنع
+  التقدير أيضًا. بدءًا من 100 إطار منتظم يطبّق `result.summary` فحص الارتباط
+  السابق على كل القيم بما فيها الإطار المرجعي. تحقّق من `summary.uncertainty`
+  قبل عرض المتوسط مع خطئه، فقد تحجبه التحذيرات. ثبات RMSD لا يثبت الاتزان.
+  يسجّل `result.provenance` الهويات والمرجع وقرار المحاذاة والتحويلات السابقة
+  وبصمات الملفات ونافذة التشخيص.
 
 ## يعمل اليوم · مقارنة الأرجون بثلاثة محركات
 

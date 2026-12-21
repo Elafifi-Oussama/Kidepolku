@@ -82,19 +82,24 @@ def _coordinates(frame: TrajectoryFrame) -> list[list[float]]:
     return [[component.to(nm).value for component in xyz] for xyz in frame.positions]
 
 
-def kabsch(trace: Trajectory, selection: Selection, reference: int) -> Trajectory:
-    """Fit selected sites with equal weights and move all sites together."""
-    if selection.topology != trace.atoms:
-        raise ValueError("The fit selection has different ordered atom identities.")
-    if len(selection.indices) < 3:
-        raise ValueError("Select at least three non-collinear atoms for alignment.")
+def check_reference(trace: Trajectory, selection: Selection, reference: int) -> None:
+    """Validate the pairing and Cartesian reference before fitting or measuring."""
+    if not isinstance(selection, Selection) or selection.topology != trace.atoms:
+        raise ValueError("Supply a selection with the same ordered atom identities.")
     if type(reference) is not int or not 0 <= reference < len(trace.frames):
         raise ValueError("Choose a valid zero-based reference frame index.")
     if (
         any(f.image_flags is not None for f in trace.frames)
         and "no_jump" not in trace.transforms
     ):
-        raise ValueError("Call unwrap() before aligning a trajectory with image flags.")
+        raise ValueError("Call unwrap() before alignment or RMSD with image flags.")
+
+
+def kabsch(trace: Trajectory, selection: Selection, reference: int) -> Trajectory:
+    """Fit selected sites with equal weights and move all sites together."""
+    check_reference(trace, selection, reference)
+    if len(selection.indices) < 3:
+        raise ValueError("Select at least three non-collinear atoms for alignment.")
     try:
         np = import_module("numpy")
     except ImportError as exc:

@@ -14,6 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
+from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
 from .units import Quantity, angstrom, fs, nm, ps
 
@@ -256,6 +257,15 @@ class Trajectory:
         """Return a new Cartesian trajectory fitted on selected atoms by Kabsch."""
         self._check_identities()
         return kabsch(self, selection, reference)
+
+    def rmsd(self, selection: Selection, *, align: bool, reference: int = 0) -> RMSDSeries:
+        """Measure equal-weight RMSD in nm against a zero-based frame.
+
+        Set align=True for a Kabsch fit on the measured sites or False to
+        use the coordinates as supplied. Unwrap flagged images first.
+        """
+        self._check_identities()
+        return measure_rmsd(self, selection, reference, align)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

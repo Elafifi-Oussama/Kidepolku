@@ -2,6 +2,7 @@
 
 from importlib.metadata import version
 
+from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .diagnostics import Diagnostics, diagnose
@@ -66,6 +67,7 @@ __all__ = [
     "LAMMPSPlan",
     "Frame",
     "Trajectory",
+    "RMSDSeries",
     "Thermo",
     "parse_dump",
     "parse_thermo",

@@ -105,3 +105,15 @@ def test_guide_pressure_review(guide: dict[str, object], tmp_path: Path) -> None
     assert report.interval == 20 * fs
     assert report.window.start == 20 and report.window.stop == 200
     assert report.mean.unit == MPa and report.uncertainty is None
+
+
+def test_guide_rmsd(guide: dict[str, object]) -> None:
+    pytest.importorskip("MDAnalysis")
+    calculate = guide["backbone_rmsd"]
+    assert callable(calculate)
+    with pytest.warns(RuntimeWarning, match="Too short"):
+        result = calculate(Path(__file__).parent / "fixtures" / "trajectory")
+    assert result.summary is None
+    assert [v.to(nm).value for v in result.values] == pytest.approx(
+        [0, 0, 0, 0.129559896, 0.050992009], rel=0, abs=1e-9
+    )

@@ -16,7 +16,11 @@ _MIN_EFFECTIVE = 20
 _MAX_LAG = 4096
 
 
-class _ConstantWindow(ValueError):
+class _UnresolvedWindow(ValueError):
+    """The measured values can be retained but cannot support a SEM."""
+
+
+class _ConstantWindow(_UnresolvedWindow):
     """A window whose variance cannot resolve correlations."""
 
 
@@ -254,7 +258,7 @@ def diagnose(
     if type(discard) is not int or discard < 0:
         raise ValueError("Discard must be a nonnegative integer sample count.")
     if n - discard < _MIN_SAMPLES:
-        raise ValueError(f"Too short for g. Retain at least {_MIN_SAMPLES} samples.")
+        raise _UnresolvedWindow(f"Too short for g. Retain at least {_MIN_SAMPLES} samples.")
     dt = _spacing(n, interval, times)
     if not all(isinstance(x, Quantity) and math.isfinite(x.value) for x in series):
         raise ValueError("Supply finite scalar samples with units.")
