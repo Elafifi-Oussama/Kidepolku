@@ -40,6 +40,15 @@ def test_guide_plan(guide: dict[str, object]) -> None:
     assert "run 20000" in (plan.directory / "in.lammps").read_text()
 
 
+def test_guide_trajectory(guide: dict[str, object]) -> None:
+    pytest.importorskip("MDAnalysis")
+    read = guide["read_two_frames"]
+    assert callable(read)
+    trace = read(Path(__file__).parent / "fixtures" / "trajectory")
+    assert trace.frame_indices == (0, 1)
+    assert trace.frames[1].time.value == 0.01
+
+
 def test_guide_offline_calls(guide: dict[str, object]) -> None:
     inspect_records = guide["inspect_records"]
     assert callable(inspect_records)

@@ -5,13 +5,16 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
-from .units import Quantity, angstrom
+from .units import Quantity, angstrom, fs, nm, ps
+
+_READER_VERSION = "2.11.0"
 
 
 @dataclass(frozen=True)
@@ -37,10 +40,37 @@ class AtomIdentity:
 
 @dataclass(frozen=True)
 class TrajectoryFrame:
-    """A zero-based reader index and a snapshot in the writer's atom order."""
+    """Reader index, absolute step, time in ps and ordered positions in nm."""
 
     index: int
+    step: int
+    time: Quantity
     positions: tuple[tuple[Quantity, Quantity, Quantity], ...]
+
+
+@dataclass(frozen=True)
+class _Clock:
+    """Writer settings. The origin is the first saved step, not a frame number."""
+
+    origin_step: int
+    stride: int
+    timestep: Quantity
+
+    def check_header(self, stride: int, interval_ps: float, start_ps: float) -> None:
+        # DCD stores the integration step in single-precision AKMA units.
+        # Use the reader's clock for consistency only, before converting the
+        # exact writer steps. Compare the origin in steps, not rounded ps.
+        expected = (self.stride * self.timestep).to(ps).value
+        if (
+            stride != self.stride
+            or not math.isclose(interval_ps, expected, rel_tol=1e-6)
+            or not math.isclose(
+                start_ps / interval_ps * stride, self.origin_step, rel_tol=0, abs_tol=1e-5
+            )
+        ):
+            raise ValueError(
+                "DCD clock disagrees with the writer's origin, stride or timestep."
+            )
 
 
 def _digest(path: Path) -> str:
@@ -48,7 +78,7 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _atom_map(raw: bytes, digest: str) -> tuple[AtomIdentity, ...]:
+def _atom_map(raw: bytes, digest: str) -> tuple[tuple[AtomIdentity, ...], _Clock]:
     try:
         record = json.loads(raw)
         expected_hash = record["dcd_sha256"]
@@ -66,7 +96,16 @@ def _atom_map(raw: bytes, digest: str) -> tuple[AtomIdentity, ...]:
         raise ValueError("The DCD atom map must declare length_unit as angstrom.")
     if not atoms or len({a.serial for a in atoms}) != len(atoms):
         raise ValueError("Empty atom map or duplicate serials in the writer's atom map.")
-    return atoms
+    origin = record.get("time_origin_step")
+    stride = record.get("stride_steps")
+    dt = record.get("timestep_fs")
+    if type(origin) is not int or origin < 0:
+        raise ValueError("Supply the writer's time_origin_step as a nonnegative integer.")
+    if type(stride) is not int or stride <= 0:
+        raise ValueError("Supply the writer's stride_steps as a positive integer.")
+    if type(dt) not in (int, float) or not math.isfinite(dt) or dt <= 0:
+        raise ValueError("Supply the writer's positive, finite timestep_fs.")
+    return atoms, _Clock(origin, stride, dt * fs)
 
 
 def _check_pdb(text: str) -> None:
@@ -107,7 +146,7 @@ def _check_order(
 
 @dataclass(frozen=True)
 class Trajectory:
-    """Two verified coordinate snapshots. Frame indices do not imply physical time."""
+    """Two snapshots in nm and ps with an explicit, header-checked writer clock."""
 
     atoms: tuple[AtomIdentity, ...]
     frames: tuple[TrajectoryFrame, ...]
@@ -127,7 +166,8 @@ class Trajectory:
 
         DCD coordinates have no site labels. The map binds the exact DCD bytes
         to ordered identities at export. Never infer that map from the PDB
-        being checked. No partial frames are exposed on failure.
+        being checked. The writer must also supply time_origin_step, stride_steps
+        and timestep_fs. No partial frames are exposed on failure.
         """
         if reader.casefold() != "mdanalysis":
             raise ValueError("Only the MDAnalysis reader supports this PDB/DCD profile.")
@@ -142,7 +182,7 @@ class Trajectory:
                 f"Missing writer's atom map {sidecar.name}. DCD alone cannot prove atom order."
             ) from exc
         digest = _digest(dcd)
-        expected = _atom_map(mapping, digest)
+        expected, clock = _atom_map(mapping, digest)
         raw = pdb.read_bytes()
         text = raw.decode("ascii")
         _check_pdb(text)
@@ -152,6 +192,10 @@ class Trajectory:
             raise RuntimeError(
                 "Install the optional 'kidepolku[mdanalysis]' extra."
             ) from exc
+        if mda.__version__ != _READER_VERSION:
+            raise RuntimeError(
+                f"Unverified MDAnalysis {mda.__version__}. Install MDAnalysis=={_READER_VERSION}."
+            )
 
         # Universe checks the topology against the actual DCD atom count.
         universe = mda.Universe(
@@ -172,17 +216,24 @@ class Trajectory:
             _check_order(atoms, expected)
             if len(stream) != 2:
                 raise ValueError("This DCD profile requires exactly two frames.")
+            clock.check_header(stream.skip_timestep, stream.dt, stream.ts.time)
             # Copy each timestep before the reader advances its coordinate buffer.
-            frames = tuple(
-                TrajectoryFrame(
-                    int(ts.frame),
-                    tuple(
-                        (float(x) * angstrom, float(y) * angstrom, float(z) * angstrom)
-                        for x, y, z in ts.positions
-                    ),
+            snapshots = []
+            for ts in stream:
+                index = int(ts.frame)
+                step = clock.origin_step + index * clock.stride
+                positions = tuple(
+                    (
+                        (float(x) * angstrom).to(nm),
+                        (float(y) * angstrom).to(nm),
+                        (float(z) * angstrom).to(nm),
+                    )
+                    for x, y, z in ts.positions
                 )
-                for ts in stream
-            )
+                snapshots.append(
+                    TrajectoryFrame(index, step, (step * clock.timestep).to(ps), positions)
+                )
+        frames = tuple(snapshots)
         if tuple(f.index for f in frames) != (0, 1) or _digest(dcd) != digest:
             raise ValueError("Incomplete or changed DCD. Supply the original two frames.")
         hashes = {

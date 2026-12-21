@@ -176,6 +176,46 @@ After review, call `print(protein_study())` to locate the DCD in angstroms. This
 
 **Planned** · Other protein structures. Kidepolku cannot submit cluster jobs.
 
+## Read two labelled DCD frames in nm and ps
+
+**An arbitrary research DCD cannot be imported yet.** DCD has no atom labels.
+This reader requires a labelled PDB and a trusted [atom-mapping sidecar](../tests/fixtures/trajectory/two.dcd.atoms.json)
+from the writer, beside the DCD. The sidecar binds the exact DCD SHA-256 to
+the ordered sites and the clock. Copying names from the PDB under review
+cannot establish the order. The 1UBQ output above does not include this map.
+
+From the repository root install `python -m pip install -e '.[mdanalysis]'`.
+Run this definition and call `read_two_frames()`.
+
+```python
+from pathlib import Path
+from kidepolku import Trajectory
+
+
+def read_two_frames(folder="tests/fixtures/trajectory"):
+    root = Path(folder)
+    trace = Trajectory.open(root / "sites.pdb", root / "two.dcd")
+    for frame in trace.frames:
+        print(frame.index, frame.step, frame.time, frame.positions[0])
+    return trace
+```
+
+The first two sites are 10 Å apart in frame 0, exactly 1 nm. The OpenMM
+fixture writer used first step 0, a 1 fs step and a stride of 10 steps.
+The first saved step is `time_origin_step`. Step zero means 0 ps.
+Time in ps is `(time_origin_step + index * stride_steps) * timestep_fs / 1000`,
+giving 0 and 0.01 ps. Missing origins and clocks that disagree with the
+DCD header are rejected. MDAnalysis is pinned and checked at 2.11.0.
+Each snapshot is copied before advancing the reader.
+
+To repeat the independent check, install `python -m pip install -e '.[dev,mdanalysis,mdtraj]'`
+and run `python -m pytest -q tests/test_trajectory_units.py::test_mdtraj_reference`.
+MDTraj 1.11.2 supplies coordinates in nm and frame ordinals for this DCD.
+The test uses the known writer settings for physical time.
+
+**Planned** · Topologies carrying verifiable atom identities linked to the
+coordinate order, or an explicit signed mapping declaration. Neither route is available yet.
+
 ## Works today · Three local argon engines
 
 Install all three engines locally, then call `compare_argon()`. Only the initial temperature is set. The cell, shifted neutral model and velocities match. There is no thermostat or barostat. Inspect the [native files and limits](GROMACS.md).

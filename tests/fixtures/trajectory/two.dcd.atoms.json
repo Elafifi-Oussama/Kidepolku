@@ -1,6 +1,9 @@
 {
   "dcd_sha256": "a8b7a678616b8fe528afb77013bdf86b4fbab02aabddb2b5e682c71ce80ddf42",
   "length_unit": "angstrom",
+  "time_origin_step": 0,
+  "timestep_fs": 1.0,
+  "stride_steps": 10,
   "atoms": [
     {
       "serial": 31,
