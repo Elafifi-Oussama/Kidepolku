@@ -4270,5 +4270,101 @@ requestAnimationFrame(frame);
 })();
 })();
 </script>
+<style id="kpws-style">
+.kpws-launch{margin:22px 0 6px;max-width:780px}
+.kpws-open-btn{display:block;width:100%;box-sizing:border-box;border:0;border-radius:16px;padding:18px 22px;background:linear-gradient(135deg,#0d4a63,#128091);color:#fff;font:inherit;font-size:1.15rem;font-weight:800;text-align:left;cursor:pointer;box-shadow:0 10px 26px rgba(13,74,99,.28)}
+.kpws-open-btn small{display:block;margin-top:6px;font-size:.92rem;font-weight:600;opacity:.92}
+.kpws-open-btn:hover{filter:brightness(1.08)}
+#kpws{position:fixed;inset:0;z-index:90;background:#e9f0f3;display:none;flex-direction:column;font-family:inherit;color:#17333f}
+#kpws.open{display:flex}
+.kpws-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#123c4d;color:#fff;padding:12px 18px}
+.kpws-head h2{margin:0;font-size:1.15rem;color:#fff}
+.kpws-badge{background:#f2b544;color:#3a2a05;border-radius:999px;padding:3px 11px;font-size:.8rem;font-weight:800}
+.kpws-close{margin-left:auto;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer}
+.kpws-body{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.kpws-pane{overflow:auto;padding:20px;box-sizing:border-box;min-width:0}
+.kpws-left{background:#fff;border-right:3px solid #123c4d}
+.kpws-right{background:#fbf6ea}
+.kpws-pane h3{margin:0 0 8px;font-size:1.25rem}
+.kpws-pane p{line-height:1.55}
+.kpws-sub{color:#48626e;margin-top:0}
+#kpws-code{width:100%;box-sizing:border-box;min-height:190px;border:2px solid #b9cdd6;border-radius:12px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;line-height:1.5;background:#0f2b38;color:#e8f6f9}
+.kpws-row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.kpws-btn{border:2px solid #0d4a63;background:#fff;color:#0d4a63;border-radius:10px;padding:9px 15px;font:inherit;font-weight:700;cursor:pointer}
+.kpws-btn:hover{background:#e3f0f4}
+.kpws-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.kpws-tab{border:2px solid #b9cdd6;border-bottom:0;background:#eef4f7;border-radius:10px 10px 0 0;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;color:#17333f}
+.kpws-tab[aria-selected="true"]{background:#123c4d;color:#fff;border-color:#123c4d}
+.kpws-pre{margin:0;border:2px solid #123c4d;border-radius:0 12px 12px 12px;padding:14px;background:#f4f8fa;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;line-height:1.55;white-space:pre}
+.kpws-note{background:#fff4d6;border:1px solid #e3c26a;border-radius:12px;padding:12px 14px}
+.kpws-centres{display:grid;gap:10px;margin:14px 0}
+.kpws-centre{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;box-sizing:border-box;text-align:left;border:2px solid #cdbfa3;background:#fff;border-radius:12px;padding:13px 15px;font:inherit;cursor:pointer;color:#17333f}
+.kpws-centre strong{font-size:1.02rem}
+.kpws-centre span{color:#6a5c3d;font-size:.86rem;text-align:right}
+.kpws-centre[aria-pressed="true"]{border-color:#0d4a63;background:#e3f0f4;box-shadow:0 0 0 2px #0d4a63 inset}
+.kpws-big{display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:17px 20px;background:#0d4a63;color:#fff;font:inherit;font-size:1.08rem;font-weight:800;cursor:pointer;margin:16px 0}
+.kpws-big:hover{background:#128091}
+.kpws-url{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;word-break:break-all;color:#48626e}
+#assistant-panel{z-index:200!important}
+@media (max-width:860px){.kpws-body{grid-template-columns:1fr;overflow:auto}.kpws-pane{overflow:visible}.kpws-left{border-right:0;border-bottom:3px solid #123c4d}.kpws-head h2{font-size:1rem}}
+</style>
+<script>
+(function(){
+var NL=String.fromCharCode(10);
+var L={
+en:{open:"Open split workspace",openSub:"Kidepolku work on the left, the supercomputer sign-in beside it on the right. Prototype.",title:"Split workspace",proto:"Prototype",close:"Close (Esc)",leftTitle:"Kidepolku workspace",leftSub:"Your simulation in your own words, with the native files it prepares kept visible. Example below — edit it freely; nothing is sent anywhere.",editor:"Simulation description (editable example)",copyCode:"Copy description",copySlurm:"Copy Slurm script",copied:"Copied ✓",files:"Native files this prepares (static example preview)",tabInput:"input.mdp",tabSlurm:"run.slurm",fileGate:"Preview input / output files in the file gate",ask:"Ask Kidepolku",askNote:"Guided demo assistant — not live AI. It answers from prepared guidance only.",rightTitle:"Supercomputer side",rightSub:"Choose a centre, then open its official sign-in in a window beside this workspace.",openOfficial:"Open official sign-in beside this workspace",secure:"For security, a centre’s sign-in page cannot be shown inside Kidepolku’s page, so it opens in its own window beside this one. Sign in only on the official site shown below — never enter centre credentials in Kidepolku.",snap:"Tip: snap the two windows side by side to work in both (Windows: Win+← for this window, Win+→ for the centre window; on macOS drag windows to the screen edges). Some browsers ignore the requested window size and open a new tab instead.",planned:"Prototype: automatic file return from the centre and live AI help are planned, not available yet. For now, copy the files across yourself.",stRoihu:"CSC · official site, external",stLumi:"CSC · official site, external",stMy:"CSC accounts and projects · external",stEuro:"EuroHPC federated access · external"},
+fi:{open:"Avaa jaettu työtila",openSub:"Kidepolun työ vasemmalla, supertietokoneen kirjautuminen sen vieressä oikealla. Prototyyppi.",title:"Jaettu työtila",proto:"Prototyyppi",close:"Sulje (Esc)",leftTitle:"Kidepolun työtila",leftSub:"Simulaatiosi omin sanoin, ja sen valmistelemat natiivitedostot näkyvissä. Alla oleva on esimerkki — muokkaa vapaasti; mitään ei lähetetä minnekään.",editor:"Simulaation kuvaus (muokattava esimerkki)",copyCode:"Kopioi kuvaus",copySlurm:"Kopioi Slurm-skripti",copied:"Kopioitu ✓",files:"Valmisteltavat natiivitedostot (staattinen esikatselu)",tabInput:"input.mdp",tabSlurm:"run.slurm",fileGate:"Esikatsele syöte- ja tulostiedostot tiedostoportissa",ask:"Kysy Kidepolulta",askNote:"Ohjattu demoavustaja — ei reaaliaikainen tekoäly. Se vastaa vain valmiilla ohjeilla.",rightTitle:"Supertietokoneen puoli",rightSub:"Valitse keskus ja avaa sen virallinen kirjautuminen ikkunaan tämän työtilan viereen.",openOfficial:"Avaa virallinen kirjautuminen työtilan viereen",secure:"Turvallisuuden vuoksi keskuksen kirjautumissivua ei voi näyttää Kidepolun sivun sisällä, joten se avautuu omaan ikkunaansa tämän viereen. Kirjaudu vain alla näkyvällä virallisella sivustolla — älä koskaan syötä keskuksen tunnuksia Kidepolkuun.",snap:"Vinkki: aseta ikkunat vierekkäin, niin voit työskennellä molemmissa (Windows: Win+← tälle ikkunalle, Win+→ keskuksen ikkunalle; macOS:ssä vedä ikkunat näytön reunoihin). Jotkin selaimet ohittavat pyydetyn ikkunakoon ja avaavat uuden välilehden.",planned:"Prototyyppi: automaattinen tiedostojen palautus keskuksesta ja reaaliaikainen tekoälyapu ovat suunnitteilla, eivät vielä käytössä. Kopioi tiedostot toistaiseksi itse.",stRoihu:"CSC · virallinen sivusto, ulkoinen",stLumi:"CSC · virallinen sivusto, ulkoinen",stMy:"CSC-tilit ja projektit · ulkoinen",stEuro:"EuroHPC:n federoitu pääsy · ulkoinen"},
+sv:{open:"Öppna delad arbetsyta",openSub:"Kidepolkus arbete till vänster, superdatorns inloggning bredvid till höger. Prototyp.",title:"Delad arbetsyta",proto:"Prototyp",close:"Stäng (Esc)",leftTitle:"Kidepolkus arbetsyta",leftSub:"Din simulering med dina egna ord, med de nativa filer den förbereder synliga. Exemplet nedan kan redigeras fritt; ingenting skickas någonstans.",editor:"Simuleringsbeskrivning (redigerbart exempel)",copyCode:"Kopiera beskrivningen",copySlurm:"Kopiera Slurm-skriptet",copied:"Kopierat ✓",files:"Nativa filer som förbereds (statisk exempelvy)",tabInput:"input.mdp",tabSlurm:"run.slurm",fileGate:"Förhandsgranska in- och utdatafiler i filgrinden",ask:"Fråga Kidepolku",askNote:"Guidad demoassistent — inte live-AI. Den svarar endast med förberedd vägledning.",rightTitle:"Superdatorsidan",rightSub:"Välj ett centrum och öppna dess officiella inloggning i ett fönster bredvid arbetsytan.",openOfficial:"Öppna officiell inloggning bredvid arbetsytan",secure:"Av säkerhetsskäl kan ett centrums inloggningssida inte visas inne på Kidepolkus sida, så den öppnas i ett eget fönster bredvid detta. Logga in endast på den officiella webbplats som visas nedan — ange aldrig centrums uppgifter i Kidepolku.",snap:"Tips: placera fönstren sida vid sida för att arbeta i båda (Windows: Win+← för detta fönster, Win+→ för centrums fönster; i macOS drar du fönstren till skärmkanterna). Vissa webbläsare ignorerar den begärda fönsterstorleken och öppnar en ny flik i stället.",planned:"Prototyp: automatisk filåterföring från centrumet och live-AI-hjälp är planerade men ännu inte tillgängliga. Kopiera filerna själv tills vidare.",stRoihu:"CSC · officiell webbplats, extern",stLumi:"CSC · officiell webbplats, extern",stMy:"CSC-konton och projekt · extern",stEuro:"EuroHPC:s federerade åtkomst · extern"}};
+var CENTRES=[{id:"roihu",name:"CSC Roihu",url:"https://www.roihu.csc.fi/",st:"stRoihu"},{id:"lumi",name:"CSC LUMI",url:"https://www.lumi.csc.fi/",st:"stLumi"},{id:"mycsc",name:"MyCSC",url:"https://my.csc.fi/",st:"stMy"},{id:"eurohpc",name:"EuroHPC",url:"https://my-eurohpc.eu/",st:"stEuro"}];
+var selected=CENTRES[0];
+var EXAMPLE=["# Example only — protein in water (edit freely)","system: protein in water","temperature: 300 K","pressure: 1 bar","time_step: 2 fs","duration: 10 ns","output: trajectory and energy every 10 ps","native_files: visible below (input file + Slurm script)"].join(NL);
+var INPUT=["; Example input file — static preview, check before any real run","integrator = md","dt = 0.002","nsteps = 5000000","tcoupl = V-rescale","ref_t = 300","pcoupl = Parrinello-Rahman","ref_p = 1.0"].join(NL);
+var SLURM=["#!/bin/bash","# Example Slurm script — static preview, set your own project","#SBATCH --job-name=kidepolku-example","#SBATCH --account=YOUR_PROJECT","#SBATCH --partition=small","#SBATCH --time=02:00:00","#SBATCH --cpus-per-task=8","module load gromacs","srun gmx_mpi mdrun -s topol.tpr -deffnm run"].join(NL);
+function lang(){var l=(document.documentElement.lang||"en").slice(0,2).toLowerCase();return L[l]?l:"en";}
+function t(k){return L[lang()][k]||L.en[k]||k;}
+var launch=document.createElement("div");launch.className="kpws-launch";
+launch.innerHTML='<button type="button" class="kpws-open-btn" id="kpws-open"><span data-k="open"></span><small data-k="openSub"></small></button>';
+var sec=document.getElementById("supercomputers");
+if(sec){var sub=sec.querySelector(".sub");if(sub&&sub.parentNode){sub.parentNode.insertBefore(launch,sub.nextSibling);}else{sec.insertBefore(launch,sec.firstChild);}}
+var ws=document.createElement("div");ws.id="kpws";ws.setAttribute("role","dialog");ws.setAttribute("aria-modal","true");ws.setAttribute("aria-label","Split workspace");
+ws.innerHTML=[
+'<div class="kpws-head"><h2 data-k="title"></h2><span class="kpws-badge" data-k="proto"></span><button type="button" class="kpws-close" id="kpws-close" data-k="close"></button></div>',
+'<div class="kpws-body">',
+'<section class="kpws-pane kpws-left"><h3 data-k="leftTitle"></h3><p class="kpws-sub" data-k="leftSub"></p>',
+'<label for="kpws-code"><strong data-k="editor"></strong></label><textarea id="kpws-code" spellcheck="false"></textarea>',
+'<div class="kpws-row"><button type="button" class="kpws-btn" id="kpws-copy-code" data-k="copyCode"></button></div>',
+'<h4 data-k="files"></h4><div class="kpws-tabs" role="tablist"><button type="button" class="kpws-tab" id="kpws-tab-input" role="tab" aria-selected="true" data-k="tabInput"></button><button type="button" class="kpws-tab" id="kpws-tab-slurm" role="tab" aria-selected="false" data-k="tabSlurm"></button></div>',
+'<pre class="kpws-pre" id="kpws-file"></pre>',
+'<div class="kpws-row"><button type="button" class="kpws-btn" id="kpws-copy-slurm" data-k="copySlurm"></button><button type="button" class="kpws-btn" id="kpws-filegate" data-k="fileGate"></button></div>',
+'<div class="kpws-row"><button type="button" class="kpws-btn" id="kpws-ask" data-k="ask"></button></div><p class="kpws-note" data-k="askNote"></p></section>',
+'<section class="kpws-pane kpws-right"><h3 data-k="rightTitle"></h3><p class="kpws-sub" data-k="rightSub"></p><div class="kpws-centres" id="kpws-centres"></div>',
+'<button type="button" class="kpws-big" id="kpws-open-centre"></button><p class="kpws-url" id="kpws-centre-url"></p>',
+'<p data-k="secure"></p><p data-k="snap"></p><p class="kpws-note" data-k="planned"></p></section>',
+'</div>'].join("");
+document.body.appendChild(ws);
+var codeEl=document.getElementById("kpws-code");codeEl.value=EXAMPLE;
+var fileEl=document.getElementById("kpws-file");fileEl.textContent=INPUT;
+var centresEl=document.getElementById("kpws-centres");
+CENTRES.forEach(function(c){var b=document.createElement("button");b.type="button";b.className="kpws-centre";b.setAttribute("aria-pressed",c===selected?"true":"false");b.innerHTML="<strong>"+c.name+"</strong><span data-st=\""+c.st+"\"></span>";b.addEventListener("click",function(){selected=c;render();});centresEl.appendChild(b);c.el=b;});
+function render(){document.querySelectorAll("[data-k]").forEach(function(el){el.textContent=t(el.getAttribute("data-k"));});document.querySelectorAll("[data-st]").forEach(function(el){el.textContent=t(el.getAttribute("data-st"));});CENTRES.forEach(function(c){c.el.setAttribute("aria-pressed",c===selected?"true":"false");});document.getElementById("kpws-open-centre").textContent=t("openOfficial")+" — "+selected.name+" ↗";document.getElementById("kpws-centre-url").textContent=selected.url;ws.setAttribute("aria-label",t("title"));}
+function openWs(){ws.classList.add("open");document.body.style.overflow="hidden";render();document.getElementById("kpws-close").focus();}
+function closeWs(){ws.classList.remove("open");document.body.style.overflow="";var o=document.getElementById("kpws-open");if(o)o.focus();}
+document.getElementById("kpws-open").addEventListener("click",openWs);
+document.getElementById("kpws-close").addEventListener("click",closeWs);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ws.classList.contains("open"))closeWs();});
+function tab(which){document.getElementById("kpws-tab-input").setAttribute("aria-selected",which==="input"?"true":"false");document.getElementById("kpws-tab-slurm").setAttribute("aria-selected",which==="slurm"?"true":"false");fileEl.textContent=which==="input"?INPUT:SLURM;}
+document.getElementById("kpws-tab-input").addEventListener("click",function(){tab("input");});
+document.getElementById("kpws-tab-slurm").addEventListener("click",function(){tab("slurm");});
+function copyText(txt,btn,key){function done(){btn.textContent=t("copied");setTimeout(function(){btn.textContent=t(key);},1800);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback();});}else{fallback();}function fallback(){var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(ta);done();}}
+document.getElementById("kpws-copy-code").addEventListener("click",function(){copyText(codeEl.value,this,"copyCode");});
+document.getElementById("kpws-copy-slurm").addEventListener("click",function(){copyText(SLURM,this,"copySlurm");});
+document.getElementById("kpws-filegate").addEventListener("click",function(){closeWs();var fg=document.querySelector(".fg")||document.getElementById("supercomputers");if(fg){fg.scrollIntoView({behavior:"smooth",block:"start"});fg.style.outline="3px solid #f2b544";setTimeout(function(){fg.style.outline="";},2500);}});
+document.getElementById("kpws-ask").addEventListener("click",function(){var fab=document.getElementById("assistant-fab");if(fab){fab.click();}});
+document.getElementById("kpws-open-centre").addEventListener("click",function(){var w=Math.max(480,Math.floor((window.screen.availWidth||1200)/2));var h=window.screen.availHeight||800;var left=(window.screen.availLeft||0)+w;var win=window.open(selected.url,"kpws-centre","popup=yes,width="+w+",height="+h+",left="+left+",top=0");if(!win){window.open(selected.url,"_blank","noopener");}else{try{win.opener=null;}catch(e){}}});
+new MutationObserver(function(){render();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+document.querySelectorAll(".lang button").forEach(function(b){b.addEventListener("click",function(){setTimeout(render,50);});});
+render();
+})();
+</script>
 </body>
 </html>
