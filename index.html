@@ -2144,15 +2144,17 @@ kidepolku check examples/water_check.py</code></pre>
           <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file" data-t="csc_code1">Roihu terminal · install</span>
             <button type="button" class="copy-btn" data-copy data-t="copy">Copy</button></div>
 <pre><code>cd /projappl/&lt;your-project&gt;
-git clone https://github.com/Elafifi-Oussama/Kidepolku.git
-cd Kidepolku
 module load python-data
+git clone https://github.com/Elafifi-Oussama/Kidepolku
+cd Kidepolku
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 python -m pip install -e .
 kidepolku --version
-kidepolku check examples/water_check.py</code></pre>
-          <div class="code-out" data-t="csc_out1">→ Expect: kidepolku 0.3.0.dev0 and [OK] water-check lines. This light check is fine on the login node.</div>
+python examples/water_check.py
+module load lammps
+python examples/lennard_jones_lammps.py</code></pre>
+          <div class="code-out" data-t="csc_out1">→ Expect: kidepolku 0.3.0.dev0 and [OK] water-check lines. This light check is fine on the login node. LAMMPS is an external executable from the CSC module, not a pip extra (there is no [lammps] extra): run module load lammps so lmp is on PATH before the argon example.</div>
         </div>
         <div class="code-card">
           <div class="code-head"><svg width="17" height="17" aria-hidden="true"><use href="#code-icon"/></svg><span class="code-file">run-argon.sbatch</span>
@@ -2168,7 +2170,7 @@ kidepolku check examples/water_check.py</code></pre>
 
 module load python-data
 module spider lammps
-module load lammps/20250722.3
+module load lammps
 source /projappl/&lt;your-project&gt;/Kidepolku/.venv/bin/activate
 mkdir -p /scratch/&lt;your-project&gt;/$USER/kidepolku-runs
 cd /scratch/&lt;your-project&gt;/$USER/kidepolku-runs
@@ -2772,7 +2774,7 @@ csc_s5_p:"Asenna jaetut ohjelmat projektisi <code>/projappl/&lt;your-project&gt;
 csc_s6_t:"Aja oikea työ /scratch-alueelta Slurmilla",
 csc_s6_p:"Pidä ajotulosteet alueella <code>/scratch/&lt;your-project&gt;</code>. Lataa LAMMPS-moduuli oikeaa esimerkkiä varten ja lähetä oikea laskenta Slurm-erätyönä komennolla <code>sbatch</code> — älä koskaan aja raskasta työtä kirjautumissolmulla. Korvaa jokainen paikanvaraaja, myös mahdollinen <code>project_XXXXXXX</code>, ennen lähetystä.",
 csc_code1:"Roihu-terminaali · asennus",
-csc_out1:"→ Odota: kidepolku 0.3.0.dev0 ja [OK]-vesitarkistusrivit. Tämä kevyt tarkistus sopii kirjautumissolmulle.",
+csc_out1:"→ Odota: kidepolku 0.3.0.dev0 ja [OK]-vesitarkistusrivit. Tämä kevyt tarkistus sopii kirjautumissolmulle. LAMMPS on CSC-moduulin ulkoinen ohjelma, ei pip-lisäosa (ei ole [lammps]-lisäosaa): aja module load lammps, jotta lmp on PATHissa ennen argon-esimerkkiä.",
 csc_out2:"→ Tallenna tämä nimellä run-argon.sbatch /scratch-ajokansioosi, korvaa &lt;your-project&gt; kaikkialla, tarkista module spiderin näyttämä LAMMPS-versio ja esivaatimukset, säädä osiota/aikaa, jos CSC:n ohje projektillesi eroaa, ja lähetä sitten: sbatch run-argon.sbatch · seuraa sitä komennolla: squeue --me",
 csc_link1:"CSC-opas: luo käyttäjätili",
 csc_link2:"CSC-opas: luo projekti",
@@ -3225,7 +3227,7 @@ csc_s5_p:"Installera delad programvara i ditt projekts <code>/projappl/&lt;your-
 csc_s6_t:"Kör riktigt arbete från /scratch med Slurm",
 csc_s6_p:"Behåll körningsutdata under <code>/scratch/&lt;your-project&gt;</code>. Ladda LAMMPS-modulen för det riktiga exemplet och skicka in riktig beräkning som ett Slurm-batchjobb med <code>sbatch</code> — kör aldrig tungt arbete på inloggningsnoden. Ersätt varje platshållare, även eventuell <code>project_XXXXXXX</code>, före inskickning.",
 csc_code1:"Roihu-terminal · installation",
-csc_out1:"→ Förvänta dig: kidepolku 0.3.0.dev0 och [OK]-rader från vattenkontrollen. Denna lätta kontroll passar på inloggningsnoden.",
+csc_out1:"→ Förvänta dig: kidepolku 0.3.0.dev0 och [OK]-rader från vattenkontrollen. Denna lätta kontroll passar på inloggningsnoden. LAMMPS är ett externt program från CSC-modulen, inte ett pip-tillägg (det finns inget [lammps]-tillägg): kör module load lammps så att lmp finns i PATH före argonexemplet.",
 csc_out2:"→ Spara detta som run-argon.sbatch i din /scratch-körningsmapp, ersätt &lt;your-project&gt; överallt, kontrollera LAMMPS-versionen och förkraven som module spider visar, justera partition/tid om CSC:s vägledning för ditt projekt skiljer sig, och skicka sedan in: sbatch run-argon.sbatch · följ det med: squeue --me",
 csc_link1:"CSC-guide: skapa ett användarkonto",
 csc_link2:"CSC-guide: skapa ett projekt",
