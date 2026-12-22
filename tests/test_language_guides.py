@@ -151,3 +151,19 @@ def test_guide_replicas(
     assert [r.seed for r in result.replicas] == [41, 42, 43]
     assert all(len(r.values) == 801 for r in result.replicas)
     assert json.loads(path.read_text())["count"] == 3
+
+
+def test_guide_altloc(guide: dict[str, object]) -> None:
+    review = guide["review_altloc"]
+    choose = guide["choose_sites"]
+    assert callable(review) and callable(choose)
+    path = Path(__file__).parent / "fixtures" / "trajectory" / "altloc.pdb"
+    structure = review(path)
+    assert len(structure.alternates) == 8
+    selected, restored = choose(structure, {"A:7": "B", "A:7:B": "A"})
+    assert len(selected.sites) == 13
+    assert restored == b"".join(
+        row
+        for row in path.read_bytes().splitlines(True)
+        if row.startswith((b"ATOM  ", b"HETATM"))
+    )

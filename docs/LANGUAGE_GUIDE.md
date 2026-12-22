@@ -257,6 +257,65 @@ Treat [1UBQ](https://www.rcsb.org/structure/1UBQ) (one 76-residue ubiquitin chai
 
 Check protonation and model compatibility separately. A download alone cannot make a structure simulation-ready.
 
+## Choose alternate positions in a PDB asymmetric unit
+
+Start with a single deposited model in a fixed-column PDB file. For a cached RCSB entry, call
+`structure = review_altloc(protein.path)` on the asymmetric unit. Inspect the options before
+deciding. Coordinates are in nm, occupancy is a fraction and the crystallographic B-factor
+is in nm². Use files where that column really holds B-factors.
+
+```python
+import json
+from kidepolku.bio import PDBStructure, restore_atom_records
+
+
+def review_altloc(path):
+    structure = PDBStructure.open(path)
+    for site in structure.alternates:
+        print(
+            site.residue,
+            site.residue_name,
+            site.atom_name,
+            site.altloc,
+            site.occupancy,
+            site.b_factor,
+            site.position,
+        )
+    return structure
+
+
+def choose_sites(structure, choice):
+    selected = structure.choose_altloc(choice)
+    mapping = json.dumps(selected.provenance)
+    restored = restore_atom_records(selected.records, json.loads(mapping))
+    return selected, restored
+```
+
+Try this synthetic example from the repository root. Residue keys use
+`chain:number[:insertion]`. The final `B` in `A:7:B` is an insertion code.
+The example deliberately keeps the lower-occupancy alternatives in both residues.
+
+```pycon
+>>> structure = review_altloc("tests/fixtures/trajectory/altloc.pdb")
+>>> selected, restored = choose_sites(structure, {"A:7": "B", "A:7:B": "A"})
+>>> len(structure.sites), len(structure.alternates), len(selected.sites)
+(17, 8, 13)
+```
+
+For SER 7, CB at site B has occupancy 0.40, B-factor 0.30 nm² and position
+(0.0256, 0.3980, 0.2808) nm. To request A everywhere, use `structure.choose_altloc("A")`.
+A label must exist in every affected residue, or supply an explicit choice for each.
+Unlabelled atoms are shared. Labelled atoms within a residue must have matching sets
+of labels. Each atom's occupancies must sum to at most one. Partial occupancies are preserved.
+Missing coordinates, invalid fields and duplicate atom identities raise `BioError`.
+
+Keep `selected.records` as bytes and `selected.provenance` as JSON. The map records the
+source file SHA-256, choices, discarded rows and their positions. Restoration checks
+both atom-stream hashes and recovers the original `ATOM` and `HETATM` rows byte for byte,
+including line endings. Keep the source file for headers and other records.
+The caller supplies the asymmetric unit. Biological assembly generation, symmetry mates
+and multiple models are refused. This step does no gap filling or protein repair.
+
 ## Five rules for writing a study
 
 1. Give every physical value a unit. Counts and seeds are integers.

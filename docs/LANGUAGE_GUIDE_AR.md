@@ -244,6 +244,66 @@ def inspect_records(offline=False):
 
 راجع حالة البروتنة وتوافق النموذج بشكل منفصل. تنزيل البنية وحده لا يجعلها جاهزة للمحاكاة.
 
+## اختيار المواقع البديلة في الوحدة غير المتماثلة من ملف PDB
+
+ابدأ بملف PDB ذي أعمدة ثابتة يضم نموذجًا واحدًا للوحدة غير المتماثلة. إذا جلبت الملف
+من RCSB، استخدم `structure = review_altloc(protein.path)` وراجع البدائل قبل الاختيار.
+الإحداثيات بالنانومتر والإشغال كسر من الواحد وعامل B البلوري بالنانومتر المربّع.
+تأكد أن عمود B في ملفك يحمل هذا المعنى.
+
+```python
+import json
+from kidepolku.bio import PDBStructure, restore_atom_records
+
+
+def review_altloc(path):
+    structure = PDBStructure.open(path)
+    for site in structure.alternates:
+        print(
+            site.residue,
+            site.residue_name,
+            site.atom_name,
+            site.altloc,
+            site.occupancy,
+            site.b_factor,
+            site.position,
+        )
+    return structure
+
+
+def choose_sites(structure, choice):
+    selected = structure.choose_altloc(choice)
+    mapping = json.dumps(selected.provenance)
+    restored = restore_atom_records(selected.records, json.loads(mapping))
+    return selected, restored
+```
+
+جرّب المثال الاصطناعي من المجلد الرئيسي للمستودع. يتكوّن مفتاح البقايا من السلسلة
+والرقم ورمز الإدراج إن وجد، وفق الصيغة `chain:number[:insertion]`. الحرف الأخير
+في `A:7:B` رمز إدراج. اخترنا هنا عمدًا البديل الأقل إشغالًا في كلتا البقيتين.
+
+```pycon
+>>> structure = review_altloc("tests/fixtures/trajectory/altloc.pdb")
+>>> selected, restored = choose_sites(structure, {"A:7": "B", "A:7:B": "A"})
+>>> len(structure.sites), len(structure.alternates), len(selected.sites)
+(17, 8, 13)
+```
+
+في البقية SER رقم 7، إشغال الذرة CB في الموقع B يساوي 0.40، وعامل B يساوي
+0.30 nm²، والإحداثيات `(0.0256, 0.3980, 0.2808) nm`. لاختيار A في كل المواضع
+استخدم `structure.choose_altloc("A")`. يجب أن تتوافر العلامة في كل بقية لها بدائل،
+وإلا فحدّد اختيارًا لكل بقية. الذرات بلا علامة مشتركة بين البدائل. يجب أن تتطابق
+مجموعات العلامات للذرات ذات البدائل داخل البقية الواحدة، وألّا يتجاوز مجموع الإشغال
+للذرة الواحدة 1. يبقى الإشغال الجزئي كما هو. يرفض القارئ الإحداثيات المفقودة
+والحقول غير الصالحة وتكرار هوية الذرة برسالة `BioError`.
+
+احفظ `selected.records` بصيغة بايتات و`selected.provenance` بصيغة JSON. تسجّل الخريطة
+بصمة الملف الأصلي SHA-256 والاختيارات والسجلات المستبعدة ومواضعها. تفحص الاستعادة
+بصمتي السجلات المختارة والمستعادة، وتعيد أسطر `ATOM` و`HETATM` الأصلية بايتًا ببايت
+بما فيها نهايات الأسطر. احتفظ بالملف الأصلي للترويسة وباقي السجلات.
+يتولى الباحث توفير الوحدة غير المتماثلة. تُرفض طلبات توليد التجميع البيولوجي ونسخ التناظر
+والملفات متعددة النماذج. لا تشمل هذه الخطوة سدّ الفجوات أو إصلاح البروتين.
+
 ## خمس قواعد لكتابة دراسة
 
 1. اكتب وحدة كل قيمة فيزيائية. استخدم أعدادًا صحيحة للعدّ والبذور.

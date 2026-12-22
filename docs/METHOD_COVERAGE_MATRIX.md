@@ -15,7 +15,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M01 · Record identity | [W·db](#ev-db) | — | — | — | — | — | — | — | — | — | — |
 | M02 · XYZ coordinates | [W·xyz](#ev-xyz) | — | — | — | — | P | — | — | — | — | — |
-| M03 · Assembly and altloc | P | — | U | P | U | — | P | — | — | — | — |
+| M03 · Assembly and altloc | [W·alt](#ev-alt) | — | U | P | U | — | [W·alt-ref](#ev-alt-ref) | — | — | — | — |
 | M04 · Protein repair | — | — | P | [W·ub](#ev-ub) | P | — | — | — | — | — | — |
 | M05 · Hydrogen assignment | — | — | P | [W·ub](#ev-ub) | P | — | — | U | — | — | — |
 
@@ -170,6 +170,8 @@ Every W links here, then to the relevant test functions. Source paths and line n
 
 | Code | Executable evidence | Exact limit |
 |---|---|---|
+| <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
+| <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |
 | <a id="ev-db"></a>**db** | [`test_rcsb_inspection_and_cache`](../tests/test_protein.py#L56), [`test_alphafold_inspection_and_cache`](../tests/test_protein.py#L80), [`test_uniprot_metadata_and_offline_default_cache`](../tests/test_bio_records.py#L38), [`test_pubchem_name_and_cid`](../tests/test_bio_records.py#L102), [`test_reject_modified_cache`](../tests/test_bio_cache.py#L170) | Cached record identity and selective inspection, with fixture responses. No live-service uptime claim. |
 | <a id="ev-xyz"></a>**xyz** | [`test_xyz`](../tests/test_system.py#L13), [`test_invalid_xyz`](../tests/test_system.py#L43) | Explicit XYZ reading and rejection. |
 | <a id="ev-grid"></a>**grid** | [`test_water_grid`](../tests/test_system.py#L50), [`test_periodic_neighbors`](../tests/test_system.py#L63), [`test_neighbor_search_against_all_pairs`](../tests/test_system.py#L103) | Orthorhombic fixture and periodic neighbour search. |
