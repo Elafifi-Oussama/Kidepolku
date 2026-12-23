@@ -197,6 +197,54 @@ class GROMACS:
 
         return measure(self, separation, target, spring)
 
+    def energy_forces(self, simulation: Simulation) -> PairForces:
+        """Evaluate the shared two-site LJ control at step zero only."""
+        from importlib import import_module
+        from importlib.metadata import version
+
+        state = replace(initial_state(simulation, 1), steps=0)
+        if len(state.positions) != 2:
+            raise ValueError("This step-zero control requires two sites.")
+        try:
+            reader = import_module("MDAnalysis.coordinates.TRR")
+        except ImportError as exc:
+            raise RuntimeError("Install kidepolku[mdanalysis] to read TRR forces.") from exc
+        directory = _inputs(state, self.directory)
+        _call(self, directory, _COMMANDS)
+        with reader.TRRReader(str(directory / "run.trr"), convert_units=False) as trr:
+            if (
+                len(trr) != 1
+                or trr[0].data["step"] != 0
+                or trr[0].time != 0
+                or not trr[0].has_forces
+            ):
+                raise ValueError("Require one TRR frame with forces at step zero.")
+            frame = trr[0]
+            forces = _ordered_forces(
+                directory / "system.gro",
+                state,
+                frame.positions.tolist(),
+                frame.forces.tolist(),
+            )
+        energy = _read_xvg(directory / "energy.xvg", 0, state.dt, 2)[0].potential_energy
+        record(
+            directory,
+            dict(
+                state.metadata,
+                engine="GROMACS",
+                commands=_COMMANDS,
+                energy_stdin=_SELECTION,
+                reader="MDAnalysis " + version("MDAnalysis"),
+                atom_ids=[1, 2],
+                positions_nm=state.positions,
+                mapping="GRO numbers and initial TRR positions in nm",
+                forces_kJ_mol_nm=[[x.value for x in f] for f in forces],
+                cell_energy_kJ_mol=energy.value,
+            ),
+            (),
+        )
+        return PairForces(directory, (1, 2), energy, forces)
+
     def pause_nve(self, simulation: Simulation, steps: int, *, after: int) -> NVECheckpoint:
         """Save the frozen 40-step Ar control halfway through for native continuation."""
         from ._continuation import pause
@@ -469,3 +517,41 @@ def _read_cells(path: Path, state: State) -> tuple[CellSample, ...]:
     if all(s.volume == samples[0].volume for s in samples):
         raise ValueError("No volume change observed. Check coupling and run length.")
     return tuple(samples)
+
+
+@dataclass(frozen=True)
+class PairForces:
+    """Whole-cell potential energy and ordered force vectors from a native TRR."""
+
+    directory: Path
+    atom_ids: tuple[int, int]
+    energy: Quantity
+    forces: tuple[tuple[Quantity, Quantity, Quantity], ...]
+
+
+def _ordered_forces(
+    path: Path, state: State, positions: list[list[float]], forces: list[list[float]]
+) -> tuple[tuple[Quantity, Quantity, Quantity], ...]:
+    lines = path.read_text().splitlines()
+    if len(lines) != 5 or int(lines[1]) != 2 or len(positions) != 2 or len(forces) != 2:
+        raise ValueError("Expected two atoms in GRO and TRR.")
+    unit = kJ_per_mol / nm
+    out = []
+    for i, (expected, coords, row) in enumerate(
+        zip(state.positions, positions, forces, strict=True), 1
+    ):
+        site = lines[i + 1]
+        if int(site[15:20]) != i or site[10:15].strip() != "X":
+            raise ValueError("Unexpected GRO atom identity.")
+        native = tuple(float(site[j : j + 15]) for j in (20, 35, 50))
+        if (
+            len(coords) != 3
+            or math.dist(native, expected) > 1e-9
+            or math.dist(coords, expected) > 1e-6
+            or not all(math.isfinite(x) for x in coords)
+            or math.dist(coords, state.positions[2 - i]) <= 1e-6
+        ):
+            raise ValueError("Unverified TRR atom order.")
+        x, y, z = row
+        out.append((x * unit, y * unit, z * unit))
+    return tuple(out)

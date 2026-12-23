@@ -906,3 +906,35 @@ def p10_pressure():
 ... )
 >>> pull.energy, pull.forces_x
 ```
+
+## V19 · قراءة قوى زوج الذرات
+
+نستخدم نظام أرجون بذرتين وسرعات ابتدائية مشتركة. نراجع هوية كل ذرة من GRO وموضعها في TRR عند الخطوة صفر. الطاقة تخص الصندوق كله. عند مسافة 0.4 نانومتر كانت القوة على الذرة الثانية ‎−5.434869 كيلوجول/مول/نانومتر. لا يشمل ذلك ملفات TRR عشوائية.
+
+```pycon
+>>> from kidepolku import (
+...     GROMACS,
+...     Atom,
+...     Box,
+...     NVE,
+...     K,
+...     e,
+...     fs,
+...     g_per_mol,
+...     nm,
+...     System,
+...     Simulation,
+...     LennardJones,
+... )
+>>> sites = [
+...     Atom("Ar", (x * nm, 1 * nm, 1 * nm), 0 * e, 39.948 * g_per_mol) for x in (0.25, 0.65)
+... ]
+>>> pair = Simulation(
+...     System.from_atoms(sites, Box.cubic(2 * nm)),
+...     NVE(initial_temperature=85 * K, shared_velocities=True),
+...     1 * fs,
+...     42,
+...     LennardJones.for_substance("argon"),
+... )
+>>> GROMACS().energy_forces(pair).forces
+```

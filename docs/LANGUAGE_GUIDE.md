@@ -928,3 +928,35 @@ This GROMACS step-zero control places two neutral, noninteracting Ar sites along
 ... )
 >>> pull.energy, pull.forces_x
 ```
+
+## V19 · Read initial pair forces
+
+Use a two-site shared-velocity NVE argon simulation. GROMACS and MDAnalysis read the step-zero TRR in nm with force in kJ/mol/nm. The generated GRO IDs and initial positions establish order. The energy covers the whole cell. At 0.4 nm site 2 feels −5.434869 along x. No arbitrary TRR import.
+
+```pycon
+>>> from kidepolku import (
+...     GROMACS,
+...     Atom,
+...     Box,
+...     NVE,
+...     K,
+...     e,
+...     fs,
+...     g_per_mol,
+...     nm,
+...     System,
+...     Simulation,
+...     LennardJones,
+... )
+>>> sites = [
+...     Atom("Ar", (x * nm, 1 * nm, 1 * nm), 0 * e, 39.948 * g_per_mol) for x in (0.25, 0.65)
+... ]
+>>> pair = Simulation(
+...     System.from_atoms(sites, Box.cubic(2 * nm)),
+...     NVE(initial_temperature=85 * K, shared_velocities=True),
+...     1 * fs,
+...     42,
+...     LennardJones.for_substance("argon"),
+... )
+>>> GROMACS().energy_forces(pair).forces
+```
