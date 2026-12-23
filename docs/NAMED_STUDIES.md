@@ -1,5 +1,6 @@
 # From an English name to a local calculation
 
+For a name from PubChem and an optimised geometry, use the [xTB guide](XTB.md).
 This page covers classical calculations. For PySCF or NWChem, see
 [quantum studies with names or your own XYZ file](QUANTUM.md).
 

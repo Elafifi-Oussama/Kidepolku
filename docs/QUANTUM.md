@@ -1,6 +1,9 @@
 # A fixed molecule in two electronic structure engines
 
-A quantum study is a gas-phase, closed-shell single point. Both engines
+For a semiempirical calculation, native geometry optimisation or a
+confirmed PubChem input, see the [GFN2-xTB workflow](XTB.md).
+
+This page covers gas-phase, closed-shell single points. Both engines
 evaluate the same nuclei at the supplied positions. Ask for RHF (restricted
 Hartree–Fock) or PBE0 (restricted Kohn–Sham hybrid DFT). Choose either
 STO-3G or 6-31G. Both are small teaching bases. Check basis convergence

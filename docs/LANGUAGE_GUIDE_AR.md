@@ -2,6 +2,30 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## من اسم المركّب إلى تحسين هندسته
+
+يرسل البحث الأول الاسم إلى PubChem. راجع الصيغة والشحنة والبنية قبل
+تأكيد رقم الأسيتون المتعادل 180. يولّد RDKit هندسة واحدة من SMILES
+ثم يعمل xTB محليًا.
+
+```pycon
+>>> from kidepolku import Ligand, XTB
+>>> compound = Ligand.from_pubchem("acetone")
+>>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
+180 C3H6O 0 e CC(=O)C
+>>> study = compound.quantum(
+...     confirm_cid=180, seed=42, method="GFN2-xTB", charge=0, multiplicity=1
+... )
+>>> result = study.optimize(backend=XTB())
+>>> print(result.energy_change)
+-12.6577684606 kJ/mol
+```
+
+افتح `result.directory / "optimized.xyz"` للإحداثيات بوحدة الأنغستروم.
+يمكنك استخدام `result.quantum(method="RHF", basis="6-31G")` لحساب جديد
+على الهندسة نفسها. راجع [دليل التثبيت والتشغيل دون اتصال](XTB.md).
+انخفاض الطاقة لا يضمن العثور على أقل طاقة ممكنة للجزيء.
+
 ## حساب الطاقة الكمّية لجزيء
 
 استخدم `kidepolku doctor` لمعرفة المحركات الموجودة. يعرض أمر

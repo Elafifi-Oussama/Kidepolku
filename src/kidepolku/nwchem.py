@@ -32,6 +32,8 @@ class NWChem:
 
     def translate(self, study: QuantumStudy) -> str:
         """Disable automatic symmetry and recentering to preserve the input frame."""
+        if study.basis is None:
+            raise ValueError("Choose XTB for GFN2-xTB.")
         rows = ["start molecule", "geometry units au noautosym nocenter noautoz"]
         rows.extend(f" {el} {x!r} {y!r} {z!r}" for el, (x, y, z) in study.centers)
         rows.extend(
@@ -114,7 +116,8 @@ def _parse(study: QuantumStudy, text: str) -> ElectronicOutput:
             and re.search(rf"No\. of electrons\s*:\s*{study.electrons}\b", text)
         )
     if (
-        not valid
+        study.basis is None
+        or not valid
         or not re.search(rf"(?im)^\s*charge\s*[:=]\s*{study.charge}(?:\.0+)?\s*$", text)
         or not re.search(rf"(?im)^\s*\*\s+{re.escape(study.basis)}\s+on all atoms", text)
     ):

@@ -27,6 +27,8 @@ class PySCF:
 
     def translate(self, study: QuantumStudy) -> str:
         """Generate the PySCF API arguments in input order."""
+        if study.basis is None:
+            raise ValueError("Choose XTB for GFN2-xTB.")
         args = dict(
             molecule=dict(
                 atom=study.centers,

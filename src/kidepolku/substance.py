@@ -70,7 +70,7 @@ class Substance:
         self,
         *,
         method: str,
-        basis: str,
+        basis: str | None = None,
         charge: int,
         multiplicity: int,
         seed: int | None = None,

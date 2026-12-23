@@ -2,6 +2,30 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Prepare a public molecule and optimise its geometry
+
+Inspect the identity before confirming CID 180 as neutral acetone.
+The first lookup sends the name to PubChem. RDKit builds one geometry
+from SMILES. xTB runs locally.
+
+```pycon
+>>> from kidepolku import Ligand, XTB
+>>> compound = Ligand.from_pubchem("acetone")
+>>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
+180 C3H6O 0 e CC(=O)C
+>>> study = compound.quantum(
+...     confirm_cid=180, seed=42, method="GFN2-xTB", charge=0, multiplicity=1
+... )
+>>> result = study.optimize(backend=XTB())
+>>> print(result.energy_change)
+-12.6577684606 kJ/mol
+```
+
+Open `result.directory / "optimized.xyz"` for the geometry in Å. Use
+`result.quantum(method="RHF", basis="6-31G")` for a new single point.
+The [xTB guide](XTB.md) covers installation and the offline route.
+Local optimisation does not certify a global minimum.
+
 ## Inspect a quantum calculation
 
 Run `kidepolku doctor` to list local providers. Previewing a translation

@@ -145,7 +145,7 @@ class Molecule:
         )
 
     def quantum(
-        self, *, method: str, basis: str, charge: int, multiplicity: int
+        self, *, method: str, basis: str | None = None, charge: int, multiplicity: int
     ) -> QuantumStudy:
         """Plan an isolated single point on these nuclei with a total charge number."""
         from .quantum import QuantumStudy

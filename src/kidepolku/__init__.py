@@ -3,9 +3,11 @@
 from importlib.metadata import version
 
 from ._discovery import EngineInfo, engines
+from ._optimization import Optimization
 from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
+from .bio import Ligand
 from .capabilities import Capability, capability
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
@@ -60,10 +62,14 @@ from .units import (
     rad,
     s,
 )
+from .xtb import XTB
 
 __version__ = version("kidepolku")
 
 __all__ = [
+    "Ligand",
+    "Optimization",
+    "XTB",
     "engines",
     "EngineInfo",
     "PySCF",

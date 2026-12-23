@@ -14,15 +14,39 @@ from a checkout after installing the core.
 
 | Research task | English API | Engines |
 | --- | --- | --- |
+| [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
 | [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |
 | [Classical argon dynamics](docs/NAMED_STUDIES.md#dynamics-and-analysis) | `Substance("argon").dynamics(...)` | OpenMM, LAMMPS, GROMACS |
 
 Use `study.run(backend=...)` for a single point. Dynamics also requires
 `steps` or a physical `duration`. A quantum study accepts an explicit XYZ
-geometry with H, C, N, O and F, or one of seven supported molecular names.
+geometry with H, C, N, O and F, one of seven local molecular names, or an explicitly confirmed PubChem structure.
 Both kinds of single point provide `result.energy`, `result.forces` and
 `result.export_csv(path)`. Keep the model and its energy convention with the result.
+
+## From PubChem to an optimised structure
+
+Install the optional RDKit profile and an external xTB executable.
+[Inspect the identity before calculation](docs/XTB.md), then supply the
+expected CID, charge and multiplicity. For example, neutral acetone
+has CID 180. The starting geometry is generated locally by RDKit.
+
+```python
+from kidepolku import Ligand, XTB
+
+compound = Ligand.from_pubchem("acetone")
+print(compound.cid, compound.formula, compound.charge, compound.smiles)
+study = compound.quantum(
+    confirm_cid=180, charge=0, multiplicity=1, seed=42, method="GFN2-xTB"
+)
+result = study.optimize(backend=XTB())
+print(result.energy_change, result.directory / "optimized.xyz")
+```
+
+[Try the command-line example](examples/pubchem_xtb.py) for separate
+inspection and confirmation steps. The [xTB guide](docs/XTB.md) also
+covers offline input and passing a relaxed geometry to PySCF or NWChem.
 
 ## From a name to a result
 

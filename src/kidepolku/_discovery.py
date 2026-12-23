@@ -17,7 +17,7 @@ class EngineInfo:
 
 
 def engines() -> tuple[EngineInfo, ...]:
-    """List the five local engine routes. Detection alone cannot certify compatibility."""
+    """List local engine routes. Detection alone cannot certify compatibility."""
     classical = ("dynamics", "single_point")
     electronic = ("quantum",)
     return (
@@ -26,6 +26,9 @@ def engines() -> tuple[EngineInfo, ...]:
             "OpenMM", find_spec("openmm") is not None, classical, "kidepolku[openmm]"
         ),
         EngineInfo("GROMACS", shutil.which("gmx") is not None, classical, "gmx on PATH"),
+        EngineInfo(
+            "XTB", shutil.which("xtb") is not None, ("quantum", "optimize"), "xtb on PATH"
+        ),
         EngineInfo("PySCF", find_spec("pyscf") is not None, electronic, "kidepolku[pyscf]"),
         EngineInfo(
             "NWChem",
@@ -61,5 +64,6 @@ def inventory() -> str:
         "Named classical single points require kidepolku[openff] on all three engines."
     )
     lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
-    lines.append("Seeded alcohol quantum geometries require kidepolku[rdkit].")
+    lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem.")
+    lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")
     return "\n".join(lines)

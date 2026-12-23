@@ -14,6 +14,7 @@ def test_discovery() -> None:
     ):
         items = engines()
         assert {info.name for info in items} == {
+            "XTB",
             "PySCF",
             "NWChem",
             "OpenMM",
@@ -21,7 +22,8 @@ def test_discovery() -> None:
             "GROMACS",
         }
         assert not any(info.detected for info in items)
-        assert [x.name for x in items if "quantum" in x.tasks] == ["PySCF", "NWChem"]
+        assert [x.name for x in items if "quantum" in x.tasks] == ["XTB", "PySCF", "NWChem"]
+        assert [x.name for x in items if "optimize" in x.tasks] == ["XTB"]
         launch.assert_not_called()
 
 

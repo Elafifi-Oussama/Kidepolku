@@ -1,9 +1,15 @@
 """Read selected PubChem properties without inferring a simulation topology."""
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import quote
+
+if TYPE_CHECKING:
+    from ..quantum import QuantumStudy
 
 from ..units import Quantity, e
 from ._cache import PROPERTIES, Asset, fetch
@@ -26,6 +32,31 @@ class Ligand:
         "A conformer count does not establish a bound pose or a simulation-ready force field.",
     )
 
+    def quantum(
+        self,
+        *,
+        confirm_cid: int,
+        seed: int,
+        method: str,
+        charge: int,
+        multiplicity: int,
+        basis: str | None = None,
+    ) -> QuantumStudy:
+        """Prepare one confirmed PubChem species locally and request a quantum study."""
+        from ..quantum import QuantumStudy
+        from ._pubchem import prepare
+
+        molecule, origin = prepare(self, confirm_cid, charge, seed)
+        return QuantumStudy(
+            molecule,
+            method,
+            basis,
+            charge,
+            multiplicity,
+            f"PubChem CID {self.cid}, local RDKit ETKDGv3 conformer",
+            pubchem=origin,
+        )
+
     @staticmethod
     def review_sdf(path: str | Path) -> ReviewedLigand:
         """Review a mapped S-butanol graph or the packaged ethanol record."""
@@ -38,7 +69,7 @@ class Ligand:
         *,
         cache_dir: Path | str | None = None,
         offline: bool = False,
-    ) -> "Ligand":
+    ) -> Ligand:
         """Look up one unambiguous record by a simple name or positive integer CID."""
         if type(compound) is int and 0 < compound < 10**10:
             key = f"cid/{compound}"
@@ -68,7 +99,7 @@ class Ligand:
         )
 
     @classmethod
-    def _parse(cls, asset: Asset, compound: str | int) -> "Ligand":
+    def _parse(cls, asset: Asset, compound: str | int) -> Ligand:
         record = json_record(asset.data, "PubChem")
         table = record.get("PropertyTable")
         items = table.get("Properties") if isinstance(table, dict) else None
