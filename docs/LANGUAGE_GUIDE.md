@@ -1089,3 +1089,15 @@ Combine the V27 shape and V29a assignment on OpenMM Reference. The [seed-42 comp
 >>> point = OpenMM().isolated_ligand(model, shape)
 >>> point.energy, point.forces[0]
 ```
+
+## V30 · Bind a registered estimate
+
+For a completed NVT LAMMPS run with a resolved pressure error, register the actual result. The estimate comes from log.lammps. The separate evidence JSON links the trajectory, original export, sampling, stage and claim by digest or registered ID. A copied result or another run fails. Use a new filename. Hashes check consistency, without authenticating the author.
+
+```pycon
+>>> from kidepolku import Experiment
+>>> study = Experiment("Pressure?", "Finite pressure.", simulation, run=run)
+>>> study.add_result(run.pressure)
+>>> study.add_claim("Pressure was recorded.", [run.pressure])
+>>> study.export_evidence(run.pressure, "pressure-evidence.json", stage="NVT")
+```

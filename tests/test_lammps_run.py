@@ -187,3 +187,51 @@ def test_short_nve_energy(tmp_path: Path) -> None:
         "name": "NVE",
         "initial_temperature_K": 85,
     }
+
+
+@requires_lmp
+def test_bound_stage_evidence(tmp_path: Path) -> None:
+    sim = argon(5)
+    run = sim.run(1000, LAMMPS(directory=tmp_path / "a", block_size=10))
+    other = sim.run(1000, LAMMPS(directory=tmp_path / "b", block_size=10))
+    exp = Experiment("Pressure?", "Finite.", sim, run=run)
+    path = tmp_path / "binding.json"
+    original = run.directory / "provenance.json"
+    raw = original.read_bytes()
+    with pytest.raises(ValueError, match="registered"):
+        exp.export_evidence(run.pressure, path, stage="NVT")
+    exp.add_result(run.temperature)
+    exp.add_result(run.pressure)
+    exp.add_claim("Recorded pressure.", [run.pressure])
+    for foreign in (other.pressure, replace(run.pressure)):
+        with pytest.raises(ValueError, match="registered"):
+            exp.export_evidence(foreign, path, stage="NVT")
+    with pytest.raises(ValueError, match="Stage"):
+        exp.export_evidence(run.pressure, path, stage="NVE")
+    assert not path.exists()
+    record = json.loads(exp.export_evidence(run.pressure, path, stage="NVT").read_text())
+    assert record["registered_id"] == "R2" and record["research"]["claims"][0][
+        "evidence"
+    ] == ["R2"]
+    assert run.pressure.uncertainty is not None
+    assert record["estimate"]["standard_error"] == run.pressure.uncertainty.value
+    assert record["stage"] == "NVT" and record["steps"] == [0, 1000]
+    assert record["run_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert (
+        record["trajectory_sha256"]
+        == hashlib.sha256((run.directory / "trajectory.dump").read_bytes()).hexdigest()
+    )
+    assert record["thermo_sha256"] == run.hashes["log.lammps"]
+    for target in (original, path):
+        with pytest.raises(FileExistsError):
+            exp.export_evidence(run.pressure, target, stage="NVT")
+    assert original.read_bytes() == raw
+    original.write_bytes((other.directory / "provenance.json").read_bytes())
+    with pytest.raises(ValueError, match="Original run"):
+        exp.export_evidence(run.pressure, tmp_path / "bad", stage="NVT")
+    original.write_bytes(raw)
+    with (run.directory / "trajectory.dump").open("ab") as stream:
+        stream.write(b"x")
+    with pytest.raises(ValueError, match="Changed source"):
+        exp.export_evidence(run.pressure, tmp_path / "bad", stage="NVT")
+    assert not (tmp_path / "bad").exists()

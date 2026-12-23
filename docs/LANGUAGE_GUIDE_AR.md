@@ -1067,3 +1067,15 @@ def p10_pressure():
 >>> point = OpenMM().isolated_ligand(model, shape)
 >>> point.energy, point.forces[0]
 ```
+
+## V30 · ربط التقدير المسجّل بمصدره
+
+لتشغيل LAMMPS مكتمل بنظام NVT له تقدير عدم يقين للضغط نسجّل النتيجة الأصلية. مصدر الضغط هو log.lammps. يحفظ ملف جديد روابط المسار والتصدير الأول وطريقة التقدير والمرحلة والادعاء. تُرفض نتيجة منسوخة أو من تشغيل آخر أو اسم ملف مستخدم. لا تثبت البصمة هوية المؤلف.
+
+```pycon
+>>> from kidepolku import Experiment
+>>> study = Experiment("Pressure?", "Finite pressure.", simulation, run=run)
+>>> study.add_result(run.pressure)
+>>> study.add_claim("Pressure was recorded.", [run.pressure])
+>>> study.export_evidence(run.pressure, "pressure-evidence.json", stage="NVT")
+```

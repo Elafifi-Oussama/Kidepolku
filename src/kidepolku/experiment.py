@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -104,6 +106,65 @@ class Experiment:
         from .provenance import Provenance
 
         return Provenance(plan, self).export(path)
+
+    def export_evidence(self, result: Result, path: str | Path, *, stage: str) -> Path:
+        """Bind one registered LAMMPS estimate to an observed ensemble stage in a new file."""
+        from .lammps.runner import _hashes
+        from .provenance import Provenance
+
+        run = self.run
+        if run is None or result not in self.results or result not in run.results:
+            raise ValueError("Use a registered estimate from this completed LAMMPS run.")
+        if stage != type(run.plan.simulation.ensemble).__name__:
+            raise ValueError("Stage must match the executed ensemble.")
+        data = Provenance(run, self).as_dict()
+        source = (run.directory / "provenance.json").read_bytes()
+        original = json.loads(source)
+        # Compare the native record on its JSON representation (tuple/list boundary).
+        current = json.loads(json.dumps(data, allow_nan=False))
+        for key in (
+            "schema_version",
+            "mode",
+            "created_at",
+            "finished_at",
+            "engine_version",
+            "seed",
+            "inputs",
+            "backend",
+            "steps",
+            "files_sha256",
+            "observables",
+            "sampling",
+        ):
+            if original.get(key) != current[key]:
+                raise ValueError(f"Original run differs at {key}.")
+        if not {"trajectory.dump", "log.lammps"} <= run.hashes.keys() or any(
+            Path(name).name != name or (run.directory / name).is_symlink()
+            for name in run.hashes
+        ):
+            raise ValueError("Invalid run file inventory.")
+        if _hashes(run.directory, tuple(run.hashes)) != run.hashes:
+            raise ValueError("Changed source files. Refusing evidence substitution.")
+        label = f"R{self.results.index(result) + 1}"
+        evidence = dict(
+            schema="kidepolku.evidence.v1",
+            stage=stage,
+            steps=[0, run.plan.steps],
+            run_sha256=hashlib.sha256(source).hexdigest(),
+            trajectory_sha256=run.hashes["trajectory.dump"],
+            thermo_sha256=run.hashes["log.lammps"],
+            registered_id=label,
+            observable=result.name,
+            estimate=original["observables"][result.name],
+            method=result.uncertainty_note,
+            sampling=original["sampling"],
+            research=current["research"],
+        )
+        text = json.dumps(evidence, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        target = Path(path)
+        with target.open("x", encoding="utf-8") as stream:
+            stream.write(text)
+        return target
 
     def to_paper_draft(self) -> str:
         """Return a Markdown draft with review problems and explicit evidence labels."""
