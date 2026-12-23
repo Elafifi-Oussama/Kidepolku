@@ -11,6 +11,10 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 
 [Candidate snapshot](../src/kidepolku/data/candidate.json) · V32 links each in-scope profile to its tested revision and test-file hashes. M70 stays experimental pending owner-run MPI evidence. M69 renders a template only. [V34 holds release](RELEASE_DECISION.md) pending independent validation.
 
+The [named workflow checks](NAMED_STUDIES.md) extend the working tree after
+the historical candidate snapshot. They do not change its pinned evidence,
+release decision or method count.
+
 ## Structure preparation
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
@@ -105,7 +109,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| M44 · Verified trajectory input | [W·DCD2](#ev-dcd2) | [W·dump](#ev-dump) | P | P | P | U | [W·DCD2](#ev-dcd2) | — | U | P | [W·ref](#ev-mdt-ref) |
+| M44 · Verified trajectory input | [W·DCD2](#ev-dcd2) | [W·dump](#ev-dump) | P | [W·writer](#ev-writer) | P | U | [W·DCD2](#ev-dcd2) | — | U | P | [W·ref](#ev-mdt-ref) |
 | M45 · Imaging and unwrapping | [W·jump](#ev-jump) | U | P | — | P | — | P | — | — | — | P |
 | M46 · Selection and fit | [W·fit](#ev-fit) | — | P | — | P | — | P | — | — | — | [W·fit-ref](#ev-fit-ref) |
 | M47 · RMSD | [W·rmsd](#ev-rmsd) | — | P | — | P | — | [W·QCP](#ev-rmsd-ref) | — | — | — | [W·reader](#ev-rmsd-ref) |
@@ -146,7 +150,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | M64 · Ligand identity | [W·V26](#ev-v26) | — | — | — | P | — | U | [W·V26](#ev-v26) | — | — | — |
 | M65 · Conformer generation | — | — | — | — | — | — | — | [W·V27](#ev-v27) | — | — | — |
 | M66 · Partial charge assignment | — | — | U | U | P | — | — | [W·V28](#ev-v28) | — | — | — |
-| M67 · Small-molecule parameters | — | — | U | [W·V29b](#ev-v29b) | P | — | — | [W·V29a](#ev-v29a) | — | — | — |
+| M67 · Small-molecule parameters | [W·names](#ev-names) | [W·names](#ev-names) | [W·names](#ev-names) | [W·V29b](#ev-v29b) [W·names](#ev-names) | P | — | — | [W·V29a](#ev-v29a) | — | — | — |
 | M68 · Docking screen | P | — | — | — | — | — | — | U | — | — | — |
 
 ## HPC and Slurm
@@ -196,6 +200,8 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v27"></a>**V27** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | Seeded ETKDGv3 on the reviewed graph. Repeated SDF hash, independent signed volume, mirrored-coordinate rejection and mocked embedding failure. |
 | <a id="ev-v28"></a>**V28** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | [Gasteiger protocol](LIGAND_CONTROL.md), 15 mapped sites, repeated bytes and reversed atom order, sum, symmetry and wrong-total rejection. No alternate charge backend. |
 | <a id="ev-v29a"></a>**V29a** | [test_assignment.py](../tests/test_assignment.py) | [Pinned external Sage terms](LIGAND_CONTROL.md), explicit graph charge override, complete paths and scales on one graph. Untyped terms rejected. |
+| <a id="ev-names"></a>**names** | [Name and engine checks](../tests/test_named_workflow.py) | Two pinned neutral graphs, ETKDGv3, unconstrained Sage and explicit Gasteiger override. Native single-point energy and force checks only. |
+| <a id="ev-writer"></a>**writer** | [Writer checks](../tests/test_writer_handoff.py) | Monatomic OpenMM NVE to PDB, DCD, writer map, clock and image flags. Only new mapped runs. |
 | <a id="ev-v29b"></a>**V29b** | [test_assignment.py](../tests/test_assignment.py) | One isolated seed-42 point on Reference. [Frozen independent scalar energy and force differences](LIGAND_CONTROL.md), explicit charge override. No protein or binding. |
 | <a id="ev-v30"></a>**V30** | [test_lammps_run.py](../tests/test_lammps_run.py) | New-file binding of registered pressure to NVT run, log, dump and sampling. Two real runs of one simulation, byte changes and cross-run substitutions rejected. |
 | <a id="ev-v31"></a>**V31** | [test_manifest.py](../tests/test_manifest.py) | Shared 100-step NVE inventory. Native records and artifacts rehashed offline. One-byte trajectory edits invalidate only the affected engine. External pin required. |

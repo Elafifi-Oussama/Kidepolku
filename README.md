@@ -6,6 +6,25 @@ Kidepolku helps researchers describe a molecular simulation in Python,
 check units and geometry, and trace results back to the inputs and engine.
 Start with a local plan or choose an installed engine to run a small study.
 
+## From a name to a result
+
+With the optional OpenFF profile installed, choose a local engine explicitly.
+
+```python
+from kidepolku import OpenMM, Substance
+
+study = Substance("ethanol").single_point(seed=42)
+print(study.parameters)
+point = study.run(backend=OpenMM())
+print(point.energy, point.forces[0])
+```
+
+The same study accepts `LAMMPS()` or `GROMACS()` with the native prerequisites.
+The [installation and examples](docs/NAMED_STUDIES.md) cover ethanol and
+(S)-butan-2-ol isolated energies and forces, plus argon NVE dynamics.
+These are three specific local records. Arbitrary names and liquid alcohol
+dynamics remain unsupported.
+
 ## What works today
 
 See the [local candidate checks](docs/CANDIDATE_VERIFICATION.md) and
@@ -19,7 +38,7 @@ pending independent walkthroughs and field evidence.
 | Structure and topology | Explicit PDB alternate sites, a reversible record map and a four-site bonded audit | [Language guide](docs/LANGUAGE_GUIDE.md) |
 | Trajectory and evidence | Trusted PDB/DCD mapping, unwrapping, fitting, geometric analyses, conditional diffusion, drift checks and equal-weight replicas | [Analysis examples](docs/LANGUAGE_GUIDE.md) |
 | Controlled comparisons | Short GROMACS argon baths, same-build NVE continuation, two static restraints and a three-engine artifact check | [Controls](docs/CANDIDATE_VERIFICATION.md) |
-| Isolated ligand | One mapped S-butanol structure, seeded conformer, Gasteiger override and OpenFF/OpenMM energy and force check | [Limits](docs/LIGAND_CONTROL.md) |
+| Isolated molecules | Mapped ethanol and (S)-butan-2-ol, seeded geometry, Sage with Gasteiger override, three engine energy and force checks | [Limits](docs/NAMED_STUDIES.md) |
 | Classical argon | Inspect the cited Lennard-Jones preset, override a parameter or specify your own. Compare matched NVE trajectories in LAMMPS, OpenMM and GROMACS. | [Preset](docs/PRESETS.md) · [Three-engine comparison](examples/compare_engines.py) |
 | Feynman–Hibbs argon | LAMMPS tables for the second-order correction at a fixed NVT target | [FH2 checks](docs/FEYNMAN_HIBBS.md) |
 | Neon at 30.26 K | Local LAMMPS checks for an M1 pair and an M3 trimer. M3 adds the external classical Ne₃ plugin to M1. | [M1](docs/NEON_M1.md) · [M3 and plugin requirements](docs/NEON_M3.md) |

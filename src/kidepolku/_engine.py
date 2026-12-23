@@ -5,7 +5,7 @@ import json
 import math
 import statistics
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -15,7 +15,10 @@ if TYPE_CHECKING:
     from .trajectory import Trajectory
 
 from .academic import Result
-from .units import Unit
+from .diagnostics import Diagnostics
+from .lammps.analysis import diagnose_thermo
+from .lammps.parse import Thermo
+from .units import Quantity, Unit
 
 
 def fresh(directory: str | Path | None, engine: str) -> Path:
@@ -68,6 +71,15 @@ class Dynamics:
     potential_energy: Result
     kinetic_energy: Result
     total_energy: Result
+
+    thermo: tuple[Thermo, ...] = field(default=(), kw_only=True, repr=False)
+    timestep: Quantity | None = field(default=None, kw_only=True)
+
+    def diagnose(self, observable: str, *, discard: int = 0) -> Diagnostics:
+        """Review the saved series with an explicit discard in samples."""
+        if self.timestep is None or not self.thermo:
+            raise ValueError("This run has no shared thermodynamic series.")
+        return diagnose_thermo(self.thermo, self.timestep, observable, discard)
 
     def read_trajectory(self) -> "Trajectory":
         """Read the labelled OpenMM LJ recording and verify all three writer hashes."""

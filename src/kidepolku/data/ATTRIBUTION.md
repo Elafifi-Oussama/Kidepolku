@@ -14,3 +14,12 @@ The pair is based on [Hellmann et al. (2021)](https://doi.org/10.1063/5.0047999)
 with the FH2 correction in [Elafifi (2026), Eq. 3](https://doi.org/10.1016/j.molliq.2026.129940).
 This notice applies to this table alone. The deposit's GPL-2.0-only
 software is separate and is not included here.
+
+## Molecular name records
+
+The two mapped, explicit-hydrogen SDF drawings are Kidepolku-authored test
+inputs under Apache-2.0. The (S)-butan-2-ol record matches the project's
+original ligand fixture. Ethanol was drawn with RDKit 2025.9.6 from neutral
+CCO, adding all hydrogens, assigning maps in atom order from 1, and computing
+2D coordinates. Neither file includes force-field parameters. The name
+catalogue and the optional PubChem metadata lookup are independent.

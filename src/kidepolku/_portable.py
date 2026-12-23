@@ -202,7 +202,9 @@ def finish(
     _, results = summarize(
         tuple(rows), thermo_every=1, equilibration_fraction=0.2, block_size=10
     )
-    run = Dynamics(directory, trajectory, *results)
+    run = Dynamics(
+        directory, trajectory, *results, thermo=tuple(rows), timestep=state.dt * ps
+    )
     record(
         directory,
         {

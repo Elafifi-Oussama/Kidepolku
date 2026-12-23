@@ -13,11 +13,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..academic import Result
+from ..diagnostics import Diagnostics
 from ..neon import NeonHellmann2021
 from ..report import Report
 from ..simulation import Simulation
 from . import stress as stress_io
-from .analysis import Sampling, summarize
+from .analysis import Sampling, diagnose_thermo, summarize
 from .inputs import render_inputs
 from .ne3 import verified_root
 from .parse import Frame, Thermo, parse_dump, parse_thermo
@@ -81,6 +82,12 @@ class LAMMPSRun:
     def directory(self) -> Path:
         """Locate the original inputs, outputs and provenance.json."""
         return self.plan.directory
+
+    def diagnose(self, observable: str, *, discard: int = 0) -> Diagnostics:
+        """Review the saved series with an explicit discard in samples."""
+        return diagnose_thermo(
+            self.thermo, self.plan.simulation.timestep, observable, discard
+        )
 
     def export_provenance(self, path: str | Path) -> Path:
         """Export the recorded execution details and raw file hashes."""

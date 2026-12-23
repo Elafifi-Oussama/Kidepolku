@@ -1,4 +1,4 @@
-"""One reviewed explicit-hydrogen SDF identity, separate from database metadata."""
+"""Bounded explicit-hydrogen graphs, separate from database metadata."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from .._engine import fresh, record
 from ..units import Quantity, angstrom, e, nm
 
 _VERSION = "2025.9.6"
+ETHANOL_SHA256 = "d1bc4257d36694c0b3b7982e5f96e1b859796a07bd1b89fef3c6f0ab404dcd9c"
 
 
 def chemistry() -> Any:
@@ -152,7 +153,7 @@ class ReviewedLigand:
             maps=self.atom_maps,
             bonds=self.bonds,
             stereo=self.stereo,
-            scope="Explicit neutral (S)-butan-2-ol graph only. No pH or parameter inference.",
+            scope="Explicit neutral graph only. No pH or parameter inference.",
         )
 
 
@@ -211,8 +212,13 @@ def _review(raw: bytes) -> ReviewedLigand:
             "Require neutral sites, standard isotopes and all H as explicit mapped sites."
         )
     smiles, stereo = identity(mol)
-    if smiles != "CC[C@H](C)O" or len(stereo) != 1 or stereo[0][1] != "S":
-        raise ValueError("Only neutral (S)-butan-2-ol is reviewed.")
+    if hashlib.sha256(raw).hexdigest() == ETHANOL_SHA256:
+        if smiles != "CCO" or stereo or maps != tuple(range(1, 10)):
+            raise ValueError("Unexpected ethanol identity.")
+    elif smiles != "CC[C@H](C)O" or len(stereo) != 1 or stereo[0][1] != "S":
+        raise ValueError(
+            "Supply the named ethanol record or a reviewed neutral (S)-butan-2-ol graph."
+        )
     formula = import_module("rdkit.Chem.rdMolDescriptors").CalcMolFormula(mol)
     elements = tuple(str(a.GetSymbol()) for a in mol.GetAtoms())
     bonds = tuple(

@@ -31,7 +31,7 @@ _ROUTES = {
     ),
     "rest.uniprot.org": rf"/uniprotkb/{ACCESSION}\.json",
     "pubchem.ncbi.nlm.nih.gov": (
-        r"/rest/pug/compound/(?:cid/[1-9][0-9]{0,9}|name/[a-z0-9](?:[a-z0-9-]|%20){0,79})"
+        r"/rest/pug/compound/(?:cid/[1-9][0-9]{0,9}|name/(?:%28[RS]%29-)?[a-z0-9](?:[a-z0-9-]|%20){0,79})"
         rf"/property/{PROPERTIES}/JSON"
     ),
 }

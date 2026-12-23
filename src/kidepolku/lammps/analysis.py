@@ -6,6 +6,7 @@ import warnings
 from dataclasses import dataclass
 
 from ..academic import Result
+from ..diagnostics import Diagnostics, diagnose
 from ..units import Quantity
 from .parse import Thermo
 
@@ -103,3 +104,27 @@ def summarize(
         len(eligible) - len(selected),
         tuple(problems),
     ), results
+
+
+def diagnose_thermo(
+    rows: tuple[Thermo, ...],
+    timestep: Quantity,
+    observable: str,
+    discard: int,
+) -> Diagnostics:
+    """Use actual saved steps for the diagnostic, including step zero if present."""
+    if observable not in (
+        "temperature",
+        "pressure",
+        "potential_energy",
+        "kinetic_energy",
+        "total_energy",
+    ):
+        raise ValueError(
+            "Choose temperature, pressure, potential_energy, kinetic_energy or total_energy."
+        )
+    return diagnose(
+        [getattr(row, observable) for row in rows],
+        times=[row.step * timestep for row in rows],
+        discard=discard,
+    )

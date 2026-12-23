@@ -28,7 +28,7 @@ class Ligand:
 
     @staticmethod
     def review_sdf(path: str | Path) -> ReviewedLigand:
-        """Review one mapped neutral S-butanol graph independently of PubChem."""
+        """Review a mapped S-butanol graph or the packaged ethanol record."""
         return review(path)
 
     @classmethod
@@ -45,10 +45,15 @@ class Ligand:
         elif (
             isinstance(compound, str)
             and len(compound) <= 80
-            and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]*(?: [a-zA-Z0-9-]+)*", compound)
+            and re.fullmatch(
+                r"(?:\([RS]\)-)?[a-zA-Z0-9][a-zA-Z0-9-]*(?: [a-zA-Z0-9-]+)*", compound
+            )
             and not compound.isdigit()
         ):
-            key = "name/" + quote(compound.lower(), safe="")
+            # Preserve upper-case stereodescriptors. Lower-case r/s have a
+            # distinct meaning for pseudoasymmetric centres.
+            prefix = compound[:4] if compound.startswith("(") else ""
+            key = "name/" + quote(prefix + compound[len(prefix) :].lower(), safe="")
         else:
             raise BioError(
                 "Use a simple compound name such as caffeine or an integer CID such as 2519."

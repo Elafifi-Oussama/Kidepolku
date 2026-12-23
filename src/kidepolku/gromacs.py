@@ -310,7 +310,14 @@ class GROMACS:
             density_check="mass/volume, N_A = 6.02214076e23 per mol, relative tolerance 2e-6",
         )
         run = _collect(state, directory)
-        return CellRun(directory, run.trajectory, *run.results, cells=cells)
+        return CellRun(
+            directory,
+            run.trajectory,
+            *run.results,
+            thermo=run.thermo,
+            timestep=run.timestep,
+            cells=cells,
+        )
 
     def prepare_v_rescale(
         self,

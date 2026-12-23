@@ -26,6 +26,7 @@ from .provenance import Provenance
 from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
+from .substance import SinglePoint, Substance
 from .system import Box, Inspection, Overlap, System
 from .topology import Topology
 from .trajectory import Trajectory
@@ -59,6 +60,8 @@ from .units import (
 __version__ = version("kidepolku")
 
 __all__ = [
+    "SinglePoint",
+    "Substance",
     "Replica",
     "ReplicaResult",
     "combine_replicas",

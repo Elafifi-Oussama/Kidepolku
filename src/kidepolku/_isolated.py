@@ -3,8 +3,9 @@
 import hashlib
 from dataclasses import dataclass
 from importlib import import_module
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import Any
 
 from ._engine import fresh, record
 from .bio._assignment import PINS, SHA256, Assignment, _model, _verify_charges
@@ -22,9 +23,7 @@ class IsolatedPoint:
     forces: tuple[Point, ...]
 
 
-def single_point(
-    model: Assignment, geometry: Conformer, output: str | Path | None
-) -> IsolatedPoint:
+def build_system(model: Assignment, geometry: Conformer) -> Any:
     """Use the V28 graph charges as a mandatory explicit override with no cutoffs."""
     charges = model.charges
     _verify_charges(charges)
@@ -38,7 +37,11 @@ def single_point(
     ledger = (model.directory / "ledger.json").read_bytes()
     if hashlib.sha256(ledger).hexdigest() != model.ledger_sha256:
         raise ValueError("Changed parameter ledger.")
-    if version("openff-interchange") != "0.5.5.post1":
+    try:
+        interchange = version("openff-interchange")
+    except PackageNotFoundError as exc:
+        raise RuntimeError("Install the optional kidepolku[openff] profile.") from exc
+    if interchange != "0.5.5.post1":
         raise ValueError("Use the pinned Interchange version.")
     mol, ff = _model(charges.graph)
     mm = import_module("openmm")
@@ -48,16 +51,23 @@ def single_point(
         np.array([v.value for v in charges.values]) * unit.elementary_charge
     )
     system = ff.create_openmm_system(mol.to_topology(), charge_from_molecules=[mol])
+    # Distinct site pairs at graph distances 1, 2 and 3, independent of
+    # the number of Fourier terms emitted for each torsion.
+    expected_sites, expected_exceptions = {
+        "CCO": (9, 33),
+        "CC[C@H](C)O": (15, 69),
+    }[charges.graph.smiles]
     if (
         system.usesPeriodicBoundaryConditions()
-        or system.getNumParticles() != 15
+        or system.getNumParticles() != expected_sites
+        or len(charges.graph.atom_maps) != expected_sites
         or system.getNumConstraints()
     ):
-        raise ValueError("Expected 15 unconstrained, isolated sites.")
+        raise ValueError("Expected one unconstrained, isolated system in mapped order.")
     (nonbonded,) = [f for f in system.getForces() if isinstance(f, mm.NonbondedForce)]
     if (
         nonbonded.getNonbondedMethod() != mm.NonbondedForce.NoCutoff
-        or nonbonded.getNumExceptions() != 69
+        or nonbonded.getNumExceptions() != expected_exceptions
     ):
         raise ValueError("Unexpected nonbonded method or exclusions.")
     for i, expected in enumerate(charges.values):
@@ -66,6 +76,16 @@ def single_point(
         )
         if abs(actual - expected.value) > 1e-12:
             raise ValueError("Charge override or site order lost.")
+    return system
+
+
+def single_point(
+    model: Assignment, geometry: Conformer, output: str | Path | None
+) -> IsolatedPoint:
+    """Evaluate the same checked model on the OpenMM Reference platform."""
+    system = build_system(model, geometry)
+    charges = model.charges
+    mm = import_module("openmm")
     context = mm.Context(
         system, mm.VerletIntegrator(0.001), mm.Platform.getPlatformByName("Reference")
     )

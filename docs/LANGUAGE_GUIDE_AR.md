@@ -2,6 +2,25 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## من الاسم الإنجليزي إلى النتيجة
+
+ثبّت إضافة OpenFF. يوضح [دليل التشغيل](NAMED_STUDIES.md) متطلبات كل محرك وكيفية مقارنة النتائج.
+
+```pycon
+>>> from kidepolku import OpenMM, Substance
+>>> study = Substance("ethanol").single_point(seed=42)
+>>> print(study.parameters)
+>>> point = study.run(backend=OpenMM())
+>>> print(point.energy)
+47.9009617325 kJ/mol
+```
+
+يمكن تغيير المحرك إلى `LAMMPS()` أو `GROMACS()` لحساب طاقة الجزيء المعزول وقواه.
+يدعم المسار أيضًا الاسم `(S)-butan-2-ol`. راجع الشحنة ونموذج القوى قبل التشغيل.
+لا يدعم هذا المثال محاكاة الإيثانول السائل. لتجربة الأرجون القصيرة استخدم
+`run.diagnose("temperature")` مع المحركات الثلاثة. في محاكاة الأرجون الجديدة عبر
+OpenMM يمكنك قراءة المسار مباشرة باستخدام [`run.read_trajectory().unwrap()`](OPENMM_HANDOFF.md).
+
 ## ما المتاح اليوم وما شروط الاستخدام؟
 
 يمكنك اختيار إعداد الأرجون الجاهز أو تحديد المعاملات بنفسك. تتيح المحركات

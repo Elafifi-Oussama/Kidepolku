@@ -2,6 +2,27 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Calculate from an English name
+
+Install the optional OpenFF profile. The [named studies guide](NAMED_STUDIES.md)
+lists engine requirements, matching argon runs and precision checks.
+
+```pycon
+>>> from kidepolku import OpenMM, Substance
+>>> study = Substance("ethanol").single_point(seed=42)
+>>> print(study.parameters)
+>>> point = study.run(backend=OpenMM())
+>>> print(point.energy)
+47.9009617325 kJ/mol
+```
+
+Replace `OpenMM()` with `LAMMPS()` or `GROMACS()` to repeat the isolated
+calculation on that local engine. The other accepted molecular name is
+`(S)-butan-2-ol`. Inspect the explicit charge and force-field choices before
+running. The short argon dynamics example supports `run.diagnose("temperature")`
+on all three engines. New OpenMM LJ runs also support
+[`run.read_trajectory().unwrap()`](OPENMM_HANDOFF.md).
+
 ## Scope and licences
 
 Use the argon preset or supply your own parameters. LAMMPS, OpenMM and
