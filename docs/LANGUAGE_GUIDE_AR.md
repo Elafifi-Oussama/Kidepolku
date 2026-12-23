@@ -894,3 +894,15 @@ def p10_pressure():
 ... )
 >>> reading.energy, reading.forces
 ```
+
+## V18 · فحص تقييد المسافة
+
+في GROMACS وضعنا ذرتي أرجون على محور واحد في صندوق ضلعه 2 نانومتر وعطّلنا التفاعلات الأخرى. عند مسافة 0.5 نانومتر وهدف 0.3 كانت القوتان ‎+20 و‎−20 كيلوجول/مول/نانومتر. بقي عند الهدف أثر عددي يقارب 5.4e-7. لا يشمل الفحص مجموعات متعددة الذرات أو حساب الطاقة الحرة.
+
+```pycon
+>>> from kidepolku import GROMACS, nm, kJ_per_mol
+>>> pull = GROMACS().restrain_distance(
+...     separation=0.5 * nm, target=0.3 * nm, spring=100 * kJ_per_mol / nm**2
+... )
+>>> pull.energy, pull.forces_x
+```

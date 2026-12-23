@@ -85,7 +85,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M35 · Cartesian restraints | — | P | P | [W·V17](#ev-v17) | P | — | — | — | P | U | — |
-| M36 · Distance bias | — | P | P | U | P | — | — | — | P | U | — |
+| M36 · Distance bias | — | P | [W·V18](#ev-v18) | U | P | — | — | — | P | U | — |
 | M37 · Steered dynamics | — | U | P | U | U | — | — | — | P | — | — |
 
 ## Measurements
@@ -182,6 +182,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v16a"></a>**V16a** | [test_checkpoint.py](../tests/test_checkpoint.py) | One fixed NVE restart. Native checkpoint step, time, part, executable and manifest identity checks. Tampered copies rejected. |
 | <a id="ev-v16b"></a>**V16b** | [test_checkpoint.py](../tests/test_checkpoint.py) | All five observables and independent TRR step, time, position, velocity and force checks at the step-20 seam and throughout. [Precision budget](GROMACS.md). |
 | <a id="ev-v17"></a>**V17** | [test_position_spring.py](../tests/test_position_spring.py) | Single periodic Cartesian anchor. Explicit half factor, two fixed boxes, crossing, signs and central derivatives on OpenMM Reference. |
+| <a id="ev-v18"></a>**V18** | [test_distance.py](../tests/test_distance.py) | Static two-site umbrella pull, compression, target and extension vs scalar differences. No sampling. [GROMACS pulling](https://manual.gromacs.org/2025.2/reference-manual/special/pulling.html). |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

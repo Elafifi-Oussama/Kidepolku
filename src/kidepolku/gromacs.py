@@ -18,6 +18,7 @@ from .units import K, Pa, Quantity, bar, kg, kJ_per_mol, m, nm, ps
 
 if TYPE_CHECKING:
     from ._continuation import NVECheckpoint
+    from ._distance import DistanceReading
     from .simulation import Simulation
 
 _TERMS = ("Potential", "Kinetic En.", "Total Energy", "Temperature", "Pressure")
@@ -187,6 +188,14 @@ class GROMACS:
 
     executable: str = "gmx"
     directory: Path | str | None = None
+
+    def restrain_distance(
+        self, *, separation: Quantity, target: Quantity, spring: Quantity
+    ) -> DistanceReading:
+        """Measure one isolated harmonic pull between two Ar sites along positive x."""
+        from ._distance import measure
+
+        return measure(self, separation, target, spring)
 
     def pause_nve(self, simulation: Simulation, steps: int, *, after: int) -> NVECheckpoint:
         """Save the frozen 40-step Ar control halfway through for native continuation."""

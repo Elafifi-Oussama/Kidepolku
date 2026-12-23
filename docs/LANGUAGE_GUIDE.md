@@ -916,3 +916,15 @@ An isolated single-point OpenMM Reference calculation writes system.xml and stat
 ... )
 >>> reading.energy, reading.forces
 ```
+
+## V18 · Check a harmonic separation bias
+
+This GROMACS step-zero control places two neutral, noninteracting Ar sites along x in a 2 nm cell. Only the harmonic pull acts. A 0.3 nm target at 0.5 nm separation gives +20 and −20 kJ/mol/nm. The measured residual at the target is about 5.4e-7 kJ/mol/nm. No multi-site groups or free-energy inference.
+
+```pycon
+>>> from kidepolku import GROMACS, nm, kJ_per_mol
+>>> pull = GROMACS().restrain_distance(
+...     separation=0.5 * nm, target=0.3 * nm, spring=100 * kJ_per_mol / nm**2
+... )
+>>> pull.energy, pull.forces_x
+```
