@@ -1,4 +1,4 @@
-"""Small immutable molecular structures and a strict single-frame XYZ reader."""
+"""Small immutable molecular structures and a checked local structure readers."""
 
 from __future__ import annotations
 
@@ -94,14 +94,26 @@ class Molecule:
         if self.source_sha256 is not None and not re.fullmatch(
             "[a-f0-9]{64}", self.source_sha256
         ):
-            raise ValueError("Use a SHA-256 digest for the XYZ input.")
+            raise ValueError("Use a SHA-256 digest for the structure input.")
         object.__setattr__(self, "atoms", tuple(self.atoms))
         object.__setattr__(self, "bonds", tuple(self.bonds))
 
     @classmethod
-    def from_file(cls, path: str | Path, *, unit: Unit = angstrom) -> Molecule:
-        """Read one XYZ frame in angstroms unless a different length unit is given."""
-        return cls.from_xyz(Path(path).read_bytes(), unit=unit)
+    def from_file(
+        cls, path: str | Path, *, unit: Unit = angstrom, record: int | None = None
+    ) -> Molecule:
+        """Read XYZ or a small 3D MOL, SDF or PDB. SDF record numbers start at one."""
+        path = Path(path)
+        kind = path.suffix.lstrip(".").lower()
+        if kind in ("mol", "sdf", "pdb"):
+            from .bio._structure_file import read_structure
+
+            if unit != angstrom:
+                raise ValueError("MOL, SDF and PDB input coordinates are in angstrom.")
+            return read_structure(path.read_bytes(), kind, record)[0]
+        if record is not None:
+            raise ValueError("Only SDF supports a record number.")
+        return cls.from_xyz(path.read_bytes(), unit=unit)
 
     @classmethod
     def from_xyz(cls, data: bytes, *, unit: Unit) -> Molecule:

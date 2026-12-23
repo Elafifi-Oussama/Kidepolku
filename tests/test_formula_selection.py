@@ -141,7 +141,7 @@ def test_choice_from_html_rechecks_cached_evidence(tmp_path: Path, mode: str) ->
     sheet = page.save_html(tmp_path / "choices.html").read_text()
     assert "Save selection" in sheet and "Isotope label" in sheet
     templates = re.findall(r'<option data-example="([^"]+)"', sheet)
-    assert len(templates) == 11
+    assert len(templates) == 14
     assert "ORCA (experimental)" in sheet and "heat of formation" in sheet
     for engine in (
         "XTB",
@@ -151,6 +151,9 @@ def test_choice_from_html_rechecks_cached_evidence(tmp_path: Path, mode: str) ->
         "OpenMM",
         "GROMACS",
         "ORCA",
+        "Psi4",
+        "DFTBPlus",
+        "QuantumEspresso",
         "MOPAC",
         "TBLite",
     ):

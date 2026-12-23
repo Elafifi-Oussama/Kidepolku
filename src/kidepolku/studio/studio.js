@@ -96,6 +96,9 @@ let jobs = [],
   visibleJob;
 const names = {
   XTB: "xTB",
+  Psi4: "Psi4",
+  QuantumEspresso: "Quantum ESPRESSO",
+  DFTBPlus: "DFTB+",
   TBLite: "tblite",
   MOPAC: "MOPAC",
   ORCA: "ORCA 6 · experimental",
@@ -168,7 +171,7 @@ $("help").onclick = () =>
     node("h3", "1   Find a structure"),
     node(
       "p",
-      "Start with a saved example or submit a public name, molecular formula or exact SMILES. Check the CID, IUPAC name and stereochemistry in compound details.",
+      "Import a local XYZ, MOL, SDF or PDB, start with a saved example or submit a public name, molecular formula or exact SMILES. Check the CID, IUPAC name and stereochemistry in compound details.",
     ),
     node("h3", "2   Inspect the conformer"),
     node(
@@ -342,35 +345,46 @@ $("undo").onclick = () => {
 $("import").onclick = () => {
   if (demo)
     return modal(
-      "Import XYZ",
+      "Import a structure",
       node(
         "p",
-        "Start the installed Studio to read a local XYZ file. You can edit the six samples and save XYZ files in this preview.",
+        "Start the installed Studio to read XYZ, MOL, SDF or PDB. This preview can edit the six samples and save XYZ files.",
       ),
       node("pre", "kidepolku studio"),
     );
   const file = node("input"),
     unit = node("select"),
+    record = node("select"),
     fields = node("div", "", "editor"),
-    error = node("div");
+    error = node("div"),
+    advice = node("p");
   file.type = "file";
-  file.accept = ".xyz";
+  file.accept = ".xyz,.mol,.sdf,.pdb";
   file.id = "xyz";
   unit.id = "unit";
+  record.id = "record";
   unit.add(new Option("Choose a length unit", ""));
   unit.add(new Option("Ångström (Å)", "angstrom"));
   unit.add(new Option("Nanometre (nm)", "nm"));
-  fields.append(inputField("XYZ file", file), inputField("File coordinates", unit));
+  const units = inputField("File coordinates", unit),
+    records = inputField("SDF record", record);
+  units.hidden = records.hidden = true;
+  fields.append(inputField("XYZ · MOL · SDF · PDB   /   16 KiB maximum", file), units, records);
   const open = btn(
     "Open structure",
     async () => {
       open.disabled = true;
       try {
-        const item = file.files[0];
-        if (!item || !unit.value) throw Error("Choose a file and its coordinate unit.");
-        if (item.size > 16384) throw Error("The file must be at most 16 KiB.");
-        const content = btoa(String.fromCharCode(...new Uint8Array(await item.arrayBuffer())));
-        const card = await api("import", { content, unit: unit.value });
+        const data = { content, format };
+        if (format === "xyz") {
+          if (!unit.value) throw Error("Choose the length unit declared by the XYZ source.");
+          data.unit = unit.value;
+        }
+        if (format === "sdf") {
+          if (!record.value) throw Error("Choose the SDF record to review.");
+          data.record = Number(record.value);
+        }
+        const card = await api("import", data);
         if (!open.isConnected || !$("modal").open) return;
         $("modal").close();
         await choose(card);
@@ -382,21 +396,68 @@ $("import").onclick = () => {
     },
     "primary",
   );
+  let content, format;
+  open.disabled = true;
+  file.onchange = async () => {
+    const item = file.files[0];
+    error.replaceChildren();
+    advice.textContent = "";
+    units.hidden = records.hidden = true;
+    record.replaceChildren();
+    unit.value = "";
+    open.disabled = true;
+    if (!item) return;
+    try {
+      if (!item.size || item.size > 16384) throw Error("Choose a non-empty file of at most 16 KiB.");
+      format = item.name.split(".").pop().toLowerCase();
+      if (!["xyz", "mol", "sdf", "pdb"].includes(format))
+        throw Error("Use a .xyz, .mol, .sdf or .pdb extension.");
+      const bytes = new Uint8Array(await item.arrayBuffer());
+      if (file.files[0] !== item) return;
+      content = btoa(String.fromCharCode(...bytes));
+      units.hidden = format !== "xyz";
+      advice.textContent = {
+        xyz: "One frame. Display lines are distance estimates. Studio XYZ exports use nm.",
+        pdb: "One residue in Å with element columns and full occupancy. Resolve alternate sites first. Check for missing hydrogens.",
+        mol: "One 3D V2000 structure in Å. All hydrogens must have coordinates.",
+        sdf: "3D V2000 records in Å. Inspect your chosen record before running. Properties are ignored.",
+      }[format];
+      if (format === "sdf") {
+        const lines = new TextDecoder().decode(bytes).split(/\r\n?|\n/);
+        const titles = [];
+        let start = 0;
+        lines.forEach((v, i) => {
+          if (v.trim() === "$$$$") {
+            titles.push(lines[start].trim().slice(0, 70));
+            start = i + 1;
+          }
+        });
+        if (!titles.length) throw Error("Each SDF record must end with $$$$.");
+        if (titles.length > 1)
+          record.add(new Option("Choose one of " + titles.length + " records", ""));
+        titles.forEach((title, i) =>
+          record.add(new Option(i + 1 + " · " + (title || "Untitled"), i + 1)),
+        );
+        records.hidden = false;
+      }
+      open.disabled = false;
+    } catch (e) {
+      error.replaceChildren(failure(e));
+    }
+  };
   modal(
-    "Import XYZ",
+    "Import a structure",
     node(
       "p",
-      "One frame, 2–64 atoms (H, C, N, O, F). Include every hydrogen. Confirm that a neutral singlet is appropriate. Studio reads the file locally.",
+      "Open a local structure with 2–64 atoms (H, C, N, O, F). Include every hydrogen. Confirm a neutral singlet is appropriate. No database lookup.",
     ),
     fields,
-    node(
-      "p",
-      "Coordinates only. Lines are distance estimates. No database identity, bond orders or water dynamics.",
-    ),
+    advice,
     error,
     open,
   );
 };
+
 $("edit").onclick = () => {
   const base = geometry,
     parent = active;
@@ -568,7 +629,8 @@ async function choose(hit, move = true) {
   $("scope").textContent = hit.local
     ? demo
       ? "Preview copy · original lines retained. Export in nm."
-      : "Local coordinates · estimated lines only. Check neutral singlet and geometry."
+      : (hit.source_lines ? "Source connectivity" : "Estimated lines only") +
+        " · check neutral singlet and geometry."
     : "Measurements use the displayed conformer. Runs use the whole molecule.";
   geometry = null;
   view.load(null);
@@ -577,7 +639,7 @@ async function choose(hit, move = true) {
   $("name").textContent = $("name").title = hit.title;
   $("metadata").replaceChildren(
     node("b", formula(hit.formula)),
-    node("span", hit.local ? "Local" : "CID " + hit.cid),
+    node("span", hit.local ? (hit.record ? "Record " + hit.record : "Local") : "CID " + hit.cid),
   );
   $("charge").textContent = hit.charge + " e";
   $("diagram").removeAttribute("src");
@@ -654,7 +716,18 @@ function setEngines() {
   const keys = water
     ? ["OpenMM", "GROMACS"]
     : kind === "point"
-      ? ["XTB", "TBLite", "MOPAC", "PySCF", "NWChem", "CP2K", "ORCA"]
+      ? [
+          "XTB",
+          "TBLite",
+          "MOPAC",
+          "PySCF",
+          "NWChem",
+          "Psi4",
+          "CP2K",
+          "QuantumEspresso",
+          "DFTBPlus",
+          "ORCA",
+        ]
       : ["XTB"];
   $("quantum").hidden = water;
   $("water").hidden = !water;
@@ -684,17 +757,22 @@ function setBasis() {
   setOptions("basis", options);
   const water = $("kind").value === "water",
     opt = $("kind").value === "optimize";
+  const notes = {
+    MOPAC: "PM7 heat of formation and forces. Do not compare with total electronic energies.",
+    ORCA: "Experimental RHF. Requires a separate licensed ORCA 6 installation. Native execution has not been validated here.",
+    CP2K: "Isolated PBE with GTH pseudopotentials. Grid 400 Ry. Check cell and basis convergence.",
+    QuantumEspresso:
+      "Isolated PBE/PAW for small H/C/N/O molecules within ±4.5 bohr of the origin on each axis. Check cell and cutoff convergence. A run can take minutes.",
+    DFTBPlus:
+      "SCC-DFTB with mio-1-1 for H/C/N/O. No dispersion correction. Check the parameter set and cite it.",
+    Psi4: "Isolated RHF with a small basis. Check basis convergence before interpretation.",
+  };
   const text = water
     ? "Sage · rigid TIP3P · 1 g/cm³. Timestep 1 fs, sampled every 50 fs. Exploratory short run."
     : opt
       ? "Relax the isolated geometry and recheck the final forces. A local minimum is not guaranteed."
-      : $("engine").value === "MOPAC"
-        ? "PM7 heat of formation and forces. Do not compare with total electronic energies."
-        : $("engine").value === "ORCA"
-          ? "Experimental RHF. Requires a separate licensed ORCA 6 installation. Native execution has not been validated here."
-          : $("engine").value === "CP2K"
-            ? "Isolated PBE with GTH pseudopotentials. Grid 400 Ry. Check cell and basis convergence."
-            : "Compute energy and atomic forces at the displayed geometry. No relaxation.";
+      : notes[$("engine").value] ||
+        "Compute energy and atomic forces at the displayed geometry. No relaxation.";
   $("modelNote").replaceChildren(
     node("strong", water ? "One solute in water" : opt ? "Tight optimization" : "Isolated molecule"),
     text,

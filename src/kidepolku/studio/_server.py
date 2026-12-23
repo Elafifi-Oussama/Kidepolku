@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from ..bio._graph import chemistry
 from ..bio.search import CompoundSearch
-from ._geometry import LocalGeometry, import_xyz, move_atom
+from ._geometry import LocalGeometry, import_file, move_atom
 from ._science import (
     Candidate,
     Data,
@@ -109,7 +109,7 @@ class Session:
                 pages=page.pages,
             )
         if action == "import":
-            return self._keep(import_xyz(data))
+            return self._keep(import_file(data))
         if action in ("view", "review", "edit"):
             key = data.get("key")
             with self.lock:

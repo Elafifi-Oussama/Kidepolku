@@ -3,23 +3,60 @@
 import hashlib
 import json
 import math
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
 from .quantum import QuantumStudy, Vector
 
 
-def invoke(binary: str, deck: str, out: Path) -> str:
+def executable(name: str) -> str:
+    path = shutil.which(name)
+    if path is None:
+        raise FileNotFoundError(f"Install {name} and place the executable on PATH.")
+    return str(Path(path).absolute())
+
+
+def library(data_dir: Path | str | None, variable: str) -> Path:
+    folder = data_dir or os.environ.get(variable)
+    if not folder or not Path(folder).is_dir():
+        raise FileNotFoundError(
+            f"Set {variable} to the folder containing the required parameter files."
+        )
+    return Path(folder)
+
+
+def parameters(folder: Path, expected: dict[str, str], out: Path | None = None) -> None:
+    """Check only the required assets. Stage the exact bytes that passed validation."""
+    for name, digest in expected.items():
+        path = folder / name
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Missing parameter file {name}. Check the data folder."
+            )
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(
+                f"SHA-256 mismatch for {name}. Use the documented parameter set."
+            )
+        if out is not None:
+            with (out / name).open("xb") as stream:
+                stream.write(raw)
+
+
+def invoke(binary: str, deck: str | tuple[str, ...], out: Path) -> str:
     """Launch a fixed input filename in a new directory without a shell."""
+    args = (deck,) if isinstance(deck, str) else deck
     with Path(binary).open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     (out / "command.json").write_text(
-        json.dumps(dict(arguments=[Path(binary).name, deck], executable_sha256=digest))
+        json.dumps(dict(arguments=[Path(binary).name, *args], executable_sha256=digest))
     )
     log = out / "process.log"
     with log.open("xb") as stream:
         status = subprocess.run(
-            [binary, deck],
+            [binary, *args],
             cwd=out,
             stdin=subprocess.DEVNULL,
             stdout=stream,

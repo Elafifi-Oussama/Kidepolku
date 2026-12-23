@@ -10,9 +10,11 @@ from .backends import Backend, DryRun, Local, Slurm
 from .bio import CompoundMatch, CompoundSearch, Ligand
 from .capabilities import Capability, capability
 from .cp2k import CP2K
+from .dftbplus import DFTBPlus
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
+from .espresso import QuantumEspresso
 from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .gromacs import GROMACS, IsotropicCRescale
@@ -30,6 +32,7 @@ from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .orca import ORCA
 from .provenance import Provenance
+from .psi4_backend import Psi4
 from .pyscf_backend import PySCF
 from .quantum import QuantumStudy
 from .replicas import Replica, ReplicaResult, combine_replicas
@@ -83,6 +86,9 @@ __all__ = [
     "PySCF",
     "NWChem",
     "CP2K",
+    "DFTBPlus",
+    "QuantumEspresso",
+    "Psi4",
     "MOPAC",
     "TBLite",
     "ORCA",

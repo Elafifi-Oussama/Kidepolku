@@ -115,7 +115,11 @@ class PDBStructure:
                 "Single asymmetric unit only. Biological assembly generation and "
                 "symmetry mates are unsupported."
             )
-        data = Path(path).read_bytes()
+        return cls.from_bytes(Path(path).read_bytes())
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> PDBStructure:
+        """Read an in-memory single-model PDB asymmetric unit without a server path."""
         sites: list[PDBSite] = []
         model = False
         ended = False

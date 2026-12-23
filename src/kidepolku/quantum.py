@@ -18,9 +18,12 @@ if TYPE_CHECKING:
     from ._optimization import Optimization
     from .bio._pubchem import PubChemPreparation
     from .cp2k import CP2K
+    from .dftbplus import DFTBPlus
+    from .espresso import QuantumEspresso
     from .mopac import MOPAC
     from .nwchem import NWChem
     from .orca import ORCA
+    from .psi4_backend import Psi4
     from .pyscf_backend import PySCF
     from .tblite_backend import TBLite
     from .xtb import XTB
@@ -62,24 +65,28 @@ class QuantumStudy:
             "PBE",
             "GFN2-XTB",
             "GFN1-XTB",
+            "SCC-DFTB",
             "PM7",
         ):
             raise ValueError(
-                "Choose RHF, PBE0, PBE, PM7, GFN1-xTB or GFN2-xTB for a closed-shell calculation."
+                "Choose RHF, PBE0, PBE, PM7, SCC-DFTB, GFN1-xTB or GFN2-xTB for a closed-shell calculation."
             )
         if self.method.upper() == "PBE":
-            if not isinstance(self.basis, str) or self.basis.upper() != "DZVP-MOLOPT-GTH":
-                raise ValueError("PBE requires the DZVP-MOLOPT-GTH basis with CP2K.")
-            if self.charge != 0:
+            if not isinstance(self.basis, str) or self.basis.upper() not in (
+                "DZVP-MOLOPT-GTH",
+                "PW-PAW-50RY",
+            ):
                 raise ValueError(
-                    "The isolated CP2K PBE profile requires a neutral molecule."
+                    "Choose the PBE basis DZVP-MOLOPT-GTH for CP2K or PW-PAW-50RY for QuantumEspresso."
                 )
+            if self.charge != 0:
+                raise ValueError("The isolated PBE profile requires a neutral molecule.")
             object.__setattr__(self, "method", "PBE")
             object.__setattr__(self, "basis", self.basis.upper())
-        elif self.method.upper() in ("GFN2-XTB", "GFN1-XTB", "PM7"):
+        elif self.method.upper() in ("GFN2-XTB", "GFN1-XTB", "PM7", "SCC-DFTB"):
             name = self.method.upper().replace("-XTB", "-xTB")
-            if name == "PM7" and self.charge != 0:
-                raise ValueError("The PM7 profile requires a neutral molecule.")
+            if name in ("PM7", "SCC-DFTB") and self.charge != 0:
+                raise ValueError(f"The {name} profile requires a neutral molecule.")
             if self.basis is not None:
                 raise ValueError(f"{name} has its own basis. Omit the basis argument.")
             object.__setattr__(self, "method", name)
@@ -98,6 +105,10 @@ class QuantumStudy:
         atoms = self.molecule.atoms
         if any(a.symbol not in _CHARGES for a in atoms):
             raise ValueError("This molecular profile supports H, C, N, O and F only.")
+        if (self.method == "SCC-DFTB" or self.basis == "PW-PAW-50RY") and any(
+            a.symbol == "F" for a in atoms
+        ):
+            raise ValueError("This external parameter set only supports H, C, N and O.")
         if any(a.charge is not None for a in atoms):
             raise ValueError(
                 "Provide geometry without per-site charges. Set the total charge number."
@@ -171,10 +182,22 @@ class QuantumStudy:
                 electronic_temperature_K=300,
                 scope=f"isolated semiempirical {self.method} total energy and gradient at fixed nuclei",
             )
-        if self.method == "PBE":
-            from .cp2k import profile
+        if self.method == "SCC-DFTB":
+            from .dftbplus import assets
 
-            params.update(profile(self))
+            params.update(
+                active_electrons=self.active_electrons,
+                parameter_set="mio-1-1",
+                skf_sha256=assets(self),
+                electronic_temperature_K=0,
+                scc_tolerance=1e-10,
+                scope="isolated SCC-DFTB, no dispersion, fixed nuclei",
+            )
+        if self.method == "PBE":
+            from .cp2k import profile as gpw
+            from .espresso import profile as pw
+
+            params.update(pw(self) if self.basis == "PW-PAW-50RY" else gpw(self))
         if self.pubchem is not None:
             params["pubchem"] = asdict(self.pubchem)
         return params
@@ -188,20 +211,37 @@ class QuantumStudy:
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def translate(
-        self, *, backend: PySCF | NWChem | XTB | CP2K | TBLite | MOPAC | ORCA
+        self,
+        *,
+        backend: PySCF
+        | NWChem
+        | XTB
+        | CP2K
+        | TBLite
+        | MOPAC
+        | ORCA
+        | Psi4
+        | DFTBPlus
+        | QuantumEspresso,
     ) -> str:
         """Show the exact local input without installing or launching a provider."""
         from .cp2k import CP2K
+        from .dftbplus import DFTBPlus
+        from .espresso import QuantumEspresso
         from .mopac import MOPAC
         from .nwchem import NWChem
         from .orca import ORCA
+        from .psi4_backend import Psi4
         from .pyscf_backend import PySCF
         from .tblite_backend import TBLite
         from .xtb import XTB
 
         if self.pubchem is not None:
             self.pubchem.check_geometry(self.molecule)
-        if self.method == "PM7":
+        if self.method == "SCC-DFTB":
+            if type(backend) is not DFTBPlus:
+                raise ValueError("SCC-DFTB requires DFTBPlus.")
+        elif self.method == "PM7":
             if type(backend) is not MOPAC:
                 raise ValueError("PM7 requires MOPAC.")
         elif self.method == "GFN1-xTB":
@@ -211,9 +251,12 @@ class QuantumStudy:
             if type(backend) not in (XTB, TBLite):
                 raise ValueError("GFN2-xTB requires XTB or TBLite.")
         elif self.method == "PBE":
-            if type(backend) is not CP2K:
+            if self.basis == "PW-PAW-50RY":
+                if type(backend) is not QuantumEspresso:
+                    raise ValueError("PBE with PAW requires QuantumEspresso.")
+            elif type(backend) is not CP2K:
                 raise ValueError("PBE with GTH pseudopotentials requires the CP2K backend.")
-        elif type(backend) not in (PySCF, NWChem, ORCA):
+        elif type(backend) not in (PySCF, NWChem, ORCA, Psi4):
             raise ValueError("Choose PySCF or NWChem for a quantum single point.")
         return backend.translate(self)
 
@@ -224,11 +267,27 @@ class QuantumStudy:
         return optimize(self, backend, max_steps)
 
     def run(
-        self, *, backend: PySCF | NWChem | XTB | CP2K | TBLite | MOPAC | ORCA
+        self,
+        *,
+        backend: PySCF
+        | NWChem
+        | XTB
+        | CP2K
+        | TBLite
+        | MOPAC
+        | ORCA
+        | Psi4
+        | DFTBPlus
+        | QuantumEspresso,
     ) -> IsolatedPoint:
         """Evaluate one fixed geometry, preserving native output and mapped forces."""
         deck = self.translate(backend=backend)
+        from .dftbplus import DFTBPlus
+        from .espresso import QuantumEspresso
+
         backend.require()
+        if isinstance(backend, (DFTBPlus, QuantumEspresso)):
+            backend.check_data(self)
         out = fresh(backend.directory, "quantum")
         (out / backend.input_name).write_text(deck, encoding="utf-8")
         raw = backend.evaluate(self, out)

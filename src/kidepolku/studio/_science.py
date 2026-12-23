@@ -18,11 +18,14 @@ from .. import (
     MOPAC,
     ORCA,
     XTB,
+    DFTBPlus,
     K,
     Ligand,
     NWChem,
     OpenMM,
+    Psi4,
     PySCF,
+    QuantumEspresso,
     QuantumStudy,
     Solution,
     TBLite,
@@ -52,6 +55,9 @@ from ._geometry import LocalGeometry, geometry
 Data = dict[str, Any]
 _EXAMPLES = Path(__file__).with_name("examples.json")
 _MODELS: dict[str, dict[str, tuple[str | None, ...]]] = {
+    "Psi4": {"RHF": ("STO-3G", "6-31G")},
+    "DFTBPlus": {"SCC-DFTB": (None,)},
+    "QuantumEspresso": {"PBE": ("PW-PAW-50RY",)},
     "XTB": {"GFN2-xTB": (None,)},
     "TBLite": {"GFN1-xTB": (None,), "GFN2-xTB": (None,)},
     "MOPAC": {"PM7": (None,)},
@@ -61,6 +67,9 @@ _MODELS: dict[str, dict[str, tuple[str | None, ...]]] = {
     "PySCF": {"RHF": ("STO-3G", "6-31G"), "PBE0": ("STO-3G", "6-31G")},
 }
 _BACKENDS = {
+    "Psi4": Psi4,
+    "QuantumEspresso": QuantumEspresso,
+    "DFTBPlus": DFTBPlus,
     "MOPAC": MOPAC,
     "TBLite": TBLite,
     "ORCA": ORCA,
@@ -113,9 +122,9 @@ def providers() -> Data:
         if item.name not in (*_BACKENDS, "OpenMM", "GROMACS"):
             continue
         reason = "" if item.detected else f"Requires {item.requirement}."
-        if item.name == "CP2K" and not reason:
+        if item.name in ("CP2K", "DFTBPlus", "QuantumEspresso") and not reason:
             try:
-                CP2K().require()
+                _BACKENDS[item.name]().require()
             except FileNotFoundError as exc:
                 reason = str(exc)
         if item.name in ("OpenMM", "GROMACS"):
@@ -458,6 +467,13 @@ def prepare_plan(
     ):
         raise ValueError("Geometry mismatch. Reload the selected structure and seed.")
     reason = providers()[engine]["reason"]
+    if not reason and isinstance(study, QuantumStudy):
+        backend = _BACKENDS[engine]()
+        if isinstance(backend, (DFTBPlus, QuantumEspresso)):
+            try:
+                backend.check_data(study)
+            except (ValueError, OSError) as exc:
+                reason = str(exc)
     preview = dict(
         settings=settings,
         geometry=geo,

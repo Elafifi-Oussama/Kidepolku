@@ -1,5 +1,8 @@
 # Choosing a molecular single point
 
+For RHF with Psi4, SCC-DFTB with DFTB+ or molecular PBE/PAW with
+Quantum ESPRESSO see [external inputs and force checks](NATIVE_SINGLE_POINTS.md).
+
 Use a fixed geometry to ask for the electronic energy and its derivatives,
 or for a PM7 heat of formation and its derivatives. All three profiles
 below accept an isolated closed-shell singlet with H, C, N, O and F.

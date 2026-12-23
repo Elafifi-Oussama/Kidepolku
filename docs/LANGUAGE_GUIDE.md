@@ -22,8 +22,11 @@ to stay within the local examples and cache. Treat short runs as tests.
 
 ## Import a file, move one site and calculate
 
-Use **Import XYZ** with one frame and explicitly choose Å or nm. Include
-all hydrogens. Pick an atom in the 3D view and open **Edit atom**.
+Use **Import file**. For one XYZ frame choose Å or nm. A 3D V2000 MOL,
+SDF or single PDB residue uses Å. Include all hydrogens. Choose a record
+for a multi-molecule SDF. Resolve PDB alternate sites first. See the
+[file limits](STUDIO.md#local-coordinates-and-editing).
+Pick an atom in the 3D view and open **Edit atom**.
 Drag the highlighted site or enter X, Y and Z in nm. **Apply to copy**
 keeps the original available through **Undo**. **Save XYZ** exports nm.
 Local copies support isolated studies on 2–64 atoms (H, C, N, O and F).
@@ -46,6 +49,21 @@ tblite, neutral PM7 heat of formation in MOPAC, and an experimental
 ORCA 6 RHF route awaiting native validation. Keep heat of formation
 separate from total electronic energy. A large torque in an isolated
 xTB gradient now stops the calculation for review.
+
+To calculate the second structure in [water.sdf](../examples/water.sdf),
+install the RDKit extra, put `psi4` on your PATH and work in `examples/`.
+
+```pycon
+>>> from kidepolku import Molecule, Psi4
+>>> water = Molecule.from_file("water.sdf", record=2)
+>>> study = water.quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)
+>>> result = study.run(backend=Psi4())
+>>> print(result.energy, result.forces)
+```
+
+[DFTB+ and Quantum ESPRESSO](NATIVE_SINGLE_POINTS.md) require external
+parameter files and their own explicit method choices. Compare forces
+at the same coordinates. Keep the energy convention with each result.
 
 ## Search by formula and choose visually
 

@@ -66,10 +66,20 @@ environment. The interface does not manage accounts or submit cluster jobs.
 
 ## Local coordinates and editing
 
-1. **Import XYZ** reads one UTF-8 frame up to 16 KiB, including the atom
-   count, one comment line and one element/x/y/z row per atom. Choose Å
-   or nm explicitly. Include all hydrogens. Studio sends file bytes only
-   to its local process, with no server filename or database lookup.
+1. **Import file** reads up to 16 KiB of text. Include all hydrogens.
+   Studio sends the file only to its local process, without a database lookup.
+   Inspect the coordinates in nm before running.
+   - XYZ needs one frame with atom count, comment and element/x/y/z rows.
+     Choose Å or nm explicitly.
+   - MOL and SDF use 3D V2000 in Å with explicit hydrogens. RDKit checks
+     the selected molecule without generating a conformer. Use one connected
+     structure without charges, isotope labels, radicals or query atoms.
+     End each SDF record with `$$$$`. Select a one-based record explicitly
+     if there are several. Property fields do not set calculation parameters.
+   - PDB uses Å. Supply one residue in one model with unique positive
+     serials, full occupancy, B factors, element columns 77–78 and no
+     charge labels. Resolve alternate sites separately. No protein repair,
+     assembly generation or inference of missing hydrogen coordinates.
 2. Select an atom and choose **Edit atom**. Drag the highlighted atom in
    the viewing plane, rotate the background to change that plane or enter
    X, Y and Z in nm. The coordinates refer to the original molecular axes.
@@ -87,12 +97,14 @@ environment. The interface does not manage accounts or submit cluster jobs.
 Local structures require 2–64 atoms (H, C, N, O, F), coordinates within
 ±10 nm per axis, pair distances of at least 0.01 nm and an even electron
 count. Studio assumes a neutral singlet. Check valence, stereochemistry,
-protonation and spin yourself. Drawing lines on local copies use a distance
-threshold of 1.3 times the sum of RDKit covalent radii. They do not
-establish bond order, chemical identity or force-field parameters.
+protonation and spin yourself. MOL/SDF connectivity and PDB CONECT pairs
+are retained on edits. Without explicit bonds, lines use a distance threshold
+of 1.3 times the sum of RDKit covalent radii. Check the connectivity after
+editing. Lines cannot establish chemical identity or force-field parameters.
 The original file SHA-256 or parent PubChem receipt and seed, each
 one-based atom ID, before/after positions and parent hashes appear in
-`request.json` and the result JSON. Keep the source XYZ separately.
+`request.json` and the result JSON. Studio also records the SDF record
+number or PDB atom labels when applicable. Keep the original file separately.
 A session retains up to 64 local snapshots and 32 edits per lineage.
 
 ## Methods and requirements
@@ -108,6 +120,9 @@ alone never establishes a suitable model.
 | --- | --- | --- |
 | Single point | [tblite](MOLECULAR_ENGINES.md) | GFN1-xTB or GFN2-xTB, install the `tblite` extra |
 | Single point | [OpenMOPAC](MOLECULAR_ENGINES.md) | PM7 heat of formation and forces, requires `mopac` |
+| Single point | [Psi4](NATIVE_SINGLE_POINTS.md) | RHF, STO-3G or 6-31G, requires the `psi4` CLI |
+| Single point | [DFTB+](NATIVE_SINGLE_POINTS.md) | SCC-DFTB with mio-1-1, requires `dftb+` and `KIDEPOLKU_DFTB_SK` |
+| Single point | [Quantum ESPRESSO](NATIVE_SINGLE_POINTS.md) | Molecular PBE/PAW, requires `pw.x` and `KIDEPOLKU_QE_PSEUDO`, centred within ±4.5 bohr per axis |
 | Experimental single point | [ORCA 6](MOLECULAR_ENGINES.md) | RHF, STO-3G or 6-31G, licensed executable required, native run unverified |
 | Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces |
 | Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |

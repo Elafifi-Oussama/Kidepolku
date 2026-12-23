@@ -135,6 +135,9 @@ def test_review_does_not_run(session: Session) -> None:
             ("TBLite", "GFN1-xTB", None),
             ("TBLite", "GFN2-xTB", None),
             ("ORCA", "RHF", "STO-3G"),
+            ("DFTBPlus", "SCC-DFTB", None),
+            ("QuantumEspresso", "PBE", "PW-PAW-50RY"),
+            ("Psi4", "RHF", "STO-3G"),
         ]:
             settings = dict(_XTB, engine=engine, method=method, basis=basis)
             plan = session.dispatch("review", _request(session, settings, 962))
@@ -287,4 +290,7 @@ def test_smiles_identity_replay_and_refusal(tmp_path: Path) -> None:
         "TBLite",
         "MOPAC",
         "ORCA",
+        "Psi4",
+        "DFTBPlus",
+        "QuantumEspresso",
     }

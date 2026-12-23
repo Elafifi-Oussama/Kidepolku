@@ -12,6 +12,7 @@ from itertools import combinations
 from typing import Any
 
 from ..bio._graph import chemistry
+from ..bio._structure_file import read_structure
 from ..molecule import Atom, Bond, Molecule
 from ..units import angstrom, nm
 
@@ -38,7 +39,11 @@ class LocalGeometry:
 
     @property
     def title(self) -> str:
-        return "Edited geometry" if self.receipt["edits"] else "Imported XYZ"
+        return (
+            "Edited geometry"
+            if self.receipt["edits"]
+            else f"Imported {self.receipt['origin']}"
+        )
 
     def card(self, key: str) -> Data:
         counts = Counter(a.symbol for a in self.molecule.atoms)
@@ -51,7 +56,14 @@ class LocalGeometry:
             s + (str(counts[s]) if counts[s] > 1 else "") for s in order if counts[s]
         )
         return dict(
-            key=key, title=self.title, formula=formula, charge=0, cid=None, local=True
+            key=key,
+            title=self.title,
+            formula=formula,
+            charge=0,
+            cid=None,
+            local=True,
+            source_lines=bool(self.receipt.get("source_bonds")),
+            record=self.receipt.get("record"),
         )
 
     def preview(self) -> Data:
@@ -82,6 +94,9 @@ def _snapshot(mol: Molecule, receipt: Data) -> LocalGeometry:
     if any(not math.isfinite(x) or abs(x) > 10 for p in points for x in p):
         raise ValueError("Use finite coordinates within ±10 nm of the origin on each axis.")
     mol.quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)
+    if receipt.get("source_bonds"):
+        lines = [Bond(i - 1, j - 1) for i, j in receipt["source_bonds"]]
+        return LocalGeometry(Molecule(atoms, lines, mol.source_sha256), receipt)
     table = chemistry().GetPeriodicTable()
     radii = [table.GetRcovalent(a.symbol) / 10 for a in atoms]
     lines = [
@@ -90,6 +105,23 @@ def _snapshot(mol: Molecule, receipt: Data) -> LocalGeometry:
         if math.dist(points[i], points[j]) <= 1.3 * (radii[i] + radii[j])
     ]
     return LocalGeometry(Molecule(atoms, lines, mol.source_sha256), receipt)
+
+
+def import_file(data: Data) -> LocalGeometry:
+    """Parse file bytes using an explicit format, with legacy XYZ requests supported."""
+    kind = data.get("format", "xyz")
+    if kind == "xyz":
+        return import_xyz({k: v for k, v in data.items() if k != "format"})
+    if kind not in ("pdb", "sdf", "mol") or set(data) - {"content", "format", "record"}:
+        raise ValueError(
+            "Choose an XYZ, SDF, MOL or PDB file. Only XYZ has a unit selector."
+        )
+    content = data.get("content")
+    if not isinstance(content, str) or len(content) > 22000:
+        raise ValueError("Select a local file up to 16 KiB.")
+    raw = base64.b64decode(content, validate=True)
+    mol, receipt = read_structure(raw, kind, data.get("record"))
+    return _snapshot(mol, receipt)
 
 
 def import_xyz(data: Data) -> LocalGeometry:

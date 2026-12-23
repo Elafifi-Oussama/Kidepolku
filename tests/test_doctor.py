@@ -22,6 +22,9 @@ def test_discovery() -> None:
             "TBLite",
             "MOPAC",
             "ORCA",
+            "Psi4",
+            "DFTBPlus",
+            "QuantumEspresso",
             "OpenMM",
             "LAMMPS",
             "GROMACS",
@@ -35,6 +38,9 @@ def test_discovery() -> None:
             "TBLite",
             "MOPAC",
             "ORCA",
+            "Psi4",
+            "DFTBPlus",
+            "QuantumEspresso",
         ]
         assert [x.name for x in items if "optimize" in x.tasks] == ["XTB"]
         launch.assert_not_called()

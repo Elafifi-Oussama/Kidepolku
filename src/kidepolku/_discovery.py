@@ -62,6 +62,21 @@ def engines() -> tuple[EngineInfo, ...]:
             electronic,
             "KIDEPOLKU_ORCA pointing to licensed ORCA 6 (experimental)",
         ),
+        EngineInfo(
+            "Psi4", shutil.which("psi4") is not None, electronic, "psi4 on PATH for RHF"
+        ),
+        EngineInfo(
+            "DFTBPlus",
+            shutil.which("dftb+") is not None,
+            electronic,
+            "dftb+ on PATH and KIDEPOLKU_DFTB_SK for mio-1-1",
+        ),
+        EngineInfo(
+            "QuantumEspresso",
+            shutil.which("pw.x") is not None,
+            electronic,
+            "pw.x on PATH and KIDEPOLKU_QE_PSEUDO for PBE/PAW",
+        ),
     )
 
 

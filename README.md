@@ -23,7 +23,8 @@ running an installed provider. Plots, CSV and provenance are available in
 **Results**. Use `kidepolku studio --offline` to prevent network lookups.
 No calculation starts on opening the workspace.
 
-Use **Import XYZ** for one local frame with an explicit length unit.
+Use **Import file** for XYZ (choose Å or nm), 3D MOL, SDF (choose a record)
+or a single PDB residue. Keep explicit hydrogens and review the coordinates.
 **Edit atom** moves one site on a separate copy. **Save XYZ** exports nm.
 Local coordinates have no verified CID and support isolated studies only.
 Install the optional Python calculator with `python -m pip install ".[rdkit,tblite]"`.
@@ -42,6 +43,9 @@ from a checkout after installing the core.
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [GFN1-xTB or GFN2-xTB single point](docs/MOLECULAR_ENGINES.md) | `study.run(backend=TBLite())` | tblite |
 | [Neutral PM7 heat of formation and forces](docs/MOLECULAR_ENGINES.md) | `study.run(backend=MOPAC())` | OpenMOPAC |
+| [RHF energy and forces](docs/NATIVE_SINGLE_POINTS.md) | `study.run(backend=Psi4())` | Psi4 with STO-3G or 6-31G |
+| [Neutral SCC-DFTB](docs/NATIVE_SINGLE_POINTS.md) | `study.run(backend=DFTBPlus())` | DFTB+ with external mio-1-1 files |
+| [Small isolated PBE/PAW single point](docs/NATIVE_SINGLE_POINTS.md) | `study.run(backend=QuantumEspresso())` | Quantum ESPRESSO pw.x with pinned UPF files |
 | [Experimental RHF input and gradient reader](docs/MOLECULAR_ENGINES.md) | `study.translate(backend=ORCA())` | ORCA 6, licensed separately, native run unverified |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
 | [Isolated neutral PBE energy and forces](docs/CP2K.md) | `compound.quantum(confirm_cid=962, seed=42, method="PBE", basis="DZVP-MOLOPT-GTH", charge=0, multiplicity=1)` | CP2K |
@@ -49,8 +53,10 @@ from a checkout after installing the core.
 | [Classical argon dynamics](docs/NAMED_STUDIES.md#dynamics-and-analysis) | `Substance("argon").dynamics(...)` | OpenMM, LAMMPS, GROMACS |
 
 Use `study.run(backend=...)` for a single point. Dynamics also requires
-`steps` or a physical `duration`. A quantum study accepts an explicit XYZ
-geometry with H, C, N, O and F, one of seven local molecular names, or an explicitly confirmed PubChem structure.
+`steps` or a physical `duration`. A quantum study accepts an explicit
+[local geometry](docs/STUDIO.md#local-coordinates-and-editing), one of seven
+local molecular names, or an explicitly confirmed PubChem structure.
+Element and size limits depend on the selected model.
 Both kinds of single point provide `result.energy`, `result.forces` and
 `result.export_csv(path)`. Keep the model and its energy convention with the result.
 
