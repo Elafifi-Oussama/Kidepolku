@@ -766,3 +766,14 @@ def p10_pressure():
 المدة الافتراضية 100 بيكوثانية، وهي مكلفة. راجع
 [تقدير الزمن وتعليمات Slurm](NEON_PRESSURE.md) قبل التشغيل.
 لا يدعم OpenMM وGROMACS هذا البروتوكول.
+
+## V09b · قراءة مستقلة للرسم الجزيئي
+
+تتطلب المقارنة إضافة mdanalysis. تقارن المعرّفات وترتيبها والكتل والشحنات والاتصالات مع ملف PSF الاصطناعي. لا يفحص هذا الملف معاملات الطاقة.
+
+```pycon
+>>> from kidepolku import Topology
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> t.check_graph("tests/fixtures/topology/linear4.psf")["ids"]
+(31, 7, 92, 14)
+```

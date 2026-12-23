@@ -788,3 +788,14 @@ and pass `LAMMPS(neon_plugin="plugin")` to `measure_pressure`.
 With the default durations this is an expensive 100 ps run. Review
 [the timing, independent starts and Slurm instructions](NEON_PRESSURE.md)
 before launching. OpenMM and GROMACS do not support this protocol.
+
+## V09b · Cross-read the frozen graph
+
+Install the mdanalysis extra. The original Apache-2.0 PSF uses one-based slots and K-prefixed source IDs. Check the exact atom order, residue, mass, charge and paths against the JSON. PSF supplies no energy parameters.
+
+```pycon
+>>> from kidepolku import Topology
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> t.check_graph("tests/fixtures/topology/linear4.psf")["ids"]
+(31, 7, 92, 14)
+```

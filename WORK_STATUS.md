@@ -1,7 +1,7 @@
-# Local work checkpoint
+# Roadmap checkpoint · V09b
 
-- Done — V09a cbda445 and W01 implemented locally. The Chrome panel, local session, file gate, FirecREST client, review and watch flow are documented in [the workspace guide](extensions/kidepolku-workspace/README.md).
-- Current — verified offline. No authenticated operations, submission or publishing. Seven request definitions matched both centres' public v1 OpenAPI documents (2.6.3).
-- Tests — Python 63 focused, 639 full twice (62 upstream DCD warnings per run), 45 clean-install passes. Build, Ruff, formatting and strict mypy passed. W01 passed 25 Node tests and one offline browser integration test. JavaScript syntax, Prettier, sample dry-run equivalence and Slurm syntax passed.
-- Blockers — Chromium policy refused unpacked loading. Chrome APIs and FirecREST transport were mocked. No live transfer or scheduler behaviour is claimed.
-- Next — verify unpacked loading and local-only controls on an authorised Chrome desktop.
+- Done — Cross-check the ordered four-site graph against an independent MDAnalysis PSF
+- Current — verified locally. Full Python 646 passed, focused 50, installed wheel 50. Ruff, formatting, strict mypy, build and clean core import passed.
+- Next — V10
+- Blockers — no independent trials, live HPC or authenticated extension verification. Managed Chromium refused unpacked loading. W01 passed 26 offline checks.
+- Exact HEAD entering this checkpoint — `03ee8a880f1fe05d99ea88b98e77d97c9ee59531`. Resolve the resulting commit with `git log -1 --format=%H -- WORK_STATUS.md`. The commit cannot embed its own hash.

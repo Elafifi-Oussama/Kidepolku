@@ -248,3 +248,54 @@ class Topology:
         Path(path).write_text(
             json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
+
+    def check_graph(self, psf: str | Path) -> dict[str, object]:
+        """Compare ordered labels and connectivity to the independent linear4 PSF."""
+        from importlib import import_module
+        from io import StringIO
+
+        raw = Path(psf).read_bytes()
+        digest = sha256(raw).hexdigest()
+        if digest != "84c5e490427f1b4e0f958edc99221a57cabe475f4944424667dbfbb0b1eb800b":
+            raise ValueError("Expected the frozen linear4 PSF. Its SHA-256 differs.")
+        try:
+            reader = import_module("MDAnalysis.topology.PSFParser")
+        except ImportError as exc:
+            raise RuntimeError("Install kidepolku[mdanalysis] for PSF comparison.") from exc
+        version = import_module("MDAnalysis").__version__
+        if version != "2.11.0":
+            raise ValueError("This check requires MDAnalysis 2.11.0.")
+        graph = reader.PSFParser(StringIO(raw.decode("ascii"))).parse()
+        # This PSF has one residue. Its type column maps one-based PSF slots to source IDs.
+        ids = tuple(int(label[1:]) for label in graph.types.values)
+        if tuple(a.id for a in self.atoms) != ids:
+            raise ValueError("Atom order or ID differs from the frozen labelled graph.")
+        for i, a in enumerate(self.atoms):
+            if (a.name, a.residue_id, a.residue_name, a.mass.value, a.charge.value) != (
+                graph.names.values[i],
+                graph.resids.values[0],
+                graph.resnames.values[0],
+                graph.masses.values[i],
+                graph.charges.values[i],
+            ):
+                raise ValueError(f"Atom {a.id} identity, mass or charge mismatch.")
+
+        def key(path: tuple[int, ...]) -> tuple[int, ...]:
+            return min(path, path[::-1])
+
+        for terms, paths in [
+            (self.bonds, graph.bonds),
+            (self.angles, graph.angles),
+            (self.torsions, graph.dihedrals),
+        ]:
+            observed = sorted(key(t.atom_ids) for t in terms)
+            expected = sorted(key(tuple(ids[i] for i in row)) for row in paths.values)
+            if observed != expected:
+                raise ValueError("Connectivity differs from the frozen PSF.")
+        return {
+            **self.provenance,
+            "psf_sha256": digest,
+            "provider": f"MDAnalysis {version}",
+            "ids": ids,
+            "counts": self.counts,
+        }

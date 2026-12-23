@@ -35,7 +35,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| M11 · Topology import | [W·linear4](#ev-linear4) | U | P | P | P | — | P | — | P | — | — |
+| M11 · Topology import | [W·linear4](#ev-linear4) [W·V09b](#ev-v09b) | U | P | P | P | — | [W·V09b](#ev-v09b) | — | P | — | — |
 | M12 · Protein force field | — | — | P | [W·ub](#ev-ub) | P | — | — | — | U | — | — |
 | M13 · Bonded terms | P | P | P | P | P | — | — | — | P | U | — |
 | M14 · Nonbonded exceptions | P | P | P | P | P | — | — | — | P | U | — |
@@ -170,6 +170,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 
 | Code | Executable evidence | Exact limit |
 |---|---|---|
+| <a id="ev-v09b"></a>**V09b** | [test_topology_graph.py](../tests/test_topology_graph.py) | MDAnalysis 2.11.0 PSFParser on a separately authored four-site reference. Ordered IDs, names, residue, masses, charges and six graph paths only. |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

@@ -1,0 +1,21 @@
+PSF NAMD
+
+  1 !NTITLE
+ REMARKS Original Kidepolku synthetic graph, Apache-2.0. K labels carry source IDs.
+
+  4 !NATOM
+  1 A 8 SYN X1 K31  0.500 10.25 0
+  2 A 8 SYN X2 K7  -0.250 11.50 0
+  3 A 8 SYN X3 K92  0.125 12.75 0
+  4 A 8 SYN X4 K14  0.625 13.00 0
+
+  3 !NBOND: bonds
+  1 2  2 3  3 4
+
+  2 !NTHETA: angles
+  1 2 3  2 3 4
+
+  1 !NPHI: dihedrals
+  1 2 3 4
+
+  0 !NIMPHI: impropers
