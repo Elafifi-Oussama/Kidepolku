@@ -6,6 +6,24 @@ Kidepolku helps researchers describe a molecular simulation in Python,
 check units and geometry, and trace results back to the inputs and engine.
 Start with a local plan or choose an installed engine to run a small study.
 
+## Choose a calculation
+
+Run `kidepolku doctor` to discover local providers. For a first example
+without any engine, run `python examples/quantum_water.py --engine both --dry-run`
+from a checkout after installing the core.
+
+| Research task | English API | Engines |
+| --- | --- | --- |
+| [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
+| [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |
+| [Classical argon dynamics](docs/NAMED_STUDIES.md#dynamics-and-analysis) | `Substance("argon").dynamics(...)` | OpenMM, LAMMPS, GROMACS |
+
+Use `study.run(backend=...)` for a single point. Dynamics also requires
+`steps` or a physical `duration`. A quantum study accepts an explicit XYZ
+geometry with H, C, N, O and F, or one of seven supported molecular names.
+Both kinds of single point provide `result.energy`, `result.forces` and
+`result.export_csv(path)`. Keep the model and its energy convention with the result.
+
 ## From a name to a result
 
 With the optional OpenFF profile installed, choose a local engine explicitly.
@@ -22,7 +40,7 @@ print(point.energy, point.forces[0])
 The same study accepts `LAMMPS()` or `GROMACS()` with the native prerequisites.
 The [installation and examples](docs/NAMED_STUDIES.md) cover ethanol and
 (S)-butan-2-ol isolated energies and forces, plus argon NVE dynamics.
-These are three specific local records. Arbitrary names and liquid alcohol
+These are three specific classical records. Arbitrary names and liquid alcohol
 dynamics remain unsupported.
 
 ## What works today

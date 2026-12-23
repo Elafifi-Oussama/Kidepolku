@@ -102,8 +102,8 @@ class ReviewedLigand:
             hashlib.sha256(raw).hexdigest(),
         )
 
-    def conformer(self, *, seed: int, directory: str | Path | None = None) -> Conformer:
-        """Embed once with ETKDGv3 and check stereo after writing the native SDF."""
+    def _embed(self, seed: int) -> tuple[bytes, tuple[Point, ...]]:
+        """Embed once and validate stereo at the exact SDF precision used by both routes."""
         if type(seed) is not int or not 1 <= seed < 2**31:
             raise ValueError("Supply a positive 32-bit signed seed.")
         if _review(self._raw) != self:
@@ -121,7 +121,11 @@ class ReviewedLigand:
             )
         chem = chemistry()
         raw = (chem.MolToMolBlock(mol) + "$$$$\n").encode("ascii")
-        positions = _check_geometry(self, raw)
+        return raw, _check_geometry(self, raw)
+
+    def conformer(self, *, seed: int, directory: str | Path | None = None) -> Conformer:
+        """Save the mapped ETKDGv3 geometry with the embedding protocol."""
+        raw, positions = self._embed(seed)
         folder = fresh(directory, "conformer")
         (folder / "conformer.sdf").write_bytes(raw)
         record(

@@ -2,6 +2,7 @@
 
 from importlib.metadata import version
 
+from ._discovery import EngineInfo, engines
 from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
@@ -20,9 +21,12 @@ from .manifest import ArgonManifest
 from .molecule import Atom, Bond, Molecule
 from .neon import NeonHellmann2021
 from .neon_pressure import NeonLiquid, PressureMeasurement
+from .nwchem import NWChem
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .provenance import Provenance
+from .pyscf_backend import PySCF
+from .quantum import QuantumStudy
 from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
@@ -60,6 +64,11 @@ from .units import (
 __version__ = version("kidepolku")
 
 __all__ = [
+    "engines",
+    "EngineInfo",
+    "PySCF",
+    "NWChem",
+    "QuantumStudy",
     "SinglePoint",
     "Substance",
     "Replica",

@@ -1,6 +1,9 @@
 # From an English name to a local calculation
 
-The name catalogue is deliberately small. It runs offline from the installed
+This page covers classical calculations. For PySCF or NWChem, see
+[quantum studies with names or your own XYZ file](QUANTUM.md).
+
+The classical name catalogue is deliberately small. It runs offline from the installed
 package. The same study accepts `OpenMM()`, `GROMACS()` or `LAMMPS()` as
 the explicit local backend. There is no automatic engine substitution.
 

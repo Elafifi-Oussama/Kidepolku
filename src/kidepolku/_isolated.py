@@ -1,5 +1,6 @@
 """Nonperiodic OpenMM Reference single point for the V29a assignment."""
 
+import csv
 import hashlib
 from dataclasses import dataclass
 from importlib import import_module
@@ -21,6 +22,21 @@ class IsolatedPoint:
     atom_maps: tuple[int, ...]
     energy: Quantity
     forces: tuple[Point, ...]
+
+    def export_csv(self, path: str | Path) -> Path:
+        """Save the whole-system energy once, then forces in mapped atom order."""
+        file = Path(path)
+        force_unit = kJ_per_mol / nm
+        with file.open("x", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("observable", "atom_id", "axis", "value", "unit"))
+            writer.writerow(("energy", "", "", self.energy.to(kJ_per_mol).value, "kJ/mol"))
+            for atom, row in zip(self.atom_maps, self.forces, strict=True):
+                for axis, force in zip("xyz", row, strict=True):
+                    writer.writerow(
+                        ("force", atom, axis, force.to(force_unit).value, "kJ/mol/nm")
+                    )
+        return file
 
 
 def build_system(model: Assignment, geometry: Conformer) -> Any:

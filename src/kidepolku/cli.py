@@ -1,4 +1,4 @@
-"""Minimal CLI for checking trusted Python setup files."""
+"""Inspect local providers or check trusted Python setup files."""
 
 import argparse
 import runpy
@@ -13,6 +13,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="kidepolku")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor", help="list local providers without starting any engines")
     check = commands.add_parser(
         "check",
         help="execute a trusted Python setup and check its experiment or simulation",
@@ -21,6 +22,11 @@ def main() -> int:
         "path", type=Path, help="trusted Python file (top-level code will execute)"
     )
     args = parser.parse_args()
+    if args.command == "doctor":
+        from ._discovery import inventory
+
+        print(inventory())
+        return 0
     path: Path = args.path
     if not path.is_file() or path.suffix != ".py":
         parser.error("Provide a trusted .py file that exists.")

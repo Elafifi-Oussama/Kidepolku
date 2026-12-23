@@ -8,6 +8,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .quantum import QuantumStudy
 
 from .units import Quantity, Unit, UnitError, angstrom, e, g_per_mol, nm
 
@@ -139,6 +143,14 @@ class Molecule:
             ],
             [Bond(0, 1), Bond(0, 2)],
         )
+
+    def quantum(
+        self, *, method: str, basis: str, charge: int, multiplicity: int
+    ) -> QuantumStudy:
+        """Plan an isolated single point on these nuclei with a total charge number."""
+        from .quantum import QuantumStudy
+
+        return QuantumStudy(self, method, basis, charge, multiplicity)
 
     def with_charges(self, charges: Sequence[Quantity]) -> Molecule:
         """Return a new molecule with one explicitly assigned charge per atom."""

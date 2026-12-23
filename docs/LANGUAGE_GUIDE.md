@@ -2,6 +2,28 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Inspect a quantum calculation
+
+Run `kidepolku doctor` to list local providers. Previewing a translation
+does not run a provider. The example uses PySCF for execution.
+
+```pycon
+>>> from kidepolku import Substance, PySCF, NWChem
+>>> study = Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)
+>>> print(study.translate(backend=NWChem()))
+>>> result = study.run(backend=PySCF())
+>>> print(result.energy)
+-196815.495222 kJ/mol
+>>> result.export_csv(result.directory / "results.csv")
+```
+
+Use `backend=NWChem()` to repeat the same calculation with NWChem.
+[Installation, supported names and XYZ inputs](QUANTUM.md) cover fixed
+closed-shell molecules. Use this example for electronic energy and forces.
+For classical dynamics give either steps or a duration such as
+`simulation.run(duration=0.1 * ps, backend=OpenMM())` with a compatible
+simulation and a timestep that divides the duration exactly.
+
 ## Calculate from an English name
 
 Install the optional OpenFF profile. The [named studies guide](NAMED_STUDIES.md)

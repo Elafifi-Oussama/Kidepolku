@@ -10,15 +10,17 @@ from importlib.metadata import version
 from importlib.resources import files
 
 from ._engine import fresh, record
+from ._geometries import TEMPLATES, template
 from ._isolated import IsolatedPoint, single_point
 from .bio._assignment import FIELD, SHA256
-from .bio._graph import ETHANOL_SHA256, _review
+from .bio._graph import ETHANOL_SHA256, ReviewedLigand, _review
 from .ensembles import NVE
 from .gromacs import GROMACS
 from .lammps.runner import LAMMPS
 from .lj import LennardJones
-from .molecule import Atom
+from .molecule import Atom, Molecule
 from .openmm_backend import OpenMM
+from .quantum import QuantumStudy
 from .simulation import Simulation
 from .system import Box, System
 from .units import Quantity, e, g_per_mol, kJ_per_mol, nm
@@ -43,7 +45,7 @@ class Substance:
         if not isinstance(self.name, str) or not self.name.isascii():
             raise ValueError("Use an English substance name.")
         name = self.name.strip()
-        if name.lower() in ("argon", "ethanol"):
+        if name.lower() in ("argon", "ethanol") or name.lower() in TEMPLATES:
             name = name.lower()
         elif name.startswith("(S)-") and name[4:].lower() in ("2-butanol", "butan-2-ol"):
             name = "(S)-butan-2-ol"
@@ -52,8 +54,55 @@ class Substance:
                 "Specify stereochemistry. Only (S)-butan-2-ol is available. No isomer substitution."
             )
         else:
-            raise ValueError("Unknown substance. Choose argon, ethanol or (S)-butan-2-ol.")
+            raise ValueError(
+                "Unknown substance. Choose "
+                + ", ".join(self.names())
+                + ". For other quantum geometries use Molecule.from_file."
+            )
         object.__setattr__(self, "name", name)
+
+    @staticmethod
+    def names() -> tuple[str, ...]:
+        """List canonical names, independent of installed engines."""
+        return tuple(sorted(("argon", *TEMPLATES, *_ALCOHOLS)))
+
+    def quantum(
+        self,
+        *,
+        method: str,
+        basis: str,
+        charge: int,
+        multiplicity: int,
+        seed: int | None = None,
+    ) -> QuantumStudy:
+        """Use a fixed example geometry or a seeded, stereo-checked alcohol conformer."""
+        if self.name in TEMPLATES:
+            if seed is not None:
+                raise ValueError("This fixed geometry takes no seed.")
+            molecule = template(self.name)
+            source = f"Kidepolku idealised {self.name} geometry (angstrom)"
+        elif self.name in _ALCOHOLS:
+            if seed is None:
+                raise ValueError("Specify a seed for the alcohol geometry.")
+            _, graph = _alcohol(self.name)
+            sdf, points = graph._embed(seed)
+            molecule = Molecule(
+                [Atom(el, xyz) for el, xyz in zip(graph.elements, points, strict=True)],
+                source_sha256=hashlib.sha256(sdf).hexdigest(),
+            )
+            source = (
+                f"{self.name}, graph SHA-256 {graph.source_sha256}, "
+                f"RDKit {version('rdkit')} ETKDGv3 seed {seed}, mapped SDF coordinates"
+            )
+        else:
+            raise ValueError(
+                "Named argon supports dynamics. Choose a molecular quantum geometry."
+            )
+        if charge != 0:
+            raise ValueError(
+                "Named examples are neutral. Supply an explicit molecule for ions."
+            )
+        return QuantumStudy(molecule, method, basis, charge, multiplicity, source)
 
     def single_point(self, *, seed: int) -> SinglePoint:
         """Plan one fixed-geometry potential energy and force calculation."""
@@ -71,7 +120,7 @@ class Substance:
         """Build the cross-engine shifted-LJ NVE profile with one shared velocity draw."""
         if self.name != "argon":
             raise ValueError(
-                "Named NVE dynamics supports argon only. Alcohols support single_point only."
+                "Named NVE dynamics supports argon only. For molecules choose an available single point."
             )
         if (
             len(grid) != 3
@@ -134,13 +183,7 @@ class SinglePoint:
             raise FileNotFoundError(
                 f"Install {type(backend).__name__} or set its executable."
             )
-        filename, digest, smiles = _ALCOHOLS[self.name]
-        raw = files("kidepolku").joinpath("data", filename).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise ValueError("Changed molecular name record. Check the installed package.")
-        graph = _review(raw)
-        if graph.smiles != smiles or graph.charge != 0 * e:
-            raise ValueError("Named graph identity or charge mismatch.")
+        raw, graph = _alcohol(self.name)
         directory = fresh(backend.directory, "point")
         (directory / "source.sdf").write_bytes(raw)
         shape = graph.conformer(seed=self.seed, directory=directory / "geometry")
@@ -178,3 +221,14 @@ class SinglePoint:
             (),
         )
         return IsolatedPoint(directory, result.atom_maps, result.energy, result.forces)
+
+
+def _alcohol(name: str) -> tuple[bytes, ReviewedLigand]:
+    filename, digest, smiles = _ALCOHOLS[name]
+    raw = files("kidepolku").joinpath("data", filename).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Changed molecular name record. Check the installed package.")
+    graph = _review(raw)
+    if graph.smiles != smiles or graph.charge != 0 * e:
+        raise ValueError("Named graph identity or charge mismatch.")
+    return raw, graph

@@ -1,0 +1,65 @@
+"""Discover local providers without starting executables or importing optional packages."""
+
+import shutil
+from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
+from importlib.util import find_spec
+
+
+@dataclass(frozen=True)
+class EngineInfo:
+    """A local presence check with named tasks and installation guidance."""
+
+    name: str
+    detected: bool
+    tasks: tuple[str, ...]
+    requirement: str
+
+
+def engines() -> tuple[EngineInfo, ...]:
+    """List the five local engine routes. Detection alone cannot certify compatibility."""
+    classical = ("dynamics", "single_point")
+    electronic = ("quantum",)
+    return (
+        EngineInfo("LAMMPS", shutil.which("lmp") is not None, classical, "lmp on PATH"),
+        EngineInfo(
+            "OpenMM", find_spec("openmm") is not None, classical, "kidepolku[openmm]"
+        ),
+        EngineInfo("GROMACS", shutil.which("gmx") is not None, classical, "gmx on PATH"),
+        EngineInfo("PySCF", find_spec("pyscf") is not None, electronic, "kidepolku[pyscf]"),
+        EngineInfo(
+            "NWChem",
+            shutil.which("nwchem") is not None,
+            electronic,
+            "nwchem on PATH and its basis library",
+        ),
+    )
+
+
+def inventory() -> str:
+    """Show engine presence and optional profile packages, without probing credentials."""
+    lines = ["Local engine discovery only. No calculation or compatibility test was run."]
+    for info in engines():
+        state = "FOUND" if info.detected else "MISSING"
+        lines.append(
+            f"{info.name:<10} {state:<8} {', '.join(info.tasks):<25} {info.requirement}"
+        )
+    lines.append("Optional packages")
+    for package in (
+        "rdkit",
+        "openff-toolkit",
+        "openff-interchange",
+        "openff-forcefields",
+        "MDAnalysis",
+    ):
+        try:
+            installed = version(package)
+        except PackageNotFoundError:
+            installed = "MISSING"
+        lines.append(f"{package:<21} {installed}")
+    lines.append(
+        "Named classical single points require kidepolku[openff] on all three engines."
+    )
+    lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
+    lines.append("Seeded alcohol quantum geometries require kidepolku[rdkit].")
+    return "\n".join(lines)

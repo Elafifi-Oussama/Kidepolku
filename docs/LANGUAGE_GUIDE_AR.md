@@ -2,6 +2,28 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## حساب الطاقة الكمّية لجزيء
+
+استخدم `kidepolku doctor` لمعرفة المحركات الموجودة. يعرض أمر
+`translate` المدخلات دون تشغيل المحرك، ويستخدم المثال PySCF للحساب.
+
+```pycon
+>>> from kidepolku import Substance, PySCF, NWChem
+>>> study = Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)
+>>> print(study.translate(backend=NWChem()))
+>>> result = study.run(backend=PySCF())
+>>> print(result.energy)
+-196815.495222 kJ/mol
+>>> result.export_csv(result.directory / "results.csv")
+```
+
+غيّر المحرك إلى `backend=NWChem()` لتكرار الحساب نفسه. يعطي المثال طاقة
+إلكترونية كلية وقوى لنوى ثابتة في جزيء معزول مغلق الغلاف. راجع
+[التثبيت والأسماء المتاحة وملفات XYZ](QUANTUM.md). تختلف هذه الطاقة عن
+طاقة مجال القوى الكلاسيكي. في الديناميكا الكلاسيكية يمكن كتابة
+`simulation.run(duration=0.1 * ps, backend=OpenMM())` إذا كانت المحاكاة
+متوافقة والمدة تساوي عددًا صحيحًا من الخطوات. اختر المدة أو عدد الخطوات.
+
 ## من الاسم الإنجليزي إلى النتيجة
 
 ثبّت إضافة OpenFF. يوضح [دليل التشغيل](NAMED_STUDIES.md) متطلبات كل محرك وكيفية مقارنة النتائج.
