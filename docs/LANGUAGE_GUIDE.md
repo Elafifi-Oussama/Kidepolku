@@ -1042,3 +1042,13 @@ Use independently seeded unwrapped 3D paths with matching clocks, fixed boxes an
 ... )
 >>> result.mean, result.interval95
 ```
+
+## V26 · Review an explicit SDF
+
+Install the rdkit extra. Check the original [control](LIGAND_CONTROL.md) with 15 mapped sites, 14 bonds and S at map 2. Unresolved or opposite stereo, missing maps and invalid valence fail. The neutral C4H10O graph has no implied partial charges or parameter assignment.
+
+```pycon
+>>> from kidepolku.bio import Ligand
+>>> ligand = Ligand.review_sdf("tests/fixtures/ligand/butanol.sdf")
+>>> ligand.formula, ligand.charge, ligand.stereo
+```

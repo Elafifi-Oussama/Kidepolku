@@ -1020,3 +1020,13 @@ def p10_pressure():
 ... )
 >>> result.mean, result.interval95
 ```
+
+## V26 · مراجعة هوية ملف SDF
+
+ثبّت الإضافة الاختيارية rdkit. المثال الأصلي للكحول المتعادل C4H10O يحتوي على 15 ذرة مرقّمة و14 رابطة وتشكيل S عند الذرة 2. يرفض القارئ الغموض والمتماكب الآخر وغياب الترقيم والتكافؤ غير السليم. لا نستنتج شحنات جزئية أو معاملات من الاسم.
+
+```pycon
+>>> from kidepolku.bio import Ligand
+>>> ligand = Ligand.review_sdf("tests/fixtures/ligand/butanol.sdf")
+>>> ligand.formula, ligand.charge, ligand.stereo
+```

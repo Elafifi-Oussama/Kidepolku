@@ -8,6 +8,7 @@ from urllib.parse import quote
 from ..units import Quantity, e
 from ._cache import PROPERTIES, Asset, fetch
 from ._common import BioError, json_record
+from ._graph import ReviewedLigand, review
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,11 @@ class Ligand:
         "Check the CID, stereochemistry and protonation. Formal charge is not a set of partial charges.",
         "A conformer count does not establish a bound pose or a simulation-ready force field.",
     )
+
+    @staticmethod
+    def review_sdf(path: str | Path) -> ReviewedLigand:
+        """Review one mapped neutral S-butanol graph independently of PubChem."""
+        return review(path)
 
     @classmethod
     def from_pubchem(

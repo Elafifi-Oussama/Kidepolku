@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 mdanalysis = ["MDAnalysis==2.11.0"]
+rdkit = ["rdkit==2025.9.6"]
 mdtraj = ["mdtraj==1.11.2"]
 pymbar = ["pymbar==4.0.3"]
 openmm = ["openmm>=8.6,<9", "pdbfixer>=1.12,<2"]
