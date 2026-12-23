@@ -1079,3 +1079,15 @@ def p10_pressure():
 >>> study.add_claim("Pressure was recorded.", [run.pressure])
 >>> study.export_evidence(run.pressure, "pressure-evidence.json", stage="NVT")
 ```
+
+## V31 · مراجعة تشغيلات الأرجون دون اتصال
+
+استخدم محاكاة ومجلدات examples/compare_engines.py. نتحقق من مدخلات NVE المشتركة و100 خطوة وتوافق أخذ العينات. احفظ البصمة منفصلة ثم استعمل ArgonManifest(path, digest) لاحقًا. يجب نجاح المحركات الثلاثة لقبول المقارنة. يحتوي السجل على الإحداثيات والإعدادات دون المسارات المحلية. سلامة الملفات لا تثبت التكافؤ الفيزيائي.
+
+```pycon
+>>> from pathlib import Path
+>>> from kidepolku import ArgonManifest
+>>> folders = {name: Path(name) for name in ("LAMMPS", "OpenMM", "GROMACS")}
+>>> pin = ArgonManifest.create(simulation, "inventory.json", directories=folders)
+>>> pin.sha256, pin.recheck(folders)
+```

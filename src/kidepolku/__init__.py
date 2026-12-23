@@ -15,6 +15,7 @@ from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lammps.stress import PressureTensor, StressSample
 from .lj import LennardJones
+from .manifest import ArgonManifest
 from .molecule import Atom, Bond, Molecule
 from .neon import NeonHellmann2021
 from .neon_pressure import NeonLiquid, PressureMeasurement
@@ -76,6 +77,7 @@ __all__ = [
     "Frame",
     "Topology",
     "Trajectory",
+    "ArgonManifest",
     "diffusion",
     "Diffusion",
     "RMSDSeries",

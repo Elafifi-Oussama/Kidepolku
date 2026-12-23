@@ -1101,3 +1101,15 @@ For a completed NVT LAMMPS run with a resolved pressure error, register the actu
 >>> study.add_claim("Pressure was recorded.", [run.pressure])
 >>> study.export_evidence(run.pressure, "pressure-evidence.json", stage="NVT")
 ```
+
+## V31 · Recheck three argon runs offline
+
+Use the simulation and run directories from examples/compare_engines.py. Require the shared NVE input, 100 steps and matching sampling. Keep the returned digest separately. Later construct ArgonManifest(path, digest) and check every boolean before accepting a comparison. The manifest contains coordinates and settings but no local paths. It verifies artifact consistency, without certifying physical equivalence.
+
+```pycon
+>>> from pathlib import Path
+>>> from kidepolku import ArgonManifest
+>>> folders = {name: Path(name) for name in ("LAMMPS", "OpenMM", "GROMACS")}
+>>> pin = ArgonManifest.create(simulation, "inventory.json", directories=folders)
+>>> pin.sha256, pin.recheck(folders)
+```
