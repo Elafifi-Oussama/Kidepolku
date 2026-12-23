@@ -5,6 +5,7 @@ from importlib.metadata import version
 from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
+from .capabilities import Capability, capability
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
@@ -77,6 +78,8 @@ __all__ = [
     "Frame",
     "Topology",
     "Trajectory",
+    "Capability",
+    "capability",
     "ArgonManifest",
     "diffusion",
     "Diffusion",

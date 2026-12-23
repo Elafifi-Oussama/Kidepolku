@@ -9,6 +9,8 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 
 **Core** is shared or engine-independent work. A dash there can mean the method is accounted for in an adapter. **RD/FF** groups RDKit and OpenFF, with separate responsibilities in M64–67. **MDT** is MDTraj, an optional reference reader alongside MDAnalysis. LMP is LAMMPS, GMX GROMACS and OMM OpenMM. AmberTools excludes pmemd. The scope of each P is the subset named in the catalogue or an integration with its upstream or downstream output.
 
+[Candidate snapshot](../src/kidepolku/data/candidate.json) · V32 links each in-scope profile to its tested revision and test-file hashes. M70 stays experimental pending owner-run MPI evidence. M69 renders a template only.
+
 ## Structure preparation
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
@@ -151,14 +153,14 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| M69 · Batch planning | [W·plan](#ev-plan) | — | — | — | — | — | — | — | — | — | — |
+| M69 · Batch planning | [W·plan](#ev-plan) [W·V32](#ev-v32) | — | — | — | — | — | — | — | — | — | — |
 | M70 · MPI benchmark | P | P | U | U | U | U | — | — | U | U | — |
 
 ## Academic and provenance
 
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| M71 · Preflight agreement | P | P | P | P | U | U | U | U | U | U | — |
+| M71 · Preflight agreement | [W·V32](#ev-v32) | [W·V32](#ev-v32) | P | P | U | U | U | U | U | U | — |
 | M72 · Parameter history | [W·pr](#ev-pr) | [W·pr](#ev-pr) | P | P | — | — | — | — | — | — | — |
 | M73 · Evidence record | [W·ac](#ev-ac) [W·V30](#ev-v30) | [W·ac](#ev-ac) [W·V30](#ev-v30) | P | P | — | — | — | — | — | — | — |
 | M74 · Reproducible artifact bundle | [W·plan](#ev-plan) [W·V31](#ev-v31) | [W·raw](#ev-raw) [W·V31](#ev-v31) | [W·export](#ev-export) [W·V31](#ev-v31) | [W·ub](#ev-ub) [W·V31](#ev-v31) | — | — | — | — | — | — | — |
@@ -197,6 +199,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v29b"></a>**V29b** | [test_assignment.py](../tests/test_assignment.py) | One isolated seed-42 point on Reference. [Frozen independent scalar energy and force differences](LIGAND_CONTROL.md), explicit charge override. No protein or binding. |
 | <a id="ev-v30"></a>**V30** | [test_lammps_run.py](../tests/test_lammps_run.py) | New-file binding of registered pressure to NVT run, log, dump and sampling. Two real runs of one simulation, byte changes and cross-run substitutions rejected. |
 | <a id="ev-v31"></a>**V31** | [test_manifest.py](../tests/test_manifest.py) | Shared 100-step NVE inventory. Native records and artifacts rehashed offline. One-byte trajectory edits invalidate only the affected engine. External pin required. |
+| <a id="ev-v32"></a>**V32** | [test_candidate.py](../tests/test_candidate.py) | [Candidate evidence](../src/kidepolku/data/candidate.json) and offline hash tests. M69 dry template, M71 [specific LAMMPS guards](../tests/test_lammps_preflight.py). M70 has only [mock controls](../tests/test_neon_roihu.py). |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

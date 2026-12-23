@@ -1113,3 +1113,14 @@ Use the simulation and run directories from examples/compare_engines.py. Require
 >>> pin = ArgonManifest.create(simulation, "inventory.json", directories=folders)
 >>> pin.sha256, pin.recheck(folders)
 ```
+
+## V32 · Check the candidate scope offline
+
+The packaged candidate.json records the 80 roadmap dispositions and named profiles with evidence hashes at the tested revision. local-test describes a fixture, without probing your environment. Slurm is dry-run only. MPI is experimental pending real scheduler and plugin evidence. There is no submission action.
+
+```pycon
+>>> from kidepolku import capability
+>>> capability("preflight").limit
+>>> capability("mpi").status
+>>> capability("argon").evidence
+```

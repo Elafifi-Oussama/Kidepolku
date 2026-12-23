@@ -1,0 +1,387 @@
+{
+  "schema": "kidepolku.candidate.v1",
+  "tested_head": "2724cad20293b1aa97ab975168d181f561731ac0",
+  "release": false,
+  "submission": false,
+  "disposition": {
+    "M01": "base",
+    "M02": "base",
+    "M03": "V08",
+    "M04": "base",
+    "M05": "base",
+    "M06": "base",
+    "M07": "base",
+    "M08": "base",
+    "M09": "base",
+    "M10": "base",
+    "M11": "V09",
+    "M12": "base",
+    "M13": "V10",
+    "M14": "V11",
+    "M15": "base",
+    "M16": "base",
+    "M17": "V12",
+    "M18": "base",
+    "M19": "base",
+    "M20": "base",
+    "M21": "base",
+    "M22": "V13",
+    "M23": "base",
+    "M24": "base",
+    "M25": "V05",
+    "M26": "base",
+    "M27": "V14",
+    "M28": "V15",
+    "M29": "V16",
+    "M30": "V07",
+    "M31": "base",
+    "M32": "base",
+    "M33": "V14",
+    "M34": "base",
+    "M35": "V17",
+    "M36": "V18",
+    "M37": "later",
+    "M38": "V19",
+    "M39": "base",
+    "M40": "base",
+    "M41": "base",
+    "M42": "base",
+    "M43": "base",
+    "M44": "V02",
+    "M45": "V03",
+    "M46": "V04",
+    "M47": "V06",
+    "M48": "V20",
+    "M49": "V21",
+    "M50": "V22",
+    "M51": "V23",
+    "M52": "V24",
+    "M53": "V25",
+    "M54": "later",
+    "M55": "later",
+    "M56": "later",
+    "M57": "later",
+    "M58": "later",
+    "M59": "later",
+    "M60": "later",
+    "M61": "later",
+    "M62": "later",
+    "M63": "later",
+    "M64": "V26",
+    "M65": "V27",
+    "M66": "V28",
+    "M67": "V29",
+    "M68": "later",
+    "M69": "base",
+    "M70": "field",
+    "M71": "V01",
+    "M72": "base",
+    "M73": "V30",
+    "M74": "V31",
+    "M75": "later",
+    "M76": "later",
+    "M77": "later",
+    "M78": "later",
+    "M79": "later",
+    "M80": "base"
+  },
+  "versions": {
+    "Python": "3.12",
+    "NumPy": "2.5.5",
+    "LAMMPS": "22 Jul 2025 Update 4",
+    "GROMACS": "2025.2 Debian mixed",
+    "OpenMM": "8.6.1",
+    "PDBFixer": "1.12.0",
+    "MDAnalysis": "2.11.0",
+    "MDTraj": "1.11.2",
+    "RDKit": "2025.9.6",
+    "OpenFF": "Toolkit 0.19.1, Interchange 0.5.5.post1, fields 2026.11.0.post1",
+    "PyMBAR": "4.0.3",
+    "Ne3": "external GPL-2.0-only, see docs/NEON_PLUGIN_INVENTORY.csv"
+  },
+  "profiles": {
+    "batch": {
+      "status": "dry-run",
+      "methods": [
+        "M69"
+      ],
+      "providers": [
+        "Python"
+      ],
+      "limit": "Slurm script rendering only. Review the printed template offline.",
+      "evidence": {
+        "tests/test_backends.py": "f9b6b93cc26f56708b072ba21f9130ae41ee32ef4c2fb16f97a118b2d954ab47"
+      }
+    },
+    "mpi": {
+      "status": "experimental",
+      "methods": [
+        "M70"
+      ],
+      "providers": [
+        "LAMMPS"
+      ],
+      "limit": "Owner-only Roihu benchmark plan. Mock failure and accounting checks only. Missing scheduler accounting, real MPI probe and repeat timings.",
+      "evidence": {
+        "tests/test_neon_roihu.py": "bbb84170700a31284616fa2e7b03f19aa763c6b127c5b811d997da7d47036ac4"
+      }
+    },
+    "preflight": {
+      "status": "local-test",
+      "methods": [
+        "M71"
+      ],
+      "providers": [
+        "Python",
+        "LAMMPS"
+      ],
+      "limit": "LAMMPS LJ rendering guard for seed, NVE temperature, potential and cutoff. Run simulation.check(LAMMPS()) explicitly.",
+      "evidence": {
+        "tests/test_lammps_preflight.py": "ef8d13b76cd4a2225037211a7bfc0b5ec6b4b40459e1abfad4a4f5594aa166c4"
+      }
+    },
+    "structure": {
+      "status": "local-test",
+      "methods": [
+        "M01",
+        "M02",
+        "M03",
+        "M06",
+        "M07",
+        "M11",
+        "M13",
+        "M14"
+      ],
+      "providers": [
+        "Python",
+        "MDAnalysis",
+        "OpenMM"
+      ],
+      "limit": "Cached identity records, single asymmetric-unit altloc, original linear4 graph, term and pair controls. No general conversion.",
+      "evidence": {
+        "tests/test_bio_records.py": "d02a45c7d701e6f35751d2c4e2692a0eb782e89ecd37348c84daaa9e9b584c6d",
+        "tests/test_system.py": "48d54dc690de2250937e970b108f24d60af898d67e273697eb343bd92a05fca8",
+        "tests/test_altloc.py": "3590aec288351b8da219b19a556ed51ddc56b8e2af2b631cadee015893421ddc",
+        "tests/test_topology.py": "bd8c139610a3da08aa9782d7de9798b27a686bd70917d2000fc3951de8a95ce8",
+        "tests/test_topology_graph.py": "90ea07d458ea47bdd7e91e9eb5880de6c247086036ad9dcefd03bdef96027982",
+        "tests/test_bonded_audit.py": "f36d0edcfc9236cc94f73e4b031c0caa2f884504e2da5c0531ea33d16e316bcc",
+        "tests/test_pair_ledger.py": "f5286982a0151a9ea6b13d49fa0729cf077c99d8d720e21f464fec9d1bc09211"
+      }
+    },
+    "argon": {
+      "status": "local-test",
+      "methods": [
+        "M16",
+        "M17",
+        "M23",
+        "M26",
+        "M38",
+        "M39",
+        "M74"
+      ],
+      "providers": [
+        "LAMMPS",
+        "GROMACS",
+        "OpenMM",
+        "MDAnalysis"
+      ],
+      "limit": "Shifted LJ, explicit neutral Ar, NVE shared draw. Native GRO/TRR, dump, DCD and XML. Force comparison only for two sites.",
+      "evidence": {
+        "tests/test_shared_state.py": "338d3ff2e127ab48f6dbbe3f6239a3b924541488aaba1b7fa6e3fd0cd716d9f1",
+        "tests/test_cutoff.py": "4f4aa3b0f627bbcc2f9250513e69ef3ca3c0ee34227e06f2f101a59f6d9f177f",
+        "tests/test_initial_forces.py": "22e28ee108bc98d02e425268a915e6cafb1a04903c2f45645d012f711d3585c5",
+        "tests/test_manifest.py": "6274cb0ce8336aa085ff0137d7fdca2ebc07bf73244b6c902a6fbdcef1775308"
+      }
+    },
+    "bath": {
+      "status": "local-test",
+      "methods": [
+        "M27",
+        "M28",
+        "M29",
+        "M33"
+      ],
+      "providers": [
+        "GROMACS",
+        "MDAnalysis"
+      ],
+      "limit": "Ar v-rescale System only, isotropic C-rescale smoke. Fixed 40-step NVE continuation on one build. No NPT equivalence.",
+      "evidence": {
+        "tests/test_gmx_bath.py": "445874b9bc62dba7186f9132b59b374dce6993728640773035933678d8c493c6",
+        "tests/test_checkpoint.py": "b4dce640d9a9df9a43cb35c3a005a32c7011c91e36147d272df0f43533771964"
+      }
+    },
+    "protein": {
+      "status": "local-test",
+      "methods": [
+        "M04",
+        "M05",
+        "M09",
+        "M10",
+        "M12",
+        "M15",
+        "M18",
+        "M22",
+        "M24",
+        "M32",
+        "M34",
+        "M40"
+      ],
+      "providers": [
+        "OpenMM",
+        "PDBFixer"
+      ],
+      "limit": "Reviewed 1UBQ CPU profile, short NVT/NPT and XML state. Constrained minimization is not certified.",
+      "evidence": {
+        "tests/test_openmm.py": "d76987faa2c0a0c7885b7b893e87d02562653bdcaa801e897fd8efcf2eebcff2",
+        "tests/test_protein_preparation.py": "e3a3ee6508c0a5b10949e2a64f1ffc533a2552d2e6113ef62dd3f14fd20b815a",
+        "tests/test_minimum.py": "c37d59e259a3ad1d412a6f3de82f2524774194bbc13ad270a0dc9a6882ea92f8"
+      }
+    },
+    "argon-fh2": {
+      "status": "local-test",
+      "methods": [
+        "M19",
+        "M31",
+        "M72"
+      ],
+      "providers": [
+        "Python",
+        "LAMMPS"
+      ],
+      "limit": "Argon FH2 table and classical LJ controls at fixed temperature. No universal substance model.",
+      "evidence": {
+        "tests/test_presets.py": "adc4879671869b1df0a337c8a97a744fc6c382e87fb9de691c0355aeef89ab54",
+        "tests/test_fh_lammps.py": "4352a43b0b2a5dd935c9d8b4cdded9c12d5805455f57cbde9f07bb17579304ef",
+        "tests/test_feynman_hibbs.py": "98e8ad74ec6dac78082f7f8e3b6f7c36723f10fd29b1e85831c73ceb8c24939f",
+        "tests/test_lammps_run.py": "9fd126fa27c4ea6226a84b7acb836acea35e5d1b419b7e92b543470cade9daaf"
+      }
+    },
+    "units": {
+      "status": "local-test",
+      "methods": [
+        "M80"
+      ],
+      "providers": [
+        "Python"
+      ],
+      "limit": "Dimension and observable checks within the registered quantity set.",
+      "evidence": {
+        "tests/test_units.py": "f6970258487cd1308de9b39e36180758c9079070d927580806424cf2e04abec7",
+        "tests/test_observables.py": "f23314d64900bc6d91ea7bc44ce051f50c0a2e89559e1e45d10382b7a5034998"
+      }
+    },
+    "neon": {
+      "status": "local-test",
+      "methods": [
+        "M08",
+        "M20",
+        "M21",
+        "M41",
+        "M42"
+      ],
+      "providers": [
+        "LAMMPS",
+        "Ne3"
+      ],
+      "limit": "Local 30.26 K M1/M3 checks only. Original external Ne3 binary and parameter pins required for M3. No article reproduction.",
+      "evidence": {
+        "tests/test_neon_m3.py": "029398d50c13516e8f12543576cd7589a140b7385ecf07588993cc78d09638d2",
+        "tests/test_neon_lammps.py": "6d4fbaadd45e30b27ab2eaf759040c58872f8ab7203d1a502a431a4a17386d67",
+        "tests/test_neon_stress.py": "f46983ca6b351d3a72d6030b9623b34cbb1c10596d2b7fc48b20274625d00e42",
+        "tests/test_neon_pressure.py": "38f3b184e643cf7b3d28e12fd1b85e8303510fbe9c45a5f9969a61ee72f30b15"
+      }
+    },
+    "restraints": {
+      "status": "local-test",
+      "methods": [
+        "M35",
+        "M36"
+      ],
+      "providers": [
+        "OpenMM",
+        "GROMACS"
+      ],
+      "limit": "One periodic Cartesian restraint and one isolated two-site pull. Static controls only.",
+      "evidence": {
+        "tests/test_position_spring.py": "0c5d26cd2c558ee2d76e3162c0281507b0ec5954003c9fec9afc711c8f505ed2",
+        "tests/test_distance.py": "3e72beb194ce01107447f8cf5f15f427c4f79a76d25303c5facd58c84d3420c2"
+      }
+    },
+    "trajectory": {
+      "status": "local-test",
+      "methods": [
+        "M44",
+        "M45",
+        "M46",
+        "M47",
+        "M48",
+        "M49",
+        "M50",
+        "M51",
+        "M52",
+        "M53"
+      ],
+      "providers": [
+        "MDAnalysis",
+        "MDTraj",
+        "NumPy"
+      ],
+      "limit": "Labelled PDB/DCD with trusted sidecar, orthorhombic images, uniform fit. Explicit site, mass and bond policies. Conditional 3D diffusion only.",
+      "evidence": {
+        "tests/test_trajectory.py": "3ace90666b63601ea004f217888cc858ceaf5913b06588352d56446286cedacc",
+        "tests/test_trajectory_units.py": "123fb6c7957de7df1f8abdec74855b52166174c0f5204160b004a71708057350",
+        "tests/test_no_jump.py": "6287629da994981c373db94c3fa1e75e25898ad23ade6d6d88d0353478265fe4",
+        "tests/test_alignment.py": "6b027c672b5bbd874aa09eeb7b8f0565a4565c3b1c0ad666ccf304250b7a3a95",
+        "tests/test_rmsd.py": "d090e30d3c824bea341d3ca1f9aefb1d0f722790548b9d043a40d60bfd4d469b",
+        "tests/test_profiles.py": "b358100604e479597312d9212a2be5052c6c30702ab7637ae2da1adc1b02e915",
+        "tests/test_periodic.py": "9db4f38b22cd3a1e22015209dc338132bfdb0ee489b26fa9c5ab92beba208eb5",
+        "tests/test_hbonds.py": "7e2b0802bdcb7306761e6844b7ddff8999dbf9466c725d38567a009f6b3b411c",
+        "tests/test_rdf.py": "c4b16383e1a69637d756ffe0b4e8250003af9cc155c50245c41d86c5fa549e4d",
+        "tests/test_diffusion.py": "4ec8ed3c42beb3ddbfa061f3fc2ccab59283f1c91d4cf3f873075789aaae7413"
+      }
+    },
+    "ligand": {
+      "status": "local-test",
+      "methods": [
+        "M64",
+        "M65",
+        "M66",
+        "M67"
+      ],
+      "providers": [
+        "RDKit",
+        "OpenFF",
+        "OpenMM"
+      ],
+      "limit": "Mapped neutral S-butanol V2000 SDF, one ETKDGv3 geometry, explicit Gasteiger override on unconstrained Sage 2.2.1, isolated Reference XML. No binding.",
+      "evidence": {
+        "tests/test_ligand_graph.py": "b2d32140102cb66d13884c7b05bb2692bbacc7878378bbf84acdfa34639081ab",
+        "tests/test_assignment.py": "6e67781e1fff4eaa70ba3a22d77d3dceb0b1b9612dde76e2f9459703715ded66"
+      }
+    },
+    "evidence": {
+      "status": "local-test",
+      "methods": [
+        "M25",
+        "M30",
+        "M43",
+        "M73",
+        "M74"
+      ],
+      "providers": [
+        "Python",
+        "PyMBAR",
+        "LAMMPS"
+      ],
+      "limit": "Drift screen, replica intervals, registered LAMMPS records and three-engine offline rehash. No equilibration certificate.",
+      "evidence": {
+        "tests/test_diagnostics.py": "a8c56ae6e8e8a462ec547bd43499ecbeaaf8d36fa73bbf906aba120937d7da4a",
+        "tests/test_replicas.py": "a3ebedee357339a8e8dccd109f33b33dca71cbaf295d1c237a364c72d54e8d90",
+        "tests/test_academic.py": "da3233a7be48d852fe4ed39d9766ae26beb0ec298b6f58886744f13bc3c399cf",
+        "tests/test_lammps_run.py": "9fd126fa27c4ea6226a84b7acb836acea35e5d1b419b7e92b543470cade9daaf",
+        "tests/test_manifest.py": "6274cb0ce8336aa085ff0137d7fdca2ebc07bf73244b6c902a6fbdcef1775308"
+      }
+    }
+  }
+}

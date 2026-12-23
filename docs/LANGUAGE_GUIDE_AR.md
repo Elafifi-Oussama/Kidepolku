@@ -1091,3 +1091,14 @@ def p10_pressure():
 >>> pin = ArgonManifest.create(simulation, "inventory.json", directories=folders)
 >>> pin.sha256, pin.recheck(folders)
 ```
+
+## V32 · مراجعة نطاق النسخة المرشحة
+
+يسجل candidate.json حالة البنود الثمانين وحدود المسارات وإصداراتها وبصمات اختباراتها. تعني local-test اختبارًا محليًا محددًا ولا تفحص جهازك. يطبع Slurm قالبًا فقط ويبقى MPI تجريبيًا حتى التحقق الفعلي من المجدول والإضافة. لا يوجد أمر إرسال هنا.
+
+```pycon
+>>> from kidepolku import capability
+>>> capability("preflight").limit
+>>> capability("mpi").status
+>>> capability("argon").evidence
+```
