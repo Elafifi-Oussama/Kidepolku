@@ -883,3 +883,12 @@ On the V15a control, GROMACS 2025.2 changed volume from 10.6480 to 10.6743 nm³.
 >>> run = GROMACS().run_v_rescale(cell, 20, group="System", pressure=coupling)
 >>> run.cells[-1].volume, run.cells[-1].density
 ```
+
+## V16a · Resume a frozen NVE control
+
+Use argon() from examples/compare_engines.py. This mixed-precision, single-rank route fixes 216 Ar sites, seed 42, 85 K initial draw, 1 fs, 40 steps and a pause at 20. Retain the checkpoint object and its trusted manifest hash. The same executable and version must read the same native inputs, state and outputs. Resume appends to copies in a fresh directory. No cross-version restart.
+
+```pycon
+>>> saved = GROMACS().pause_nve(argon(), 40, after=20)
+>>> continued = saved.resume(argon(), backend=GROMACS())
+```

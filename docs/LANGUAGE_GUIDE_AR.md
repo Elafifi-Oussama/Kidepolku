@@ -861,3 +861,12 @@ def p10_pressure():
 >>> run = GROMACS().run_v_rescale(cell, 20, group="System", pressure=coupling)
 >>> run.cells[-1].volume, run.cells[-1].density
 ```
+
+## V16a · استئناف تجربة NVE محددة
+
+استعمل argon من examples/compare_engines.py مع 216 ذرة وبذرة 42 وحرارة أولية 85 كلفن وخطوة 1 فيمتوثانية. نحفظ بعد الخطوة 20 من 40 ونحتفظ بالكائن وبصمة السجل. يتحقق البرنامج من نسخة المحرك ذات الدقة المختلطة وملفاته ثم يستأنف على نسخ في مجلد جديد. لا يدعم الانتقال بين الإصدارات.
+
+```pycon
+>>> saved = GROMACS().pause_nve(argon(), 40, after=20)
+>>> continued = saved.resume(argon(), backend=GROMACS())
+```

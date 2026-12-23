@@ -17,6 +17,7 @@ from .lammps.parse import Thermo
 from .units import K, Pa, Quantity, bar, kg, kJ_per_mol, m, nm, ps
 
 if TYPE_CHECKING:
+    from ._continuation import NVECheckpoint
     from .simulation import Simulation
 
 _TERMS = ("Potential", "Kinetic En.", "Total Energy", "Temperature", "Pressure")
@@ -186,6 +187,12 @@ class GROMACS:
 
     executable: str = "gmx"
     directory: Path | str | None = None
+
+    def pause_nve(self, simulation: Simulation, steps: int, *, after: int) -> NVECheckpoint:
+        """Save the frozen 40-step Ar control halfway through for native continuation."""
+        from ._continuation import pause
+
+        return pause(self, simulation, steps, after)
 
     def prepare(self, simulation: Simulation, steps: int) -> Path:
         """Write inspectable coordinates, topology and controls without invoking gmx."""
@@ -393,7 +400,7 @@ def _collect(state: State, directory: Path) -> Dynamics:
             mode="local-execution",
             version=info[1],
             precision=precision[1],
-            commands=_COMMANDS,
+            commands=state.metadata.get("continuation_commands", _COMMANDS),
             energy_stdin=_SELECTION,
             integrator="md-vv",
             trajectory_unit="nm",
