@@ -180,6 +180,9 @@ def test_real_ubiquitin_in_water(tmp_path: Path) -> None:
     provenance = json.loads((run.directory / "provenance.json").read_text())
     assert provenance["seed"] == 42 and provenance["platform"] == "CPU"
     assert provenance["nvt_steps"] == 25 and provenance["npt_steps"] == 50
+    assert provenance["minimization"]["status"] == run.minimization.status
+    assert run.minimization.status.startswith("constrained_")
+    assert run.minimization.constraints > 0
     assert provenance["preparation"]["sha256"] == protein.assets[0].sha256
     assert abs(provenance["preparation"]["net_charge_e"]) <= 1e-6
     assert provenance["preparation"]["sodium_ions"] > 0

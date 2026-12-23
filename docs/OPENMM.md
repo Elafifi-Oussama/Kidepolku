@@ -115,3 +115,15 @@ minimised state, state at the NVT transition, final state and provenance with
 file hashes. Inspect or edit copies of the native files for an independent
 OpenMM run. Changes invalidate the recorded hashes. Run preparation in an
 isolated process if other threads use Python's global random generator.
+
+### Reading the minimization report
+
+The protein profile retains the 100-iteration cap per pass and 10 kJ/mol/nm tolerance.
+The report next to the minimized state hash uses the RMS of **3N Cartesian components**,
+including every particle. The [OpenMM reference implementation](https://github.com/openmm/openmm/blob/b399af4725573963b46d6c1083fdcf7a37615857/platforms/reference/src/SimTKReference/ReferenceMinimize.cpp)
+scales the optimizer tolerance internally. Its Python API does not expose a native
+return code. An unconstrained stop is classified by the measured residual and
+the observed cap. The reporter records iteration counts for successive passes.
+With constraints the objective includes penalty forces and a pass may restart.
+The last reported objective RMS can be absent or differ from the physical force
+RMS on the final coordinates. Neither constrained status certifies convergence.

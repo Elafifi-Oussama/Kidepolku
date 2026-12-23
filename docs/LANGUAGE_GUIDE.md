@@ -833,3 +833,13 @@ For the shifted Ar pair the inward limit of the radial force is nonzero. The ene
 >>> audit = LennardJones.for_substance("argon").audit_cutoff(tail=False)
 >>> audit.energy_offset, audit.inside_force
 ```
+
+## V13 · Read the OpenMM minimization stop
+
+On a protein run, inspect the physical force component RMS in kJ/mol/nm, last objective RMS and iteration counts per pass. A constrained cap or an unverified stop cannot certify convergence. On a synthetic unconstrained trap the one-step cap gives 26.92515 and seven iterations reach 0.00001027 against a 0.0001 tolerance.
+
+```pycon
+>>> run.minimization.status
+>>> run.minimization.force_rms
+>>> run.minimization.passes
+```

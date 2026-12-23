@@ -811,3 +811,13 @@ def p10_pressure():
 >>> audit = LennardJones.for_substance("argon").audit_cutoff(tail=False)
 >>> audit.energy_offset, audit.inside_force
 ```
+
+## V13 · قراءة توقف تصغير الطاقة
+
+يعرض تشغيل البروتين جذر متوسط مربعات مركّبات القوى بوحدة kJ/mol/nm وعدد التكرارات لكل جولة. مع القيود قد يختلف تدرّج دالة التصغير عن القوى الفيزيائية ولا تؤكد النتيجة التقارب. في اختبار بلا قيود كانت القيمة 26.92515 بعد خطوة و0.00001027 بعد سبع مقابل حد 0.0001.
+
+```pycon
+>>> run.minimization.status
+>>> run.minimization.force_rms
+>>> run.minimization.passes
+```

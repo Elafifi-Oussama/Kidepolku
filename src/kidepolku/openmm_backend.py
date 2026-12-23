@@ -7,20 +7,21 @@ import math
 import random
 import threading
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
 from ._engine import Dynamics, estimate, fresh, record
+from ._minimum import MinimumReport, minimize
 from ._prepare_protein import prepare, validate_source
 from .academic import Result
 from .bio import Protein
 from .ensembles import NPT, Ensemble
 from .report import Report
 from .simulation import Simulation
-from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m
+from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m, nm
 
 _PREPARATION = threading.Lock()
 
@@ -40,6 +41,7 @@ class ProteinRun(Dynamics):
     """NPT estimates and a DCD trajectory in angstroms with periodic boxes."""
 
     density: Result
+    minimization: MinimumReport = field(kw_only=True)
 
     @property
     def results(self) -> tuple[Result, ...]:
@@ -212,9 +214,7 @@ class OpenMM:
         sim = app.Simulation(model.topology, system, integrator, platform, properties)
         context = sim.context
         context.setPositions(model.positions)
-        sim.minimizeEnergy(
-            maxIterations=100, tolerance=10 * u.kilojoules_per_mole / u.nanometer
-        )
+        stop = minimize(context, cap=100, tolerance=10 * kJ_per_mol / nm)
         context.setVelocitiesToTemperature(temp * u.kelvin, spec.seed)
         context.applyVelocityConstraints(integrator.getConstraintTolerance())
         sim.saveState(str(directory / "minimized.xml"))
@@ -285,7 +285,7 @@ class OpenMM:
             estimate(name, [row[i] for row in rows], units[i])
             for i, name in enumerate(names)
         ]
-        run = ProteinRun(directory, trajectory, *results)
+        run = ProteinRun(directory, trajectory, *results, minimization=stop)
         record(
             directory,
             dict(
@@ -305,7 +305,7 @@ class OpenMM:
                 ewald_tolerance=0.0005,
                 constraints="HBonds and rigid water",
                 degrees_of_freedom=dof,
-                minimization=dict(max_iterations=100, tolerance_kJ_mol_nm=10),
+                minimization=stop.record(),
                 nvt_steps=spec.nvt_steps,
                 npt_steps=steps,
                 timestep_fs=timestep,
