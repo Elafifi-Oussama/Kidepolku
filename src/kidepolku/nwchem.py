@@ -32,6 +32,8 @@ class NWChem:
 
     def translate(self, study: QuantumStudy) -> str:
         """Disable automatic symmetry and recentering to preserve the input frame."""
+        if study.method == "PBE":
+            raise ValueError("PBE with GTH pseudopotentials requires CP2K.")
         if study.basis is None:
             raise ValueError("Choose XTB for GFN2-xTB.")
         rows = ["start molecule", "geometry units au noautosym nocenter noautoz"]

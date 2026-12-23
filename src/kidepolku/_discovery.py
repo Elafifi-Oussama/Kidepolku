@@ -36,6 +36,12 @@ def engines() -> tuple[EngineInfo, ...]:
             electronic,
             "nwchem on PATH and its basis library",
         ),
+        EngineInfo(
+            "CP2K",
+            shutil.which("cp2k") is not None,
+            electronic,
+            "cp2k on PATH and CP2K_DATA_DIR for isolated PBE",
+        ),
     )
 
 
@@ -70,6 +76,6 @@ def inventory() -> str:
         f"AmberTools {'FOUND' if amber else 'MISSING'}  AM1-BCC requires antechamber and sqm on PATH."
     )
     lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
-    lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem.")
+    lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem. PBE/GTH uses CP2K.")
     lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")
     return "\n".join(lines)

@@ -17,12 +17,18 @@ def test_discovery() -> None:
             "XTB",
             "PySCF",
             "NWChem",
+            "CP2K",
             "OpenMM",
             "LAMMPS",
             "GROMACS",
         }
         assert not any(info.detected for info in items)
-        assert [x.name for x in items if "quantum" in x.tasks] == ["XTB", "PySCF", "NWChem"]
+        assert [x.name for x in items if "quantum" in x.tasks] == [
+            "XTB",
+            "PySCF",
+            "NWChem",
+            "CP2K",
+        ]
         assert [x.name for x in items if "optimize" in x.tasks] == ["XTB"]
         launch.assert_not_called()
 

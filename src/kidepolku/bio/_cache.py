@@ -37,6 +37,7 @@ _ROUTES = {
     "pubchem.ncbi.nlm.nih.gov": (
         r"/rest/pug/compound/(?:cid/[1-9][0-9]{0,9}|name/(?:%28[RS]%29-)?[a-z0-9](?:[a-z0-9-]|%20){0,79})"
         rf"/property/{PROPERTIES}/JSON"
+        r"|/rest/pug/compound/fastformula/[A-Z][A-Za-z0-9]{0,99}/cids/JSON"
         r"|/rest/pug/compound/name/(?:[A-Za-z0-9-]|%2[089BC]|%5[BD]){1,100}/cids/JSON\?name_type=(?:word|complete)"
         rf"|/rest/pug/compound/cid/[1-9][0-9]{{0,9}}(?:,[1-9][0-9]{{0,9}}){{0,{SEARCH_LIMIT - 1}}}"
         rf"/property/{SEARCH_PROPERTIES}/JSON"

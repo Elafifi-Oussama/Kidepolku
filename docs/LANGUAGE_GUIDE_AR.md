@@ -2,6 +2,44 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## ابحث بالصيغة واختر البنية من الرسم
+
+ثبّت إضافة `rdkit` للرسم. يُرسل البحث الجديد الصيغة إلى PubChem.
+انتبه إلى الفرق بين `CO` و`Co`. قد تشمل النتائج متماكبات وأيونات ونظائر
+ومركّبات متعددة المكوّنات.
+
+```bash
+kidepolku search --formula C8H10 --html isomers.html
+kidepolku search --formula H2O --html water.html
+```
+
+افتح الملفين في المتصفح. قارن مواضع المجموعتين في أشكال الزايلين الثلاثة
+مع الإيثيل بنزين. في صفحة الماء اختر **Choose structure** للماء العادي
+برقم 962 ثم **Save selection**. ضع ملف JSON في مجلد عملك. يعرض زر
+**Python** أمثلة لاختيارك. احتفظ بنسخة البحث المحلية للتحقق من الهوية.
+
+```pycon
+>>> from kidepolku import Ligand, CP2K
+>>> hits = Ligand.search(formula="C8H10", offline=True)
+>>> print(hits)
+>>> water = Ligand.from_selection("kidepolku-962.json")
+>>> study = water.quantum(
+...     confirm_cid=962,
+...     seed=42,
+...     method="PBE",
+...     basis="DZVP-MOLOPT-GTH",
+...     charge=0,
+...     multiplicity=1,
+... )
+>>> print(study.translate(backend=CP2K()))
+```
+
+تتم قراءة الاختيار دون اتصال بمقارنته بملفّي PubChem المحفوظين.
+راجع المعرّف والشحنة وحالة الإلكترونات قبل التشغيل. بعد إعداد
+[CP2K وملفات بياناته](CP2K.md) استخدم `result = study.run(backend=CP2K())`
+لحساب طاقة جزيء متعادل معزول والقوى عند هندسة ثابتة. تتوفر تفاصيل
+[البحث والقيود](COMPOUND_SEARCH.md) بالإنجليزية.
+
 ## اختر المركّب قبل المحاكاة
 
 قد يعيد الاسم الواحد مخاليط أو متماكبات تشترك في الصيغة. يعرض البحث اسم

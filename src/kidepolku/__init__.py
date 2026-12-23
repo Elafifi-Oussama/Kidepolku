@@ -9,6 +9,7 @@ from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .bio import CompoundMatch, CompoundSearch, Ligand
 from .capabilities import Capability, capability
+from .cp2k import CP2K
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
@@ -78,6 +79,7 @@ __all__ = [
     "EngineInfo",
     "PySCF",
     "NWChem",
+    "CP2K",
     "QuantumStudy",
     "SinglePoint",
     "Substance",

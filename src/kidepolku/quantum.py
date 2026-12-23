@@ -17,11 +17,12 @@ from .units import kJ_per_mol, nm
 if TYPE_CHECKING:
     from ._optimization import Optimization
     from .bio._pubchem import PubChemPreparation
+    from .cp2k import CP2K
     from .nwchem import NWChem
     from .pyscf_backend import PySCF
     from .xtb import XTB
 
-# CODATA 2022 and the exact SI Avogadro constant. Both providers receive bohr.
+# CODATA 2022 and the exact SI Avogadro constant. Providers receive bohr.
 BOHR_NM = 0.0529177210544
 HARTREE_KJ_MOL = 4.3597447222060e-18 * 6.02214076e23 / 1000
 _CHARGES = {"H": 1, "C": 6, "N": 7, "O": 8, "F": 9}
@@ -55,10 +56,22 @@ class QuantumStudy:
         if not isinstance(self.method, str) or self.method.upper() not in (
             "RHF",
             "PBE0",
+            "PBE",
             "GFN2-XTB",
         ):
-            raise ValueError("Choose RHF, PBE0 or GFN2-xTB for a closed-shell calculation.")
-        if self.method.upper() == "GFN2-XTB":
+            raise ValueError(
+                "Choose RHF, PBE0, PBE or GFN2-xTB for a closed-shell calculation."
+            )
+        if self.method.upper() == "PBE":
+            if not isinstance(self.basis, str) or self.basis.upper() != "DZVP-MOLOPT-GTH":
+                raise ValueError("PBE requires the DZVP-MOLOPT-GTH basis with CP2K.")
+            if self.charge != 0:
+                raise ValueError(
+                    "The isolated CP2K PBE profile requires a neutral molecule."
+                )
+            object.__setattr__(self, "method", "PBE")
+            object.__setattr__(self, "basis", self.basis.upper())
+        elif self.method.upper() == "GFN2-XTB":
             if self.basis is not None:
                 raise ValueError("GFN2-xTB has its own basis. Omit the basis argument.")
             object.__setattr__(self, "method", "GFN2-xTB")
@@ -92,6 +105,8 @@ class QuantumStudy:
         hydrogen, heavy = (1, 5) if self.basis == "STO-3G" else (2, 9)
         if self.method == "GFN2-xTB":
             hydrogen, heavy = 1, 4
+        elif self.method == "PBE":
+            hydrogen, heavy = 5, 13
         capacity = sum(hydrogen if a.symbol == "H" else heavy for a in atoms)
         if self.active_electrons > 2 * capacity:
             raise ValueError("Too many electrons for this basis.")
@@ -106,8 +121,8 @@ class QuantumStudy:
 
     @property
     def active_electrons(self) -> int:
-        """Count valence electrons for xTB or all electrons for RHF and PBE0."""
-        if self.method == "GFN2-xTB":
+        """Count valence electrons for xTB and GTH or all electrons for RHF and PBE0."""
+        if self.method in ("GFN2-xTB", "PBE"):
             return self.electrons - 2 * sum(a.symbol != "H" for a in self.molecule.atoms)
         return self.electrons
 
@@ -141,6 +156,10 @@ class QuantumStudy:
                 electronic_temperature_K=300,
                 scope="isolated semiempirical GFN2-xTB total energy and gradient at fixed nuclei",
             )
+        if self.method == "PBE":
+            from .cp2k import profile
+
+            params.update(profile(self))
         if self.pubchem is not None:
             params["pubchem"] = asdict(self.pubchem)
         return params
@@ -153,8 +172,9 @@ class QuantumStudy:
         )
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def translate(self, *, backend: PySCF | NWChem | XTB) -> str:
+    def translate(self, *, backend: PySCF | NWChem | XTB | CP2K) -> str:
         """Show the exact local input without installing or launching a provider."""
+        from .cp2k import CP2K
         from .nwchem import NWChem
         from .pyscf_backend import PySCF
         from .xtb import XTB
@@ -164,6 +184,9 @@ class QuantumStudy:
         if self.method == "GFN2-xTB":
             if type(backend) is not XTB:
                 raise ValueError("GFN2-xTB requires the XTB backend.")
+        elif self.method == "PBE":
+            if type(backend) is not CP2K:
+                raise ValueError("PBE with GTH pseudopotentials requires the CP2K backend.")
         elif type(backend) not in (PySCF, NWChem):
             raise ValueError("Choose PySCF or NWChem for a quantum single point.")
         return backend.translate(self)
@@ -174,7 +197,7 @@ class QuantumStudy:
 
         return optimize(self, backend, max_steps)
 
-    def run(self, *, backend: PySCF | NWChem | XTB) -> IsolatedPoint:
+    def run(self, *, backend: PySCF | NWChem | XTB | CP2K) -> IsolatedPoint:
         """Evaluate one fixed geometry, preserving native output and mapped forces."""
         deck = self.translate(backend=backend)
         backend.require()

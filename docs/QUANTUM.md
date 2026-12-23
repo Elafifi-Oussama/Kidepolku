@@ -1,4 +1,7 @@
-# A fixed molecule in two electronic structure engines
+# A fixed molecule with PySCF or NWChem
+
+For an isolated PBE calculation with GTH pseudopotentials, see
+[the separate CP2K model](CP2K.md).
 
 For a semiempirical calculation, native geometry optimisation or a
 confirmed PubChem input, see the [GFN2-xTB workflow](XTB.md).

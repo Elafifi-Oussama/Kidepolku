@@ -17,6 +17,7 @@ from a checkout after installing the core.
 | [One solute in water, optional NaCl, NVT or NPT](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
+| [Isolated neutral PBE energy and forces](docs/CP2K.md) | `compound.quantum(confirm_cid=962, seed=42, method="PBE", basis="DZVP-MOLOPT-GTH", charge=0, multiplicity=1)` | CP2K |
 | [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |
 | [Classical argon dynamics](docs/NAMED_STUDIES.md#dynamics-and-analysis) | `Substance("argon").dynamics(...)` | OpenMM, LAMMPS, GROMACS |
 
@@ -31,10 +32,14 @@ Both kinds of single point provide `result.energy`, `result.forces` and
 [Review PubChem candidates](docs/COMPOUND_SEARCH.md) by title, IUPAC
 name, formula, formal charge, InChIKey and CID. No simulation starts on
 search. The optional offline HTML sheet includes local 2D structure
-drawings with the RDKit extra. Try filtering the first xylene page by
-`C8H10` to compare the ortho, meta and para isomers.
+drawings with the RDKit extra. Search directly by molecular formula
+to see different molecules together. Check the charge and isotope labels.
+Select **Choose structure**, then **Save selection** and **Python**.
+For meta-xylene, use `Ligand.from_selection("kidepolku-7929.json")`
+with the same local cache. The browser never starts an engine.
 
 ```bash
+kidepolku search --formula C8H10 --html isomers.html
 kidepolku search xylene --details --html xylene.html
 kidepolku search caffeine --exact
 ```

@@ -21,7 +21,10 @@ from kidepolku import (
 def main() -> None:
     """The first invocation only displays the identity and proposed physical choices."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", help="PubChem name such as caffeine")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--selection", type=Path, help="Local JSON from the visual chooser")
+    inputs.add_argument("--formula", help="Molecular formula such as C8H10")
+    inputs.add_argument("name", nargs="?", help="PubChem name such as caffeine")
     parser.add_argument("--confirm-cid", type=int)
     parser.add_argument(
         "--exact", action="store_true", help="Search complete names or synonyms only."
@@ -63,13 +66,22 @@ def main() -> None:
         parser.error(
             "--single-record uses the legacy lookup and cannot take search options."
         )
-    if args.single_record:
+    if args.selection:
+        if args.single_record or args.page != 1 or args.page_size != 10 or args.exact:
+            parser.error("--selection replays the original search. Omit search options.")
+        compound = Ligand.from_selection(args.selection, cache_dir=args.cache_dir)
+        if args.confirm_cid is not None and args.confirm_cid != compound.cid:
+            parser.error("--confirm-cid does not match the visual selection.")
+    elif args.single_record:
+        if not args.name:
+            parser.error("--single-record needs a name.")
         compound = Ligand.from_pubchem(
             args.name, offline=args.offline, cache_dir=args.cache_dir
         )
     else:
         page = Ligand.search(
             args.name,
+            formula=args.formula,
             page=args.page,
             exact=args.exact,
             page_size=args.page_size,

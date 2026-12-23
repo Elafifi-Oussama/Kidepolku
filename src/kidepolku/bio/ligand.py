@@ -39,18 +39,26 @@ class Ligand:
 
     @staticmethod
     def search(
-        name: str,
+        name: str | None = None,
         *,
+        formula: str | None = None,
         page: int = 1,
         page_size: int = 10,
         exact: bool = False,
         cache_dir: Path | str | None = None,
         offline: bool = False,
     ) -> CompoundSearch:
-        """Show one PubChem search page without choosing a compound."""
+        """Review one PubChem page by name or by molecular formula, never both."""
         from .search import search
 
-        return search(name, page, page_size, cache_dir, offline, exact)
+        return search(name, page, page_size, cache_dir, offline, exact, formula)
+
+    @staticmethod
+    def from_selection(path: str | Path, *, cache_dir: Path | str | None = None) -> Ligand:
+        """Check a visual choice against the original local PubChem page, offline."""
+        from .search import restore_choice
+
+        return restore_choice(Path(path), cache_dir)
 
     def dissolve(
         self,

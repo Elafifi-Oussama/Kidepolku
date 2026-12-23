@@ -6,7 +6,89 @@ positional isomers or stereoisomers. Kidepolku keeps each PubChem Compound
 identifier (CID) separate. Searching never prepares a geometry or runs an
 engine.
 
-## Inspect a page
+## Search by elemental composition
+
+Run `python -m pip install '.[rdkit]'` in the checkout to enable drawings.
+A search sends its query and a batch of public identifiers to PubChem on
+a cache miss. Keep confidential structures offline.
+
+```bash
+kidepolku search --formula C8H10 --html isomers.html
+kidepolku search --formula C8H10N4O2 --page 2 --page-size 10 --html next.html
+```
+
+```python
+from kidepolku import Ligand
+
+hits = Ligand.search(formula="C8H10")
+print(hits)
+hits.save_html("review.html")
+```
+
+PubChem PUG REST [fastformula](https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/fastformula/C8H10/cids/JSON)
+returns a CID list. Kidepolku checks each displayed record's elemental
+composition. The query accepts case-sensitive symbols and positive integer
+counts up to 99,999 per element, each symbol once, up to 100 characters.
+It accepts subscript digits and normalises to Hill order. `CO` and `Co`
+are distinct. Use `C2H6O` for composition instead of condensed `CH3CH2OH`.
+Charge suffixes, isotope labels, dots, parentheses and wildcard queries
+are unsupported as input. Specify either a name or a formula. The
+`--exact` option applies only to names.
+
+The results can include ions, isotope labels and disconnected structures.
+For example, the H2O page included ordinary water (962), heavy water
+(24602) and an ion (171528). A zero net charge can include charged sites.
+Filters operate on this page only. The isotope badge checks bracketed
+mass numbers in the reported SMILES. Missing annotations cannot certify
+an isotopic or stereochemical assignment.
+
+| Formula | Public CIDs in our snapshot | Examples from the first ten |
+| --- | ---: | --- |
+| C8H10 | 1,044 | ortho-, meta-, para-xylene and ethylbenzene |
+| C8H10N4O2 | 2,241 | caffeine (2519), enprofylline (1676), isocaffeine (1326) |
+| C2H6O | 77 | ethanol (702) and dimethyl ether (8254) |
+| H2O | 23 | water and isotope-labelled records |
+
+These counts describe public records at retrieval. They can change and
+do not count unique isomers or guarantee a viable simulation.
+
+## Choose a drawing and reuse the exact record
+
+1. Open the saved file in a browser. Choose **Choose structure** on the
+   intended card. Use **Clear** to undo. Filtering a selection out clears it.
+2. Select **Save selection**. Move the JSON into the working directory.
+   Retain the original local search cache.
+3. Select **Python** to review code for that CID. The menu shows examples
+   for xTB, CP2K, PySCF, NWChem, OpenMM and GROMACS on neutral, connected
+   records without a detected isotope label. Other cards offer identity
+   review. Check the charge, spin, geometry, model and installed tools
+   separately. Example run lines are commented out.
+4. For the meta isomer, the reading step is
+
+```python
+from kidepolku import Ligand
+
+compound = Ligand.from_selection("kidepolku-7929.json")
+print(compound.cid, compound.formula, compound.smiles)
+```
+
+The reader is offline. If you specified `--cache-dir cache`, pass
+`cache_dir="cache"` here too. The JSON is data, never a program.
+The reader compares the mode, query, page, CID, names, charge, formula,
+SMILES, InChIKey and SHA-256 values with both cached responses. This
+checks consistency with a trusted local cache. It does not authenticate
+the person who saved the selection. Keep the explicit CID confirmation
+when preparing any run.
+
+```bash
+python examples/solute_in_water.py --selection kidepolku-2519.json
+python examples/solute_in_water.py --selection kidepolku-2519.json --confirm-cid 2519 --engine OpenMM
+```
+
+The second command starts a calculation and needs the [solution dependencies](SOLUTION.md).
+A new search also accepts `python examples/solute_in_water.py --formula C8H10`.
+
+## Inspect a page by name
 
 From a checkout, install the core with `python -m pip install .`. For
 local 2D structure drawings install `python -m pip install '.[rdkit]'`.
@@ -21,7 +103,7 @@ kidepolku search xylene --offline --details
 
 Open the saved HTML locally. Type `C8H10` in the xylene sheet to narrow
 the current page. The filter searches names, identifiers and structure
-text by substring. It is not a formula or substructure query. A checkbox
+text by substring. Use the separate formula command above for a database query. A checkbox
 can hide entries without a SMILES or with a dot in the SMILES. A dot
 signals disconnected components. It does not specify their chemical role.
 Links to PubChem open only when followed. The file embeds the depictions
@@ -73,7 +155,7 @@ The last step needs [xTB](XTB.md). Use the same selected ligand for
 page. Kidepolku rechecks both response hashes, their URLs, ordered
 membership and the chosen identity before embedding. The preparation
 record contains the property page SHA-256 and the nested `search_choice`
-with name, mode, page, total, index SHA-256, retrieval time, title, IUPAC
+with query, mode, page, total, index SHA-256, retrieval time, title, IUPAC
 name and InChIKey. The explicit CID is checked again. RDKit compares
 formula, charge and, when supplied, the structure's standard InChIKey.
 The simulation profiles still reject disconnected molecules, unresolved

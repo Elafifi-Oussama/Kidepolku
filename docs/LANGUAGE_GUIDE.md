@@ -2,6 +2,44 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Search by formula and choose visually
+
+Install the `rdkit` extra for local drawings. A new search sends the
+formula to PubChem. `CO` and `Co` identify different compositions.
+A shared formula can return isomers, ions, isotopes or mixtures.
+
+```bash
+kidepolku search --formula C8H10 --html isomers.html
+kidepolku search --formula H2O --html water.html
+```
+
+Open the files locally. Compare the three xylene positions with
+ethylbenzene. In the water page select **Choose structure** for water
+(CID 962), then **Save selection**. Move the JSON to your working directory.
+**Python** shows example code for the choice. Keep the original cache.
+
+```pycon
+>>> from kidepolku import Ligand, CP2K
+>>> hits = Ligand.search(formula="C8H10", offline=True)
+>>> print(hits)
+>>> water = Ligand.from_selection("kidepolku-962.json")
+>>> study = water.quantum(
+...     confirm_cid=962,
+...     seed=42,
+...     method="PBE",
+...     basis="DZVP-MOLOPT-GTH",
+...     charge=0,
+...     multiplicity=1,
+... )
+>>> print(study.translate(backend=CP2K()))
+```
+
+Reading the selection checks the two cached PubChem responses offline.
+Change the example CID only after reviewing the new identity. To run,
+use `result = study.run(backend=CP2K())` with [CP2K and its data](CP2K.md).
+This model computes isolated neutral single-point energies and forces.
+Use [compound search](COMPOUND_SEARCH.md) for limits and simulation routes.
+
 ## Choose the structure before simulation
 
 One name can return mixtures and distinct isomers with the same formula.

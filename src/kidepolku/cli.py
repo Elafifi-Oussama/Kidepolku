@@ -17,7 +17,8 @@ def main() -> int:
     search = commands.add_parser(
         "search", help="review PubChem candidates without starting a calculation"
     )
-    search.add_argument("name", help="compound name such as caffeine or xylene")
+    search.add_argument("--formula", help="molecular formula such as C8H10")
+    search.add_argument("name", nargs="?", help="compound name such as caffeine or xylene")
     search.add_argument("--page", type=int, default=1)
     search.add_argument("--page-size", type=int, default=10)
     search.add_argument(
@@ -50,6 +51,7 @@ def main() -> int:
         try:
             page = Ligand.search(
                 args.name,
+                formula=args.formula,
                 page=args.page,
                 exact=args.exact,
                 page_size=args.page_size,
