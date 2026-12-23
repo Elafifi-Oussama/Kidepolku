@@ -874,3 +874,12 @@ Use the same argon cell with a v-rescale bath. This synthetic control sets a 2 p
 >>> coupling = IsotropicCRescale(compressibility=0.0001 / bar, every=5)
 >>> folder = GROMACS().prepare_v_rescale(cell, 20, group="System", pressure=coupling)
 ```
+
+## V15b · Inspect the short NPT trace
+
+On the V15a control, GROMACS 2025.2 changed volume from 10.6480 to 10.6743 nm³. Density reconstructed independently from the TRR boxes and 216 argon masses differed by less than 0.001 kg/m³ in all 21 records. Inspect cell.xvg. A constant volume fails this smoke check. No equilibrium, density prediction or equivalence to the OpenMM protein MC barostat follows.
+
+```pycon
+>>> run = GROMACS().run_v_rescale(cell, 20, group="System", pressure=coupling)
+>>> run.cells[-1].volume, run.cells[-1].density
+```

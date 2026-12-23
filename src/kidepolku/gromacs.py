@@ -6,15 +6,15 @@ import math
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
 
 from ._engine import Dynamics, fresh, record
 from ._portable import R, State, finish, initial_state
 from .ensembles import NPT, NVE, NVT
 from .lammps.parse import Thermo
-from .units import K, Pa, Quantity, bar, kJ_per_mol, ps
+from .units import K, Pa, Quantity, bar, kg, kJ_per_mol, m, nm, ps
 
 if TYPE_CHECKING:
     from .simulation import Simulation
@@ -198,11 +198,40 @@ class GROMACS:
         _call(self, directory, _COMMANDS)
         return _collect(state, directory)
 
-    def run_v_rescale(self, simulation: Simulation, steps: int, *, group: str) -> Dynamics:
-        """Run Ar with one explicit v-rescale group only after native verification."""
-        state, directory = _bath(self, simulation, steps, group)
+    @overload
+    def run_v_rescale(
+        self, simulation: Simulation, steps: int, *, group: str, pressure: IsotropicCRescale
+    ) -> CellRun: ...
+    @overload
+    def run_v_rescale(
+        self, simulation: Simulation, steps: int, *, group: str, pressure: None = None
+    ) -> Dynamics: ...
+
+    def run_v_rescale(
+        self,
+        simulation: Simulation,
+        steps: int,
+        *,
+        group: str,
+        pressure: IsotropicCRescale | None = None,
+    ) -> Dynamics:
+        """Run Ar with verified controls. Isotropic pressure runs retain every cell sample."""
+        state, directory = _bath(self, simulation, steps, group, pressure)
         _call(self, directory, _COMMANDS[1:])
-        return _collect(state, directory)
+        if pressure is None:
+            return _collect(state, directory)
+        _call(
+            self, directory, (_CELL_COMMAND,), selection=_CELL_TERMS, log_name="cell-energy"
+        )
+        cells = _read_cells(directory / "cell.xvg", state)
+        state.metadata.update(
+            cell_stdin=_CELL_TERMS,
+            cell_units=["ps", "nm^3", "kg/m^3"],
+            cell_command=_CELL_COMMAND,
+            density_check="mass/volume, N_A = 6.02214076e23 per mol, relative tolerance 2e-6",
+        )
+        run = _collect(state, directory)
+        return CellRun(directory, run.trajectory, *run.results, cells=cells)
 
     def prepare_v_rescale(
         self,
@@ -218,18 +247,25 @@ class GROMACS:
         return directory
 
 
-def _call(engine: GROMACS, directory: Path, commands: tuple[tuple[str, ...], ...]) -> None:
+def _call(
+    engine: GROMACS,
+    directory: Path,
+    commands: tuple[tuple[str, ...], ...],
+    *,
+    selection: str = _SELECTION,
+    log_name: str | None = None,
+) -> None:
     binary = shutil.which(engine.executable)
     if binary is None:
         raise FileNotFoundError(
             f"Install GROMACS or set executable to a local gmx path. Inputs in {directory}."
         )
     for command in commands:
-        log = directory / f"{command[0]}.txt"
+        log = directory / f"{log_name or command[0]}.txt"
         with log.open("x", encoding="utf-8") as out:
             completed = subprocess.run(
                 [str(Path(binary).absolute()), *command],
-                input=_SELECTION if command[0] == "energy" else "",
+                input=selection if command[0] == "energy" else "",
                 text=True,
                 cwd=directory,
                 stdout=out,
@@ -365,3 +401,55 @@ def _collect(state: State, directory: Path) -> Dynamics:
             temperature_method="native T on 3N-3 degrees of freedom",
         ),
     )
+
+
+_CELL_COMMAND = ("energy", "-f", "run.edr", "-o", "cell.xvg", "-dp", "-xvg", "xmgrace")
+_CELL_TERMS = "Volume\nDensity\n0\n"
+
+
+@dataclass(frozen=True)
+class CellSample:
+    """One native cell observation at the energy timestamp."""
+
+    time: Quantity
+    volume: Quantity
+    density: Quantity
+
+
+@dataclass(frozen=True)
+class CellRun(Dynamics):
+    """Short isotropic execution with explicit cell observations."""
+
+    cells: tuple[CellSample, ...] = field(kw_only=True)
+
+
+def _read_cells(path: Path, state: State) -> tuple[CellSample, ...]:
+    text = path.read_text()
+    if re.findall(r'(?m)^@\s+s(\d+)\s+legend\s+"([^"]+)"', text) != [
+        ("0", "Volume"),
+        ("1", "Density"),
+    ] or re.findall(r'(?m)^@\s+([xy])axis\s+label\s+"([^"]+)"', text) != [
+        ("x", "Time (ps)"),
+        ("y", "(nm^3), (kg/m^3)"),
+    ]:
+        raise ValueError("Unexpected cell columns or units.")
+    samples: list[CellSample] = []
+    mass_kg = len(state.positions) * state.mass * 1e-3 / 6.02214076e23
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith(("#", "@")):
+            continue
+        time, v, rho = map(float, line.split())
+        if not math.isclose(time, len(samples) * state.dt, abs_tol=5.1e-7, rel_tol=0):
+            raise ValueError("Unexpected cell timestamp.")
+        if not all(math.isfinite(x) and x > 0 for x in (v, rho)) or not math.isclose(
+            mass_kg / (v * 1e-27), rho, rel_tol=2e-6
+        ):
+            raise ValueError("Nonphysical volume or inconsistent density.")
+        samples.append(CellSample(time * ps, v * nm**3, rho * (kg / m**3)))
+    if len(samples) != state.steps + 1 or not math.isclose(
+        samples[0].volume.value, math.prod(state.box), rel_tol=2e-6
+    ):
+        raise ValueError("Missing or inconsistent initial cell or sample count.")
+    if all(s.volume == samples[0].volume for s in samples):
+        raise ValueError("No volume change observed. Check coupling and run length.")
+    return tuple(samples)

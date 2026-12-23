@@ -233,3 +233,51 @@ def test_wrong_cell(tmp_path: Path) -> None:
         with pytest.raises(ValueError):
             engine.prepare_v_rescale(sim, 20, group="System", pressure=control)
     assert not list(tmp_path.iterdir())
+
+
+def test_npt_smoke(tmp_path: Path) -> None:
+    from kidepolku import NVE
+    from kidepolku._portable import initial_state
+    from kidepolku.gromacs import _read_cells
+    from kidepolku.units import kg, m
+
+    if not shutil.which("gmx"):
+        pytest.skip("Requires GROMACS")
+    trr = pytest.importorskip("MDAnalysis.coordinates.TRR")
+    with pytest.warns(RuntimeWarning, match="Too few"):
+        run = GROMACS(directory=tmp_path).run_v_rescale(
+            argon_cell(), 20, group="System", pressure=IsotropicCRescale(0.0001 / bar, 5)
+        )
+    assert len(run.cells) == 21
+    info = json.loads((tmp_path / "provenance.json").read_text())
+    assert (
+        info["sha256"]["cell.xvg"]
+        == hashlib.sha256((tmp_path / "cell.xvg").read_bytes()).hexdigest()
+    )
+    assert len({c.volume.value for c in run.cells}) > 1
+    errors = []
+    with trr.TRRReader(str(run.trajectory), convert_units=False) as reader:
+        for frame, c in zip(reader, run.cells, strict=True):
+            assert c.time.to(ps).value == pytest.approx(frame.time, abs=1e-7)
+            assert c.volume.to(nm**3).value == pytest.approx(frame.volume, rel=2e-6)
+            assert max(frame.dimensions[:3]) - min(frame.dimensions[:3]) < 1e-6
+            expected = 216 * 39.948 * 1.66053906660 / float(frame.volume)
+            errors.append(abs(c.density.to(kg / m**3).value - expected))
+    assert max(errors) < 0.001
+    print(max(errors), run.cells[0], run.cells[-1])
+    path = tmp_path / "cell.xvg"
+    original = path.read_text()
+    state = initial_state(
+        replace(
+            argon_cell(), ensemble=NVE(initial_temperature=85 * K, shared_velocities=True)
+        ),
+        20,
+    )
+    for old, new in (
+        ("kg/m^3", "kg/L"),
+        ("0.001000", "0.002000"),
+        (original.split()[-1], "0"),
+    ):
+        path.write_text(original.replace(old, new))
+        with pytest.raises(ValueError):
+            _read_cells(path, state)

@@ -852,3 +852,12 @@ def p10_pressure():
 >>> coupling = IsotropicCRescale(compressibility=0.0001 / bar, every=5)
 >>> folder = GROMACS().prepare_v_rescale(cell, 20, group="System", pressure=coupling)
 ```
+
+## V15b · قراءة مسار الضغط القصير
+
+في مثال V15a تغيّر الحجم من 10.6480 إلى 10.6743 نانومتر مكعّب. أعدنا حساب الكثافة من أبعاد TRR وكتل 216 ذرة فكان الفرق أقل من 0.001 كغ/م³ في القراءات الـ21. يُرفض ثبات الحجم في هذا الفحص. لم نثبت الاتزان أو تكافؤ التحكم بالضغط مع طريقة مونت كارلو للبروتين.
+
+```pycon
+>>> run = GROMACS().run_v_rescale(cell, 20, group="System", pressure=coupling)
+>>> run.cells[-1].volume, run.cells[-1].density
+```
