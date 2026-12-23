@@ -6,14 +6,15 @@ import math
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ._engine import Dynamics, fresh
+from ._engine import Dynamics, fresh, record
 from ._portable import R, State, finish, initial_state
+from .ensembles import NVE, NVT
 from .lammps.parse import Thermo
-from .units import K, Pa, bar, kJ_per_mol
+from .units import K, Pa, bar, kJ_per_mol, ps
 
 if TYPE_CHECKING:
     from .simulation import Simulation
@@ -42,7 +43,9 @@ def _coordinates(state: State) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _inputs(state: State, output: Path | str | None) -> Path:
+def _inputs(
+    state: State, output: Path | str | None, controls: dict[str, str] | None = None
+) -> Path:
     if state.dt < 1e-6:
         raise ValueError("XVG timestamps require a timestep of at least 0.000001 ps.")
     gro = _coordinates(state)
@@ -91,6 +94,12 @@ nstenergy = 1
 nstcalcenergy = 1
 nstlog = 1
 """
+    if controls:
+        gro = gro.replace("Kidepolku NVE", "Kidepolku Ar")
+        mdp = mdp.replace(
+            "tcoupl = no\npcoupl = no",
+            "\n".join(f"{key} = {value}" for key, value in controls.items()),
+        )
     directory = fresh(output, "gromacs")
     for name, text in (("system.gro", gro), ("system.top", top), ("run.mdp", mdp)):
         (directory / name).write_text(text, encoding="ascii")
@@ -154,25 +163,7 @@ class GROMACS:
         """Preprocess, run one CPU thread and extract the energy series."""
         state = initial_state(simulation, steps)
         directory = _inputs(state, self.directory)
-        binary = shutil.which(self.executable)
-        if binary is None:
-            raise FileNotFoundError(
-                f"Install GROMACS or set executable to a local gmx path. Inputs in {directory}."
-            )
-        for command in _COMMANDS:
-            log = directory / f"{command[0]}.txt"
-            with log.open("x", encoding="utf-8") as out:
-                completed = subprocess.run(
-                    [str(Path(binary).absolute()), *command],
-                    input=_SELECTION if command[0] == "energy" else "",
-                    text=True,
-                    cwd=directory,
-                    stdout=out,
-                    stderr=subprocess.STDOUT,
-                    check=False,
-                )
-            if completed.returncode:
-                raise RuntimeError(f"GROMACS {command[0]} failed. Inspect {log}.")
+        _call(self, directory, _COMMANDS)
         log_text = (directory / "run.log").read_text(encoding="utf-8")
         info = re.search(r"(?m)^GROMACS version:\s*(\S+)", log_text)
         precision = re.search(r"(?m)^Precision:\s*(\S+)", log_text)
@@ -197,3 +188,120 @@ class GROMACS:
                 temperature_method="native T on 3N-3 degrees of freedom",
             ),
         )
+
+    def prepare_v_rescale(self, simulation: Simulation, steps: int, *, group: str) -> Path:
+        """Preprocess one Ar NVT deck and verify native bath controls without integrating."""
+        state, directory = _bath(self, simulation, steps, group)
+        record(directory, state.metadata, ())
+        return directory
+
+
+def _call(engine: GROMACS, directory: Path, commands: tuple[tuple[str, ...], ...]) -> None:
+    binary = shutil.which(engine.executable)
+    if binary is None:
+        raise FileNotFoundError(
+            f"Install GROMACS or set executable to a local gmx path. Inputs in {directory}."
+        )
+    for command in commands:
+        log = directory / f"{command[0]}.txt"
+        with log.open("x", encoding="utf-8") as out:
+            completed = subprocess.run(
+                [str(Path(binary).absolute()), *command],
+                input=_SELECTION if command[0] == "energy" else "",
+                text=True,
+                cwd=directory,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+        if completed.returncode:
+            raise RuntimeError(f"GROMACS {command[0]} failed. Inspect {log}.")
+
+
+def _processed(directory: Path, expected: dict[str, str], dof: int) -> None:
+    """Check GROMACS's echoed MDP and its independent group DOF calculation."""
+    actual: dict[str, str] = {}
+    for line in (directory / "mdout.mdp").read_text().splitlines():
+        key, sep, value = line.partition(";")[0].partition("=")
+        key = key.strip().lower().replace("_", "-")
+        if sep and key in expected:
+            if key in actual:
+                raise ValueError(f"Duplicated processed option {key}")
+            actual[key] = value.strip()
+    for key, value in expected.items():
+        found = actual.get(key, "")
+        if found.casefold() == value.casefold():
+            continue
+        try:
+            if float(found) == float(value):
+                continue
+        except ValueError:
+            pass
+        raise ValueError(f"Processed {key} differs: expected {value}, got {found!r}")
+    log = (directory / "grompp.txt").read_text()
+    groups = re.findall(r"degrees of freedom in T-Coupling group (\S+) is (\S+)", log)
+    if len(groups) != 1 or groups[0][0] != "System" or float(groups[0][1]) != dof:
+        raise ValueError("Unexpected thermostat degrees of freedom.")
+
+
+def _bath(
+    engine: GROMACS, simulation: Simulation, steps: int, group: str
+) -> tuple[State, Path]:
+    from .provenance import _inputs as describe
+
+    ensemble = simulation.ensemble
+    if (
+        group != "System"
+        or not isinstance(ensemble, NVT)
+        or any(a.symbol != "Ar" for a in simulation.system.atoms())
+    ):
+        raise ValueError("Require one System group and NVT argon.")
+    report = simulation.check()
+    if not report.ok:
+        raise ValueError(str(report))
+    assert ensemble.temperature is not None and ensemble.thermostat is not None
+    tau = ensemble.thermostat.coupling_time
+    if tau is None:
+        raise ValueError("Specify a thermostat coupling time.")
+    # Reuse the shared zero-momentum velocity draw, not its NVE propagation.
+    state = initial_state(
+        replace(
+            simulation,
+            ensemble=NVE(initial_temperature=ensemble.temperature, shared_velocities=True),
+        ),
+        steps,
+    )
+    controls = {
+        "tcoupl": "v-rescale",
+        "tc-grps": group,
+        "tau-t": str(tau.to(ps).value),
+        "ref-t": str(ensemble.temperature.to(K).value),
+        "nsttcouple": "1",
+        "pcoupl": "no",
+    }
+    expected = dict(
+        controls,
+        **{
+            "integrator": "md-vv",
+            "ld-seed": str(simulation.seed),
+            "dt": str(state.dt),
+            "nsteps": str(steps),
+            "constraints": "none",
+            "gen-vel": "no",
+            "comm-mode": "Linear",
+            "nstcomm": str(steps + 1),
+        },
+    )
+    directory = _inputs(state, engine.directory, controls)
+    _call(engine, directory, _COMMANDS[:1])
+    _processed(directory, expected, 3 * len(state.positions) - 3)
+    state.metadata.update(
+        inputs=describe(simulation),
+        check=str(report),
+        mode="preprocessed",
+        engine="GROMACS",
+        initial_draw="Gaussian at bath target, zero COM, 3N-3",
+        verified_mdp=expected,
+        commands=_COMMANDS[:1],
+    )
+    return state, directory

@@ -843,3 +843,14 @@ On a protein run, inspect the physical force component RMS in kJ/mol/nm, last ob
 >>> run.minimization.force_rms
 >>> run.minimization.passes
 ```
+
+## V14a · Check the argon temperature bath
+
+Starting with the 216-site argon() in examples/compare_engines.py, use an explicit single System group. The seeded zero-momentum draw starts at 85 K. The bath acts every step. GROMACS grompp must echo v-rescale, 0.1 ps, seed 42, fixed volume and 645 degrees of freedom. Inspect mdout.mdp, grompp.txt and the hashed TPR before integration.
+
+```pycon
+>>> from dataclasses import replace
+>>> from kidepolku import GROMACS, NVT, Thermostat, K, fs
+>>> bath = replace(argon(), ensemble=NVT(85 * K, Thermostat(100 * fs)))
+>>> folder = GROMACS().prepare_v_rescale(bath, 20, group="System")
+```

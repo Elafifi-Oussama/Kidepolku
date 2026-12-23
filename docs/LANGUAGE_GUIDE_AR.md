@@ -821,3 +821,14 @@ def p10_pressure():
 >>> run.minimization.force_rms
 >>> run.minimization.passes
 ```
+
+## V14a · مراجعة ضبط حرارة الأرجون
+
+ابدأ بدالة argon من examples/compare_engines.py ذات 216 ذرة. يفحص الأمر إعدادات GROMACS قبل التكامل لمجموعة System واحدة عند 85 كلفن بزمن اقتران 0.1 بيكوثانية كل خطوة وبذرة 42 وحجم ثابت. يتحقق من 645 درجة حرية ويرفض تبديل الخوارزمية.
+
+```pycon
+>>> from dataclasses import replace
+>>> from kidepolku import GROMACS, NVT, Thermostat, K, fs
+>>> bath = replace(argon(), ensemble=NVT(85 * K, Thermostat(100 * fs)))
+>>> folder = GROMACS().prepare_v_rescale(bath, 20, group="System")
+```
