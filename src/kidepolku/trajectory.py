@@ -14,7 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
-from ._profiles import RMSFProfile, rmsf
+from ._profiles import Gyration, RMSFProfile, gyration, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
 from .units import Quantity, angstrom, fs, nm, ps
@@ -279,6 +279,13 @@ class Trajectory:
         """Fit on explicit sites and return each selected atom's fluctuation in nm."""
         self._check_identities()
         return rmsf(self, selection, fit, reference, block_size)
+
+    def gyration(
+        self, selection: Selection, *, masses: Mapping[int, Quantity], whole: bool
+    ) -> Gyration:
+        """Measure whole-coordinate mass-weighted radii using masses keyed by PDB serial."""
+        self._check_identities()
+        return gyration(self, selection, masses, whole)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

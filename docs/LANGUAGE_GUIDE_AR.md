@@ -952,3 +952,15 @@ def p10_pressure():
 >>> profile = four.rmsf(oxygen, fit=oxygen.not_(), block_size=2)
 >>> profile.values
 ```
+
+## V21 · قياس نصف قطر القصور الكتلي
+
+تأكد من اتصال الذرات قبل حساب نصف القطر حول مركز الكتلة في كل إطار من مثال V20. مفاتيح الكتل أرقام PDB الأصلية، أما فهرس الاختيار فيبدأ من صفر. الكتلتان الافتراضيتان 14 و12 غ/مول تعطيان 0.07050116 نانومتر. لا تكفي خمسة إطارات لتقدير عدم اليقين.
+
+```pycon
+>>> from kidepolku import g_per_mol
+>>> size = trace.gyration(
+...     trace.select(indices=[1, 0]), masses={1: 14 * g_per_mol, 2: 12 * g_per_mol}, whole=True
+... )
+>>> size.mean, size.warnings
+```

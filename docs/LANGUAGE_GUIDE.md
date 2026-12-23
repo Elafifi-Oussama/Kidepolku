@@ -974,3 +974,15 @@ For the first four frames of tests/fixtures/trajectory/backbone.dcd, fit sites 0
 >>> profile = four.rmsf(oxygen, fit=oxygen.not_(), block_size=2)
 >>> profile.values
 ```
+
+## V21 · Measure a mass-weighted radius
+
+On the V20 backbone trace confirm the sites are whole before computing the radius around each frame's mass centre. Mass keys are PDB serials, selection indices start at zero. Explicit illustrative 14 and 12 g/mol give 0.07050116 nm. Five frames give no reliable uncertainty. Check warnings.
+
+```pycon
+>>> from kidepolku import g_per_mol
+>>> size = trace.gyration(
+...     trace.select(indices=[1, 0]), masses={1: 14 * g_per_mol, 2: 12 * g_per_mol}, whole=True
+... )
+>>> size.mean, size.warnings
+```

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import math
 import statistics
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ._alignment import Selection, check_reference
-from .units import Quantity, nm
+from .diagnostics import Diagnostics, _UnresolvedWindow, diagnose
+from .molecule import magnitude
+from .units import Quantity, g_per_mol, nm
 
 if TYPE_CHECKING:
     from .trajectory import Trajectory, TrajectoryFrame
@@ -83,5 +86,78 @@ def rmsf(
             block_size=block_size,
             files_sha256=dict(trace.files_sha256),
             uncertainty="No independent block or sampling error claim.",
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class Gyration:
+    """Mass-weighted per-frame sizes in nm with uncertainty only when resolvable."""
+
+    times: tuple[Quantity, ...]
+    values: tuple[Quantity, ...]
+    mean: Quantity
+    summary: Diagnostics | None
+    warnings: tuple[str, ...]
+    provenance: dict[str, object]
+
+
+def gyration(
+    trace: Trajectory, selection: Selection, masses: Mapping[int, Quantity], whole: bool
+) -> Gyration:
+    """Check PDB serials and take moments around each frame's mass centre."""
+    check_reference(trace, selection, 0)
+    if whole is not True:
+        raise ValueError(
+            "Confirm whole coordinates. Unwrapping alone cannot repair a split molecule."
+        )
+    serials = tuple(a.serial for a in selection.atoms)
+    if (
+        len(set(serials)) != len(serials)
+        or not isinstance(masses, Mapping)
+        or any(type(i) is not int for i in masses)
+        or set(masses) != set(serials)
+    ):
+        raise ValueError("Supply exactly one mass per selected PDB serial.")
+    weights = tuple(magnitude(masses[i], g_per_mol, "Mass") for i in serials)
+    if min(weights) <= 0:
+        raise ValueError("Require strictly positive masses.")
+    total = math.fsum(weights)
+    values = []
+    for frame in trace.frames:
+        xyz = [tuple(q.to(nm).value for q in frame.positions[i]) for i in selection.indices]
+        center = tuple(
+            math.fsum(w * x for w, x in zip(weights, axis, strict=True)) / total
+            for axis in zip(*xyz, strict=True)
+        )
+        moment = math.fsum(
+            w * math.dist(p, center) ** 2 for w, p in zip(weights, xyz, strict=True)
+        )
+        values.append(math.sqrt(moment / total) * nm)
+    times = tuple(frame.time for frame in trace.frames)
+    try:
+        summary = diagnose(values, times=times)
+        issues = summary.warnings
+    except _UnresolvedWindow as exc:
+        summary = None
+        issues = (f"Uncertainty unavailable. {exc}",)
+    return Gyration(
+        times,
+        tuple(values),
+        statistics.fmean(q.value for q in values) * nm,
+        summary,
+        issues,
+        dict(
+            method="mass-weighted radius about instantaneous COM",
+            unit="nm",
+            whole_confirmed=True,
+            serials=serials,
+            masses_g_mol=weights,
+            selection=selection.indices,
+            frames=trace.frame_indices,
+            transforms=trace.transforms,
+            files_sha256=dict(trace.files_sha256),
+            warnings=issues,
+            diagnostics=summary.provenance if summary else None,
         ),
     )

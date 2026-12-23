@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kidepolku import Trajectory, nm
+from kidepolku import Trajectory, g_per_mol, nm
 
 
 @pytest.fixture
@@ -49,3 +49,39 @@ def test_rmsf_failures(backbone: Trajectory) -> None:
     swapped = replace(oxygen, topology=trace.atoms[::-1])
     with pytest.raises(ValueError, match="identities"):
         trace.rmsf(swapped, fit=fit)
+
+
+def test_mass_weights(backbone: Trajectory) -> None:
+    trace = backbone.unwrap()
+    selected = trace.select(indices=[1, 0])
+    result = trace.gyration(
+        selected, masses={1: 14 * g_per_mol, 2: 12 * g_per_mol}, whole=True
+    )
+    # Independent two-site identity Rg = distance * sqrt(m1*m2) / (m1+m2).
+    expected = 0.1 * math.sqrt(2) * math.sqrt(14 * 12) / 26
+    assert [r.to(nm).value for r in result.values] == pytest.approx(
+        [expected] * 5, abs=1e-14
+    )
+    assert result.mean.value == pytest.approx(expected, abs=1e-14)
+    assert abs(expected - 0.1 * math.sqrt(2) / 2) > 1e-4
+    assert result.provenance["masses_g_mol"] == (12, 14)
+    assert result.provenance["files_sha256"] == trace.files_sha256
+    assert result.summary is None and "Too short" in result.warnings[0]
+    print(result.mean)
+
+
+def test_reject_mass(backbone: Trajectory) -> None:
+    trace = backbone.unwrap()
+    probe = trace.select(indices=[0, 1])
+    for masses in [
+        {1: 14 * g_per_mol},
+        {1: 1 * nm, 2: 1 * nm},
+        {1: 0 * g_per_mol, 2: 2 * g_per_mol},
+        {1: 1 * g_per_mol, 3: 1 * g_per_mol},
+    ]:
+        with pytest.raises(ValueError):
+            trace.gyration(probe, masses=masses, whole=True)
+    with pytest.raises(ValueError, match="whole"):
+        trace.gyration(probe, masses={}, whole=False)
+    with pytest.raises(ValueError, match="unwrap"):
+        backbone.gyration(probe, masses={}, whole=True)
