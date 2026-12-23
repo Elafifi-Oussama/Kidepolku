@@ -22,6 +22,7 @@ class IsolatedPoint:
     atom_maps: tuple[int, ...]
     energy: Quantity
     forces: tuple[Point, ...]
+    energy_kind: str = "total_energy"
 
     def export_csv(self, path: str | Path) -> Path:
         """Save the whole-system energy once, then forces in mapped atom order."""
@@ -30,7 +31,17 @@ class IsolatedPoint:
         with file.open("x", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(("observable", "atom_id", "axis", "value", "unit"))
-            writer.writerow(("energy", "", "", self.energy.to(kJ_per_mol).value, "kJ/mol"))
+            writer.writerow(
+                (
+                    "heat_of_formation"
+                    if self.energy_kind == "heat_of_formation"
+                    else "energy",
+                    "",
+                    "",
+                    self.energy.to(kJ_per_mol).value,
+                    "kJ/mol",
+                )
+            )
             for atom, row in zip(self.atom_maps, self.forces, strict=True):
                 for axis, force in zip("xyz", row, strict=True):
                     writer.writerow(

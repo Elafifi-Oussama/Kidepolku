@@ -22,11 +22,13 @@ from .lammps.stress import PressureTensor, StressSample
 from .lj import LennardJones
 from .manifest import ArgonManifest
 from .molecule import Atom, Bond, Molecule
+from .mopac import MOPAC
 from .neon import NeonHellmann2021
 from .neon_pressure import NeonLiquid, PressureMeasurement
 from .nwchem import NWChem
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
+from .orca import ORCA
 from .provenance import Provenance
 from .pyscf_backend import PySCF
 from .quantum import QuantumStudy
@@ -36,6 +38,7 @@ from .simulation import Potential, Simulation
 from .solution import Solution, SolutionRun
 from .substance import SinglePoint, Substance
 from .system import Box, Inspection, Overlap, System
+from .tblite_backend import TBLite
 from .topology import Topology
 from .trajectory import Trajectory
 from .units import (
@@ -80,6 +83,9 @@ __all__ = [
     "PySCF",
     "NWChem",
     "CP2K",
+    "MOPAC",
+    "TBLite",
+    "ORCA",
     "QuantumStudy",
     "SinglePoint",
     "Substance",

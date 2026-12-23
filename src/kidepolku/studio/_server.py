@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from ..bio._graph import chemistry
 from ..bio.search import CompoundSearch
+from ._geometry import LocalGeometry, import_xyz, move_atom
 from ._science import (
     Candidate,
     Data,
@@ -40,6 +41,7 @@ class Session:
         self.cache = cache
         self.offline = offline
         self.samples: dict[str, Candidate] = {}
+        self.local: dict[str, LocalGeometry] = {}
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
         self.pool = ThreadPoolExecutor(max_workers=1)
@@ -60,15 +62,26 @@ class Session:
                 self.records[key] = Candidate(page, item)
         return rows
 
+    def _keep(self, item: LocalGeometry) -> Data:
+        key = secrets.token_hex(12)
+        with self.lock:
+            if len(self.local) >= 64:
+                self.local.pop(next(iter(self.local)))
+            self.local[key] = item
+        return item.card(key)
+
     def _launch(self, data: Data) -> Data:
-        if set(data) != {"ticket", "cid"}:
+        if set(data) not in ({"ticket", "cid"}, {"ticket", "geometry"}):
             raise ValueError("Run only the reviewed settings.")
         ticket = data.get("ticket")
         with self.lock:
             if not isinstance(ticket, str) or ticket not in self.pending:
                 raise ValueError("Review this calculation again before running.")
             plan = self.pending[ticket]
-            if type(data.get("cid")) is not int or data["cid"] != plan.candidate.hit.cid:
+            if isinstance(plan.candidate, LocalGeometry):
+                if data.get("geometry") != plan.preview["geometry"]["sha256"]:
+                    raise ValueError("Confirm the reviewed local geometry.")
+            elif type(data.get("cid")) is not int or data["cid"] != plan.candidate.hit.cid:
                 raise ValueError("Confirm the reviewed CID.")
             if plan.preview["reason"]:
                 raise ValueError(plan.preview["reason"])
@@ -95,18 +108,27 @@ class Session:
                 page=page.page,
                 pages=page.pages,
             )
-        if action in ("view", "review"):
+        if action == "import":
+            return self._keep(import_xyz(data))
+        if action in ("view", "review", "edit"):
             key = data.get("key")
             with self.lock:
                 item = (
-                    (self.samples.get(key) or self.records.get(key))
+                    (self.samples.get(key) or self.records.get(key) or self.local.get(key))
                     if isinstance(key, str)
                     else None
                 )
             if not item:
                 raise ValueError("Selection expired. Search for this compound again.")
-            if action == "view":
-                return item.preview(_integer(data.get("seed"), 1, 2147483645, "Seed"))
+            if action in ("view", "edit"):
+                view = (
+                    item.preview()
+                    if isinstance(item, LocalGeometry)
+                    else item.preview(_integer(data.get("seed"), 1, 2147483645, "Seed"))
+                )
+                if action == "edit":
+                    return self._keep(move_atom(view, data))
+                return view
             plan = prepare_plan(item, data, self.cache)
             ticket = secrets.token_hex(16)
             with self.lock:
@@ -187,7 +209,7 @@ class _Handler(BaseHTTPRequestHandler):
             or not length.isascii()
             or not length.isdecimal()
             or len(length) > 5
-            or not 1 <= int(length) <= 8192
+            or not 1 <= int(length) <= (24576 if self.path == "/api/import" else 8192)
         ):
             self._reply(400, b'{"error":"Expected a small JSON request."}')
             return

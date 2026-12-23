@@ -109,7 +109,25 @@ class XTB:
         """Cross-check the converged energy, coordinates and derivative rows."""
         _, version, energy = self._invoke(study, out)
         gradient = _gradient(study, energy, (out / "gradient").read_text())
+        _check_torque(study, gradient)
         return ElectronicOutput(version, energy, gradient)
+
+
+def _check_torque(study: QuantumStudy, gradient: tuple[Vector, ...]) -> None:
+    """An isolated molecule cannot exert a large net torque on itself."""
+    centers = study.centers
+    origin = centers[0][1]
+    terms = [[], [], []]  # type: list[list[float]]
+    for (_, point), g in zip(centers, gradient, strict=True):
+        x, y, z = (a - b for a, b in zip(point, origin, strict=True))
+        terms[0].append(y * g[2] - z * g[1])
+        terms[1].append(z * g[0] - x * g[2])
+        terms[2].append(x * g[1] - y * g[0])
+    torque = math.hypot(*(math.fsum(t) for t in terms))
+    if torque > 1e-4:
+        raise ValueError(
+            f"xTB gradient has excessive net torque ({torque:.4g} hartree). Inspect the native files and cross-check with TBLite before using forces."
+        )
 
 
 def _summary(study: QuantumStudy, text: str, raw: str) -> tuple[str, float]:

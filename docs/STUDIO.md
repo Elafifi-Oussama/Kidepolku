@@ -52,7 +52,7 @@ environment. The interface does not manage accounts or submit cluster jobs.
    it. Labels are element plus one-based site ID in the prepared structure,
    including hydrogens.
 4. Choose the study, engine and explicit settings. **Review calculation**
-   checks the CID, geometry hash and model. Inspect the Python request
+   checks the CID when applicable, geometry hash and model. Inspect the Python request
    and, for electronic calculations, the engine input. The reviewed seed
    and molecular identity determine the coordinates. Rotation, zoom,
    hydrogen visibility and atom selection do not alter a calculation.
@@ -64,10 +64,41 @@ environment. The interface does not manage accounts or submit cluster jobs.
    tab to check progress or download CSV and JSON. Keep the output directory.
    Reloading the tab clears its job list, while the files remain.
 
+## Local coordinates and editing
+
+1. **Import XYZ** reads one UTF-8 frame up to 16 KiB, including the atom
+   count, one comment line and one element/x/y/z row per atom. Choose Å
+   or nm explicitly. Include all hydrogens. Studio sends file bytes only
+   to its local process, with no server filename or database lookup.
+2. Select an atom and choose **Edit atom**. Drag the highlighted atom in
+   the viewing plane, rotate the background to change that plane or enter
+   X, Y and Z in nm. The coordinates refer to the original molecular axes.
+   Changing the atom selector resets an unapplied draft. **Apply to copy**
+   changes one atom. **Undo** restores the previous version while the
+   session retains it. Use **Save XYZ** before switching structures.
+3. **Save XYZ** writes nm, marked on line two. Select nm when importing
+   that file. Some other readers assume Å. In Python use
+   `Molecule.from_file("geometry-nm.xyz", unit=nm)`. An XYZ export carries
+   the ordered coordinates. Keep the JSON for the full source history.
+4. Review the coordinates and model, then run a single point or xTB
+   optimization. The server verifies the geometry hash again. A new copy
+   has no verified CID. Only the original record can start a water study.
+
+Local structures require 2–64 atoms (H, C, N, O, F), coordinates within
+±10 nm per axis, pair distances of at least 0.01 nm and an even electron
+count. Studio assumes a neutral singlet. Check valence, stereochemistry,
+protonation and spin yourself. Drawing lines on local copies use a distance
+threshold of 1.3 times the sum of RDKit covalent radii. They do not
+establish bond order, chemical identity or force-field parameters.
+The original file SHA-256 or parent PubChem receipt and seed, each
+one-based atom ID, before/after positions and parent hashes appear in
+`request.json` and the result JSON. Keep the source XYZ separately.
+A session retains up to 64 local snapshots and 32 edits per lineage.
+
 ## Methods and requirements
 
-All 3D preparation uses RDKit 2025.9.6, ETKDGv3 with explicit hydrogen
-atoms and a user-visible seed (42 initially). Studio accepts neutral,
+Database conformer preparation uses RDKit 2025.9.6, ETKDGv3 with explicit hydrogen
+atoms and a user-visible seed (42 initially). The database route accepts neutral,
 connected molecules of 2–64 atoms made of H, C, N, O and F with resolved
 supported stereochemistry. The electronic profiles assume a singlet.
 Radicals, labelled isotopes and mapped SMILES are excluded. A database hit
@@ -75,6 +106,9 @@ alone never establishes a suitable model.
 
 | Study | Providers | Conditions and outputs |
 | --- | --- | --- |
+| Single point | [tblite](MOLECULAR_ENGINES.md) | GFN1-xTB or GFN2-xTB, install the `tblite` extra |
+| Single point | [OpenMOPAC](MOLECULAR_ENGINES.md) | PM7 heat of formation and forces, requires `mopac` |
+| Experimental single point | [ORCA 6](MOLECULAR_ENGINES.md) | RHF, STO-3G or 6-31G, licensed executable required, native run unverified |
 | Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces |
 | Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |
 | Single point | [CP2K](CP2K.md) | PBE/GTH, DZVP-MOLOPT-GTH, isolated molecule within the documented cell limits |
@@ -100,7 +134,7 @@ Check the recorded minimization status and model limitations.
 Each run gets its own directory. Keep `request.json`, `result.json`,
 `engine/provenance.json` and the native files together. The request
 includes the original search evidence, settings, ordered coordinates in
-nm, bonds and a geometry SHA-256. Quantum CSV files contain total energy
+nm, bonds and a geometry SHA-256. Quantum CSV files contain energy (PM7 heat of formation or total energy)
 in kJ/mol and Cartesian forces in kJ/mol/nm. The chart shows the magnitude
 of each vector. The optimization chart uses the final geometry. For NPT,
 `observables.csv` joins thermodynamic and cell files only when their time

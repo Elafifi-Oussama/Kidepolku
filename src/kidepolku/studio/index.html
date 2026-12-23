@@ -29,7 +29,7 @@
 <main data-pane="view">
  <aside id="library">
   <div class="padded">
-   <h2><i data-i="hex"></i>Compounds</h2>
+   <div class="line"><h2><i data-i="hex"></i>Compounds</h2><button class="link" id="import">Import XYZ</button></div>
    <form id="lookup">
     <div class="segments" id="modes">
      <button type="button" class="on" data-mode="name">Name</button>
@@ -73,7 +73,8 @@
    <div class="line"><h2><i data-i="target"></i>Atom selection <span id="picked">0</span></h2>
     <div><button id="clear" class="link" hidden>Clear</button><button class="light" id="atomList"><i data-i="list"></i>Atom list</button></div></div>
    <div id="measure" aria-live="polite"></div>
-   <small>Measurements use the displayed conformer. Runs use the whole molecule.</small>
+   <div class="editbar"><button id="edit" class="light"><i data-i="move"></i>Edit atom</button><button id="undo" class="link" hidden>Undo</button><button id="export" class="link">Save XYZ</button></div>
+   <small id="scope">Measurements use the displayed conformer. Runs use the whole molecule.</small>
   </div>
  </section>
  <aside id="settings">

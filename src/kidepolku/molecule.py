@@ -101,11 +101,21 @@ class Molecule:
     @classmethod
     def from_file(cls, path: str | Path, *, unit: Unit = angstrom) -> Molecule:
         """Read one XYZ frame in angstroms unless a different length unit is given."""
+        return cls.from_xyz(Path(path).read_bytes(), unit=unit)
+
+    @classmethod
+    def from_xyz(cls, data: bytes, *, unit: Unit) -> Molecule:
+        """Read one in-memory XYZ frame with an explicitly declared unit."""
         magnitude(1 * unit, nm, "XYZ coordinate unit")
-        data = Path(path).read_bytes()
         rows = data.decode("utf-8-sig").splitlines()
         if not rows or not rows[0].strip().isdecimal() or int(rows[0]) < 1:
             raise ValueError("Start XYZ with a positive atom count.")
+        if (
+            len(rows) > 1
+            and rows[1].startswith("Kidepolku Studio | unit=nm")
+            and unit != nm
+        ):
+            raise ValueError("This Studio export declares nm. Select nm.")
         count = int(rows[0])
         if len(rows) < count + 2 or any(line.strip() for line in rows[count + 2 :]):
             raise ValueError(

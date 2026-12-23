@@ -30,7 +30,7 @@ class PySCF:
         if study.method == "PBE":
             raise ValueError("PBE with GTH pseudopotentials requires CP2K.")
         if study.basis is None:
-            raise ValueError("Choose XTB for GFN2-xTB.")
+            raise ValueError("This method needs XTB, TBLite or MOPAC.")
         args = dict(
             molecule=dict(
                 atom=study.centers,

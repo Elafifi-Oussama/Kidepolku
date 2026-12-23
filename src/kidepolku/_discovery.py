@@ -18,6 +18,14 @@ class EngineInfo:
 
 def engines() -> tuple[EngineInfo, ...]:
     """List local engine routes. Detection alone cannot certify compatibility."""
+    from .orca import ORCA
+
+    try:
+        ORCA().require()
+    except FileNotFoundError:
+        orca = False
+    else:
+        orca = True
     classical = ("dynamics", "single_point")
     electronic = ("quantum",)
     return (
@@ -41,6 +49,18 @@ def engines() -> tuple[EngineInfo, ...]:
             shutil.which("cp2k") is not None,
             electronic,
             "cp2k on PATH and CP2K_DATA_DIR for isolated PBE",
+        ),
+        EngineInfo(
+            "TBLite", find_spec("tblite") is not None, electronic, "kidepolku[tblite]"
+        ),
+        EngineInfo(
+            "MOPAC", shutil.which("mopac") is not None, electronic, "OpenMOPAC on PATH"
+        ),
+        EngineInfo(
+            "ORCA",
+            orca,
+            electronic,
+            "KIDEPOLKU_ORCA pointing to licensed ORCA 6 (experimental)",
         ),
     )
 
@@ -78,4 +98,7 @@ def inventory() -> str:
     lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
     lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem. PBE/GTH uses CP2K.")
     lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")
+    lines.append(
+        "TBLite supports GFN1/2-xTB. MOPAC reports PM7 heat of formation. ORCA 6 RHF is experimental."
+    )
     return "\n".join(lines)

@@ -86,7 +86,9 @@ do not count unique isomers or guarantee a viable simulation.
 2. Select **Save selection**. Move the JSON into the working directory.
    Retain the original local search cache.
 3. Select **Python** to review code for that CID. The menu shows examples
-   for xTB, CP2K, PySCF, NWChem, OpenMM and GROMACS on neutral, connected
+   for xTB, CP2K, PySCF, NWChem, OpenMM, GROMACS and the
+   [tblite, MOPAC and experimental ORCA profiles](MOLECULAR_ENGINES.md)
+   on neutral, connected
    records without a detected isotope label. Other cards offer identity
    review. Check the charge, spin, geometry, model and installed tools
    separately. Example run lines are commented out.

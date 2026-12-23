@@ -141,7 +141,20 @@ def test_choice_from_html_rechecks_cached_evidence(tmp_path: Path, mode: str) ->
     sheet = page.save_html(tmp_path / "choices.html").read_text()
     assert "Save selection" in sheet and "Isotope label" in sheet
     templates = re.findall(r'<option data-example="([^"]+)"', sheet)
-    assert len(templates) == 7
+    assert len(templates) == 11
+    assert "ORCA (experimental)" in sheet and "heat of formation" in sheet
+    for engine in (
+        "XTB",
+        "CP2K",
+        "PySCF",
+        "NWChem",
+        "OpenMM",
+        "GROMACS",
+        "ORCA",
+        "MOPAC",
+        "TBLite",
+    ):
+        assert any(f"{engine}()" in template for template in templates)
     for template in templates:
         code = html.unescape(template).replace("CID_NUMBER", "962")
         assert "kidepolku-962.json" in code

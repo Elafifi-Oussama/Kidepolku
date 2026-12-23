@@ -131,6 +131,10 @@ def test_review_does_not_run(session: Session) -> None:
             ("NWChem", "PBE0", "6-31G"),
             ("PySCF", "RHF", "STO-3G"),
             ("CP2K", "PBE", "DZVP-MOLOPT-GTH"),
+            ("MOPAC", "PM7", None),
+            ("TBLite", "GFN1-xTB", None),
+            ("TBLite", "GFN2-xTB", None),
+            ("ORCA", "RHF", "STO-3G"),
         ]:
             settings = dict(_XTB, engine=engine, method=method, basis=basis)
             plan = session.dispatch("review", _request(session, settings, 962))
@@ -273,4 +277,14 @@ def test_smiles_identity_replay_and_refusal(tmp_path: Path) -> None:
         Ligand.search(smiles="COC", cache_dir=tmp_path)
     with pytest.raises(BioError):
         Ligand.search("ethanol", smiles="CCO", cache_dir=tmp_path)
-    assert set(providers()) == {"XTB", "PySCF", "CP2K", "OpenMM", "GROMACS", "NWChem"}
+    assert set(providers()) == {
+        "XTB",
+        "PySCF",
+        "CP2K",
+        "OpenMM",
+        "GROMACS",
+        "NWChem",
+        "TBLite",
+        "MOPAC",
+        "ORCA",
+    }

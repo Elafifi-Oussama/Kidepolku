@@ -10,6 +10,7 @@ def test_discovery() -> None:
     with (
         patch("kidepolku._discovery.shutil.which", return_value=None),
         patch("kidepolku._discovery.find_spec", return_value=None),
+        patch.dict("os.environ", {"KIDEPOLKU_ORCA": ""}),
         patch("subprocess.run") as launch,
     ):
         items = engines()
@@ -18,6 +19,9 @@ def test_discovery() -> None:
             "PySCF",
             "NWChem",
             "CP2K",
+            "TBLite",
+            "MOPAC",
+            "ORCA",
             "OpenMM",
             "LAMMPS",
             "GROMACS",
@@ -28,6 +32,9 @@ def test_discovery() -> None:
             "PySCF",
             "NWChem",
             "CP2K",
+            "TBLite",
+            "MOPAC",
+            "ORCA",
         ]
         assert [x.name for x in items if "optimize" in x.tasks] == ["XTB"]
         launch.assert_not_called()

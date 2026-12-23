@@ -69,7 +69,11 @@ function fold(title, content) {
 }
 function download(name, data) {
   const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
-    type: name.endsWith(".json") ? "application/json" : "text/csv",
+    type: name.endsWith(".xyz")
+      ? "text/plain"
+      : name.endsWith(".json")
+        ? "application/json"
+        : "text/csv",
   });
   const link = node("a");
   link.href = URL.createObjectURL(blob);
@@ -92,6 +96,9 @@ let jobs = [],
   visibleJob;
 const names = {
   XTB: "xTB",
+  TBLite: "tblite",
+  MOPAC: "MOPAC",
+  ORCA: "ORCA 6 · experimental",
   PySCF: "PySCF",
   CP2K: "CP2K",
   NWChem: "NWChem",
@@ -175,7 +182,7 @@ $("help").onclick = () =>
     ),
     node(
       "p",
-      "Results remain on disk. The results list belongs to this tab. Changing a view never changes the coordinates sent to an engine.",
+      "Results remain on disk. The results list belongs to this tab. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
     ),
   );
 function renderRows() {
@@ -315,6 +322,211 @@ $("atomList").onclick = () => {
     btn("Show measurement", () => $("modal").close(), "primary"),
   );
 };
+function inputField(label, input) {
+  const box = node("label", label);
+  box.append(input);
+  return box;
+}
+function asXYZ(g) {
+  return [
+    g.symbols.length,
+    "Kidepolku Studio | unit=nm",
+    ...g.points.map((p, i) => g.symbols[i] + " " + p.join(" ")),
+    "",
+  ].join("\n");
+}
+$("export").onclick = () => download("geometry-nm.xyz", asXYZ(geometry));
+$("undo").onclick = () => {
+  if (active.previous) choose(active.previous);
+};
+$("import").onclick = () => {
+  if (demo)
+    return modal(
+      "Import XYZ",
+      node(
+        "p",
+        "Start the installed Studio to read a local XYZ file. You can edit the six samples and save XYZ files in this preview.",
+      ),
+      node("pre", "kidepolku studio"),
+    );
+  const file = node("input"),
+    unit = node("select"),
+    fields = node("div", "", "editor"),
+    error = node("div");
+  file.type = "file";
+  file.accept = ".xyz";
+  file.id = "xyz";
+  unit.id = "unit";
+  unit.add(new Option("Choose a length unit", ""));
+  unit.add(new Option("Ångström (Å)", "angstrom"));
+  unit.add(new Option("Nanometre (nm)", "nm"));
+  fields.append(inputField("XYZ file", file), inputField("File coordinates", unit));
+  const open = btn(
+    "Open structure",
+    async () => {
+      open.disabled = true;
+      try {
+        const item = file.files[0];
+        if (!item || !unit.value) throw Error("Choose a file and its coordinate unit.");
+        if (item.size > 16384) throw Error("The file must be at most 16 KiB.");
+        const content = btoa(String.fromCharCode(...new Uint8Array(await item.arrayBuffer())));
+        const card = await api("import", { content, unit: unit.value });
+        if (!open.isConnected || !$("modal").open) return;
+        $("modal").close();
+        await choose(card);
+      } catch (e) {
+        error.replaceChildren(failure(e));
+      } finally {
+        open.disabled = false;
+      }
+    },
+    "primary",
+  );
+  modal(
+    "Import XYZ",
+    node(
+      "p",
+      "One frame, 2–64 atoms (H, C, N, O, F). Include every hydrogen. Confirm that a neutral singlet is appropriate. Studio reads the file locally.",
+    ),
+    fields,
+    node(
+      "p",
+      "Coordinates only. Lines are distance estimates. No database identity, bond orders or water dynamics.",
+    ),
+    error,
+    open,
+  );
+};
+$("edit").onclick = () => {
+  const base = geometry,
+    parent = active;
+  const draft = { ...base, points: base.points.map((p) => p.slice()) };
+  const stage = node("div", "", "compare"),
+    canvas = node("canvas"),
+    chooseAtom = node("select"),
+    fields = node("div", "", "editor"),
+    axes = node("div", "", "axes"),
+    delta = node("p"),
+    message = node("div");
+  stage.append(canvas);
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-label", "Drag the highlighted atom to move it. Drag elsewhere to rotate.");
+  const viewer = new MoleculeView(canvas, () => {});
+  viewer.load(draft);
+  chooseAtom.id = "editAtom";
+  base.symbols.forEach((s, i) => chooseAtom.add(new Option(s + (i + 1), i + 1)));
+  chooseAtom.value = view.picks.at(-1) || 1;
+  const inputs = ["X", "Y", "Z"].map((axis) => {
+    const f = node("input");
+    f.type = "number";
+    f.step = "any";
+    f.min = -10;
+    f.max = 10;
+    f.id = "edit" + axis;
+    f.required = true;
+    axes.append(inputField(axis + " (nm)", f));
+    return f;
+  });
+  const point = () => inputs.map((f) => f.valueAsNumber);
+  const old = () => base.points[viewer.editId - 1];
+  function update() {
+    const valid = inputs.every((f) => f.checkValidity());
+    const diff = Math.hypot(...point().map((v, j) => v - old()[j]));
+    if (valid) viewer.moveAtom(point());
+    delta.textContent = valid
+      ? "Displacement  " + fmt(diff) + " nm"
+      : "Use three values from −10 to 10 nm.";
+    save.disabled = !valid || !diff;
+    message.replaceChildren();
+  }
+  viewer.onMove = (p) => {
+    if (!p.every((v) => Number.isFinite(v) && Math.abs(v) <= 10)) return;
+    inputs.forEach((f, j) => (f.value = p[j]));
+    update();
+  };
+  const reset = () => {
+    viewer.editId = Number(chooseAtom.value);
+    viewer.picks = [viewer.editId];
+    viewer.onMove(old());
+  };
+  chooseAtom.onchange = () => {
+    viewer.moveAtom(old());
+    reset();
+  };
+  inputs.forEach((f) => (f.oninput = update));
+  const save = btn(
+    "Apply to copy",
+    async () => {
+      const id = viewer.editId;
+      const position = point();
+      save.disabled = true;
+      try {
+        let card;
+        if (demo) {
+          if (
+            base.points.some(
+              (p, i) => i !== id - 1 && Math.hypot(...p.map((v, k) => v - position[k])) < 0.01,
+            )
+          )
+            throw Error("Nuclei must be at least 0.01 nm apart.");
+          card = {
+            local: true,
+            cid: null,
+            key: "preview-copy",
+            title: "Preview copy",
+            formula: parent.formula,
+            charge: 0,
+            preview: {
+              ...draft,
+              sha256: null,
+              receipt: { status: "Preview only. Original drawing lines retained." },
+            },
+          };
+        } else {
+          card = await api("edit", {
+            key: parent.key,
+            geometry: base.sha256,
+            seed: base.seed,
+            atom: id,
+            point_nm: position,
+          });
+        }
+        if (!save.isConnected || !$("modal").open) return;
+        card.previous = parent;
+        $("modal").close();
+        await choose(card);
+        if (geometry && active === card) view.select(id);
+      } catch (e) {
+        message.replaceChildren(failure(e));
+        save.disabled = false;
+      }
+    },
+    "primary",
+  );
+  reset();
+  const actions = node("div", "", "line");
+  actions.append(btn("Reset", reset), save);
+  fields.append(inputField("Atom", chooseAtom), axes);
+  modal(
+    "Edit atom",
+    node(
+      "p",
+      "Drag the highlighted atom or type coordinates. Drag the background to rotate. Change one atom per copy.",
+    ),
+    stage,
+    delta,
+    fields,
+    node(
+      "p",
+      demo
+        ? "Preview only. The original drawing lines stay in place. Save the copy as XYZ."
+        : "The copy has no verified CID. Check geometry, spin and stereochemistry before running an isolated study.",
+    ),
+    message,
+    actions,
+  );
+};
+
 function format(three) {
   $("model").hidden = $("controls").hidden = $("hint").hidden = !three || !geometry;
   $("diagram").hidden = three || !active.image;
@@ -322,6 +534,9 @@ function format(three) {
   $("two").classList.toggle("on", !three);
   $("style").textContent = three ? "Ball & stick" : "2D structure";
   $("atomList").disabled = !geometry || !three;
+  $("export").disabled = !geometry;
+  $("edit").disabled = !geometry || !three;
+  $("undo").hidden = !active.previous;
   view.draw();
 }
 $("three").onclick = () => format(true);
@@ -343,12 +558,27 @@ $("hydrogen").onclick = () => {
 async function choose(hit, move = true) {
   const seq = ++viewSequence;
   active = hit;
+  $("seed").disabled = !!demo || !!hit.local;
+  $("seed").closest("label").hidden = !!hit.local;
+  $("kind").querySelector('[value="water"]').disabled = !!hit.local;
+  if (hit.local && $("kind").value === "water") {
+    $("kind").value = "point";
+    setEngines();
+  }
+  $("scope").textContent = hit.local
+    ? demo
+      ? "Preview copy · original lines retained. Export in nm."
+      : "Local coordinates · estimated lines only. Check neutral singlet and geometry."
+    : "Measurements use the displayed conformer. Runs use the whole molecule.";
   geometry = null;
   view.load(null);
   if (move) pane("view");
   renderRows();
   $("name").textContent = $("name").title = hit.title;
-  $("metadata").replaceChildren(node("b", formula(hit.formula)), node("span", "CID " + hit.cid));
+  $("metadata").replaceChildren(
+    node("b", formula(hit.formula)),
+    node("span", hit.local ? "Local" : "CID " + hit.cid),
+  );
   $("charge").textContent = hit.charge + " e";
   $("diagram").removeAttribute("src");
   if (hit.image) $("diagram").src = hit.image;
@@ -360,7 +590,9 @@ async function choose(hit, move = true) {
   format(true);
   updateRun();
   try {
-    const g = await api("view", { key: hit.key, seed: $("seed").valueAsNumber });
+    const g =
+      hit.preview ||
+      (await api("view", { key: hit.key, seed: hit.local ? undefined : $("seed").valueAsNumber }));
     if (seq !== viewSequence) return;
     geometry = g;
     view.load(g);
@@ -386,6 +618,14 @@ async function choose(hit, move = true) {
 }
 $("details").onclick = () => {
   if (!active) return;
+  if (active.local) {
+    modal(
+      active.title,
+      node("p", "No verified database identity. Check charge, multiplicity and stereochemistry."),
+      fold("Geometry and source history", JSON.stringify(geometry, null, 2)),
+    );
+    return;
+  }
   const link = node("a", "View CID " + active.cid + " on PubChem ↗");
   link.href = active.url;
   link.target = "_blank";
@@ -414,7 +654,7 @@ function setEngines() {
   const keys = water
     ? ["OpenMM", "GROMACS"]
     : kind === "point"
-      ? ["XTB", "PySCF", "NWChem", "CP2K"]
+      ? ["XTB", "TBLite", "MOPAC", "PySCF", "NWChem", "CP2K", "ORCA"]
       : ["XTB"];
   $("quantum").hidden = water;
   $("water").hidden = !water;
@@ -448,9 +688,13 @@ function setBasis() {
     ? "Sage · rigid TIP3P · 1 g/cm³. Timestep 1 fs, sampled every 50 fs. Exploratory short run."
     : opt
       ? "Relax the isolated geometry and recheck the final forces. A local minimum is not guaranteed."
-      : $("engine").value === "CP2K"
-        ? "Isolated PBE with GTH pseudopotentials. Grid 400 Ry. Check cell and basis convergence."
-        : "Compute energy and atomic forces at the displayed geometry. No relaxation.";
+      : $("engine").value === "MOPAC"
+        ? "PM7 heat of formation and forces. Do not compare with total electronic energies."
+        : $("engine").value === "ORCA"
+          ? "Experimental RHF. Requires a separate licensed ORCA 6 installation. Native execution has not been validated here."
+          : $("engine").value === "CP2K"
+            ? "Isolated PBE with GTH pseudopotentials. Grid 400 Ry. Check cell and basis convergence."
+            : "Compute energy and atomic forces at the displayed geometry. No relaxation.";
   $("modelNote").replaceChildren(
     node("strong", water ? "One solute in water" : opt ? "Tight optimization" : "Isolated molecule"),
     text,
@@ -462,7 +706,7 @@ function updateRun() {
     ? "A calculation is running. Follow it in Results."
     : !geometry
       ? "A supported 3D structure is required."
-      : geometry.seed !== $("seed").valueAsNumber
+      : !active.local && geometry.seed !== $("seed").valueAsNumber
         ? "Apply the new seed by leaving the field."
         : "";
   $("note").textContent = reason;
@@ -479,7 +723,11 @@ $("seed").onchange = () => {
   if (active && $("seed").checkValidity()) choose(active, false);
 };
 function settings() {
-  const s = { engine: $("engine").value, kind: $("kind").value, seed: $("seed").valueAsNumber };
+  const s = {
+    engine: $("engine").value,
+    kind: $("kind").value,
+    ...(!active.local ? { seed: $("seed").valueAsNumber } : {}),
+  };
   if (s.kind === "water")
     Object.assign(s, {
       temperature: $("temp").valueAsNumber,
@@ -494,10 +742,10 @@ function settings() {
 }
 function summary(s, who, cid) {
   const rows = [
-    ["Compound", who + " · CID " + cid],
+    ["Compound", who + (cid ? " · CID " + cid : " · local")],
     ["Study", kinds[s.kind]],
     ["Engine", names[s.engine]],
-    ["Seed", s.seed],
+    ...(cid ? [["Seed", s.seed]] : [["Coordinates", "Local copy · nm"]]),
   ];
   if (s.kind === "water")
     rows.push(
@@ -544,6 +792,14 @@ $("config").onsubmit = async (e) => {
     const plan = await api("review", { key: active.key, cid, settings: s, geometry: geometry.sha256 });
     if (seq !== viewSequence) return;
     box.replaceChildren(fold("Python request", plan.code));
+    if (!cid)
+      box.append(
+        fold(
+          "Reviewed coordinates and history",
+          JSON.stringify({ geometry: plan.geometry, source: plan.identity }, null, 2),
+        ),
+      );
+    if (s.engine === "MOPAC") box.append(node("p", "PM7 reports heat of formation in kJ/mol."));
     if (plan.input) box.append(fold("Engine input", plan.input));
     if (plan.reason) {
       box.append(node("p", plan.reason, "error"));
@@ -554,7 +810,10 @@ $("config").onsubmit = async (e) => {
       async () => {
         run.disabled = true;
         try {
-          const reply = await api("run", { cid, ticket: plan.ticket });
+          const reply = await api("run", {
+            ...(cid ? { cid } : { geometry: plan.geometry.sha256 }),
+            ticket: plan.ticket,
+          });
           const job = { id: reply.id, cid, title: active.title, settings: s };
           jobs.unshift(job);
           busy = true;
@@ -694,7 +953,10 @@ function showResult(job) {
     job.title + " · " + names[s.engine],
     node(
       "p",
-      kinds[s.kind] + " · CID " + job.cid + " · " + (demo ? "Recorded example" : "Run " + job.id),
+      kinds[s.kind] +
+        (job.cid ? " · CID " + job.cid : " · local") +
+        " · " +
+        (demo ? "Recorded example" : "Run " + job.id),
     ),
   );
   visibleJob = job;
@@ -731,7 +993,12 @@ function showResult(job) {
       node("p", "Includes startup. These short traces cannot establish equilibration or solubility."),
     );
   } else {
-    const fields = [["Energy", fmt(r.energy) + " kJ/mol"]];
+    const fields = [
+      [
+        r.energy_kind === "heat_of_formation" ? "Heat of formation" : "Energy",
+        fmt(r.energy) + " kJ/mol",
+      ],
+    ];
     if (r.optimized)
       fields.push(["Initial energy", fmt(r.initial) + " kJ/mol"], ["Iterations", r.iterations]);
     box.append(
@@ -742,11 +1009,17 @@ function showResult(job) {
         r.forces.map((v) => Math.hypot(...v)),
         true,
       ),
-      node("p", "Compare total energies only for compatible models, charges and geometries."),
+      node(
+        "p",
+        s.engine === "MOPAC"
+          ? "PM7 heat of formation uses a different reference from total electronic energy."
+          : "Compare total energies only for compatible models, charges and geometries.",
+      ),
     );
     if (r.optimized)
       box.append(
         compareGeometry(job),
+        btn("Save optimized XYZ", () => download("optimized-nm.xyz", asXYZ(r.optimized))),
         fold("Optimized geometry (nm)", JSON.stringify(r.optimized, null, 2)),
       );
   }

@@ -205,6 +205,10 @@ def _examples() -> str:
     examples = {"Review identity": "print(compound.cid, compound.formula, compound.smiles)"}
     for engine, method, basis in (
         ("XTB", "GFN2-xTB", None),
+        ("TBLite", "GFN1-xTB", None),
+        ("TBLite", "GFN2-xTB", None),
+        ("MOPAC", "PM7", None),
+        ("ORCA", "RHF", "STO-3G"),
         ("CP2K", "PBE", "DZVP-MOLOPT-GTH"),
         ("PySCF", "RHF", "STO-3G"),
         ("NWChem", "RHF", "STO-3G"),
@@ -212,7 +216,13 @@ def _examples() -> str:
         model = f'method="{method}"'
         if basis:
             model += f', basis="{basis}"'
-        examples[f"{engine} · {method} · isolated energy and forces"] = (
+        label = (
+            "heat of formation and forces"
+            if engine == "MOPAC"
+            else "isolated energy and forces"
+        )
+        status = " (experimental)" if engine == "ORCA" else ""
+        examples[f"{engine}{status} · {method} · {label}"] = (
             f"from kidepolku import {engine}\n"
             "study = compound.quantum(\n"
             "    confirm_cid=CID_NUMBER, seed=42,\n"
@@ -222,7 +232,7 @@ def _examples() -> str:
             f"engine = {engine}()\n"
             "print(study.translate(backend=engine))\n"
             "# result = study.run(backend=engine)\n"
-            "# print(result.energy)"
+            "# print(result.energy_kind, result.energy)"
         )
     for engine in ("OpenMM", "GROMACS"):
         examples[f"{engine} · one solute in water"] = (

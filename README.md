@@ -23,6 +23,13 @@ running an installed provider. Plots, CSV and provenance are available in
 **Results**. Use `kidepolku studio --offline` to prevent network lookups.
 No calculation starts on opening the workspace.
 
+Use **Import XYZ** for one local frame with an explicit length unit.
+**Edit atom** moves one site on a separate copy. **Save XYZ** exports nm.
+Local coordinates have no verified CID and support isolated studies only.
+Install the optional Python calculator with `python -m pip install ".[rdkit,tblite]"`.
+See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
+an orientation-sensitive xTB force check.
+
 ## Choose a calculation
 
 Run `kidepolku doctor` to discover local providers. For a first example
@@ -33,6 +40,9 @@ from a checkout after installing the core.
 | --- | --- | --- |
 | [One solute in water, optional NaCl, NVT or NPT](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
+| [GFN1-xTB or GFN2-xTB single point](docs/MOLECULAR_ENGINES.md) | `study.run(backend=TBLite())` | tblite |
+| [Neutral PM7 heat of formation and forces](docs/MOLECULAR_ENGINES.md) | `study.run(backend=MOPAC())` | OpenMOPAC |
+| [Experimental RHF input and gradient reader](docs/MOLECULAR_ENGINES.md) | `study.translate(backend=ORCA())` | ORCA 6, licensed separately, native run unverified |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
 | [Isolated neutral PBE energy and forces](docs/CP2K.md) | `compound.quantum(confirm_cid=962, seed=42, method="PBE", basis="DZVP-MOLOPT-GTH", charge=0, multiplicity=1)` | CP2K |
 | [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |

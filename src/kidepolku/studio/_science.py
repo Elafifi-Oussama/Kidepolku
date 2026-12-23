@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv as csv_format
-import hashlib
 import io
 import json
 import math
@@ -16,15 +15,17 @@ from typing import Any
 from .. import (
     CP2K,
     GROMACS,
+    MOPAC,
+    ORCA,
     XTB,
     K,
     Ligand,
-    Molecule,
     NWChem,
     OpenMM,
     PySCF,
     QuantumStudy,
     Solution,
+    TBLite,
     bar,
     engines,
     fs,
@@ -46,16 +47,28 @@ from ..bio.search import (
     _slice,
     _snapshot,
 )
+from ._geometry import LocalGeometry, geometry
 
 Data = dict[str, Any]
 _EXAMPLES = Path(__file__).with_name("examples.json")
 _MODELS: dict[str, dict[str, tuple[str | None, ...]]] = {
     "XTB": {"GFN2-xTB": (None,)},
+    "TBLite": {"GFN1-xTB": (None,), "GFN2-xTB": (None,)},
+    "MOPAC": {"PM7": (None,)},
+    "ORCA": {"RHF": ("STO-3G", "6-31G")},
     "CP2K": {"PBE": ("DZVP-MOLOPT-GTH",)},
     "NWChem": {"RHF": ("STO-3G", "6-31G"), "PBE0": ("STO-3G", "6-31G")},
     "PySCF": {"RHF": ("STO-3G", "6-31G"), "PBE0": ("STO-3G", "6-31G")},
 }
-_BACKENDS = {"XTB": XTB, "CP2K": CP2K, "PySCF": PySCF, "NWChem": NWChem}
+_BACKENDS = {
+    "MOPAC": MOPAC,
+    "TBLite": TBLite,
+    "ORCA": ORCA,
+    "XTB": XTB,
+    "CP2K": CP2K,
+    "PySCF": PySCF,
+    "NWChem": NWChem,
+}
 
 
 def _sample_pages() -> list[CompoundSearch]:
@@ -165,17 +178,6 @@ def card(key: str, item: CompoundMatch) -> Data:
     )
 
 
-def geometry(molecule: Molecule) -> Data:
-    """One-based IDs match the quantum force map. Distances are always in nm."""
-    points = [a.coordinates_nm() for a in molecule.atoms]
-    symbols = [a.symbol for a in molecule.atoms]
-    bonds = [[b.i + 1, b.j + 1] for b in molecule.bonds]
-    digest = hashlib.sha256(
-        json.dumps([symbols, points, bonds], allow_nan=False).encode()
-    ).hexdigest()
-    return dict(points=points, symbols=symbols, bonds=bonds, sha256=digest)
-
-
 @dataclass(frozen=True)
 class Candidate:
     """A session-bound PubChem record and the original source page."""
@@ -227,9 +229,9 @@ class Candidate:
 
 @dataclass(frozen=True)
 class Plan:
-    """A single reviewed run. A browser supplies no command, file path or coordinates."""
+    """A single reviewed run. Runs accept no new coordinates, paths or commands."""
 
-    candidate: Candidate
+    candidate: Candidate | LocalGeometry
     study: QuantumStudy | Solution
     settings: Data
     preview: Data
@@ -290,6 +292,7 @@ class Plan:
                 point = self.study.run(backend=_BACKENDS[engine](directory=target))
             results.update(
                 energy=point.energy.value,
+                energy_kind=point.energy_kind,
                 forces=[[x.value for x in force] for force in point.forces],
             )
             csv = point.export_csv(output / "forces.csv").read_text(encoding="utf-8")
@@ -297,8 +300,10 @@ class Plan:
         response = dict(
             id=run_id,
             settings=settings,
-            cid=self.candidate.hit.cid,
-            title=self.candidate.hit.title,
+            cid=self.candidate.hit.cid if isinstance(self.candidate, Candidate) else None,
+            title=self.candidate.hit.title
+            if isinstance(self.candidate, Candidate)
+            else self.candidate.title,
             results=results,
             provenance=native,
             request=self.preview,
@@ -327,30 +332,51 @@ def _samples(target: Path, pressure: bool) -> str:
     return combined.getvalue()
 
 
-def prepare_plan(candidate: Candidate, data: Data, cache: Path | None) -> Plan:
+def prepare_plan(
+    candidate: Candidate | LocalGeometry, data: Data, cache: Path | None
+) -> Plan:
     """Reject altered identity, geometry, conditions or provider combinations."""
     settings = data.get("settings")
     if not isinstance(settings, dict):
         raise ValueError("Missing calculation settings.")
-    item = candidate.ligand()
-    if type(data.get("cid")) is not int or data["cid"] != item.cid:
-        raise ValueError("Confirm the displayed PubChem CID.")
+
     kind, engine = settings.get("kind"), settings.get("engine")
     if not isinstance(engine, str) or engine not in providers():
         raise ValueError("Choose a supported local provider.")
-    seed = _integer(settings.get("seed"), 1, 2147483645, "Seed")
-    fields = {"engine", "kind", "seed"}
-    request = candidate.code(cache) + "\n"
+    fields = {"engine", "kind"}
+    item: Ligand | None = None
+    seed = 0
+    if isinstance(candidate, Candidate):
+        item = candidate.ligand()
+        if type(data.get("cid")) is not int or data["cid"] != item.cid:
+            raise ValueError("Confirm the displayed PubChem CID.")
+        seed = _integer(settings.get("seed"), 1, 2147483645, "Seed")
+        fields.add("seed")
+        request = candidate.code(cache) + "\n"
+        identity = _receipt(candidate.page, candidate.hit)
+    else:
+        if data.get("cid") is not None or kind == "water":
+            raise ValueError(
+                "Local coordinates have no verified CID. Choose an isolated study."
+            )
+        request = candidate.code() + "\n"
+        identity = candidate.receipt
     study: QuantumStudy | Solution
     if kind == "water":
-        if engine not in ("OpenMM", "GROMACS") or set(settings) != fields | {
-            "temperature",
-            "duration",
-            "pressure",
-            "charges",
-            "concentration",
-            "salt",
-        }:
+        if (
+            item is None
+            or engine not in ("OpenMM", "GROMACS")
+            or set(settings)
+            != fields
+            | {
+                "temperature",
+                "duration",
+                "pressure",
+                "charges",
+                "concentration",
+                "salt",
+            }
+        ):
             raise ValueError("Invalid water settings. Choose OpenMM or GROMACS.")
         temp = _number(settings["temperature"], 273, 330, "Temperature (K)")
         duration = _number(settings["duration"], 0.05, 10, "Duration (ps)")
@@ -397,21 +423,32 @@ def prepare_plan(candidate: Candidate, data: Data, cache: Path | None) -> Plan:
         method, basis = settings["method"], settings["basis"]
         if not isinstance(method, str) or basis not in _MODELS[engine].get(method, ()):
             raise ValueError("Incompatible method, basis or engine.")
-        study = item.quantum(
-            confirm_cid=item.cid,
-            seed=seed,
-            charge=0,
-            multiplicity=1,
-            method=method,
-            basis=basis,
-        )
+        if isinstance(candidate, LocalGeometry):
+            study = candidate.molecule.quantum(
+                method=method, basis=basis, charge=0, multiplicity=1
+            )
+            call = "study = molecule.quantum("
+        else:
+            assert item is not None
+            study = item.quantum(
+                confirm_cid=item.cid,
+                seed=seed,
+                charge=0,
+                multiplicity=1,
+                method=method,
+                basis=basis,
+            )
+            call = f"study = compound.quantum(confirm_cid={item.cid}, seed={seed},"
         deck = study.translate(backend=_BACKENDS[engine]())
         request += (
-            f"from kidepolku import {engine}\n"
-            f"study = compound.quantum(confirm_cid={item.cid}, seed={seed},\n"
+            f"from kidepolku import {engine}\n{call}\n"
             f"    charge=0, multiplicity=1, method={method!r}, basis={basis!r})\n"
             f"result = study.{'optimize' if kind == 'optimize' else 'run'}(backend={engine}())\n"
-            "print(result.energy)"
+            + (
+                "print(result.energy_kind, result.energy)"
+                if engine == "MOPAC"
+                else "print(result.energy)"
+            )
         )
     geo = geometry(study.molecule)
     if (
@@ -427,6 +464,6 @@ def prepare_plan(candidate: Candidate, data: Data, cache: Path | None) -> Plan:
         code=request,
         input=deck,
         reason=reason,
-        identity=_receipt(candidate.page, candidate.hit),
+        identity=identity,
     )
     return Plan(candidate, study, settings, preview)

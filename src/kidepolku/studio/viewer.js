@@ -13,6 +13,7 @@ class MoleculeView {
       if (!this.data) return;
       canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      this.moving = this.pointers.size === 1 && this.onMove && this.hit(e) === this.editId;
       this.origin = [e.clientX, e.clientY];
       this.dragged = this.pointers.size > 1;
     });
@@ -32,12 +33,18 @@ class MoleculeView {
       const before = this.pointers.size === 2 ? spread() : 0;
       this.pointers.set(e.pointerId, [e.clientX, e.clientY]);
       if (before) this.zoom(spread() / before);
-      else this.turn((e.clientX - prev[0]) * 0.009, (e.clientY - prev[1]) * 0.009);
+      else if (this.moving) {
+        const dx = ((e.clientX - prev[0]) * this.pixel) / this.unit;
+        const dy = ((prev[1] - e.clientY) * this.pixel) / this.unit;
+        // Project a screen-plane displacement back onto the three molecular axes.
+        const position = this.data.points[this.editId - 1];
+        this.onMove(this.axes.map(([u, v], k) => position[k] + u * dx + v * dy));
+      } else this.turn((e.clientX - prev[0]) * 0.009, (e.clientY - prev[1]) * 0.009);
     });
     canvas.addEventListener("pointerup", (e) => {
       if (this.pointers.delete(e.pointerId) && !this.dragged) {
         const id = this.hit(e);
-        if (id) this.select(id);
+        if (id && !this.onMove) this.select(id);
       }
     });
     canvas.addEventListener("pointercancel", (e) => this.pointers.delete(e.pointerId));
@@ -79,6 +86,11 @@ class MoleculeView {
       const v = this.data.points.map((x) => x[k]);
       return (Math.min(...v) + Math.max(...v)) / 2;
     });
+    this.axes = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
     this.xyz = this.data.points.map((p) => p.map((x, j) => x - mid[j]));
     this.turn(-0.3, 0.42);
     const extents = [0, 1].map((k) => this.xyz.map((p) => p[k]));
@@ -88,14 +100,25 @@ class MoleculeView {
   }
   turn(a, b) {
     if (!this.data) return;
-    this.xyz = this.xyz.map(([x, y, z]) => {
+    const rotate = ([x, y, z]) => {
       const h = z * Math.cos(a) - x * Math.sin(a);
       return [
         x * Math.cos(a) + z * Math.sin(a),
         y * Math.cos(b) - h * Math.sin(b),
         y * Math.sin(b) + h * Math.cos(b),
       ];
-    });
+    };
+    this.xyz = this.xyz.map(rotate);
+    this.axes = this.axes.map(rotate);
+    this.draw();
+  }
+  moveAtom(point) {
+    const i = this.editId - 1,
+      prev = this.data.points[i];
+    for (let k = 0; k < 3; k++) {
+      for (let j = 0; j < 3; j++) this.xyz[i][j] += (point[k] - prev[k]) * this.axes[k][j];
+    }
+    this.data.points[i] = point.slice();
     this.draw();
   }
   zoom(f) {
@@ -157,8 +180,8 @@ class MoleculeView {
     const w = (canvas.width = Math.round(canvas.clientWidth * d)),
       h = (canvas.height = Math.round(canvas.clientHeight * d));
     if (!this.data) return;
-    const unit =
-      this.scale * Math.min((w - 74 * d) / this.extents[0], (h - 18 * d) / this.extents[1], 880 * d);
+    const unit = (this.unit =
+      this.scale * Math.min((w - 74 * d) / this.extents[0], (h - 18 * d) / this.extents[1], 880 * d));
     const colors = {
       H: [230, 236, 242],
       C: [54, 67, 84],

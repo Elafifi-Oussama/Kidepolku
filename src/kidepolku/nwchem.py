@@ -35,7 +35,7 @@ class NWChem:
         if study.method == "PBE":
             raise ValueError("PBE with GTH pseudopotentials requires CP2K.")
         if study.basis is None:
-            raise ValueError("Choose XTB for GFN2-xTB.")
+            raise ValueError("This method needs XTB, TBLite or MOPAC.")
         rows = ["start molecule", "geometry units au noautosym nocenter noautoz"]
         rows.extend(f" {el} {x!r} {y!r} {z!r}" for el, (x, y, z) in study.centers)
         rows.extend(

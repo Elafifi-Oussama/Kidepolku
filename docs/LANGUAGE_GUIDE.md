@@ -20,6 +20,33 @@ is the vertex. Review the engine, method and settings under **Calculation**.
 **Results** shows plots, CSV exports and provenance. Use `--offline`
 to stay within the local examples and cache. Treat short runs as tests.
 
+## Import a file, move one site and calculate
+
+Use **Import XYZ** with one frame and explicitly choose Å or nm. Include
+all hydrogens. Pick an atom in the 3D view and open **Edit atom**.
+Drag the highlighted site or enter X, Y and Z in nm. **Apply to copy**
+keeps the original available through **Undo**. **Save XYZ** exports nm.
+Local copies support isolated studies on 2–64 atoms (H, C, N, O and F).
+Check the neutral singlet assumption. Estimated lines cannot confirm
+bond orders or stereochemistry. A modified copy has no verified CID.
+
+Install `python -m pip install ".[rdkit,tblite]"` for a local calculation.
+Use the exported file or select a saved example in Studio.
+
+```pycon
+>>> from kidepolku import Molecule, TBLite, nm
+>>> molecule = Molecule.from_file("geometry-nm.xyz", unit=nm)
+>>> study = molecule.quantum(method="GFN2-xTB", charge=0, multiplicity=1)
+>>> result = study.run(backend=TBLite())
+>>> print(result.energy_kind, result.energy)
+```
+
+[Engine checks](MOLECULAR_ENGINES.md) cover GFN1-xTB and GFN2-xTB in
+tblite, neutral PM7 heat of formation in MOPAC, and an experimental
+ORCA 6 RHF route awaiting native validation. Keep heat of formation
+separate from total electronic energy. A large torque in an isolated
+xTB gradient now stops the calculation for review.
+
 ## Search by formula and choose visually
 
 Install the `rdkit` extra for local drawings. A new search sends the

@@ -18,8 +18,11 @@ if TYPE_CHECKING:
     from ._optimization import Optimization
     from .bio._pubchem import PubChemPreparation
     from .cp2k import CP2K
+    from .mopac import MOPAC
     from .nwchem import NWChem
+    from .orca import ORCA
     from .pyscf_backend import PySCF
+    from .tblite_backend import TBLite
     from .xtb import XTB
 
 # CODATA 2022 and the exact SI Avogadro constant. Providers receive bohr.
@@ -31,7 +34,7 @@ Vector = tuple[float, float, float]
 
 @dataclass(frozen=True)
 class ElectronicOutput:
-    """One converged total energy in hartree and ordered derivatives in hartree/bohr."""
+    """One converged energy or heat of formation in hartree and ordered derivatives in hartree/bohr."""
 
     version: str
     energy: float
@@ -58,9 +61,11 @@ class QuantumStudy:
             "PBE0",
             "PBE",
             "GFN2-XTB",
+            "GFN1-XTB",
+            "PM7",
         ):
             raise ValueError(
-                "Choose RHF, PBE0, PBE or GFN2-xTB for a closed-shell calculation."
+                "Choose RHF, PBE0, PBE, PM7, GFN1-xTB or GFN2-xTB for a closed-shell calculation."
             )
         if self.method.upper() == "PBE":
             if not isinstance(self.basis, str) or self.basis.upper() != "DZVP-MOLOPT-GTH":
@@ -71,10 +76,13 @@ class QuantumStudy:
                 )
             object.__setattr__(self, "method", "PBE")
             object.__setattr__(self, "basis", self.basis.upper())
-        elif self.method.upper() == "GFN2-XTB":
+        elif self.method.upper() in ("GFN2-XTB", "GFN1-XTB", "PM7"):
+            name = self.method.upper().replace("-XTB", "-xTB")
+            if name == "PM7" and self.charge != 0:
+                raise ValueError("The PM7 profile requires a neutral molecule.")
             if self.basis is not None:
-                raise ValueError("GFN2-xTB has its own basis. Omit the basis argument.")
-            object.__setattr__(self, "method", "GFN2-xTB")
+                raise ValueError(f"{name} has its own basis. Omit the basis argument.")
+            object.__setattr__(self, "method", name)
         else:
             if not isinstance(self.basis, str) or self.basis.upper() not in (
                 "STO-3G",
@@ -98,13 +106,15 @@ class QuantumStudy:
             raise ValueError("Changed PubChem charge.")
         if self.electrons < 2 or self.electrons % 2:
             raise ValueError("A closed-shell singlet needs a positive even electron count.")
-        # GFN2-xTB uses one H orbital and four valence orbitals for C, N, O and F.
-        if self.method == "GFN2-xTB" and self.active_electrons < 2:
-            raise ValueError("GFN2-xTB requires a positive even valence electron count.")
+        # Semiempirical profiles use valence electron counts.
+        if self.basis is None and self.active_electrons < 2:
+            raise ValueError(
+                f"{self.method} requires a positive even valence electron count."
+            )
         # Number of spatial orbitals for the supported H and second-row bases.
         hydrogen, heavy = (1, 5) if self.basis == "STO-3G" else (2, 9)
-        if self.method == "GFN2-xTB":
-            hydrogen, heavy = 1, 4
+        if self.basis is None:
+            hydrogen, heavy = (2 if self.method == "GFN1-xTB" else 1), 4
         elif self.method == "PBE":
             hydrogen, heavy = 5, 13
         capacity = sum(hydrogen if a.symbol == "H" else heavy for a in atoms)
@@ -121,8 +131,8 @@ class QuantumStudy:
 
     @property
     def active_electrons(self) -> int:
-        """Count valence electrons for xTB and GTH or all electrons for RHF and PBE0."""
-        if self.method in ("GFN2-xTB", "PBE"):
+        """Count valence electrons for xTB, PM7 and GTH or all electrons for RHF and PBE0."""
+        if self.basis is None or self.method == "PBE":
             return self.electrons - 2 * sum(a.symbol != "H" for a in self.molecule.atoms)
         return self.electrons
 
@@ -150,11 +160,16 @@ class QuantumStudy:
             scope="isolated closed-shell single point, fixed nuclei, total energy including nuclear repulsion",
         )
 
-        if self.method == "GFN2-xTB":
+        if self.method == "PM7":
+            params.update(
+                active_electrons=self.active_electrons,
+                scope="isolated PM7 heat of formation and Cartesian gradient at fixed nuclei",
+            )
+        if self.method in ("GFN1-xTB", "GFN2-xTB"):
             params.update(
                 active_electrons=self.active_electrons,
                 electronic_temperature_K=300,
-                scope="isolated semiempirical GFN2-xTB total energy and gradient at fixed nuclei",
+                scope=f"isolated semiempirical {self.method} total energy and gradient at fixed nuclei",
             )
         if self.method == "PBE":
             from .cp2k import profile
@@ -172,22 +187,33 @@ class QuantumStudy:
         )
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def translate(self, *, backend: PySCF | NWChem | XTB | CP2K) -> str:
+    def translate(
+        self, *, backend: PySCF | NWChem | XTB | CP2K | TBLite | MOPAC | ORCA
+    ) -> str:
         """Show the exact local input without installing or launching a provider."""
         from .cp2k import CP2K
+        from .mopac import MOPAC
         from .nwchem import NWChem
+        from .orca import ORCA
         from .pyscf_backend import PySCF
+        from .tblite_backend import TBLite
         from .xtb import XTB
 
         if self.pubchem is not None:
             self.pubchem.check_geometry(self.molecule)
-        if self.method == "GFN2-xTB":
-            if type(backend) is not XTB:
-                raise ValueError("GFN2-xTB requires the XTB backend.")
+        if self.method == "PM7":
+            if type(backend) is not MOPAC:
+                raise ValueError("PM7 requires MOPAC.")
+        elif self.method == "GFN1-xTB":
+            if type(backend) is not TBLite:
+                raise ValueError("GFN1-xTB requires TBLite.")
+        elif self.method == "GFN2-xTB":
+            if type(backend) not in (XTB, TBLite):
+                raise ValueError("GFN2-xTB requires XTB or TBLite.")
         elif self.method == "PBE":
             if type(backend) is not CP2K:
                 raise ValueError("PBE with GTH pseudopotentials requires the CP2K backend.")
-        elif type(backend) not in (PySCF, NWChem):
+        elif type(backend) not in (PySCF, NWChem, ORCA):
             raise ValueError("Choose PySCF or NWChem for a quantum single point.")
         return backend.translate(self)
 
@@ -197,7 +223,9 @@ class QuantumStudy:
 
         return optimize(self, backend, max_steps)
 
-    def run(self, *, backend: PySCF | NWChem | XTB | CP2K) -> IsolatedPoint:
+    def run(
+        self, *, backend: PySCF | NWChem | XTB | CP2K | TBLite | MOPAC | ORCA
+    ) -> IsolatedPoint:
         """Evaluate one fixed geometry, preserving native output and mapped forces."""
         deck = self.translate(backend=backend)
         backend.require()
@@ -208,6 +236,7 @@ class QuantumStudy:
             len(row) != 3 for row in raw.gradient
         ):
             raise ValueError("Incomplete gradient. Expected one Cartesian vector per atom.")
+        kind = "heat_of_formation" if self.method == "PM7" else "total_energy"
         energy = (raw.energy * HARTREE_KJ_MOL) * kJ_per_mol
         scale = -(HARTREE_KJ_MOL / BOHR_NM) * (kJ_per_mol / nm)
         forces = tuple((x * scale, y * scale, z * scale) for x, y, z in raw.gradient)
@@ -215,7 +244,7 @@ class QuantumStudy:
         (out / "electronic.json").write_text(
             json.dumps(
                 dict(
-                    total_energy_hartree=raw.energy,
+                    **{kind + "_hartree": raw.energy},
                     gradient_hartree_per_bohr=raw.gradient,
                     centers_bohr=self.centers,
                 ),
@@ -224,7 +253,7 @@ class QuantumStudy:
             )
             + "\n"
         )
-        result = IsolatedPoint(out, ids, energy, forces)
+        result = IsolatedPoint(out, ids, energy, forces, kind)
         record(
             out,
             dict(
@@ -237,9 +266,10 @@ class QuantumStudy:
                 atom_maps=ids,
                 bohr_nm=BOHR_NM,
                 hartree_kJ_mol=HARTREE_KJ_MOL,
+                energy_kind=kind,
                 energy_kJ_mol=energy.value,
                 forces_kJ_mol_nm=[[v.value for v in row] for row in forces],
-                force_convention="negative total energy gradient in input atom order",
+                force_convention=f"negative {kind.replace('_', ' ')} gradient in input atom order",
             ),
             (),
         )
