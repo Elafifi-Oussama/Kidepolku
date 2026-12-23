@@ -23,3 +23,15 @@ remove stereo annotations and assign chirality again from 3D before accepting.
 A 0.5 Å minimum intersite separation screens gross overlap only. Repeating seed
 42 in the pinned environment produced identical bytes. Cross-platform bit
 identity and conformational populations have not been tested.
+
+## Partial charge protocol
+
+For this fixed explicit graph use the pinned, open RDKit
+[ComputeGasteigerCharges](https://www.rdkit.org/docs/source/rdkit.Chem.rdPartialCharges.html)
+with 12 iterations and parameter failure enabled. This graph-only control uses
+zero conformers. Do not select or average geometries. Keep the 15 atomic charges
+in input order, including all H, and compare the unmodified sum with the formal
+charge within 1e-10 e. The CSV and its digest preserve this choice. The alternate
+ordering test uses the same backend. Formal neutrality and equivalent methyl
+hydrogens check bookkeeping, without validating electrostatic accuracy or any
+force field's recommended charge procedure.

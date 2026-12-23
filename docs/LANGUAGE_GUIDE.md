@@ -1061,3 +1061,12 @@ Use the V26 graph. The native conformer.sdf is in Å and positions are in nm. Fo
 >>> shape = ligand.conformer(seed=42)
 >>> shape.positions[0], shape.sdf_sha256
 ```
+
+## V28 · Assign the reviewed graph charges
+
+Request Gasteiger explicitly. RDKit 2025.9.6 uses 12 iterations and no conformer. Inspect charges.csv by atom map. Oxygen has −0.39343009 e. The unmodified sum is within 1e-10 e of zero. This is a graph control without a force-field accuracy claim.
+
+```pycon
+>>> charges = ligand.charges(method="Gasteiger")
+>>> charges.total, charges.csv_sha256
+```

@@ -42,6 +42,62 @@ class ReviewedLigand:
     source_sha256: str
     _raw: bytes = field(repr=False)
 
+    def charges(
+        self, *, method: str, directory: str | Path | None = None
+    ) -> ChargeAssignment:
+        """Assign explicit-site partial charges by a named graph-only protocol."""
+        if method != "Gasteiger":
+            raise ValueError("Only Gasteiger is reviewed. No substitution.")
+        if _review(self._raw) != self:
+            raise ValueError("Source graph differs from review.")
+        mol = parse(self._raw)
+        backend = import_module("rdkit.Chem.rdPartialCharges")
+        backend.ComputeGasteigerCharges(mol, nIter=12, throwOnParamFailure=True)
+        if tuple(a.GetAtomMapNum() for a in mol.GetAtoms()) != self.atom_maps:
+            raise ValueError("Changed charge site map.")
+        values = []
+        for atom in mol.GetAtoms():
+            if not atom.HasProp("_GasteigerCharge"):
+                raise ValueError("Missing Gasteiger charge.")
+            value = float(atom.GetProp("_GasteigerCharge"))
+            if not math.isfinite(value):
+                raise ValueError("Nonfinite charge.")
+            values.append(value)
+        total = math.fsum(values)
+        if abs(total - self.charge.to(e).value) > 1e-10:
+            raise ValueError(
+                "Partial charges disagree with formal charge. No renormalization."
+            )
+        folder = fresh(directory, "charges")
+        rows = ["atom_map,element,charge_e"] + [
+            f"{idx},{element},{q!r}"
+            for idx, element, q in zip(self.atom_maps, self.elements, values, strict=True)
+        ]
+        raw = ("\n".join(rows) + "\n").encode()
+        (folder / "charges.csv").write_bytes(raw)
+        record(
+            folder,
+            dict(
+                graph=self.provenance,
+                method=method,
+                iterations=12,
+                throw_on_failure=True,
+                conformers="none, graph only",
+                sum_e=total,
+                absolute_tolerance_e=1e-10,
+                renormalized=False,
+            ),
+            (),
+        )
+        return ChargeAssignment(
+            folder,
+            self,
+            method,
+            tuple(x * e for x in values),
+            total * e,
+            hashlib.sha256(raw).hexdigest(),
+        )
+
     def conformer(self, *, seed: int, directory: str | Path | None = None) -> Conformer:
         """Embed once with ETKDGv3 and check stereo after writing the native SDF."""
         if type(seed) is not int or not 1 <= seed < 2**31:
@@ -208,3 +264,15 @@ def _check_geometry(graph: ReviewedLigand, raw: bytes) -> tuple[Point, ...]:
         ((x * angstrom).to(nm), (y * angstrom).to(nm), (z * angstrom).to(nm))
         for x, y, z in rows
     )
+
+
+@dataclass(frozen=True)
+class ChargeAssignment:
+    """One explicit unrenormalized partial charge per mapped site in SDF order."""
+
+    directory: Path
+    graph: ReviewedLigand
+    method: str
+    values: tuple[Quantity, ...]
+    total: Quantity
+    csv_sha256: str

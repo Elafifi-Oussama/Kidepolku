@@ -1039,3 +1039,12 @@ def p10_pressure():
 >>> shape = ligand.conformer(seed=42)
 >>> shape.positions[0], shape.sdf_sha256
 ```
+
+## V28 · تعيين شحنات الرسم الكيميائي
+
+نختار Gasteiger صراحةً في RDKit بإصدار 2025.9.6 و12 تكرارًا دون استخدام شكل ثلاثي الأبعاد. شحنة الأكسجين ‎−0.39343009 e. مجموع الشحنات يختلف عن الصفر بأقل من 1e-10 e قبل أي تعديل. يربط charges.csv الشحنات بأرقام الذرات. لا يثبت هذا دقة نموذج القوى.
+
+```pycon
+>>> charges = ligand.charges(method="Gasteiger")
+>>> charges.total, charges.csv_sha256
+```
