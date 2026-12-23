@@ -1,4 +1,4 @@
-"""Writer evidence for monatomic fixed-cell OpenMM DCD trajectories."""
+"""Writer evidence for fixed-cell OpenMM DCD trajectories."""
 
 from __future__ import annotations
 
@@ -32,29 +32,34 @@ def write_labels(directory: Path, symbol: str, state: State, mapping: TextIO) ->
                 f"{chain}{site.resid:4d}    {xyz}  1.00  0.00          {symbol:>2}\n"
             )
         pdb.write("END\n")
+    start_map(mapping, labels, (state.dt * ps).to(fs).value, 1)
+
+
+def start_map(
+    mapping: TextIO, labels: list[dict[str, Any]], timestep_fs: float, stride: int
+) -> None:
+    """Start an absolute image ledger for a trajectory beginning at step zero."""
     header = dict(
         atoms=labels,
         length_unit="angstrom",
         time_origin_step=0,
-        stride_steps=1,
-        timestep_fs=(state.dt * ps).to(fs).value,
+        stride_steps=stride,
+        timestep_fs=timestep_fs,
     )
     mapping.write(json.dumps(header, allow_nan=False)[:-1] + ', "image_flags": [\n')
 
 
 def write_frame(
-    dcd: Any, mapping: TextIO, step: int, positions_nm: Any, state: State
+    dcd: Any, mapping: TextIO, step: int, positions_nm: Any, box: tuple[float, float, float]
 ) -> None:
     """Wrap the actual continuous integrator state, retaining absolute image counters."""
     np = import_module("numpy")
     if not np.isfinite(positions_nm).all():
         raise ValueError("Nonfinite OpenMM coordinates.")
-    images, wrapped = np.divmod(positions_nm, state.box)
+    images, wrapped = np.divmod(positions_nm, box)
     # DCD stores single-precision angstroms. A point rounded onto the
     # upper face belongs to the lower face in the next periodic image.
-    edge = (10 * wrapped).astype(np.float32) >= (10 * np.asarray(state.box)).astype(
-        np.float32
-    )
+    edge = (10 * wrapped).astype(np.float32) >= (10 * np.asarray(box)).astype(np.float32)
     images[edge] += 1
     wrapped[edge] = 0
     if not np.all(np.abs(images) < 2**53):

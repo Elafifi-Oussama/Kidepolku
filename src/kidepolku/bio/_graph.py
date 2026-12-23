@@ -32,6 +32,25 @@ def chemistry() -> Any:
     return chem
 
 
+def _gasteiger(mol: Any, maps: tuple[int, ...], formal_charge: float) -> list[float]:
+    backend = import_module("rdkit.Chem.rdPartialCharges")
+    backend.ComputeGasteigerCharges(mol, nIter=12, throwOnParamFailure=True)
+    if tuple(a.GetAtomMapNum() for a in mol.GetAtoms()) != maps:
+        raise ValueError("Changed charge site map.")
+    values = []
+    for atom in mol.GetAtoms():
+        if not atom.HasProp("_GasteigerCharge"):
+            raise ValueError("Missing Gasteiger charge.")
+        value = float(atom.GetProp("_GasteigerCharge"))
+        if not math.isfinite(value):
+            raise ValueError("Nonfinite charge.")
+        values.append(value)
+    total = math.fsum(values)
+    if abs(total - formal_charge) > 1e-10:
+        raise ValueError("Partial charges disagree with formal charge. No renormalization.")
+    return values
+
+
 @dataclass(frozen=True)
 class ReviewedLigand:
     """One explicit, sanitised and mapped graph in original SDF atom order."""
@@ -55,23 +74,8 @@ class ReviewedLigand:
         if _review(self._raw) != self:
             raise ValueError("Source graph differs from review.")
         mol = parse(self._raw)
-        backend = import_module("rdkit.Chem.rdPartialCharges")
-        backend.ComputeGasteigerCharges(mol, nIter=12, throwOnParamFailure=True)
-        if tuple(a.GetAtomMapNum() for a in mol.GetAtoms()) != self.atom_maps:
-            raise ValueError("Changed charge site map.")
-        values = []
-        for atom in mol.GetAtoms():
-            if not atom.HasProp("_GasteigerCharge"):
-                raise ValueError("Missing Gasteiger charge.")
-            value = float(atom.GetProp("_GasteigerCharge"))
-            if not math.isfinite(value):
-                raise ValueError("Nonfinite charge.")
-            values.append(value)
+        values = _gasteiger(mol, self.atom_maps, self.charge.to(e).value)
         total = math.fsum(values)
-        if abs(total - self.charge.to(e).value) > 1e-10:
-            raise ValueError(
-                "Partial charges disagree with formal charge. No renormalization."
-            )
         folder = fresh(directory, "charges")
         rows = ["atom_map,element,charge_e"] + [
             f"{idx},{element},{q!r}"

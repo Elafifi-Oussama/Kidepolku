@@ -2,6 +2,43 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## From a molecule name to a water box
+
+Install the `openff` extra. The first lookup sends the name to PubChem.
+Inspect the formula, charge and structure before confirming CID 2519
+for neutral caffeine. This example uses one solute, rigid TIP3P water
+and an exploratory Gasteiger charge override with Sage.
+
+```pycon
+>>> from kidepolku import Ligand, OpenMM, K, fs, g_per_cm3, mol_per_liter, ps
+>>> compound = Ligand.from_pubchem("caffeine")
+>>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
+>>> solution = compound.dissolve(
+...     confirm_cid=2519,
+...     solvent="water",
+...     charges="Gasteiger",
+...     concentration=0.1 * mol_per_liter,
+...     density=1 * g_per_cm3,
+...     seed=42,
+... )
+>>> run = solution.simulate(
+...     temperature=300 * K,
+...     duration=5 * ps,
+...     sample_every=50 * fs,
+...     backend=OpenMM(),
+... )
+>>> print(run.water_count, run.atom_count, run.concentration, run.density)
+>>> print(run.directory, run.minimization.status)
+>>> print(run.diagnose("temperature"))
+```
+
+The box contains 544 water molecules and 1,656 atoms in total.
+The actual density reflects integer water counts. The temperature
+series includes initial heating and may have no reportable uncertainty.
+A prescribed concentration cannot establish solubility or equilibration.
+Only OpenMM CPU supports this route. See the [water box guide](SOLUTION.md)
+to start from xTB or read the trajectory with the `mdanalysis` extra.
+
 ## Prepare a public molecule and optimise its geometry
 
 Inspect the identity before confirming CID 180 as neutral acetone.

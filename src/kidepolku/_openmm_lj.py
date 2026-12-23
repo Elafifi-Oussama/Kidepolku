@@ -102,7 +102,7 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
                     mapping,
                     step,
                     obs.getPositions(asNumpy=True).value_in_unit(u.nanometer),
-                    state,
+                    state.box,
                 )
                 ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
                 pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)

@@ -23,6 +23,16 @@ if TYPE_CHECKING:
     from .openmm_backend import OpenMM
 
 
+def _steps_for(duration: Quantity, timestep: Quantity) -> int:
+    if not isinstance(duration, Quantity) or not isinstance(timestep, Quantity):
+        raise ValueError("Give duration and timestep with time units.")
+    dt = Fraction(str(timestep.to(fs).value))
+    span = Fraction(str(duration.to(fs).value))
+    if dt <= 0 or span <= 0 or (span / dt).denominator != 1:
+        raise ValueError("Duration must be a positive whole number of positive timesteps.")
+    return int(span / dt)
+
+
 class Potential(Protocol):
     """Contract for a future per-system potential in energy and energy/length units."""
 
@@ -252,15 +262,7 @@ class Simulation:
 
     def steps_for(self, duration: Quantity) -> int:
         """Translate a duration to whole timesteps without rounding the request."""
-        if not isinstance(duration, Quantity) or not isinstance(self.timestep, Quantity):
-            raise ValueError("Give duration and timestep with time units.")
-        dt = Fraction(str(self.timestep.to(fs).value))
-        span = Fraction(str(duration.to(fs).value))
-        if dt <= 0 or span <= 0 or (span / dt).denominator != 1:
-            raise ValueError(
-                "Duration must be a positive whole number of positive timesteps."
-            )
-        return int(span / dt)
+        return _steps_for(duration, self.timestep)
 
     @overload
     def run(self, *, duration: Quantity, backend: GROMACS | OpenMM) -> Dynamics: ...

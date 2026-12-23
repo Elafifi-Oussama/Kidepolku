@@ -2,6 +2,44 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## من اسم الجزيء إلى محاكاته في الماء
+
+ثبّت الإضافة `openff`. يرسل البحث الأول الاسم إلى PubChem. افحص
+الصيغة والشحنة والبنية، ثم أكّد الرقم 2519 للكافيين المتعادل.
+يستعمل هذا المثال جزيئًا واحدًا في ماء TIP3P وشحنات Gasteiger
+مع معاملات Sage بصورة استكشافية.
+
+```pycon
+>>> from kidepolku import Ligand, OpenMM, K, fs, g_per_cm3, mol_per_liter, ps
+>>> compound = Ligand.from_pubchem("caffeine")
+>>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
+>>> solution = compound.dissolve(
+...     confirm_cid=2519,
+...     solvent="water",
+...     charges="Gasteiger",
+...     concentration=0.1 * mol_per_liter,
+...     density=1 * g_per_cm3,
+...     seed=42,
+... )
+>>> run = solution.simulate(
+...     temperature=300 * K,
+...     duration=5 * ps,
+...     sample_every=50 * fs,
+...     backend=OpenMM(),
+... )
+>>> print(run.water_count, run.atom_count, run.concentration, run.density)
+>>> print(run.directory, run.minimization.status)
+>>> print(run.diagnose("temperature"))
+```
+
+يحتوي الصندوق على 544 جزيء ماء و1656 ذرة إجمالًا. يعرض البرنامج الكثافة
+الفعلية بعد تقريب عدد جزيئات الماء. يشمل السجل بداية التسخين، وقد يحجب
+البرنامج تقدير عدم اليقين إذا تغيّر المتوسط أو قلّ عدد العيّنات المستقلة.
+تحديد التركيز هنا اختيار لبناء الصندوق، ولا يثبت الذوبانية أو الاتزان.
+يتوفر هذا المسار حاليًا عبر OpenMM على المعالج فقط.
+راجع [التشغيل والملفات](SOLUTION.md) لاستعمال هندسة xTB أو قراءة
+مسار الذرات بإضافة `mdanalysis`.
+
 ## من اسم المركّب إلى تحسين هندسته
 
 يرسل البحث الأول الاسم إلى PubChem. راجع الصيغة والشحنة والبنية قبل

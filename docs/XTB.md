@@ -8,6 +8,11 @@ the program nor changes its licence. The implementation uses native xTB
 optimisation and gradients. PySCF and NWChem can evaluate the resulting
 geometry separately.
 
+For a neutral PubChem compound, pass `geometry=result` to
+[`compound.dissolve(...)`](SOLUTION.md) to start classical dynamics in
+explicit water. This transfers the verified geometry only. The charge
+model and potential change when switching from xTB to classical dynamics.
+
 ## Try it locally
 
 Install xTB with its matching data files following the

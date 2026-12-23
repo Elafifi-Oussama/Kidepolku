@@ -63,6 +63,7 @@ def inventory() -> str:
     lines.append(
         "Named classical single points require kidepolku[openff] on all three engines."
     )
+    lines.append("Neutral solute in TIP3P water requires OpenMM and kidepolku[openff].")
     lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
     lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem.")
     lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")

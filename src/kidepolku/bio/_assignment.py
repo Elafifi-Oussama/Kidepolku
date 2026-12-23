@@ -36,7 +36,8 @@ class Assignment:
     ledger_sha256: str
 
 
-def _model(graph: ReviewedLigand) -> tuple[Any, Any]:
+def _sage() -> tuple[Any, Any]:
+    """Load the reviewed Sage file and check its identity and nonbonded rules."""
     try:
         toolkit = import_module("openff.toolkit")
         fields = import_module("openforcefields")
@@ -49,6 +50,18 @@ def _model(graph: ReviewedLigand) -> tuple[Any, Any]:
     path = Path(fields.__file__).parent / "offxml" / FIELD
     if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256:
         raise ValueError("Unexpected OFFXML hash.")
+    ff = toolkit.ForceField(str(path))
+    for key, scale in (("vdW", 0.5), ("Electrostatics", 0.8333333333)):
+        h = ff[key]
+        if (h.scale12, h.scale13, h.scale14, h.scale15) != (0.0, 0.0, scale, 1.0):
+            raise ValueError("Unexpected nonbonded scaling.")
+    if ff["vdW"].combining_rules != "Lorentz-Berthelot":
+        raise ValueError("Unexpected mixing rule.")
+    return toolkit, ff
+
+
+def _model(graph: ReviewedLigand) -> tuple[Any, Any]:
+    toolkit, ff = _sage()
     chem = chemistry()
     mol = parse(graph._raw)
     # Map numbers distinguish chemically equivalent H in some stereo perception tools.
@@ -77,13 +90,6 @@ def _model(graph: ReviewedLigand) -> tuple[Any, Any]:
         or mapped != {frozenset((i, j)) for i, j, _ in graph.bonds}
     ):
         raise ValueError("Changed OpenFF atom order, bonds or stereo.")
-    ff = toolkit.ForceField(str(path))
-    for key, scale in (("vdW", 0.5), ("Electrostatics", 0.8333333333)):
-        h = ff[key]
-        if (h.scale12, h.scale13, h.scale14, h.scale15) != (0.0, 0.0, scale, 1.0):
-            raise ValueError("Unexpected nonbonded scaling.")
-    if ff["vdW"].combining_rules != "Lorentz-Berthelot":
-        raise ValueError("Unexpected mixing rule.")
     return molecule, ff
 
 

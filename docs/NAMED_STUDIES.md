@@ -1,7 +1,8 @@
 # From an English name to a local calculation
 
 For a name from PubChem and an optimised geometry, use the [xTB guide](XTB.md).
-This page covers classical calculations. For PySCF or NWChem, see
+For a neutral PubChem solute and explicit TIP3P water, see the
+[OpenMM solution workflow](SOLUTION.md). This page covers the offline catalogue. For PySCF or NWChem, see
 [quantum studies with names or your own XYZ file](QUANTUM.md).
 
 The classical name catalogue is deliberately small. It runs offline from the installed

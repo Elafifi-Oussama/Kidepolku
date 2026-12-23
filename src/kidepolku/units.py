@@ -207,6 +207,7 @@ bar = Unit("bar", Pa.dimensions, 5)
 J = Unit("J", (2, 1, -2, 0, 0, 0))
 kJ = Unit("kJ", J.dimensions, 3)
 
+mol_per_liter = Unit("mol/L", (mol / m**3).dimensions, 3)
 g_per_cm3 = Unit("g/cm^3", (g / m**3).dimensions, 3)
 g_per_mol = g / mol
 kJ_per_mol = kJ / mol

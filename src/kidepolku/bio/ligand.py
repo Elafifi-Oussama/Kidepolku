@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 if TYPE_CHECKING:
+    from .._optimization import Optimization
     from ..quantum import QuantumStudy
+    from ..solution import Solution
 
 from ..units import Quantity, e
 from ._cache import PROPERTIES, Asset, fetch
@@ -31,6 +33,24 @@ class Ligand:
         "Check the CID, stereochemistry and protonation. Formal charge is not a set of partial charges.",
         "A conformer count does not establish a bound pose or a simulation-ready force field.",
     )
+
+    def dissolve(
+        self,
+        *,
+        confirm_cid: int,
+        solvent: str,
+        concentration: Quantity,
+        density: Quantity,
+        charges: str,
+        seed: int,
+        geometry: Optimization | None = None,
+    ) -> Solution:
+        """Plan one confirmed neutral solute in explicit water at fixed volume."""
+        from ..solution import Solution
+
+        return Solution(
+            self, confirm_cid, solvent, concentration, density, charges, seed, geometry
+        )
 
     def quantum(
         self,

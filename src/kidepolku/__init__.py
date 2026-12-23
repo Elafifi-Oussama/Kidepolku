@@ -32,6 +32,7 @@ from .quantum import QuantumStudy
 from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
+from .solution import Solution, SolutionRun
 from .substance import SinglePoint, Substance
 from .system import Box, Inspection, Overlap, System
 from .topology import Topology
@@ -56,6 +57,7 @@ from .units import (
     kJ_per_mol,
     m,
     mol,
+    mol_per_liter,
     nm,
     one,
     ps,
@@ -161,6 +163,9 @@ __all__ = [
     "kJ",
     "m",
     "mol",
+    "mol_per_liter",
+    "Solution",
+    "SolutionRun",
     "nm",
     "one",
     "ps",
