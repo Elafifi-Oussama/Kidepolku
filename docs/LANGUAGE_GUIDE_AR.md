@@ -870,3 +870,13 @@ def p10_pressure():
 >>> saved = GROMACS().pause_nve(argon(), 40, after=20)
 >>> continued = saved.resume(argon(), backend=GROMACS())
 ```
+
+## V16b · التحقق من نقطة الوصل
+
+نقارن تشغيل V16a بتشغيل متصل. يجب ظهور كل خطوة من 0 إلى 40 مرة واحدة. كانت أكبر الفروق صفرًا للقراءات الخمس على هذا المعالج. نرفض تكرار الخطوة 20 حتى بعد تحديث البصمة. حدود الدقة في GROMACS.md تخص هذا الاختبار.
+
+```pycon
+>>> whole = argon().run(40, backend=GROMACS())
+>>> comparison = saved.check_continuity(continuous=whole, continued=continued)
+>>> comparison.total_energy
+```

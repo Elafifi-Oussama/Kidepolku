@@ -68,7 +68,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | M26 · NVE propagation | — | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | P | P | — | — | P | P | — |
 | M27 · NVT propagation | — | [W·nvt](#ev-nvt) | [W·V14a](#ev-v14a) [W·V14b](#ev-v14b) | [W·ub](#ev-ub) | P | P | — | — | P | P | — |
 | M28 · Isotropic NPT | — | U | [W·V15a](#ev-v15a) [W·V15b](#ev-v15b) | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
-| M29 · Restart continuity | P | P | [W·V16a](#ev-v16a) | P | U | — | — | — | U | U | — |
+| M29 · Restart continuity | P | P | [W·V16a](#ev-v16a) [W·V16b](#ev-v16b) | P | U | — | — | — | U | U | — |
 | M30 · Independent replicas | [W·rep](#ev-rep) | [W·rep](#ev-rep) | P | P | U | U | — | — | U | U | — |
 
 ## Thermostats and barostats
@@ -180,6 +180,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v15a"></a>**V15a** | [test_gmx_bath.py](../tests/test_gmx_bath.py) | Isotropic C-rescale proposal. Native processed MDP checks 1 bar, 2 ps, interval 5 and 0.0001/bar from inverse Pa. No integration in this test. |
 | <a id="ev-v15b"></a>**V15b** | [test_gmx_bath.py](../tests/test_gmx_bath.py) | Short C-rescale Ar smoke, 21 changing-cell trajectory records checked via MDAnalysis TRR volumes and independent mass density. No ensemble equivalence. |
 | <a id="ev-v16a"></a>**V16a** | [test_checkpoint.py](../tests/test_checkpoint.py) | One fixed NVE restart. Native checkpoint step, time, part, executable and manifest identity checks. Tampered copies rejected. |
+| <a id="ev-v16b"></a>**V16b** | [test_checkpoint.py](../tests/test_checkpoint.py) | All five observables and independent TRR step, time, position, velocity and force checks at the step-20 seam and throughout. [Precision budget](GROMACS.md). |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

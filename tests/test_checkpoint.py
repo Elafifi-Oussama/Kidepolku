@@ -96,3 +96,39 @@ def test_wrong_boundary() -> None:
         GROMACS().pause_nve(argon(), 40, after=21)
     with pytest.raises(ValueError, match="40"):
         GROMACS().pause_nve(argon(), 41, after=20)
+
+
+def test_seam(checkpoint: NVECheckpoint, tmp_path: Path) -> None:
+    trr = pytest.importorskip("MDAnalysis.coordinates.TRR")
+    with pytest.warns(RuntimeWarning, match="Too few"):
+        whole = argon().run(40, backend=GROMACS(directory=tmp_path / "whole"))
+        split = checkpoint.resume(argon(), backend=GROMACS(directory=tmp_path / "split"))
+    report = checkpoint.check_continuity(continuous=whole, continued=split)
+    assert report.steps == tuple(range(41))
+    print(report)
+    with (
+        trr.TRRReader(str(whole.trajectory), convert_units=False) as one,
+        trr.TRRReader(str(split.trajectory), convert_units=False) as two,
+    ):
+        for i, (a, b) in enumerate(zip(one, two, strict=True)):
+            assert i == a.data["step"] == b.data["step"]
+            assert a.time == pytest.approx(0.001 * i, abs=1e-7)
+            assert b.time == pytest.approx(0.001 * i, abs=1e-7)
+            assert abs(a.positions - b.positions).max() <= 1e-6
+            assert abs(a.velocities - b.velocities).max() <= 1e-6
+            assert abs(a.forces - b.forces).max() <= 1e-3
+        assert i == 40
+    with pytest.raises(ValueError, match="Wrong"):
+        checkpoint.check_continuity(continuous=split, continued=split)
+    # Rehash the planted error so it reaches the independent time check.
+    path = split.directory / "energy.xvg"
+    lines = path.read_text().splitlines()
+    seam = next(i for i, row in enumerate(lines) if row.strip().startswith("0.020000 "))
+    lines.insert(seam, lines[seam])
+    path.write_text("\n".join(lines) + "\n")
+    manifest = split.directory / "provenance.json"
+    data = json.loads(manifest.read_text())
+    data["sha256"]["energy.xvg"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="time at step 21"):
+        checkpoint.check_continuity(continuous=whole, continued=split)

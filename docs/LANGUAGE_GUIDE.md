@@ -892,3 +892,13 @@ Use argon() from examples/compare_engines.py. This mixed-precision, single-rank 
 >>> saved = GROMACS().pause_nve(argon(), 40, after=20)
 >>> continued = saved.resume(argon(), backend=GROMACS())
 ```
+
+## V16b · Check the restart boundary
+
+Against a continuous run of V16a, require exactly steps 0–40 and compare all five instantaneous observables. The measured maximum differences were zero on this CPU. See the [precision limits](GROMACS.md). An extra copy of step 20 invalidates the trace even when rehashed.
+
+```pycon
+>>> whole = argon().run(40, backend=GROMACS())
+>>> comparison = saved.check_continuity(continuous=whole, continued=continued)
+>>> comparison.total_energy
+```

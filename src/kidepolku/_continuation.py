@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 from ._engine import Dynamics, record
 from ._portable import State, initial_state
 from .ensembles import NVE
-from .gromacs import _COMMANDS, GROMACS, _call, _collect, _inputs
-from .units import K
+from .gromacs import _COMMANDS, GROMACS, _call, _collect, _inputs, _read_xvg
+from .units import K, Pa, Quantity, kJ_per_mol
 
 if TYPE_CHECKING:
     from .simulation import Simulation
@@ -140,6 +140,70 @@ class NVECheckpoint:
             continued_from_step=20,
         )
         return _collect(state, out)
+
+    def check_continuity(self, *, continuous: Dynamics, continued: Dynamics) -> Continuity:
+        """Recheck the 41-sample native energy traces against the pinned checkpoint."""
+        path = self.directory / "provenance.json"
+        if _hash(path) != self.manifest_sha256:
+            raise ValueError("Changed checkpoint manifest.")
+        parent = json.loads(path.read_text())
+        traces = []
+        hashes = []
+        for run, expected_parent in ((continuous, None), (continued, self.manifest_sha256)):
+            folder = run.directory
+            data = json.loads((folder / "provenance.json").read_text())
+            if (
+                data.get("parent_sha256") != expected_parent
+                or data.get("version") != parent["version"]
+                or data.get("engine") != "GROMACS"
+                or data.get("precision") != "mixed"
+                or data.get("inputs") != parent["inputs"]
+                or data.get("steps") != 40
+            ):
+                raise ValueError("Wrong continuous or continued run.")
+            for name in (*_INPUTS, "run.trr", "thermo.csv", "energy.xvg"):
+                digest = _hash(folder / name)
+                if data["sha256"][name] != digest or (
+                    name in _INPUTS and parent["sha256"][name] != digest
+                ):
+                    raise ValueError(f"Different trace input or output {name}.")
+            hashes.append(data["sha256"]["energy.xvg"])
+            traces.append(_read_xvg(folder / "energy.xvg", 40, 0.001, 216))
+        maxima = []
+        for attr, unit, budget in (
+            ("temperature", K, 1e-4),
+            ("pressure", Pa, 100.0),
+            ("potential_energy", kJ_per_mol, 0.001),
+            ("kinetic_energy", kJ_per_mol, 0.001),
+            ("total_energy", kJ_per_mol, 0.001),
+        ):
+            delta = max(
+                abs(getattr(x, attr).to(unit).value - getattr(y, attr).to(unit).value)
+                for x, y in zip(*traces, strict=True)
+            )
+            if delta > budget:
+                raise ValueError(f"Restart difference exceeds {attr} budget.")
+            maxima.append(float(delta) * unit)
+        return Continuity(
+            self.manifest_sha256,
+            (hashes[0], hashes[1]),
+            tuple(r.step for r in traces[1]),
+            *maxima,
+        )
+
+
+@dataclass(frozen=True)
+class Continuity:
+    """Maximum absolute differences of the two identified traces."""
+
+    manifest_sha256: str
+    energy_sha256: tuple[str, str]
+    steps: tuple[int, ...]
+    temperature: Quantity
+    pressure: Quantity
+    potential_energy: Quantity
+    kinetic_energy: Quantity
+    total_energy: Quantity
 
 
 def pause(engine: GROMACS, simulation: Simulation, steps: int, after: int) -> NVECheckpoint:

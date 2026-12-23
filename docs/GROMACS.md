@@ -75,3 +75,14 @@ remain in `energy.xvg`.
   centre-of-mass motion can change the numerical trajectory. Check energy
   drift and statistical estimates over suitable sampling windows before
   interpreting longer runs.
+
+### Frozen restart precision budget
+
+Only the 216-site mixed-precision Ar control is checked. All steps 0–40 must occur
+once in increasing order, including 20 at the seam. XVG times use the existing
+six-decimal check (absolute tolerance 5.1e-7 ps).
+Compare each instantaneous value, before averaging. Allow 0.001 kJ/mol in each
+energy, 0.0001 K and 100 Pa. These absolute roundoff allowances are several
+single-precision spacings at the observed scales, with extra room for the virial.
+The independent TRR test allows 1e-6 nm, 1e-6 nm/ps and 0.001 kJ/mol/nm per
+component and 1e-7 ps in time. No long-run or cross-platform identity is implied.
