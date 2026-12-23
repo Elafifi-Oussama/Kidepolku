@@ -1134,3 +1134,13 @@ The [V32 snapshot report](CANDIDATE_VERIFICATION.md) links 14 profiles to their 
 >>> capability("ligand").providers
 >>> capability("ligand").manifest_sha256
 ```
+
+## V34 · Read the release decision
+
+[v1.0 is on hold](RELEASE_DECISION.md). Zero independent trials are available. The profiles below describe local evidence and an experimental route. Check the limits before reuse. No deployment, publication or participant outcome is implied.
+
+```pycon
+>>> from kidepolku import capability
+>>> capability("argon").limit
+>>> capability("mpi").status
+```

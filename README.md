@@ -10,7 +10,8 @@ Start with a local plan or choose an installed engine to run a small study.
 
 See the [local candidate checks](docs/CANDIDATE_VERIFICATION.md) and
 [coverage by provider](docs/METHOD_COVERAGE_MATRIX.md) for exact fixtures
-and limits. This is a development build. Independent walkthroughs are pending.
+and limits. This is a development build. [The v1.0 release is on hold](docs/RELEASE_DECISION.md)
+pending independent walkthroughs and field evidence.
 
 
 | Study | Verified scope | Where to start |

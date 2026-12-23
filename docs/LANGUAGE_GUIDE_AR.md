@@ -1112,3 +1112,13 @@ def p10_pressure():
 >>> capability("ligand").providers
 >>> capability("ligand").manifest_sha256
 ```
+
+## V34 · اقرأ قرار الإصدار
+
+[إصدار 1.0 مؤجل](RELEASE_DECISION.md). لم تُسجّل أي تجربة مستقلة لباحث حتى الآن. اقرأ حدود كل مسار قبل استخدامه. نتائج الاختبارات المحلية لا تثبت سهولة الاستخدام أو الجاهزية للتشغيل على الحاسوب الفائق.
+
+```pycon
+>>> from kidepolku import capability
+>>> capability("argon").limit
+>>> capability("mpi").status
+```
