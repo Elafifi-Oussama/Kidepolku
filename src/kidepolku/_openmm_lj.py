@@ -8,6 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
+from ._dcd import finish_map, write_frame, write_labels
 from ._engine import Dynamics, fresh
 from ._portable import finish, initial_state
 from .lammps.parse import Thermo
@@ -78,37 +79,46 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
     volume = math.prod(state.box) * nm**3
     rows = []
     trajectory = output / "trajectory.dcd"
-    with trajectory.open("xb") as stream:
-        dcd = app.DCDFile(stream, topology, dt)
-        for step in range(steps + 1):
-            if step:
-                integrator.step(1)
-            endpoint = step in (0, steps)
-            obs = context.getState(
-                getPositions=True,
-                getVelocities=endpoint,
-                getForces=endpoint,
-                getEnergy=True,
-                getParameterDerivatives=True,
-                enforcePeriodicBox=True,
-            )
-            if endpoint:
-                save("initial.xml" if step == 0 else "final.xml", obs)
-            dcd.writeModel(obs.getPositions())
-            ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
-            pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
-            virial = -obs.getEnergyParameterDerivatives()["scale"]
-            pressure = per_cell((2 * ke + virial) * kJ_per_mol) / (3 * volume)
-            rows.append(
-                Thermo(
-                    step,
-                    (2 * ke / (dof * gas)) * K,
-                    pressure.to(Pa),
-                    pe * kJ_per_mol,
-                    ke * kJ_per_mol,
-                    (ke + pe) * kJ_per_mol,
+    with (output / "trajectory.dcd.atoms.json").open("x", encoding="ascii") as mapping:
+        write_labels(output, next(iter(sim.system.atoms())).symbol, state, mapping)
+        with trajectory.open("xb") as stream:
+            dcd = app.DCDFile(stream, topology, dt)
+            for step in range(steps + 1):
+                if step:
+                    integrator.step(1)
+                endpoint = step in (0, steps)
+                obs = context.getState(
+                    getPositions=True,
+                    getVelocities=endpoint,
+                    getForces=endpoint,
+                    getEnergy=True,
+                    getParameterDerivatives=True,
+                    enforcePeriodicBox=False,
                 )
-            )
+                if endpoint:
+                    save("initial.xml" if step == 0 else "final.xml", obs)
+                write_frame(
+                    dcd,
+                    mapping,
+                    step,
+                    obs.getPositions(asNumpy=True).value_in_unit(u.nanometer),
+                    state,
+                )
+                ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
+                pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
+                virial = -obs.getEnergyParameterDerivatives()["scale"]
+                pressure = per_cell((2 * ke + virial) * kJ_per_mol) / (3 * volume)
+                rows.append(
+                    Thermo(
+                        step,
+                        (2 * ke / (dof * gas)) * K,
+                        pressure.to(Pa),
+                        pe * kJ_per_mol,
+                        ke * kJ_per_mol,
+                        (ke + pe) * kJ_per_mol,
+                    )
+                )
+        finish_map(trajectory, mapping)
     return finish(
         state,
         output,
@@ -122,6 +132,8 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
             integrator="velocity Verlet, synchronized velocities",
             degrees_of_freedom=dof,
             trajectory_unit="angstrom",
+            trajectory_mapping="trajectory.dcd.atoms.json",
+            trajectory_images="absolute from continuous OpenMM positions",
             pressure_method="(2 KE - dU(scale*r)/dscale at scale=1) / (3 V)",
         ),
     )

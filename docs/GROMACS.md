@@ -100,3 +100,7 @@ The 216-site symmetric grid alone did not expose a discrepancy. On the
 precision gave 99.891945 K at step zero with the old continuation setting
 and 100.000000 K on a fresh start. The regression checks each initial TRR
 velocity component against the GRO, separately from the restart test.
+
+For the corresponding OpenMM monatomic NVE case, `run.read_trajectory()`
+checks the PDB, writer map and DCD hashes in the run inventory. This method
+does not interpret GROMACS TRR as DCD. See [the writer checks](OPENMM_HANDOFF.md).

@@ -9,7 +9,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .trajectory import Trajectory
 
 from .academic import Result
 from .units import Unit
@@ -65,6 +68,23 @@ class Dynamics:
     potential_energy: Result
     kinetic_energy: Result
     total_energy: Result
+
+    def read_trajectory(self) -> "Trajectory":
+        """Read the labelled OpenMM LJ recording and verify all three writer hashes."""
+        from .trajectory import Trajectory
+
+        if self.trajectory.name != "trajectory.dcd":
+            raise ValueError("Only mapped OpenMM LJ trajectories support this reader.")
+        metadata = json.loads((self.directory / "provenance.json").read_bytes())
+        if metadata.get("trajectory_mapping") != "trajectory.dcd.atoms.json":
+            raise ValueError("Missing OpenMM LJ writer mapping in provenance.")
+        trace = Trajectory.open(self.directory / "system.pdb", self.trajectory)
+        if any(
+            metadata["sha256"].get(name) != digest
+            for name, digest in trace.files_sha256.items()
+        ):
+            raise ValueError("Trajectory files differ from recorded SHA-256 hashes.")
+        return trace
 
     @property
     def results(self) -> tuple[Result, ...]:
