@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from typing import TYPE_CHECKING, Protocol, overload
 
 from .ensembles import NPT, NVE, NVT, Ensemble
@@ -131,7 +132,15 @@ class Simulation:
                 )
         from .gromacs import GROMACS, clock_error
         from .lammps.runner import LAMMPS
+        from .openmm_backend import OpenMM
 
+        if backend is not None and not isinstance(backend, (GROMACS, LAMMPS, OpenMM)):
+            report.error(
+                "engine.dynamics",
+                "This engine does not support Simulation dynamics.",
+                "Choose LAMMPS, OpenMM or GROMACS.",
+            )
+            return report
         if isinstance(backend, GROMACS) and step is not None:
             if problem := clock_error(self.timestep.to(ps).value):
                 report.findings.append(problem)
@@ -241,6 +250,24 @@ class Simulation:
             )
         return report
 
+    def steps_for(self, duration: Quantity) -> int:
+        """Translate a duration to whole timesteps without rounding the request."""
+        if not isinstance(duration, Quantity) or not isinstance(self.timestep, Quantity):
+            raise ValueError("Give duration and timestep with time units.")
+        dt = Fraction(str(self.timestep.to(fs).value))
+        span = Fraction(str(duration.to(fs).value))
+        if dt <= 0 or span <= 0 or (span / dt).denominator != 1:
+            raise ValueError(
+                "Duration must be a positive whole number of positive timesteps."
+            )
+        return int(span / dt)
+
+    @overload
+    def run(self, *, duration: Quantity, backend: GROMACS | OpenMM) -> Dynamics: ...
+    @overload
+    def run(self, *, duration: Quantity, backend: LAMMPS) -> LAMMPSRun: ...
+    @overload
+    def run(self, *, duration: Quantity, backend: Backend | None = None) -> DryRun: ...
     @overload
     def run(self, steps: int, backend: GROMACS | OpenMM) -> Dynamics: ...
     @overload
@@ -249,7 +276,11 @@ class Simulation:
     def run(self, steps: int, backend: Backend | None = None) -> DryRun: ...
 
     def run(
-        self, steps: int, backend: Backend | LAMMPS | GROMACS | OpenMM | None = None
+        self,
+        steps: int | None = None,
+        backend: Backend | LAMMPS | GROMACS | OpenMM | None = None,
+        *,
+        duration: Quantity | None = None,
     ) -> DryRun | LAMMPSRun | Dynamics:
         """Execute only an explicit engine. Local and Slurm remain dry runs."""
         from .backends import DryRun, Local
@@ -257,11 +288,21 @@ class Simulation:
         from .lammps.runner import LAMMPS
         from .openmm_backend import OpenMM
 
+        if duration is not None:
+            if steps is not None:
+                raise ValueError("Specify either steps or duration, never both.")
+            steps = self.steps_for(duration)
+        if steps is None:
+            raise ValueError("Specify steps or duration.")
         if isinstance(backend, (LAMMPS, GROMACS, OpenMM)):
             return backend.execute(self, steps)
 
         if type(steps) is not int or steps <= 0:
             raise ValueError("Plan a positive integer number of steps.")
+        if backend is not None and not callable(getattr(backend, "render", None)):
+            raise ValueError(
+                "Choose LAMMPS, OpenMM or GROMACS for dynamics or a planning backend."
+            )
         report = self.check()
         if not report.ok:
             raise ValueError(

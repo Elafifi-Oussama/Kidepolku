@@ -141,3 +141,12 @@ For [mapped OpenMM LJ recordings](OPENMM_HANDOFF.md), use
 `run.read_trajectory().unwrap()` with the MDAnalysis extra. The native
 LAMMPS dump and GROMACS TRR have different trajectory formats. Only the
 thermodynamic series share the above analysis route across all three.
+
+### Request physical time
+
+With the argon study above, `study.run(duration=0.1 * ps, backend=OpenMM())`
+requests exactly 100 steps at 1 fs. Import `ps` from Kidepolku. Use either
+`steps` or `duration` for Simulation, including dry runs. Inspect the count
+first with `study.steps_for(0.1 * ps)`. A 2 fs timestep gives 50,000 steps
+for 100 ps. Fractional steps are rejected without rounding. The same count
+goes to all three engines. Engine-specific sampling settings still apply.
