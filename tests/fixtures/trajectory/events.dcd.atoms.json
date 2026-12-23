@@ -1,0 +1,109 @@
+{
+  "dcd_sha256": "0bfb4c64423ee78b68248b078be12dd801601166fe47f27c84b173675927672c",
+  "length_unit": "angstrom",
+  "time_origin_step": 0,
+  "timestep_fs": 1,
+  "stride_steps": 10,
+  "atoms": [
+    {
+      "serial": 31,
+      "name": "H1",
+      "element": "H",
+      "chain": "A",
+      "resid": 8,
+      "resname": "SYN"
+    },
+    {
+      "serial": 7,
+      "name": "O2",
+      "element": "O",
+      "chain": "A",
+      "resid": 8,
+      "resname": "SYN"
+    },
+    {
+      "serial": 92,
+      "name": "C3",
+      "element": "C",
+      "chain": "A",
+      "resid": 8,
+      "resname": "SYN"
+    },
+    {
+      "serial": 14,
+      "name": "O4",
+      "element": "O",
+      "chain": "A",
+      "resid": 8,
+      "resname": "SYN"
+    }
+  ],
+  "image_flags": [
+    [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ]
+    ],
+    [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ]
+    ]
+  ]
+}

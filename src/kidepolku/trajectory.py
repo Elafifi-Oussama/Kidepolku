@@ -14,10 +14,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
-from ._periodic import Contacts, contacts
+from ._periodic import Contacts, HydrogenBonds, contacts, hbonds
 from ._profiles import Gyration, RMSFProfile, gyration, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
+from .topology import Topology
 from .units import Quantity, angstrom, fs, nm, ps
 
 _READER_VERSION = "2.11.0"
@@ -294,6 +295,22 @@ class Trajectory:
         """Count minimum-image distances strictly below the cutoff for unique site pairs."""
         self._check_identities()
         return contacts(self, a, b, cutoff, exclude_same_residue)
+
+    def hbonds(
+        self,
+        topology: Topology,
+        *,
+        donor: int,
+        hydrogen: int,
+        acceptor: int,
+        max_distance: Quantity,
+        min_angle_degrees: float,
+    ) -> HydrogenBonds:
+        """Inspect one assigned D–H bond and acceptor using explicit PDB serials."""
+        self._check_identities()
+        return hbonds(
+            self, topology, donor, hydrogen, acceptor, max_distance, min_angle_degrees
+        )
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

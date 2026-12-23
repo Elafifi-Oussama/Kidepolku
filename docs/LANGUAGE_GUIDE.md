@@ -998,3 +998,21 @@ Use sites.pdb and crossing.dcd from tests/fixtures/trajectory. Each unordered pa
 >>> report = path.contacts(sites, sites, 1.3 * nm, exclude_same_residue=True)
 >>> report.pairs, report.occupancy
 ```
+
+## V23 · Inspect an assigned hydrogen bond
+
+In the synthetic events files under tests/fixtures/trajectory, use original PDB serials and verify D–H connectivity. Choose nearest H and A relative to D. Require D–A strictly below 0.35 nm and D–H–A at H above 150 degrees. One of three frames passes. Inspect failed criteria too. No chemical perception, force-field or lifetime claim.
+
+```pycon
+>>> from kidepolku import Trajectory, Topology, nm
+>>> geometry = Trajectory.open("events.pdb", "events.dcd")
+>>> events = geometry.hbonds(
+...     Topology.read("events.json"),
+...     donor=7,
+...     hydrogen=31,
+...     acceptor=14,
+...     max_distance=0.35 * nm,
+...     min_angle_degrees=150,
+... )
+>>> events.events, events.occupancy
+```

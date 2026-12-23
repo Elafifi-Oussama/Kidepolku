@@ -976,3 +976,21 @@ def p10_pressure():
 >>> report = path.contacts(sites, sites, 1.3 * nm, exclude_same_residue=True)
 >>> report.pairs, report.occupancy
 ```
+
+## V23 · فحص رابطة هيدروجينية معيّنة
+
+في ملفات events الاصطناعية نختار أرقام PDB ونفحص اتصال المانح بالهيدروجين. نختار أقرب صورتين للمانح ونشترط أن تقل مسافة المانح والمستقبِل عن 0.35 نانومتر وأن تزيد الزاوية عند الهيدروجين عن 150 درجة. نجح إطار واحد من ثلاثة. لا نستنتج الأدوار الكيميائية أو عمر الرابطة.
+
+```pycon
+>>> from kidepolku import Trajectory, Topology, nm
+>>> geometry = Trajectory.open("events.pdb", "events.dcd")
+>>> events = geometry.hbonds(
+...     Topology.read("events.json"),
+...     donor=7,
+...     hydrogen=31,
+...     acceptor=14,
+...     max_distance=0.35 * nm,
+...     min_angle_degrees=150,
+... )
+>>> events.events, events.occupancy
+```
