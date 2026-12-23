@@ -7,7 +7,7 @@ from ._optimization import Optimization
 from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
-from .bio import Ligand
+from .bio import CompoundMatch, CompoundSearch, Ligand
 from .capabilities import Capability, capability
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
@@ -69,6 +69,8 @@ from .xtb import XTB
 __version__ = version("kidepolku")
 
 __all__ = [
+    "CompoundMatch",
+    "CompoundSearch",
     "Ligand",
     "Optimization",
     "XTB",

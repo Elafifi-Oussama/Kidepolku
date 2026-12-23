@@ -24,6 +24,10 @@ from ._common import ACCESSION, BioError
 _T = TypeVar("_T")
 
 PROPERTIES = "MolecularFormula,Charge,ConformerCount3D,SMILES"
+SEARCH_PROPERTIES = (
+    "Title,IUPACName,MolecularFormula,Charge,ConformerCount3D,SMILES,InChIKey"
+)
+SEARCH_LIMIT = 25
 _ROUTES = {
     "files.rcsb.org": r"/download/[1-9][A-Z0-9]{3}\.pdb",
     "alphafold.ebi.ac.uk": (
@@ -33,6 +37,9 @@ _ROUTES = {
     "pubchem.ncbi.nlm.nih.gov": (
         r"/rest/pug/compound/(?:cid/[1-9][0-9]{0,9}|name/(?:%28[RS]%29-)?[a-z0-9](?:[a-z0-9-]|%20){0,79})"
         rf"/property/{PROPERTIES}/JSON"
+        r"|/rest/pug/compound/name/(?:[A-Za-z0-9-]|%2[089BC]|%5[BD]){1,100}/cids/JSON\?name_type=(?:word|complete)"
+        rf"|/rest/pug/compound/cid/[1-9][0-9]{{0,9}}(?:,[1-9][0-9]{{0,9}}){{0,{SEARCH_LIMIT - 1}}}"
+        rf"/property/{SEARCH_PROPERTIES}/JSON"
     ),
 }
 _LIMIT = 12 * 1024 * 1024
@@ -67,8 +74,10 @@ def _host(url: str) -> str:
     route = _ROUTES.get(parts.netloc)
     if (
         route is None
-        or url != f"https://{parts.netloc}{parts.path}"
-        or not re.fullmatch(route, parts.path)
+        or url
+        != f"https://{parts.netloc}{parts.path}"
+        + (f"?{parts.query}" if parts.query else "")
+        or not re.fullmatch(route, url.removeprefix(f"https://{parts.netloc}"))
     ):
         raise BioError("Only supported official HTTPS record URLs are allowed.")
     return parts.netloc

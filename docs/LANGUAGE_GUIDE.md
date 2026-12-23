@@ -2,6 +2,35 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Choose the structure before simulation
+
+One name can return mixtures and distinct isomers with the same formula.
+Compare the IUPAC names, charges, InChIKeys and CIDs before selecting.
+A cache miss sends the query to PubChem. The optional local HTML sheet
+works offline. Install the `rdkit` extra for 2D drawings. Filter the first
+xylene page by `C8H10` to see how the two groups sit on the ring.
+
+```bash
+kidepolku search xylene --html xylene.html
+kidepolku search caffeine --exact
+kidepolku search caffeine --page 2 --details
+```
+
+```pycon
+>>> from kidepolku import Ligand
+>>> hits = Ligand.search("xylene")
+>>> print(hits)
+>>> for hit in hits.matches:
+...     print(hit.cid, hit.iupac_name, hit.formula, hit.inchikey)
+>>> para = hits.choose(cid=7809)
+```
+
+Only select a CID after reviewing its structure on the displayed page.
+Our xylene records were 7237 (ortho), 7929 (meta) and 7809 (para).
+Use `exact=True` for complete names or synonyms, `page=2` for the
+next page and `offline=True` to reuse a cached page. Preparation records
+the choice and both response hashes. See [compound search](COMPOUND_SEARCH.md).
+
 ## From a molecule name to a water box
 
 Install the `openff` extra. The first lookup sends the name to PubChem.
@@ -11,7 +40,9 @@ and an exploratory Gasteiger charge override with Sage.
 
 ```pycon
 >>> from kidepolku import Ligand, OpenMM, K, fs, g_per_cm3, mol_per_liter, ps
->>> compound = Ligand.from_pubchem("caffeine")
+>>> hits = Ligand.search("caffeine")
+>>> print(hits)
+>>> compound = hits.choose(cid=2519)
 >>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
 >>> solution = compound.dissolve(
 ...     confirm_cid=2519,
@@ -59,6 +90,40 @@ The paths will differ. Read GROMACS `run.trr` with `run.tpr`. It lacks
 absolute image counters, so `run.read_trajectory()` is available only
 for the mapped OpenMM DCD. See the [water box guide](SOLUTION.md)
 for setup, xTB preparation and measured differences.
+
+### Salt, pressure and water structure
+
+Add `nacl_pairs=1` to `dissolve` for one additional NaCl pair (0–5).
+For a monovalent anion such as acetate choose `counterion="Na+"`.
+For a monovalent cation choose `counterion="Cl-"`. Both require
+`charges="Gasteiger"`. AM1-BCC is limited here to neutral solutes.
+Request NPT with an explicit target pressure. Water analysis requires
+the `mdanalysis` extra.
+
+```pycon
+>>> from kidepolku import bar, nm
+>>> run = solution.simulate(
+...     temperature=300 * K,
+...     pressure=1 * bar,
+...     duration=0.5 * ps,
+...     sample_every=50 * fs,
+...     backend=OpenMM(),
+... )
+>>> print(run.pressure[-1], run.volume[-1], run.densities[-1])
+>>> water = run.water_structure(
+...     edges=[i * 0.01 * nm for i in range(51)],
+...     max_distance=0.35 * nm,
+...     min_angle_degrees=150,
+... )
+>>> print(water.rdf.coordination[34], water.hydrogen_bonds[-1])
+```
+
+This prints the average number of water oxygen neighbours within 0.35 nm
+and the final count of geometric water-to-water hydrogen bonds. Density
+and concentration inputs describe the start. NPT changes the volume and
+instantaneous pressure can vary widely. Half a picosecond tests execution
+only.
+
 
 ## Prepare a public molecule and optimise its geometry
 

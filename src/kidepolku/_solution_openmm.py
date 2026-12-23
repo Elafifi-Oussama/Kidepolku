@@ -22,7 +22,7 @@ from .gromacs import GROMACS
 from .openmm_backend import OpenMM
 from .solution import _MOLAR_NM3, Solution, SolutionRun
 from .trajectory import AtomIdentity
-from .units import K, fs, g_per_cm3, kJ_per_mol, mol_per_liter, nm, ps
+from .units import K, Quantity, bar, fs, g_per_cm3, kJ_per_mol, mol_per_liter, nm, ps
 
 _COLUMNS = ("step", "time_ps", "temperature_K", "potential_kJ_mol", "kinetic_kJ_mol")
 
@@ -37,6 +37,7 @@ class _Packed:
     charges: list[float]
     packing_side: float
     interchange: Any
+    ions: tuple[str, ...]
 
 
 class _SoluteRadii:
@@ -53,12 +54,18 @@ class _SoluteRadii:
 
 
 def _check_system(
-    mm: Any, system: Any, charges: list[float], waters: int, side: float
+    mm: Any,
+    system: Any,
+    charges: list[float],
+    waters: int,
+    side: float,
+    ions: tuple[str, ...] = (),
 ) -> float:
     """Check the final particle order, water model, box, cutoff and total mass."""
     u = mm.unit
     n = len(charges)
-    count = n + 3 * waters
+    ion_start = n + 3 * waters
+    count = ion_start + len(ions)
     if system.getNumParticles() != count or system.getNumConstraints() != 3 * waters:
         raise ValueError("Unexpected particle or TIP3P constraint count.")
     vectors = system.getDefaultPeriodicBoxVectors()
@@ -80,6 +87,9 @@ def _check_system(
             "Unexpected PME, dispersion, switching or centre-of-mass controls."
         )
     expected = charges + [-0.834, 0.417, 0.417] * waters
+    expected.extend(1.0 if symbol == "Na" else -1.0 for symbol in ions)
+    if abs(math.fsum(expected)) > 1e-10:
+        raise ValueError("The periodic solution must be charge neutral.")
     mass = []
     for i, q in enumerate(expected):
         actual, sigma, epsilon = nb.getParticleParameters(i)
@@ -87,7 +97,18 @@ def _check_system(
             actual.value_in_unit(u.elementary_charge), q, rel_tol=0, abs_tol=1e-10
         ):
             raise ValueError("Changed solute or TIP3P charge order.")
-        if i >= n:
+        if i >= ion_start:
+            # Sage 2.2.1, n28 and n33. Convert Rmin/2 in Å and epsilon in kcal/mol.
+            rmin_half, depth = {"Na": (1.369, 0.0874393), "Cl": (2.513, 0.035591)}[
+                ions[i - ion_start]
+            ]
+            if not math.isclose(
+                sigma.value_in_unit(u.nanometer), 0.2 * rmin_half / 2 ** (1 / 6)
+            ) or not math.isclose(
+                epsilon.value_in_unit(u.kilojoule_per_mole), 4.184 * depth
+            ):
+                raise ValueError("Unexpected Sage ion parameters.")
+        elif i >= n:
             oxygen = (i - n) % 3 == 0
             if not math.isclose(
                 epsilon.value_in_unit(u.kilojoule_per_mole), 0.1521 * 4.184 if oxygen else 0
@@ -95,7 +116,7 @@ def _check_system(
                 raise ValueError("Changed TIP3P dispersion parameters.")
         mass.append(system.getParticleMass(i).value_in_unit(u.dalton))
     distances = {}
-    for i in range(n, count, 3):
+    for i in range(n, ion_start, 3):
         distances[i, i + 1] = distances[i, i + 2] = 0.09572
         distances[i + 1, i + 2] = 0.15139006545247014
     for k in range(system.getNumConstraints()):
@@ -105,6 +126,28 @@ def _check_system(
         ):
             raise ValueError("Unexpected water constraint or site indices.")
     return math.fsum(mass)
+
+
+def _ion_sites(
+    np: Any, positions: Any, n: int, side: float, count: int, seed: int
+) -> list[int]:
+    """Choose whole waters to replace, with minimum distances under periodicity."""
+    oxygens = positions[n::3]
+    chosen: list[int] = []
+    for idx in np.random.default_rng(seed).permutation(len(oxygens)):
+        delta = oxygens[idx] - positions[:n]
+        delta -= side * np.rint(delta / side)
+        if np.min(np.linalg.norm(delta, axis=1)) < 0.45:
+            continue
+        if chosen:
+            delta = oxygens[idx] - oxygens[chosen]
+            delta -= side * np.rint(delta / side)
+            if np.min(np.linalg.norm(delta, axis=1)) < 0.55:
+                continue
+        chosen.append(int(idx))
+        if len(chosen) == count:
+            return chosen
+    raise ValueError("No separated ion sites. Reduce the salt count or concentration.")
 
 
 def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
@@ -120,7 +163,7 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     else:
         for i, atom in enumerate(graph.GetAtoms(), 1):
             atom.SetAtomMapNum(i)
-        charges = _gasteiger(graph, tuple(range(1, n + 1)), 0.0)
+        charges = _gasteiger(graph, tuple(range(1, n + 1)), spec.origin.charge_number)
         for atom in graph.GetAtoms():
             atom.SetAtomMapNum(0)
     solute = toolkit.Molecule.from_rdkit(
@@ -157,7 +200,16 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     water_mass = math.fsum(a.mass.m_as(unit.dalton) for a in water.atoms)
     side = spec.side.to(nm).value
     target = spec.density.to(g_per_cm3).value * 1000 * _MOLAR_NM3 * side**3
-    waters = round((target - solute_mass) / water_mass)
+    ions = ("Na",) * spec.sodium_count + ("Cl",) * spec.chloride_count
+    ion_molecules = []
+    for symbol in ions:
+        ion = toolkit.Molecule.from_smiles("[Na+]" if symbol == "Na" else "[Cl-]")
+        ion.atoms[0].name = symbol.upper()
+        ion.atoms[0].metadata["residue_name"] = symbol.upper()
+        ion_molecules.append(ion)
+    ion_mass = math.fsum(ion.atoms[0].mass.m_as(unit.dalton) for ion in ion_molecules)
+    waters = round((target - solute_mass - ion_mass) / water_mass)
+    packed_waters = waters + len(ions)
     if waters <= 0:
         raise ValueError("No room for water at the requested density.")
     # Centre the solute, pack a whole number of waters, then translate each
@@ -166,27 +218,53 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     xyz += (side - xyz.max(axis=0) - xyz.min(axis=0)) / 2
     model = app.Modeller(topology.to_openmm(), xyz * mm.unit.nanometer)
     model.addSolvent(
-        _SoluteRadii(isolated), model="tip3p", numAdded=waters, neutralize=False
+        _SoluteRadii(isolated), model="tip3p", numAdded=packed_waters, neutralize=False
     )
     elements = [a.element.symbol for a in model.topology.atoms()]
-    if elements != [a.symbol for a in spec.molecule.atoms] + ["O", "H", "H"] * waters:
+    if (
+        elements
+        != [a.symbol for a in spec.molecule.atoms] + ["O", "H", "H"] * packed_waters
+    ):
         raise ValueError("Wrong solvent count or OpenMM atom order.")
     pack_side = float(
         model.topology.getUnitCellDimensions().value_in_unit(mm.unit.nanometer)[0]
     )
     positions = np.array(model.positions.value_in_unit(mm.unit.nanometer))
-    groups = positions[n:].reshape(waters, 3, 3)
+    groups = positions[n:].reshape(packed_waters, 3, 3)
     groups += (side / pack_side - 1) * (groups[:, 0:1, :] - side / 2)
+    if ions:
+        chosen = _ion_sites(np, positions, n, side, len(ions), spec.seed)
+        residues = list(model.topology.residues())[1:]
+        model.delete([residues[i] for i in chosen])
+        chain = model.topology.addChain()
+        for symbol in ions:
+            residue = model.topology.addResidue(symbol.upper(), chain)
+            model.topology.addAtom(symbol.upper(), app.Element.getBySymbol(symbol), residue)
+        positions = np.vstack(
+            (
+                positions[:n],
+                np.delete(groups, chosen, axis=0).reshape(-1, 3),
+                groups[chosen, 0, :],
+            )
+        )
     model.topology.setUnitCellDimensions(mm.Vec3(side, side, side) * mm.unit.nanometer)
-    all_sites = toolkit.Topology.from_molecules([solute] + [water] * waters)
+    all_sites = toolkit.Topology.from_molecules([solute] + [water] * waters + ion_molecules)
     all_sites.box_vectors = np.eye(3) * side * unit.nanometer
     interchange = field.create_interchange(all_sites, charge_from_molecules=[solute])
     system = interchange.to_openmm(combine_nonbonded_forces=True)
-    mass = _check_system(mm, system, charges, waters, side)
+    mass = _check_system(mm, system, charges, waters, side, ions)
     if abs(mass - target) > 0.5 * water_mass + 1e-6:
         raise ValueError("Final cell mass is outside the nearest-water rounding bound.")
     return _Packed(
-        system, model.topology, positions, waters, mass, charges, pack_side, interchange
+        system,
+        model.topology,
+        positions,
+        waters,
+        mass,
+        charges,
+        pack_side,
+        interchange,
+        ions,
     )
 
 
@@ -231,8 +309,9 @@ def run(
     dt: float,
     steps: int,
     stride: int,
+    target_bar: float | None,
 ) -> SolutionRun:
-    """Write the actual force field, relaxation evidence and fixed-cell NVT series."""
+    """Write the actual force field, relaxation evidence and thermodynamic series."""
     try:
         mm = import_module("openmm")
         app = import_module("openmm.app")
@@ -257,6 +336,11 @@ def run(
     volume = side**3
     concentration = 1 / (volume * _MOLAR_NM3)
     density = box.mass * concentration / 1000
+    barostat = None
+    if not gmx and target_bar is not None:
+        barostat = mm.MonteCarloBarostat(target_bar * u.bar, kelvin * u.kelvin, 25)
+        barostat.setRandomNumberSeed(spec.seed)
+        box.system.addForce(barostat)
     integrator = mm.LangevinMiddleIntegrator(
         kelvin * u.kelvin, 1 / u.picosecond, dt * u.picosecond
     )
@@ -315,12 +399,17 @@ def run(
                 )
             )
 
+    pressures: list[Quantity] = []
+    volumes: list[Quantity] = []
     if isinstance(backend, GROMACS):
         from ._solution_gromacs import execute
 
-        samples, details = execute(
-            backend, out, box, ctx, kelvin, dt, steps, stride, spec.seed + 1
+        samples, cells, details = execute(
+            backend, out, box, ctx, kelvin, dt, steps, stride, spec.seed + 1, target_bar
         )
+        if cells:
+            pressures = [r.pressure.to(bar) for r in samples]
+            volumes = [cell.volume for cell in cells]
         _check_geometry(
             spec,
             ctx.getState(getPositions=True)
@@ -347,6 +436,14 @@ def run(
     else:
         details = dict(
             engine="OpenMM",
+            pressure_controls=dict(
+                method="isotropic MonteCarloBarostat", interval_steps=25, seed=spec.seed
+            )
+            if barostat is not None
+            else {},
+            pressure_method="OpenMM MonteCarloBarostat.computeCurrentPressure molecular virial"
+            if barostat is not None
+            else None,
             integrator="LangevinMiddle",
             friction_per_ps=1,
             trajectory_unit="angstrom",
@@ -391,8 +488,40 @@ def run(
                 if step == steps:
                     save("final.xml", state)
                 writer.writerow((step, step * dt, temp, pe, ke))
-                write_frame(dcd, mapping, step, xyz, (side, side, side))
+                length = side
+                if barostat is not None:
+                    v = state.getPeriodicBoxVolume().value_in_unit(u.nanometer**3)
+                    length = math.cbrt(v)
+                    vectors = state.getPeriodicBoxVectors(asNumpy=True).value_in_unit(
+                        u.nanometer
+                    )
+                    if length <= 1.8 or not np.allclose(
+                        vectors, np.eye(3) * length, rtol=1e-10, atol=1e-12
+                    ):
+                        raise ValueError("Unsafe or non-cubic OpenMM solution cell.")
+                    volumes.append(v * nm**3)
+                    pressures.append(
+                        barostat.computeCurrentPressure(ctx).value_in_unit(u.bar) * bar
+                    )
+                write_frame(dcd, mapping, step, xyz, (length, length, length))
             finish_map(path, mapping)
+
+    densities: list[Quantity] = []
+    concentrations: list[Quantity] = []
+    if target_bar is not None:
+        if len(volumes) != len(times) or all(v == volumes[0] for v in volumes):
+            raise ValueError("No sampled volume change. Check coupling and run length.")
+        with (out / "cell.csv").open("x", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(
+                ("time_ps", "pressure_bar", "volume_nm3", "density_g_cm3", "solute_mol_L")
+            )
+            for t, p, v in zip(times, pressures, volumes, strict=True):
+                c = 1 / (_MOLAR_NM3 * v.value)
+                rho = box.mass * c / 1000
+                densities.append(rho * g_per_cm3)
+                concentrations.append(c * mol_per_liter)
+                writer.writerow((t.value, p.value, v.value, rho, c))
 
     result = SolutionRun(
         out,
@@ -407,6 +536,12 @@ def run(
         tuple(potential),
         tuple(kinetic),
         engine=details["engine"],
+        sodium_count=spec.sodium_count,
+        chloride_count=spec.chloride_count,
+        pressure=tuple(pressures),
+        volume=tuple(volumes),
+        densities=tuple(densities),
+        concentrations=tuple(concentrations),
     )
     if not app.__file__:
         raise RuntimeError("Missing TIP3P packing template.")
@@ -431,6 +566,11 @@ def run(
             packing_side_nm=box.packing_side,
             atom_count=n,
             water_count=box.waters,
+            ion_placement="Replace seeded waters before relaxation, minimum 0.45 nm to solute and 0.55 nm to ions"
+            if box.ions
+            else None,
+            ions=list(box.ions),
+            net_charge_e=math.fsum(box.charges) + spec.sodium_count - spec.chloride_count,
             mass_g_per_mol=box.mass,
             density_g_per_cm3=density,
             concentration_mol_per_L=concentration,
@@ -441,7 +581,9 @@ def run(
             cutoff_nm=0.9,
             lj_switch_nm=0.8,
             dispersion_correction=True,
-            ensemble="NVT",
+            ensemble="NVT" if target_bar is None else "NPT",
+            target_pressure_bar=target_bar,
+            cell_series="cell.csv" if target_bar is not None else None,
             temperature_K=kelvin,
             timestep_ps=dt,
             steps=steps,

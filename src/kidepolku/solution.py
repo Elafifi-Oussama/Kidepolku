@@ -1,10 +1,11 @@
-"""One confirmed neutral molecule in a periodic, fixed-volume water box."""
+"""A confirmed molecule in periodic water with optional sodium and chloride."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import math
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import combinations
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from ._engine import _read_trajectory
 from ._minimum import MinimumReport
+from ._solution_water import WaterStructure, measure
 from .bio._assignment import FIELD, SHA256
 from .bio._pubchem import PubChemPreparation, _graph, prepare
 from .bio.ligand import Ligand
@@ -20,7 +22,7 @@ from .gromacs import GROMACS
 from .molecule import Molecule, magnitude
 from .openmm_backend import OpenMM
 from .simulation import _steps_for
-from .units import K, Quantity, fs, g_per_cm3, mol_per_liter, nm, ps
+from .units import K, Quantity, bar, fs, g_per_cm3, mol_per_liter, nm, ps
 
 if TYPE_CHECKING:
     from ._optimization import Optimization
@@ -32,7 +34,7 @@ _MOLAR_NM3 = 0.602214076
 
 @dataclass(frozen=True)
 class SolutionRun:
-    """Instantaneous NVT samples including the start, without hidden equilibration."""
+    """Samples from step zero. Scalar size, density and molarity describe the initial cell."""
 
     directory: Path
     water_count: int
@@ -47,6 +49,12 @@ class SolutionRun:
     kinetic_energy: tuple[Quantity, ...]
 
     engine: str = "OpenMM"
+    sodium_count: int = 0
+    chloride_count: int = 0
+    pressure: tuple[Quantity, ...] = ()
+    volume: tuple[Quantity, ...] = ()
+    densities: tuple[Quantity, ...] = ()
+    concentrations: tuple[Quantity, ...] = ()
 
     @property
     def trajectory(self) -> Path:
@@ -54,6 +62,12 @@ class SolutionRun:
         return self.directory / (
             "run.trr" if self.engine == "GROMACS" else "trajectory.dcd"
         )
+
+    def water_structure(
+        self, *, edges: Sequence[Quantity], max_distance: Quantity, min_angle_degrees: float
+    ) -> WaterStructure:
+        """Measure the O-O RDF and geometric hydrogen bonds between TIP3P waters."""
+        return measure(self, edges, max_distance, min_angle_degrees)
 
     def read_trajectory(self) -> Trajectory:
         """Verify files and read time stamps, identities and periodic images."""
@@ -65,14 +79,17 @@ class SolutionRun:
 
     def diagnose(self, observable: str, *, discard: int = 0) -> Diagnostics:
         """Check stationarity and correlations with an explicit discard in samples."""
-        if observable not in ("temperature", "potential_energy", "kinetic_energy"):
-            raise ValueError("Choose temperature, potential_energy or kinetic_energy.")
+        allowed: tuple[str, ...] = ("temperature", "potential_energy", "kinetic_energy")
+        if self.pressure:
+            allowed += ("pressure", "volume", "densities", "concentrations")
+        if observable not in allowed:
+            raise ValueError("Choose a recorded observable from " + ", ".join(allowed))
         return diagnose(getattr(self, observable), times=self.times, discard=discard)
 
 
 @dataclass(frozen=True)
 class Solution:
-    """One neutral Sage solute with explicit partial charges and rigid TIP3P water."""
+    """One Sage solute with explicit partial charges and rigid TIP3P water."""
 
     compound: Ligand
     confirm_cid: int
@@ -82,6 +99,8 @@ class Solution:
     charges: str
     seed: int
     geometry: Optimization | None = field(default=None, repr=False)
+    nacl_pairs: int = 0
+    counterion: str | None = None
     molecule: Molecule = field(init=False, repr=False)
     origin: PubChemPreparation = field(init=False, repr=False)
 
@@ -96,15 +115,23 @@ class Solution:
             raise ValueError("Choose a target solution density from 0.95 to 1.05 g/cm^3.")
         if type(self.seed) is not int or not 1 <= self.seed <= 2147483645:
             raise ValueError("Choose an integer seed in 1..2147483645.")
-        molecule, origin = prepare(self.compound, self.confirm_cid, 0, self.seed)
+        if type(self.nacl_pairs) is not int or not 0 <= self.nacl_pairs <= 5:
+            raise ValueError("Choose an integer nacl_pairs count from 0 to 5.")
+        if self.counterion not in (None, "Na+", "Cl-"):
+            raise ValueError("Choose counterion='Na+' or 'Cl-' for a monovalent solute.")
+        # An explicit counterion is also the researcher's charge confirmation.
+        charge = int(self.counterion == "Cl-") - int(self.counterion == "Na+")
+        if charge and self.charges != "Gasteiger":
+            raise ValueError("AM1-BCC currently requires a neutral solute. No fallback.")
+        molecule, origin = prepare(self.compound, self.confirm_cid, charge, self.seed)
         graph = _graph(origin)
         if (
             not 2 <= len(molecule.atoms) <= 64
             or not any(a.symbol == "C" for a in molecule.atoms)
-            or any(a.GetFormalCharge() for a in graph.GetAtoms())
+            or sum(abs(a.GetFormalCharge()) for a in graph.GetAtoms()) != abs(charge)
         ):
             raise ValueError(
-                "Use a neutral organic solute with at most 64 sites and no formal charges."
+                "Use an organic solute with at most 64 sites and at most one unit charge."
             )
         if self.geometry is not None:
             self._check_optimization(origin)
@@ -142,6 +169,16 @@ class Solution:
             raise ValueError("Changed xTB geometry or different PubChem record.")
 
     @property
+    def sodium_count(self) -> int:
+        """Number of sodium ions including any explicitly requested counterion."""
+        return self.nacl_pairs + int(self.counterion == "Na+")
+
+    @property
+    def chloride_count(self) -> int:
+        """Number of chloride ions including any explicitly requested counterion."""
+        return self.nacl_pairs + int(self.counterion == "Cl-")
+
+    @property
     def side(self) -> Quantity:
         """Return the cubic side for exactly one solute at the specified molarity."""
         return math.cbrt(1 / (_MOLAR_NM3 * self.concentration.to(mol_per_liter).value)) * nm
@@ -158,6 +195,12 @@ class Solution:
             solute_atoms=len(self.molecule.atoms),
             solvent=self.solvent,
             solute_count=1,
+            sodium_count=self.sodium_count,
+            chloride_count=self.chloride_count,
+            counterion=self.counterion,
+            nacl_pairs=self.nacl_pairs,
+            initial_added_NaCl_mol_per_L=self.nacl_pairs
+            * self.concentration.to(mol_per_liter).value,
             water_model="rigid TIP3P",
             target_mol_per_L=self.concentration.to(mol_per_liter).value,
             target_g_per_cm3=self.density.to(g_per_cm3).value,
@@ -170,7 +213,7 @@ class Solution:
             charge_provider="RDKit"
             if self.charges == "Gasteiger"
             else "AmberTools Antechamber/SQM",
-            limits="Exploratory fixed-volume model. No equilibration, solubility or accuracy claim.",
+            limits="Exploratory single-solute model. No equilibration, solubility or accuracy claim.",
         )
 
     def simulate(
@@ -181,8 +224,9 @@ class Solution:
         backend: OpenMM | GROMACS,
         timestep: Quantity = 1 * fs,
         sample_every: Quantity = 10 * fs,
+        pressure: Quantity | None = None,
     ) -> SolutionRun:
-        """Relax packing clashes, then record NVT dynamics from step zero."""
+        """Run NVT, or request isotropic NPT explicitly with a pressure target."""
         if type(backend) not in (OpenMM, GROMACS):
             raise ValueError(
                 "Explicit small-molecule water simulations require OpenMM() or GROMACS()."
@@ -199,10 +243,15 @@ class Solution:
         stride = _steps_for(sample_every, timestep)
         if steps % stride or steps > 2**31 - 1:
             raise ValueError("Use whole sampling intervals and a signed 32-bit step count.")
+        target_bar = None
+        if pressure is not None:
+            target_bar = magnitude(pressure, bar, "Pressure")
+            if target_bar <= 0 or steps < 25:
+                raise ValueError("NPT requires positive pressure and at least 25 steps.")
         if self.geometry is not None:
             self._check_optimization(self.origin)
         from ._solution_openmm import run
 
-        return run(self, backend, kelvin, timestep.to(ps).value, steps, stride)
+        return run(self, backend, kelvin, timestep.to(ps).value, steps, stride, target_bar)
 
     run = simulate

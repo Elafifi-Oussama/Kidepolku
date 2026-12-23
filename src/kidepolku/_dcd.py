@@ -1,4 +1,4 @@
-"""Writer evidence for fixed-cell OpenMM DCD trajectories."""
+"""Writer evidence for orthorhombic OpenMM DCD trajectories."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def write_frame(
     wrapped[edge] = 0
     if not np.all(np.abs(images) < 2**53):
         raise ValueError("Periodic image counters exceed exact integer precision.")
-    dcd.writeModel(wrapped)
+    dcd.writeModel(wrapped, unitCellDimensions=box)
     if step:
         mapping.write(",\n")
     json.dump(images.astype(np.int64).tolist(), mapping, separators=(",", ":"))

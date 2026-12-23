@@ -5,13 +5,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 if TYPE_CHECKING:
     from .._optimization import Optimization
     from ..quantum import QuantumStudy
     from ..solution import Solution
+    from .search import CompoundSearch, SearchChoice
 
 from ..units import Quantity, e
 from ._cache import PROPERTIES, Asset, fetch
@@ -34,6 +35,23 @@ class Ligand:
         "A conformer count does not establish a bound pose or a simulation-ready force field.",
     )
 
+    search_choice: SearchChoice | None = None
+
+    @staticmethod
+    def search(
+        name: str,
+        *,
+        page: int = 1,
+        page_size: int = 10,
+        exact: bool = False,
+        cache_dir: Path | str | None = None,
+        offline: bool = False,
+    ) -> CompoundSearch:
+        """Show one PubChem search page without choosing a compound."""
+        from .search import search
+
+        return search(name, page, page_size, cache_dir, offline, exact)
+
     def dissolve(
         self,
         *,
@@ -44,12 +62,23 @@ class Ligand:
         charges: str,
         seed: int,
         geometry: Optimization | None = None,
+        nacl_pairs: int = 0,
+        counterion: str | None = None,
     ) -> Solution:
-        """Plan one confirmed neutral solute in explicit water at fixed volume."""
+        """Plan one confirmed solute with explicit water and optional ions."""
         from ..solution import Solution
 
         return Solution(
-            self, confirm_cid, solvent, concentration, density, charges, seed, geometry
+            self,
+            confirm_cid,
+            solvent,
+            concentration,
+            density,
+            charges,
+            seed,
+            geometry,
+            nacl_pairs,
+            counterion,
         )
 
     def quantum(
@@ -127,7 +156,10 @@ class Ligand:
             raise BioError(
                 "Expected exactly one PubChem compound. Check the name or specify one CID."
             )
-        entry = items[0]
+        return cls._entry(asset, items[0], compound)
+
+    @classmethod
+    def _entry(cls, asset: Asset, entry: dict[str, Any], compound: str | int) -> Ligand:
         cid, formula, charge = (
             entry.get("CID"),
             entry.get("MolecularFormula"),

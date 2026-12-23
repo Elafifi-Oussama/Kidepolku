@@ -14,7 +14,7 @@ from a checkout after installing the core.
 
 | Research task | English API | Engines |
 | --- | --- | --- |
-| [One neutral solute in explicit water](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
+| [One solute in water, optional NaCl, NVT or NPT](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
 | [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |
@@ -25,6 +25,27 @@ Use `study.run(backend=...)` for a single point. Dynamics also requires
 geometry with H, C, N, O and F, one of seven local molecular names, or an explicitly confirmed PubChem structure.
 Both kinds of single point provide `result.energy`, `result.forces` and
 `result.export_csv(path)`. Keep the model and its energy convention with the result.
+
+## Which molecule do you mean?
+
+[Review PubChem candidates](docs/COMPOUND_SEARCH.md) by title, IUPAC
+name, formula, formal charge, InChIKey and CID. No simulation starts on
+search. The optional offline HTML sheet includes local 2D structure
+drawings with the RDKit extra. Try filtering the first xylene page by
+`C8H10` to compare the ortho, meta and para isomers.
+
+```bash
+kidepolku search xylene --details --html xylene.html
+kidepolku search caffeine --exact
+```
+
+```python
+from kidepolku import Ligand
+
+hits = Ligand.search("caffeine")
+print(hits)
+compound = hits.choose(cid=2519)  # explicitly select the reviewed structure
+```
 
 ## From a compound name to a water box
 
@@ -45,6 +66,9 @@ Choose charges and engine independently. Both save the force field, time
 series, trajectory and input hashes. OpenMM writes a mapped DCD. GROMACS
 writes a TRR and TPR and checks endpoint energies and forces with OpenMM.
 Use `--optimize` to start from a local xTB result.
+Choose `--nacl-pairs 1` to add one salt pair or `--pressure-bar 1` to
+request NPT. The [solution guide](docs/SOLUTION.md) explains counterions,
+water RDF, hydrogen bonds and the limits of these short simulations.
 Packing one solute at a chosen concentration does not measure solubility.
 
 ## From PubChem to an optimised structure

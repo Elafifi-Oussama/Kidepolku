@@ -14,6 +14,23 @@ def main() -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="list local providers without starting any engines")
+    search = commands.add_parser(
+        "search", help="review PubChem candidates without starting a calculation"
+    )
+    search.add_argument("name", help="compound name such as caffeine or xylene")
+    search.add_argument("--page", type=int, default=1)
+    search.add_argument("--page-size", type=int, default=10)
+    search.add_argument(
+        "--details", action="store_true", help="include SMILES and record links"
+    )
+    search.add_argument(
+        "--exact", action="store_true", help="Limit to complete names or synonyms"
+    )
+    search.add_argument(
+        "--html", type=Path, help="Save an offline page with optional RDKit drawings"
+    )
+    search.add_argument("--offline", action="store_true")
+    search.add_argument("--cache-dir", type=Path)
     check = commands.add_parser(
         "check",
         help="execute a trusted Python setup and check its experiment or simulation",
@@ -26,6 +43,25 @@ def main() -> int:
         from ._discovery import inventory
 
         print(inventory())
+        return 0
+    if args.command == "search":
+        from .bio import BioError, Ligand
+
+        try:
+            page = Ligand.search(
+                args.name,
+                page=args.page,
+                exact=args.exact,
+                page_size=args.page_size,
+                offline=args.offline,
+                cache_dir=args.cache_dir,
+            )
+            if args.html:
+                print("Saved", page.save_html(args.html))
+        except (BioError, OSError) as exc:
+            print(f"Search failed. {exc}", file=sys.stderr)
+            return 2
+        print(page.describe(details=args.details))
         return 0
     path: Path = args.path
     if not path.is_file() or path.suffix != ".py":

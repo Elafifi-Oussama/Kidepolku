@@ -1,0 +1,107 @@
+# Review a molecule before choosing its PubChem CID
+
+A chemical name can lead to distinct structures. A word can occur in a
+formulation, a salt or a synonym. A molecular formula alone cannot separate
+positional isomers or stereoisomers. Kidepolku keeps each PubChem Compound
+identifier (CID) separate. Searching never prepares a geometry or runs an
+engine.
+
+## Inspect a page
+
+From a checkout, install the core with `python -m pip install .`. For
+local 2D structure drawings install `python -m pip install '.[rdkit]'`.
+
+```bash
+kidepolku search caffeine --details --html caffeine.html
+kidepolku search caffeine --page 2
+kidepolku search caffeine --exact
+kidepolku search xylene --html xylene.html
+kidepolku search xylene --offline --details
+```
+
+Open the saved HTML locally. Type `C8H10` in the xylene sheet to narrow
+the current page. The filter searches names, identifiers and structure
+text by substring. It is not a formula or substructure query. A checkbox
+can hide entries without a SMILES or with a dot in the SMILES. A dot
+signals disconnected components. It does not specify their chemical role.
+Links to PubChem open only when followed. The file embeds the depictions
+when RDKit can draw them, makes no automatic network calls and refuses
+to overwrite an existing file. Missing fields are labelled unavailable.
+The 2D layout does not supply a 3D conformer.
+
+Default word search uses PubChem PUG REST `name_type=word`. Complete name
+or synonym search uses `--exact` or `exact=True` (`name_type=complete`).
+It can return no record even when related compounds exist. Both modes
+accept a short ASCII name including spaces, hyphens, commas, parentheses,
+brackets or plus signs. Use `Ligand.from_pubchem(2519)` for a known CID.
+The older single-record lookup has a separate cache and still refuses
+multiple records. The water example offers `--single-record` for that route.
+
+Every cache miss sends the query or selected batch of CIDs to PubChem.
+Do not send confidential compound names. One search uses the list of CIDs
+and a batch of properties. Pages start at 1, default to 10 records and
+allow up to 25 (`--page-size`). PubChem defines page membership. Exact
+title matches move to the front of that page. This is a display order,
+never a suggested identity. Totals refer to the search snapshot, including
+mixtures and records unsuitable for simulation. They can change over time.
+If PubChem requests a pause, leave the valid index cached and try again
+later. Use the same query, case, mode, page, page size and cache directory
+with `offline=True` or `--offline`. A new cache directory starts a fresh
+search.
+
+## Carry one decision into a calculation
+
+```python
+from kidepolku import Ligand, XTB
+
+hits = Ligand.search("xylene")
+print(hits)
+for hit in hits.matches:
+    print(hit.cid, hit.iupac_name, hit.formula, hit.charge, hit.inchikey, hit.url)
+
+# Only after inspecting this page and deciding on the para isomer.
+compound = hits.choose(cid=7809)
+study = compound.quantum(
+    confirm_cid=7809, method="GFN2-xTB", charge=0, multiplicity=1, seed=42
+)
+result = study.optimize(backend=XTB())
+print(result.energy)
+```
+
+The last step needs [xTB](XTB.md). Use the same selected ligand for
+[`dissolve`](SOLUTION.md). The choice must be a CID displayed on this
+page. Kidepolku rechecks both response hashes, their URLs, ordered
+membership and the chosen identity before embedding. The preparation
+record contains the property page SHA-256 and the nested `search_choice`
+with name, mode, page, total, index SHA-256, retrieval time, title, IUPAC
+name and InChIKey. The explicit CID is checked again. RDKit compares
+formula, charge and, when supplied, the structure's standard InChIKey.
+The simulation profiles still reject disconnected molecules, unresolved
+stereochemistry and unsupported elements. Review protonation, tautomers,
+stereochemistry and intended solution conditions yourself. Standard InChI
+can group some tautomers. No protein binding or pH prediction is made.
+
+## Local verification
+
+In one snapshot, the word caffeine returned 239 CIDs. The first provider
+record was a combination product. Complete name search returned only
+[CID 2519](https://pubchem.ncbi.nlm.nih.gov/compound/2519),
+1,3,7-trimethylpurine-2,6-dione, C8H10N4O2.
+The word xylene returned 1,087 records. Three distinct C8H10 records were
+on the first page. These are the IUPAC field values reported by PubChem.
+
+| CID | Title | IUPAC name | InChIKey | Optimised energy (kJ/mol) |
+| ---: | --- | --- | --- | ---: |
+| [7237](https://pubchem.ncbi.nlm.nih.gov/compound/7237) | O-Xylene | 1,2-xylene | CTQNGGLPUBDAKN-UHFFFAOYSA-N | −58340.730 |
+| [7929](https://pubchem.ncbi.nlm.nih.gov/compound/7929) | M-Xylene | 1,3-xylene | IVSZLXZYQVIEFR-UHFFFAOYSA-N | −58341.406 |
+| [7809](https://pubchem.ncbi.nlm.nih.gov/compound/7809) | P-Xylene | 1,4-xylene | URLKBWYHVLBVBO-UHFFFAOYSA-N | −58341.093 |
+
+Each run used a separate seeded 18-atom geometry, neutral singlet,
+RDKit ETKDGv3 seed 42, GFN2-xTB 6.7.1 and a fresh energy and gradient at
+the optimised isolated geometry. These small differences illustrate that
+the graphs reached the engine separately. They do not establish an
+experimental stability ranking, a global minimum or a free energy.
+
+[PubChem PUG REST reference](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest) ·
+[Kim et al., 2018](https://doi.org/10.1093/nar/gky294) ·
+[PubChem data sources](https://pubchem.ncbi.nlm.nih.gov/sources/)

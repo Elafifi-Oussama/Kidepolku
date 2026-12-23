@@ -13,6 +13,7 @@ from ..units import angstrom, e
 from ._cache import _host
 from ._common import BioError
 from ._graph import chemistry
+from .search import SearchChoice, verify_choice
 
 if TYPE_CHECKING:
     from .ligand import Ligand
@@ -33,6 +34,8 @@ class PubChemPreparation:
     rdkit: str
     seed: int
     embedding: str = "ETKDGv3 with explicit hydrogen atoms, one thread"
+
+    search_choice: SearchChoice | None = None
 
     def check_geometry(self, molecule: Molecule) -> None:
         """Check site order, estimated connectivity and specified 3D stereo."""
@@ -97,6 +100,9 @@ def _graph(origin: PubChemPreparation) -> Any:
     formula = import_module("rdkit.Chem.rdMolDescriptors").CalcMolFormula(mol)
     if formula != origin.formula or chem.GetFormalCharge(mol) != origin.charge_number:
         raise BioError("PubChem formula or charge disagrees with SMILES.")
+    if origin.search_choice and origin.search_choice.inchikey:
+        if chem.MolToInchiKey(mol) != origin.search_choice.inchikey:
+            raise BioError("PubChem InChIKey disagrees with the selected structure.")
     return mol
 
 
@@ -110,11 +116,14 @@ def prepare(
         raise BioError("The selected charge differs from the PubChem formal charge.")
     if type(seed) is not int or not 1 <= seed < 2**31:
         raise BioError("Specify a positive signed 32-bit integer seed.")
-    if not ligand.smiles or len(ligand.assets) != 1:
+    if not ligand.smiles or not ligand.assets:
         raise BioError("A PubChem record with isomeric SMILES is required.")
     asset = ligand.assets[0]
-    if (
-        _host(asset.url) != "pubchem.ncbi.nlm.nih.gov"
+    if ligand.search_choice is not None:
+        verify_choice(ligand)
+    elif (
+        len(ligand.assets) != 1
+        or _host(asset.url) != "pubchem.ncbi.nlm.nih.gov"
         or asset.source != "PubChem PUG REST"
         or hashlib.sha256(asset.data).hexdigest() != asset.sha256
         or ligand._parse(asset, confirm_cid) != ligand
@@ -132,6 +141,7 @@ def prepare(
         asset.sha256,
         version("rdkit"),
         seed,
+        search_choice=ligand.search_choice,
     )
     full = chem.AddHs(_graph(origin))
     embed = import_module("rdkit.Chem.rdDistGeom")

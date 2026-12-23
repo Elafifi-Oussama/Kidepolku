@@ -2,6 +2,36 @@
 
 [موقع المشروع](https://elafifi-oussama.github.io/Kidepolku/) · [فيديوهات Kidepolku على YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## اختر المركّب قبل المحاكاة
+
+قد يعيد الاسم الواحد مخاليط أو متماكبات تشترك في الصيغة. يعرض البحث اسم
+IUPAC والشحنة وInChIKey ومعرّف CID. لا يختار البرنامج أول نتيجة تلقائيًا.
+يُرسل البحث الاسم إلى PubChem عند غيابه عن الذاكرة المحلية.
+يمكنك فتح ملف HTML دون اتصال. ثبّت إضافة `rdkit` لرؤية الرسومات.
+جرّب تصفية صفحة الزايلين بكتابة `C8H10` لمقارنة مواضع المجموعتين على الحلقة.
+
+```bash
+kidepolku search xylene --html xylene.html
+kidepolku search caffeine --exact
+kidepolku search caffeine --page 2 --details
+```
+
+```pycon
+>>> from kidepolku import Ligand
+>>> hits = Ligand.search("xylene")
+>>> print(hits)
+>>> for hit in hits.matches:
+...     print(hit.cid, hit.iupac_name, hit.formula, hit.inchikey)
+>>> para = hits.choose(cid=7809)
+```
+
+اختر المعرّف الظاهر في الصفحة فقط بعد مراجعة البنية. في الفحص المحلي كان
+الزايلين أورثو برقم 7237 وميتا برقم 7929 وبارا برقم 7809. استخدم
+`exact=True` لمطابقة الاسم الكامل أو أحد مرادفاته، و`page=2` لطلب
+الصفحة التالية، و`offline=True` لقراءة صفحة محفوظة. يُسجَّل اختيارك
+وبصمتا قائمة المعرّفات والخصائص عند التحضير.
+راجع [البحث والتحقّق](COMPOUND_SEARCH.md).
+
 ## من اسم الجزيء إلى محاكاته في الماء
 
 ثبّت الإضافة `openff`. يرسل البحث الأول الاسم إلى PubChem. افحص
@@ -11,7 +41,9 @@
 
 ```pycon
 >>> from kidepolku import Ligand, OpenMM, K, fs, g_per_cm3, mol_per_liter, ps
->>> compound = Ligand.from_pubchem("caffeine")
+>>> hits = Ligand.search("caffeine")
+>>> print(hits)
+>>> compound = hits.choose(cid=2519)
 >>> print(compound.cid, compound.formula, compound.charge, compound.smiles)
 >>> solution = compound.dissolve(
 ...     confirm_cid=2519,
@@ -59,6 +91,38 @@
 الملف على عدّادات العبور المطلقة، فتقتصر `run.read_trajectory()` هنا
 على ملف DCD الموثّق من OpenMM. يشرح [دليل المحلول](SOLUTION.md)
 التثبيت واستخدام هندسة xTB وفروق القياس.
+
+### الملح والضغط وبنية الماء
+
+أضف `nacl_pairs=1` إلى `dissolve` لإضافة زوج واحد من NaCl. يمكن إضافة
+صفر إلى خمسة أزواج. للأنيون الأحادي مثل الأسيتات اطلب `counterion="Na+"`
+وللكاتيون الأحادي اطلب `counterion="Cl-"` مع `charges="Gasteiger"`.
+دعم AM1-BCC هنا مقتصر على المذاب المتعادل. لإجراء محاكاة NPT حدّد الضغط
+صراحةً. يتطلّب تحليل الماء إضافة `mdanalysis`.
+
+```pycon
+>>> from kidepolku import bar, nm
+>>> run = solution.simulate(
+...     temperature=300 * K,
+...     pressure=1 * bar,
+...     duration=0.5 * ps,
+...     sample_every=50 * fs,
+...     backend=OpenMM(),
+... )
+>>> print(run.pressure[-1], run.volume[-1], run.densities[-1])
+>>> water = run.water_structure(
+...     edges=[i * 0.01 * nm for i in range(51)],
+...     max_distance=0.35 * nm,
+...     min_angle_degrees=150,
+... )
+>>> print(water.rdf.coordination[34], water.hydrogen_bonds[-1])
+```
+
+يعرض المثال متوسط عدد ذرّات أكسجين الماء المجاورة ضمن 0.35 نانومتر، وعدد
+الروابط الهيدروجينية بين جزيئات الماء في الإطار الأخير وفق الشرط الهندسي.
+الكثافة والتركيز المحدّدان يصفان البداية. يتغيّر الحجم في NPT وقد يتذبذب
+الضغط اللحظي كثيرًا. مدّة نصف بيكوثانية تكفي لفحص التشغيل فقط.
+
 
 ## من اسم المركّب إلى تحسين هندسته
 

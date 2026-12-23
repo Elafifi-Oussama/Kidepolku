@@ -1,4 +1,4 @@
-"""GROMACS CPU NVT from the shared, relaxed solution and OpenFF Interchange."""
+"""GROMACS CPU dynamics from the shared, relaxed solution and OpenFF Interchange."""
 
 from __future__ import annotations
 
@@ -10,16 +10,23 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .ensembles import NPT, Barostat
 from .gromacs import (
+    _CELL_COMMAND,
+    _CELL_TERMS,
     _COMMANDS,
     _SELECTION,
     GROMACS,
+    CellSample,
+    IsotropicCRescale,
     _call,
+    _cell_series,
     _processed,
     _read_xvg,
     clock_error,
 )
 from .lammps.parse import Thermo
+from .units import K, bar, ps
 
 if TYPE_CHECKING:
     from ._solution_openmm import _Packed
@@ -73,14 +80,22 @@ def _topology(out: Path, box: _Packed, u: Any) -> None:
             copies.append((tokens[0], int(tokens[1])))
         elif section == "system":
             lines[i] = "Kidepolku explicit TIP3P solution"
+    ion_counts = [box.ions.count(symbol) for symbol in ("Na", "Cl") if symbol in box.ions]
+    counts = [1, box.waters, *ion_counts]
     if (
-        len(names) != 2
-        or copies != [(names[0], 1), (names[1], box.waters)]
-        or [len(g) for g in groups] != [len(box.charges), 3]
+        len(names) != len(counts)
+        or len(set(names)) != len(counts)
+        or copies != list(zip(names, counts, strict=True))
+        or [len(g) for g in groups] != [len(box.charges), 3] + [1] * len(ion_counts)
     ):
         raise ValueError("Unexpected solute or solvent count in topology.")
-    sites = groups[0] + groups[1] * box.waters
+    sites = [
+        row
+        for group, copies_of_group in zip(groups, counts, strict=True)
+        for row in group * copies_of_group
+    ]
     expected = box.charges + [-0.834, 0.417, 0.417] * box.waters
+    expected.extend(1.0 if symbol == "Na" else -1.0 for symbol in box.ions)
     for i, (row, atom, q) in enumerate(
         zip(sites, box.topology.atoms(), expected, strict=True)
     ):
@@ -160,6 +175,7 @@ def _verify_trr(
     dt: float,
     stride: int,
     side: float,
+    cells: tuple[CellSample, ...] = (),
 ) -> list[dict[str, float]]:
     """Cross-evaluate native TRR endpoints at their own positions in OpenMM."""
     np = import_module("numpy")
@@ -173,11 +189,13 @@ def _verify_trr(
             raise ValueError("GROMACS TRR and energy sample counts differ.")
         for i, frame in enumerate(trr):
             step = i * stride
+            length = math.cbrt(cells[i].volume.value) if cells else side
             if (
                 frame.data["step"] != step
                 or not math.isclose(frame.time, step * dt, rel_tol=2e-6, abs_tol=1e-9)
                 or frame.dimensions is None
-                or not np.allclose(frame.dimensions, [side] * 3 + [90] * 3, rtol=2e-6)
+                or length <= 1.8
+                or not np.allclose(frame.dimensions, [length] * 3 + [90] * 3, rtol=2e-6)
                 or not frame.has_positions
                 or frame.positions.shape != (n, 3)
                 or not np.isfinite(frame.positions).all()
@@ -197,6 +215,10 @@ def _verify_trr(
                 velocity_error = float(np.max(np.abs(frame.velocities - vel)))
                 if not velocity_error <= 1e-4:
                     raise ValueError("GROMACS changed initial velocities.")
+            if cells:
+                ctx.setPeriodicBoxVectors(
+                    *(row * u.nanometer for row in frame.triclinic_dimensions.astype(float))
+                )
             ctx.setPositions(pos * u.nanometer)
             obs = ctx.getState(getForces=True, getEnergy=True)
             pe = obs.getPotentialEnergy().value_in_unit(energy)
@@ -236,7 +258,8 @@ def execute(
     steps: int,
     stride: int,
     seed: int,
-) -> tuple[list[Thermo], dict[str, Any]]:
+    target_bar: float | None,
+) -> tuple[list[Thermo], tuple[CellSample, ...], dict[str, Any]]:
     """Run native velocity Verlet and stochastic velocity rescaling on the shared cell."""
     mm = import_module("openmm")
     u = mm.unit
@@ -263,6 +286,13 @@ def execute(
     ]
     mesh = nb.getPMEParametersInContext(ctx)
     controls = _controls(kelvin, dt, steps, stride, seed, mesh)
+    pressure_controls = {}
+    if target_bar is not None:
+        ensemble = NPT(
+            temperature=kelvin * K, pressure=target_bar * bar, barostat=Barostat(5 * ps)
+        )
+        pressure_controls = IsotropicCRescale(4.5e-5 * bar**-1, every=10).controls(ensemble)
+        controls.update(pressure_controls)
     (out / "run.mdp").write_text(
         "".join(f"{key} = {value}\n" for key, value in controls.items())
     )
@@ -277,23 +307,37 @@ def execute(
     rows = _read_xvg(
         out / "energy.xvg", steps // stride, dt * stride, n, constraints=constraints
     )
-    checks = _verify_trr(out / "run.trr", ctx, xyz, vel, rows, dt, stride, side)
+    cells: tuple[CellSample, ...] = ()
+    if target_bar is not None:
+        _call(engine, out, (_CELL_COMMAND,), selection=_CELL_TERMS, log_name="cell-energy")
+        cells = _cell_series(
+            out / "cell.xvg", box.mass, dt * stride, steps // stride, side**3
+        )
+    checks = _verify_trr(out / "run.trr", ctx, xyz, vel, rows, dt, stride, side, cells)
     binary = re.search(r"gmx mdrun, (\S+)", (out / "mdrun.txt").read_text())
     if not binary:
         raise ValueError("Could not identify the GROMACS build.")
-    return rows, dict(
-        engine="GROMACS",
-        gromacs=binary[1],
-        commands=_COMMANDS,
-        energy_stdin=_SELECTION,
-        integrator="md-vv",
-        thermostat="V-rescale",
-        coupling_ps=1,
-        preparation="OpenFF and OpenMM CPU",
-        trajectory_unit="nm",
-        reader="MDAnalysis " + version("MDAnalysis"),
-        trajectory="run.trr",
-        pme_alpha_per_nm_and_grid=mesh,
-        endpoint_checks=checks,
-        comparison="Absolute energy per cell and Cartesian force differences on the same TRR positions",
+    return (
+        rows,
+        cells,
+        dict(
+            pressure_controls=pressure_controls,
+            pressure_method="Native GROMACS energy Pressure" if cells else None,
+            cell_command=_CELL_COMMAND if cells else None,
+            cell_stdin=_CELL_TERMS if cells else None,
+            engine="GROMACS",
+            gromacs=binary[1],
+            commands=_COMMANDS,
+            energy_stdin=_SELECTION,
+            integrator="md-vv",
+            thermostat="V-rescale",
+            coupling_ps=1,
+            preparation="OpenFF and OpenMM CPU",
+            trajectory_unit="nm",
+            reader="MDAnalysis " + version("MDAnalysis"),
+            trajectory="run.trr",
+            pme_alpha_per_nm_and_grid=mesh,
+            endpoint_checks=checks,
+            comparison="Absolute energy per cell and Cartesian force differences on the same TRR positions",
+        ),
     )

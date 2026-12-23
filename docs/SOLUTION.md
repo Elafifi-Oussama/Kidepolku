@@ -1,16 +1,17 @@
 # A confirmed small molecule in water
 
 Use this route to test a periodic setup and inspect initial dynamics.
-It places one neutral molecule in water at a prescribed molarity and
-target mass density. It cannot determine whether that concentration
-is soluble, whether a solution has equilibrated or what its density
-would be at a specified pressure.
+Place one reviewed solute in water, optionally add sodium and chloride,
+and set an initial molarity and mass density. The default is fixed-volume
+NVT. Supplying a pressure target explicitly requests isotropic NPT.
+A short simulation cannot establish solubility, equilibrium density or
+convergence. Start by [comparing chemical identities](COMPOUND_SEARCH.md).
 
 ## Try caffeine
 
 Use Python 3.12 and the pinned [OpenFF environment](CANDIDATE_VERIFICATION.md).
 The first command below installs the optional profile from a checkout.
-The second sends the name to PubChem on a cache miss. Confirm
+The second displays a PubChem search page, contacting PubChem on a cache miss. Confirm
 [CID 2519](https://pubchem.ncbi.nlm.nih.gov/compound/2519), protonation,
 stereochemistry and charge before the third command.
 
@@ -20,7 +21,8 @@ python examples/solute_in_water.py caffeine
 python examples/solute_in_water.py caffeine --offline --confirm-cid 2519
 ```
 
-The last command uses only the cached record and local CPU. Use a fresh
+The last command uses only the cached page and local CPU. For a legacy
+single-record cache use `--single-record` on both invocations. Use a fresh
 `--output` folder for each run. The default example requests 5 ps.
 To include the optional [xTB executable](XTB.md) in the workflow, run
 
@@ -53,7 +55,9 @@ with Kidepolku.
 ```python
 from kidepolku import Ligand, OpenMM, K, fs, g_per_cm3, mol_per_liter, ps
 
-compound = Ligand.from_pubchem("caffeine")
+hits = Ligand.search("caffeine")
+print(hits)
+compound = hits.choose(cid=2519)
 print(compound.cid, compound.formula, compound.charge, compound.smiles)
 
 solution = compound.dissolve(
@@ -95,6 +99,96 @@ final study fingerprint, convergence record and exported XYZ hash. It uses
 the full-precision in-memory geometry. Charges and energies from the isolated
 quantum calculation are not reused in the classical simulation.
 
+## Sodium chloride and pressure control
+
+```bash
+kidepolku search caffeine --html caffeine.html
+python examples/solute_in_water.py caffeine --offline --confirm-cid 2519 --nacl-pairs 1 --pressure-bar 1 --charges AM1-BCC --duration-ps 0.5 --engine GROMACS --water-structure
+```
+
+The same command accepts `--engine OpenMM`. In Python, set `nacl_pairs=1`
+in `dissolve` and `pressure=1 * bar` in `simulate`. Choose 0–5 whole NaCl
+pairs. One pair with a single solute at 0.1 mol/L gives 0.1 mol/L added
+salt initially. A separate counterion contributes to the total ion count.
+No fractional ions or inferred physiological salt concentration are used.
+
+For a reviewed organic ion of charge +1 or −1 on a single atom, explicitly
+provide `counterion="Cl-"` or `counterion="Na+"`, respectively, and use
+`charges="Gasteiger"`. Example for an acetate anion with a sodium counterion
+and no additional salt, after checking the complete-name result:
+
+```bash
+kidepolku search acetate --exact --details
+python examples/solute_in_water.py acetate --exact --offline --confirm-cid 175 --counterion Na+ --charges Gasteiger --duration-ps 0.1
+```
+
+AM1-BCC here supports **neutral solutes only**. Counterion mismatches,
+multiple formal charges, zwitterions and disconnected salt records are
+refused. Choose the intended protonation state. The API does not infer pH.
+
+The pinned Sage file supplies the ion charges (+1 and −1 e) and ion LJ
+parameters (n28 for sodium, n33 for chloride). The adapter checks these
+values in the final system. Subtract the ion masses before rounding the
+water count. Pack one extra water for every ion and replace whole waters
+at seeded oxygen positions. Initial periodic minimum separations are
+0.45 nm from solute sites and 0.55 nm from other ions. These are placement
+rules before relaxation. They impose no restraints during dynamics.
+
+### Isotropic NPT
+
+- OpenMM uses a Monte Carlo barostat every 25 steps. Its random seed is
+  the requested seed. Instantaneous pressure comes from
+  `MonteCarloBarostat.computeCurrentPressure` (molecular virial).
+- GROMACS uses C-rescale every 10 steps, coupling time 5 ps, and the
+  [water compressibility at 300 K and 1 atm](https://manual.gromacs.org/2025.2/user-guide/mdp-options.html#mdp-compressibility)
+  of 4.5 × 10⁻⁵ bar⁻¹ as a coupling parameter. This approximates the
+  solution response. It is not a measured compressibility. The native
+  pressure, volume and density come from the EDR. Each reported density
+  is checked against the total mass and volume. The TRR box must match
+  and is used in each endpoint energy and force check.
+- These are distinct barostats and pressure estimators. Do not equate
+  instantaneous pressures across engines. Use positive pressure and at
+  least 25 steps. A run with no sampled volume change fails. Allow many
+  more steps for physical studies. Only NPT adds `cell.csv` with time
+  in ps, pressure in bar, volume in nm³, density in g/cm³ and solute
+  concentration in mol/L. Use `run.pressure`, `run.volume`,
+  `run.densities` and `run.concentrations` for the series. The scalars
+  `run.side`, `run.density` and `run.concentration` describe step zero.
+  The mapped DCD stores each instantaneous cell. Fixed-box unwrapping
+  refuses changing cells. The NPT series support `run.diagnose(...)`
+  with the same sample and drift limits as temperature.
+
+### Measure the water structure
+
+Both engines support the following with the MDAnalysis extra installed.
+
+```python
+from kidepolku import nm
+
+water = run.water_structure(
+    edges=[i * 0.01 * nm for i in range(51)],
+    max_distance=0.35 * nm,
+    min_angle_degrees=150,
+)
+print(water.rdf.coordination[34], water.hydrogen_bonds[-1])
+```
+
+The reader verifies the native file hashes, ordered TIP3P block, times
+and cubic volumes. O–O RDF bins are lower-inclusive and upper-exclusive.
+Count each unique pair once. Divide each bin by the shell volume times
+N(N−1)/2 times the sum of inverse frame volumes. Cumulative coordination
+is twice the cumulative pair count divided by water count and frame count.
+For hydrogen bonds count directed triples on different waters where
+O–O is strictly below the cutoff and O–H···O is strictly above the angle
+at H. Use nearest periodic images. These are explicit geometric criteria.
+The counts include the initial transient and exclude the solute and ions.
+No solute hydrogen-bond assignment, lifetime or uncertainty is inferred.
+
+For diffusion, use the existing independent-path `diffusion` analysis
+on multiple fixed-volume mapped OpenMM runs after reviewing drift,
+sampling and fit windows. The short examples and unlabelled GROMACS image
+history do not support a diffusion claim.
+
 ## How AM1-BCC is transferred
 
 The input SDF contains the explicit, ordered solute sites and one selected
@@ -126,8 +220,8 @@ This check concerns transfer and round-off, not experimental accuracy.
 ## Model and boundaries
 
 - The [PubChem preparation checks](XTB.md) apply. The model accepts one
-  carbon-containing graph of up to 64 sites with H, C, N, O and F, no
-  formal charges on any atom and explicit hydrogens after RDKit preparation.
+  carbon-containing graph of up to 64 sites with H, C, N, O and F, at most
+  one unit formal charge and explicit hydrogens after RDKit preparation.
   The endpoints are checked for connectivity and specified stereochemistry.
   Other molecules can fail embedding, size, charge or parameter checks.
   The examples below bound the evidence.
@@ -137,25 +231,25 @@ This check concerns transfer and round-off, not experimental accuracy.
   `124f46daf213453d33d773497c35b34f29e752a42b658223355072663ba05a47`.
   It supplies the solute valence and Lennard-Jones terms and the rigid
   TIP3P parameters. Both options supply explicit solute charges. With
-  Gasteiger, RDKit uses 12 iterations and the sum must agree with zero
+  Gasteiger, RDKit uses 12 iterations and the sum must agree with the solute charge
   within 1e-10 e without renormalisation. This override changes the Sage
   charge model. AM1-BCC uses the separate procedure above. No failed
   method is replaced automatically.
 - For concentration c in mol/L, the cubic volume in nm³ is
   `V = 1 / (0.602214076 c)` using the exact Avogadro constant.
   For target solution density ρ in g/cm³, choose
-  `round((1000 ρ / c − M_solute) / M_water)` waters using the assigned
+  `round((1000 ρ / c − M_solute − M_ions) / M_water)` waters using the assigned
   molar masses in g/mol. The realised mass density can differ by up to
   half a water mass divided by the volume. It is fixed during NVT.
   The small-box profile covers 0.05–0.2 mol/L and 0.95–1.05 g/cm³.
   The starting solute diameter plus the 0.9 nm cutoff must fit the cell.
   Periodic finite-size effects remain.
 - [OpenMM Modeller](https://docs.openmm.org/latest/userguide/application/03_model_building_editing.html)
-  packs exactly that many waters using the solute's Sage radii and
+  packs the requested waters and ion placeholders using the solute's Sage radii and
   the TIP3P template. Oxygen centres are scaled about the box centre
   to match the requested volume. Each water translates as a whole.
   The solute retains its internal coordinates before relaxation.
-  No ions, salt, mixtures or pressure control are included.
+  Only sodium and chloride are supported as additional species.
 - OpenFF Interchange builds one periodic System. The code checks site
   charges, TIP3P constraints and dispersion, cubic box, PME electrostatics,
   0.9 nm real-space cutoff, Lennard-Jones switching from 0.8 to 0.9 nm
@@ -244,7 +338,32 @@ on at least 100 samples. Shorter runs keep the observations and reject the
 uncertainty calculation. A drift or effective-sample warning can withhold
 the reported SEM. Any discard is a researcher decision in sample units.
 
-## Local AM1-BCC checks
+## Local salt and pressure checks
+
+The comparison used caffeine CID 2519, AM1-BCC, 541 rigid waters, one
+NaCl pair (1,649 sites), seed 42, 0.1 mol/L initial solute, 1 g/cm³
+target initial density, 300 K and 1 bar targets. The relaxation passes
+took 200, 500, 21 and 5 iterations. The second reached its cap. Two
+500-step CPU runs used 1 fs timesteps and 50 fs sampling.
+
+| Engine | Last density (g/cm³) | Last instantaneous pressure (bar) | Mean O neighbours below 0.35 nm | Last water H-bond count |
+| --- | ---: | ---: | ---: | ---: |
+| OpenMM | 0.998225 | 738.21 | 5.199 | 791 |
+| GROMACS | 0.998051 | −1661.78 | 5.206 | 808 |
+
+The pressures fluctuate strongly. The 11 samples per run are too few
+for a reliable mean or SEM. Additional 200-step runs used 10 fs sampling.
+Across all 64 frames, independent MDTraj minimum-image distances and
+angles agreed exactly on the number of O–O pairs below 0.35 nm and the
+number of directed triples above 150°. The largest relative discrepancy
+between MDTraj cell volumes and recorded volumes was below 2 × 10⁻⁷.
+
+Separate 100-step NVT checks on each engine used one extra NaCl pair
+and Gasteiger charges for methylammonium CID 644041 (one Na⁺, two Cl⁻,
+548 waters) and acetate CID 175 (two Na⁺, one Cl⁻, 547 waters). These
+are execution and neutrality checks only.
+
+## Local AM1-BCC checks without salt
 
 The [provider tests](../tests/test_solution_providers.py) include a synthetic
 methanol record. The local runs below used the four cached PubChem records,

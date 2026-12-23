@@ -511,6 +511,15 @@ class CellRun(Dynamics):
 
 
 def _read_cells(path: Path, state: State) -> tuple[CellSample, ...]:
+    return _cell_series(
+        path, len(state.positions) * state.mass, state.dt, state.steps, math.prod(state.box)
+    )
+
+
+def _cell_series(
+    path: Path, total_mass: float, interval_ps: float, intervals: int, initial_volume: float
+) -> tuple[CellSample, ...]:
+    """Check GROMACS volume and density given cell mass in g/mol and volume in nm³."""
     text = path.read_text()
     if re.findall(r'(?m)^@\s+s(\d+)\s+legend\s+"([^"]+)"', text) != [
         ("0", "Volume"),
@@ -521,20 +530,20 @@ def _read_cells(path: Path, state: State) -> tuple[CellSample, ...]:
     ]:
         raise ValueError("Unexpected cell columns or units.")
     samples: list[CellSample] = []
-    mass_kg = len(state.positions) * state.mass * 1e-3 / 6.02214076e23
+    mass_kg = total_mass * 1e-3 / 6.02214076e23
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "@")):
             continue
         time, v, rho = map(float, line.split())
-        if not math.isclose(time, len(samples) * state.dt, abs_tol=5.1e-7, rel_tol=0):
+        if not math.isclose(time, len(samples) * interval_ps, abs_tol=5.1e-7, rel_tol=0):
             raise ValueError("Unexpected cell timestamp.")
         if not all(math.isfinite(x) and x > 0 for x in (v, rho)) or not math.isclose(
             mass_kg / (v * 1e-27), rho, rel_tol=2e-6
         ):
             raise ValueError("Nonphysical volume or inconsistent density.")
         samples.append(CellSample(time * ps, v * nm**3, rho * (kg / m**3)))
-    if len(samples) != state.steps + 1 or not math.isclose(
-        samples[0].volume.value, math.prod(state.box), rel_tol=2e-6
+    if len(samples) != intervals + 1 or not math.isclose(
+        samples[0].volume.value, initial_volume, rel_tol=2e-6
     ):
         raise ValueError("Missing or inconsistent initial cell or sample count.")
     if all(s.volume == samples[0].volume for s in samples):
