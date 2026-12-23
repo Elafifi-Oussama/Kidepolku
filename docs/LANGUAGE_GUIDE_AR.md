@@ -964,3 +964,15 @@ def p10_pressure():
 ... )
 >>> size.mean, size.warnings
 ```
+
+## V22 · حساب التلامس الدوري
+
+في ملفات العبور نحسب كل زوج مختلف مرة واحدة لكل إطار، باختيار أقرب صورة ومسافة أقل تمامًا من 1.3 نانومتر. هذا حد هندسي. يمكن استبعاد الذرات في السلسلة والبقية نفسيهما. النسب للأزواج (0،1) و(0،2) و(1،2) هي 0.4 وصفر و0.6 في خمسة إطارات دون افتراض استقلال العينات.
+
+```pycon
+>>> from kidepolku import Trajectory, nm
+>>> path = Trajectory.open("sites.pdb", "crossing.dcd")
+>>> sites = path.select(indices=[0, 1, 2])
+>>> report = path.contacts(sites, sites, 1.3 * nm, exclude_same_residue=True)
+>>> report.pairs, report.occupancy
+```

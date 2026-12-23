@@ -14,6 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
+from ._periodic import Contacts, contacts
 from ._profiles import Gyration, RMSFProfile, gyration, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
@@ -286,6 +287,13 @@ class Trajectory:
         """Measure whole-coordinate mass-weighted radii using masses keyed by PDB serial."""
         self._check_identities()
         return gyration(self, selection, masses, whole)
+
+    def contacts(
+        self, a: Selection, b: Selection, cutoff: Quantity, *, exclude_same_residue: bool
+    ) -> Contacts:
+        """Count minimum-image distances strictly below the cutoff for unique site pairs."""
+        self._check_identities()
+        return contacts(self, a, b, cutoff, exclude_same_residue)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

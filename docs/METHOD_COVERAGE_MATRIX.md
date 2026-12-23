@@ -109,7 +109,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | M47 · RMSD | [W·rmsd](#ev-rmsd) | — | P | — | P | — | [W·QCP](#ev-rmsd-ref) | — | — | — | [W·reader](#ev-rmsd-ref) |
 | M48 · RMSF | [W·V20](#ev-v20) | — | P | — | P | — | P | — | — | — | P |
 | M49 · Radius of gyration | [W·V21](#ev-v21) | — | P | — | P | — | P | — | — | — | P |
-| M50 · Distance and contacts | P | — | P | — | P | — | P | — | — | — | P |
+| M50 · Distance and contacts | [W·V22](#ev-v22) | — | P | — | P | — | P | — | — | — | [W·V22](#ev-v22) |
 | M51 · Hydrogen bonds | U | — | P | — | P | — | P | — | — | — | P |
 | M52 · Radial distribution | P | P | P | — | P | — | P | — | — | — | — |
 | M53 · MSD and diffusion | P | P | P | — | P | — | P | — | — | — | — |
@@ -186,6 +186,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v19"></a>**V19** | [test_initial_forces.py](../tests/test_initial_forces.py) | Two-site TRR via MDAnalysis at step zero. Whole-cell energy and signed site forces at 0.35 and 0.4 nm against analytic LJ, LAMMPS and OpenMM. ID and order errors rejected. |
 | <a id="ev-v20"></a>**V20** | [test_profiles.py](../tests/test_profiles.py) | Per-site population RMSF after explicit uniform Kabsch fit, independent block centering and known oxygen displacement. No residue aggregation. |
 | <a id="ev-v21"></a>**V21** | [test_profiles.py](../tests/test_profiles.py) | Unequal masses keyed by PDB serial in reversed selection order, checked against the exact two-body radius. Requires whole-coordinate confirmation. |
+| <a id="ev-v22"></a>**V22** | [test_periodic.py](../tests/test_periodic.py) | Strict orthorhombic nearest-image contacts. Five frames, three pairs vs 27 explicit images and MDTraj distances within 5e-7 nm. Pair counts only. |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

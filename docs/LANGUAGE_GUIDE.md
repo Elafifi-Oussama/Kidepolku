@@ -986,3 +986,15 @@ On the V20 backbone trace confirm the sites are whole before computing the radiu
 ... )
 >>> size.mean, size.warnings
 ```
+
+## V22 · Count periodic contacts
+
+Use sites.pdb and crossing.dcd from tests/fixtures/trajectory. Each unordered pair counts once per frame, strictly below 1.3 nm using the nearest orthorhombic image. This is a geometric threshold, not a force cutoff. Optionally exclude equal chain and residue numbers. Pair fractions for (0,1), (0,2), (1,2) are 0.4, 0, 0.6 in five frames. No independent-sample error estimate.
+
+```pycon
+>>> from kidepolku import Trajectory, nm
+>>> path = Trajectory.open("sites.pdb", "crossing.dcd")
+>>> sites = path.select(indices=[0, 1, 2])
+>>> report = path.contacts(sites, sites, 1.3 * nm, exclude_same_residue=True)
+>>> report.pairs, report.occupancy
+```
