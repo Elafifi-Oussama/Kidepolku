@@ -6,6 +6,7 @@ from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .diagnostics import Diagnostics, diagnose
+from .diffusion import Diffusion, diffusion
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
@@ -75,6 +76,8 @@ __all__ = [
     "Frame",
     "Topology",
     "Trajectory",
+    "diffusion",
+    "Diffusion",
     "RMSDSeries",
     "Thermo",
     "parse_dump",

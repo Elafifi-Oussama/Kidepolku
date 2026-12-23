@@ -1003,3 +1003,20 @@ def p10_pressure():
 >>> rdf = geometry.rdf(geometry.select(element="O"), edges=[x * nm for x in (0, 0.3, 0.4, 0.6)])
 >>> rdf.counts, rdf.values, rdf.coordination
 ```
+
+## V25 · فحص نافذة الانتشار
+
+استخدم مسارات مستقلة مفكوكة الالتفاف ثلاثية الأبعاد بلا محاذاة مع صندوق ثابت وتوقيت موحد. نحتفظ بالانجراف ويجب تبرير إهمال أثره واختيار التأخيرات حتى ربع طول المسار. الميل اللوغاريتمي بين 0.8 و1.2 فحص أولي. نقسم ميل كل مسار على ستة ونحسب فاصل ستودنت بين المسارات. أعطى الاختبار 0.005171 ± 0.000127 نانومتر²/بيكوثانية مقابل 0.005. يجب التحقق من الاستقلال.
+
+```pycon
+>>> from kidepolku import diffusion
+>>> # walks maps independent seeds to unwrapped trajectories, as in tests/test_diffusion.py
+>>> result = diffusion(
+...     walks,
+...     walks[100].select(indices=[0]),
+...     fit_lags=(1, 16),
+...     drift="retain",
+...     justification="Mean-zero random walks, fixed short lags",
+... )
+>>> result.mean, result.interval95
+```

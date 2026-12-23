@@ -1025,3 +1025,20 @@ In the V23 geometry the oxygen pair contributes one count to each shell. Use [lo
 >>> rdf = geometry.rdf(geometry.select(element="O"), edges=[x * nm for x in (0, 0.3, 0.4, 0.6)])
 >>> rdf.counts, rdf.values, rdf.coordination
 ```
+
+## V25 · Screen a diffusion window
+
+Use independently seeded unwrapped 3D paths with matching clocks, fixed boxes and no fit. Keep lab drift explicitly. Justify negligible drift and an inclusive lag window up to N/4. The mean MSD log slope must fall in [0.8, 1.2], a screen only. Fit each path with an intercept and divide slope by six. Use the between-path Student interval. The test walks give 0.005171 ± 0.000127 nm²/ps (SEM) against 0.005. Independence remains the researcher's responsibility.
+
+```pycon
+>>> from kidepolku import diffusion
+>>> # walks maps independent seeds to unwrapped trajectories, as in tests/test_diffusion.py
+>>> result = diffusion(
+...     walks,
+...     walks[100].select(indices=[0]),
+...     fit_lags=(1, 16),
+...     drift="retain",
+...     justification="Mean-zero random walks, fixed short lags",
+... )
+>>> result.mean, result.interval95
+```
