@@ -14,7 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
-from ._periodic import Contacts, HydrogenBonds, contacts, hbonds
+from ._periodic import Contacts, HydrogenBonds, RadialDistribution, contacts, hbonds, rdf
 from ._profiles import Gyration, RMSFProfile, gyration, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
@@ -311,6 +311,11 @@ class Trajectory:
         return hbonds(
             self, topology, donor, hydrogen, acceptor, max_distance, min_angle_degrees
         )
+
+    def rdf(self, sites: Selection, *, edges: Sequence[Quantity]) -> RadialDistribution:
+        """Bin unique single-element pairs in lower-inclusive periodic shells."""
+        self._check_identities()
+        return rdf(self, sites, edges)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

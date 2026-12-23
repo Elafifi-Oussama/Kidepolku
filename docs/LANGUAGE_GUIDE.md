@@ -1016,3 +1016,12 @@ In the synthetic events files under tests/fixtures/trajectory, use original PDB 
 ... )
 >>> events.events, events.occupancy
 ```
+
+## V24 · Count single-element radial shells
+
+In the V23 geometry the oxygen pair contributes one count to each shell. Use [lower, upper) edges up to half the shortest side. Divide counts by the sum of N(N−1) times shell volume over twice the box volume in each frame. Only self pairs are excluded. Cumulative neighbours reach 1. This tiny geometric test gives no bulk-fluid estimate.
+
+```pycon
+>>> rdf = geometry.rdf(geometry.select(element="O"), edges=[x * nm for x in (0, 0.3, 0.4, 0.6)])
+>>> rdf.counts, rdf.values, rdf.coordination
+```

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import accumulate, combinations
 from typing import TYPE_CHECKING
 
 from ._alignment import Selection
 from .molecule import magnitude
 from .system import Box
-from .units import Quantity, nm
+from .units import Quantity, nm, one
 
 if TYPE_CHECKING:
     from .topology import Topology
@@ -202,5 +205,71 @@ def hbonds(
             files_sha256=dict(trace.files_sha256),
             frames=trace.frame_indices,
             uncertainty="Descriptive events only.",
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class RadialDistribution:
+    """Unique pair counts, ideal pair counts, dimensionless RDF and cumulative neighbours."""
+
+    edges: tuple[Quantity, ...]
+    counts: tuple[int, ...]
+    ideal: tuple[float, ...]
+    values: tuple[Quantity, ...]
+    coordination: tuple[float, ...]
+    provenance: dict[str, object]
+
+
+def rdf(
+    trace: Trajectory, sites: Selection, edges: Sequence[Quantity]
+) -> RadialDistribution:
+    """Normalize once-counted nearest pairs by the summed per-frame ideal shell counts."""
+    check_cells(trace, sites)
+    n = len(sites.indices)
+    if n < 2 or len({a.element for a in sites.atoms}) != 1:
+        raise ValueError("Select at least two sites of one element.")
+    radii = tuple(magnitude(q, nm, "RDF edge") for q in edges)
+    if (
+        len(radii) < 2
+        or radii[0] != 0
+        or any(b <= a for a, b in zip(radii, radii[1:], strict=False))
+    ):
+        raise ValueError("Supply strictly increasing radial edges from zero.")
+    boundaries = [Fraction(str(r)) ** 2 for r in radii]
+    counts = [0] * (len(radii) - 1)
+    volumes = []
+    for frame in trace.frames:
+        assert frame.box is not None
+        if radii[-1] > min(frame.box.lengths_nm) / 2:
+            raise ValueError("A shell extends beyond half the shortest cell length.")
+        volumes.append(frame.box.volume.to(nm**3).value)
+        for i, j in combinations(sites.indices, 2):
+            r2 = sum((v * v for v in image(frame, i, j)), Fraction(0))
+            index = bisect_right(boundaries, r2) - 1
+            if index < len(counts):
+                counts[index] += 1
+    scale = math.comb(n, 2) * math.fsum(1 / v for v in volumes)
+    ideal = tuple(
+        scale * 4 * math.pi / 3 * (b**3 - a**3)
+        for a, b in zip(radii, radii[1:], strict=False)
+    )
+    return RadialDistribution(
+        tuple(x * nm for x in radii),
+        tuple(counts),
+        ideal,
+        tuple((c / q) * one for c, q in zip(counts, ideal, strict=True)),
+        tuple(2 * c / (n * len(trace.frames)) for c in accumulate(counts)),
+        dict(
+            method="single element, unique pairs, exclude self only, [lower, upper)",
+            selection=sites.indices,
+            edges_nm=radii,
+            pair_count_per_frame=math.comb(n, 2),
+            volumes_nm3=volumes,
+            frames=trace.frame_indices,
+            normalization="sum over frames of N(N-1) shell_volume/(2V)",
+            files_sha256=dict(trace.files_sha256),
+            transforms=trace.transforms,
+            uncertainty="Descriptive counts only.",
         ),
     )
