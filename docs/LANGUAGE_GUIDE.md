@@ -902,3 +902,17 @@ Against a continuous run of V16a, require exactly steps 0–40 and compare all f
 >>> comparison = saved.check_continuity(continuous=whole, continued=continued)
 >>> comparison.total_energy
 ```
+
+## V17 · Check a periodic position spring
+
+An isolated single-point OpenMM Reference calculation writes system.xml and state.xml. With the nearest displacement −0.2 nm, half the spring constant times squared displacement gives 2 kJ/mol and force +20 kJ/mol/nm. The anchor stays fixed in Cartesian coordinates. Half-box ties are refused. No dynamics or moving cell.
+
+```pycon
+>>> from kidepolku import OpenMM, Atom, Box, nm, g_per_mol, kJ_per_mol
+>>> site = Atom("Ar", (1.9 * nm, 0.2 * nm, 0.3 * nm), mass=39.948 * g_per_mol)
+>>> spring = 100 * kJ_per_mol / nm**2
+>>> reading = OpenMM().restrain_position(
+...     site, reference=(0.1 * nm, 0.2 * nm, 0.3 * nm), spring=spring, box=Box.cubic(2 * nm)
+... )
+>>> reading.energy, reading.forces
+```

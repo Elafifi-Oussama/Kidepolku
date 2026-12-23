@@ -16,11 +16,14 @@ from typing import Any
 from ._engine import Dynamics, estimate, fresh, record
 from ._minimum import MinimumReport, minimize
 from ._prepare_protein import prepare, validate_source
+from ._restraint import Point, SpringReading, position
 from .academic import Result
 from .bio import Protein
 from .ensembles import NPT, Ensemble
+from .molecule import Atom
 from .report import Report
 from .simulation import Simulation
+from .system import Box
 from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m, nm
 
 _PREPARATION = threading.Lock()
@@ -149,6 +152,12 @@ class OpenMM:
         from ._openmm_lj import execute
 
         return execute(simulation, steps, self.directory)
+
+    def restrain_position(
+        self, site: Atom, *, reference: Point, spring: Quantity, box: Box
+    ) -> SpringReading:
+        """Evaluate one static periodic position restraint on OpenMM Reference."""
+        return position(self.directory, site, reference, spring, box)
 
     def _protein(self, spec: ProteinSimulation, steps: int, report: Report) -> ProteinRun:
         try:

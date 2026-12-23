@@ -880,3 +880,17 @@ def p10_pressure():
 >>> comparison = saved.check_continuity(continuous=whole, continued=continued)
 >>> comparison.total_energy
 ```
+
+## V17 · فحص تقييد الموضع الدوري
+
+تحسب OpenMM الطاقة والقوة عند موضع واحد وتحفظ ملفات XML. الإزاحة لأقرب صورة تساوي ‎−0.2 نانومتر، والطاقة 2 كيلوجول/مول والقوة ‎+20 كيلوجول/مول/نانومتر. المرجع ثابت. تُرفض حالة نصف الصندوق. لا يتضمن الفحص تكاملًا زمنيًا.
+
+```pycon
+>>> from kidepolku import OpenMM, Atom, Box, nm, g_per_mol, kJ_per_mol
+>>> site = Atom("Ar", (1.9 * nm, 0.2 * nm, 0.3 * nm), mass=39.948 * g_per_mol)
+>>> spring = 100 * kJ_per_mol / nm**2
+>>> reading = OpenMM().restrain_position(
+...     site, reference=(0.1 * nm, 0.2 * nm, 0.3 * nm), spring=spring, box=Box.cubic(2 * nm)
+... )
+>>> reading.energy, reading.forces
+```
