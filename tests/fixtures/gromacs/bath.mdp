@@ -1,0 +1,26 @@
+; Hand-specified Ar reference, shared GRO only.
+integrator = md-vv
+dt = 1e-3
+nsteps = 20
+continuation = yes
+gen-vel = no
+comm-mode = Linear
+nstcomm = 21
+tcoupl = V-rescale
+tc-grps = System
+ref-t = 85
+tau-t = 0.100
+nsttcouple = 1
+ld-seed = 42
+pcoupl = no
+vdwtype = Cut-off
+vdw-modifier = Potential-shift
+cutoff-scheme = Verlet
+verlet-buffer-tolerance = -1
+nstlist = 1
+rlist = 0.85125
+rvdw = 0.85125
+rcoulomb = 0.85125
+coulombtype = Cut-off
+nstenergy = 1
+nstcalcenergy = 1

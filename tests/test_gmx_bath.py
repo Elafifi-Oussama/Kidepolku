@@ -94,3 +94,77 @@ def test_substitution(tmp_path: Path, line: str) -> None:
     )
     with pytest.raises(ValueError, match="tcoupl|degrees"):
         _processed(tmp_path, {"tcoupl": "v-rescale"}, 645)
+
+
+def test_real_integration(tmp_path: Path) -> None:
+    import csv
+    import subprocess
+
+    if not shutil.which("gmx"):
+        pytest.skip("Requires GROMACS")
+    with pytest.warns(RuntimeWarning, match="Too few"):
+        run = GROMACS(directory=tmp_path / "generated").run_v_rescale(
+            argon_bath(), 20, group="System"
+        )
+    info = json.loads((run.directory / "provenance.json").read_text())
+    assert (
+        info["mode"] == "local-execution" and info["verified_mdp"]["tcoupl"] == "v-rescale"
+    )
+    assert {"run.trr", "thermo.csv", "run.edr", "mdout.mdp"} <= info["sha256"].keys()
+    assert run.temperature.uncertainty is None
+    fixtures = Path(__file__).parent / "fixtures" / "gromacs"
+    for cmd in [
+        [
+            "grompp",
+            "-f",
+            str(fixtures / "bath.mdp"),
+            "-p",
+            str(fixtures / "argon.top"),
+            "-c",
+            str(run.directory / "system.gro"),
+            "-o",
+            "ref.tpr",
+        ],
+        ["mdrun", "-deffnm", "ref", "-nt", "1", "-nb", "cpu"],
+        ["energy", "-f", "ref.edr", "-o", "ref.xvg", "-dp", "-xvg", "none"],
+    ]:
+        subprocess.run(
+            ["gmx", *cmd],
+            cwd=tmp_path,
+            text=True,
+            check=True,
+            input="Potential\nKinetic-En.\nTotal-Energy\nTemperature\nPressure\n0\n",
+            capture_output=True,
+        )
+    ref = (tmp_path / "ref.xvg").read_text().splitlines()
+    with (run.directory / "thermo.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(ref) == 21
+    errors = []
+    for i, (line, sample) in enumerate(zip(ref, rows, strict=True)):
+        time, u, k, total, t, p = map(float, line.split())
+        assert time == pytest.approx(0.001 * i) and int(sample["step"]) == i
+        values = [
+            float(sample[key])
+            for key in ("potential_kJ_mol", "kinetic_kJ_mol", "total_kJ_mol", "K", "Pa")
+        ]
+        values[-1] /= 100000
+        for x, y in zip(values, [u, k, total, t, p], strict=True):
+            errors.append(abs(x - y))
+            assert abs(x - y) < 1e-4
+    print(max(errors), rows[0], rows[-1])
+    assert float(rows[0]["K"]) == pytest.approx(85, abs=0.001)
+    assert abs(float(rows[-1]["total_kJ_mol"]) - float(rows[0]["total_kJ_mol"])) > 0.1
+
+
+def test_missing_step(tmp_path: Path) -> None:
+    from kidepolku.gromacs import _read_xvg
+
+    if not shutil.which("gmx"):
+        pytest.skip("Requires GROMACS")
+    with pytest.warns(RuntimeWarning):
+        GROMACS(directory=tmp_path).run_v_rescale(argon_bath(), 4, group="System")
+    path = tmp_path / "energy.xvg"
+    path.write_text("\n".join(path.read_text().splitlines()[:-1]))
+    with pytest.raises(ValueError, match="samples"):
+        _read_xvg(path, 4, 0.001, 216)

@@ -832,3 +832,12 @@ def p10_pressure():
 >>> bath = replace(argon(), ensemble=NVT(85 * K, Thermostat(100 * fs)))
 >>> folder = GROMACS().prepare_v_rescale(bath, 20, group="System")
 ```
+
+## V14b · تشغيل NVT بعد التحقق
+
+استخدم bath من V14a. حفظنا 21 قراءة ومسار run.trr. تغيّرت الحرارة من 84.99998 إلى 83.10931 كلفن خلال 20 فيمتوثانية في GROMACS 2025.2. اتفقت النتائج ضمن 0.0001 بوحدات المحرك مع إعداد مستقل يستخدم ملف البداية نفسه. المدة غير كافية لإثبات توزيع الحرارة أو تقدير عدم اليقين.
+
+```pycon
+>>> run = GROMACS().run_v_rescale(bath, 20, group="System")
+>>> run.directory / "thermo.csv"
+```

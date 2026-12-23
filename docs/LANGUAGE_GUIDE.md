@@ -854,3 +854,12 @@ Starting with the 216-site argon() in examples/compare_engines.py, use an explic
 >>> bath = replace(argon(), ensemble=NVT(85 * K, Thermostat(100 * fs)))
 >>> folder = GROMACS().prepare_v_rescale(bath, 20, group="System")
 ```
+
+## V14b · Run the checked NVT profile
+
+Use bath from V14a. The local CPU run stores all 21 records in thermo.csv and keeps run.trr. With GROMACS 2025.2 mixed precision the temperature changed from 84.99998 to 83.10931 K over 20 fs. A separate MDP and topology with the same starting GRO agree within 0.0001 in each native unit. This tests execution only. The series is too short to establish a distribution or uncertainty.
+
+```pycon
+>>> run = GROMACS().run_v_rescale(bath, 20, group="System")
+>>> run.directory / "thermo.csv"
+```

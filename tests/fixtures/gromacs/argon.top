@@ -1,0 +1,13 @@
+; Independent synthetic Ar control for the project preset, nm and kJ/mol.
+[ defaults ]
+1 2 no
+[ atomtypes ]
+AR 39.948 0.000 A 0.34050 0.9960
+[ moleculetype ]
+Argon 0
+[ atoms ]
+1 AR 1 LJ X 1 0.000 39.948
+[ system ]
+216 argon sites
+[ molecules ]
+Argon 216

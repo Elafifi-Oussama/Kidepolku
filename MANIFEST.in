@@ -11,3 +11,4 @@ include docs/validation/SESSION_DATA.csv
 include docs/validation/summarize.py
 include docs/NEON_PLUGIN_INVENTORY.csv
 include docs/NEON_PRESSURE_PILOT.csv
+recursive-include tests/fixtures/gromacs *.mdp *.top

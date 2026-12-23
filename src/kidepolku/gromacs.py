@@ -164,30 +164,13 @@ class GROMACS:
         state = initial_state(simulation, steps)
         directory = _inputs(state, self.directory)
         _call(self, directory, _COMMANDS)
-        log_text = (directory / "run.log").read_text(encoding="utf-8")
-        info = re.search(r"(?m)^GROMACS version:\s*(\S+)", log_text)
-        precision = re.search(r"(?m)^Precision:\s*(\S+)", log_text)
-        if not info or not precision:
-            raise ValueError("Missing GROMACS version or precision in run.log.")
-        trajectory = directory / "run.trr"
-        rows = _read_xvg(directory / "energy.xvg", steps, state.dt, len(state.positions))
-        return finish(
-            state,
-            directory,
-            trajectory,
-            rows,
-            dict(
-                engine="GROMACS",
-                version=info[1],
-                precision=precision[1],
-                commands=_COMMANDS,
-                energy_stdin=_SELECTION,
-                integrator="md-vv",
-                trajectory_unit="nm",
-                linear_com_interval=steps + 1,
-                temperature_method="native T on 3N-3 degrees of freedom",
-            ),
-        )
+        return _collect(state, directory)
+
+    def run_v_rescale(self, simulation: Simulation, steps: int, *, group: str) -> Dynamics:
+        """Run Ar with one explicit v-rescale group only after native verification."""
+        state, directory = _bath(self, simulation, steps, group)
+        _call(self, directory, _COMMANDS[1:])
+        return _collect(state, directory)
 
     def prepare_v_rescale(self, simulation: Simulation, steps: int, *, group: str) -> Path:
         """Preprocess one Ar NVT deck and verify native bath controls without integrating."""
@@ -305,3 +288,31 @@ def _bath(
         commands=_COMMANDS[:1],
     )
     return state, directory
+
+
+def _collect(state: State, directory: Path) -> Dynamics:
+    log_text = (directory / "run.log").read_text(encoding="utf-8")
+    info = re.search(r"(?m)^GROMACS version:\s*(\S+)", log_text)
+    precision = re.search(r"(?m)^Precision:\s*(\S+)", log_text)
+    if not info or not precision:
+        raise ValueError("Missing GROMACS version or precision in run.log.")
+    trajectory = directory / "run.trr"
+    rows = _read_xvg(directory / "energy.xvg", state.steps, state.dt, len(state.positions))
+    return finish(
+        state,
+        directory,
+        trajectory,
+        rows,
+        dict(
+            engine="GROMACS",
+            mode="local-execution",
+            version=info[1],
+            precision=precision[1],
+            commands=_COMMANDS,
+            energy_stdin=_SELECTION,
+            integrator="md-vv",
+            trajectory_unit="nm",
+            linear_com_interval=state.steps + 1,
+            temperature_method="native T on 3N-3 degrees of freedom",
+        ),
+    )
