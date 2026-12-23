@@ -960,3 +960,17 @@ Use a two-site shared-velocity NVE argon simulation. GROMACS and MDAnalysis read
 ... )
 >>> GROMACS().energy_forces(pair).forces
 ```
+
+## V20 · Measure fitted fluctuations
+
+For the first four frames of tests/fixtures/trajectory/backbone.dcd, fit sites 0–10 and measure the last oxygen. A single 0.5 nm displacement gives 0.21650635 nm RMSF around its time mean, dividing by four. Recentered two-frame blocks give 0 and 0.25 nm. These are diagnostics without an independence claim. Supply whole coordinates.
+
+```pycon
+>>> from dataclasses import replace
+>>> from kidepolku import Trajectory
+>>> trace = Trajectory.open("backbone.pdb", "backbone.dcd").unwrap()
+>>> four = replace(trace, frames=trace.frames[:4])
+>>> oxygen = four.select(indices=[11])
+>>> profile = four.rmsf(oxygen, fit=oxygen.not_(), block_size=2)
+>>> profile.values
+```

@@ -14,6 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._alignment import Alignment, Selection, kabsch
+from ._profiles import RMSFProfile, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
 from .system import Box
 from .units import Quantity, angstrom, fs, nm, ps
@@ -266,6 +267,18 @@ class Trajectory:
         """
         self._check_identities()
         return measure_rmsd(self, selection, reference, align)
+
+    def rmsf(
+        self,
+        selection: Selection,
+        *,
+        fit: Selection,
+        reference: int = 0,
+        block_size: int | None = None,
+    ) -> RMSFProfile:
+        """Fit on explicit sites and return each selected atom's fluctuation in nm."""
+        self._check_identities()
+        return rmsf(self, selection, fit, reference, block_size)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

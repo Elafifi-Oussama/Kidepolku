@@ -938,3 +938,17 @@ def p10_pressure():
 ... )
 >>> GROMACS().energy_forces(pair).forces
 ```
+
+## V20 · قياس التذبذب بعد المحاذاة
+
+نختار الإطارات الأربعة الأولى من المثال ونحاذي الذرات 0 إلى 10 ونقيس الأكسجين الأخير. إزاحة واحدة قدرها 0.5 نانومتر تعطي تذبذبًا 0.21650635 نانومتر حول المتوسط. بإعادة حساب المتوسط داخل كل كتلة نحصل على صفر و0.25 نانومتر. لا نفترض استقلال الكتلتين. يلزم التأكد من اتصال الجزيء.
+
+```pycon
+>>> from dataclasses import replace
+>>> from kidepolku import Trajectory
+>>> trace = Trajectory.open("backbone.pdb", "backbone.dcd").unwrap()
+>>> four = replace(trace, frames=trace.frames[:4])
+>>> oxygen = four.select(indices=[11])
+>>> profile = four.rmsf(oxygen, fit=oxygen.not_(), block_size=2)
+>>> profile.values
+```
