@@ -811,3 +811,15 @@ Use the ordered IDs from linear4. Harmonic energy is ½kΔx² and the proper tor
 1.5 kJ/mol
 >>> t.audit_term(t.chain, at=1.5 * rad).gradient
 ```
+
+## V11 · Audit the six pair exceptions
+
+The Apache-2.0 synthetic pairs.json declares Lorentz–Berthelot mixing, five excluded pairs and one scaled pair. Arithmetic σ and geometric ε apply before LJ scaling. Charge scaling applies to the product. OpenMM is an independent test only.
+
+```pycon
+>>> from kidepolku import Topology
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> p = t.audit_pairs("tests/fixtures/topology/pairs.json").one_four
+>>> p.lj_scale, p.electrostatic_scale
+(0.5, 0.8)
+```

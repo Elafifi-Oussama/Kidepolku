@@ -6,6 +6,7 @@ recursive-include tests/fixtures/lammps *.lammps *.data *.dump
 recursive-include tests/fixtures/trajectory *.pdb *.dcd *.json
 include tests/fixtures/topology/linear4.json
 include tests/fixtures/topology/linear4.psf
+include tests/fixtures/topology/pairs.json
 include docs/validation/SESSION_DATA.csv
 include docs/validation/summarize.py
 include docs/NEON_PLUGIN_INVENTORY.csv

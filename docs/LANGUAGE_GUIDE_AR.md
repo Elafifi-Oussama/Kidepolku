@@ -789,3 +789,15 @@ def p10_pressure():
 1.5 kJ/mol
 >>> t.audit_term(t.chain, at=1.5 * rad).gradient
 ```
+
+## V11 · فحص استثناءات الأزواج
+
+يحدّد الملف الاصطناعي خمسة أزواج مستبعدة وزوجًا بمعاملين منفصلين. تُحسب سيغما بالمتوسط الحسابي وإبسيلون بالمتوسط الهندسي قبل التحجيم. لا تصلح القيم لمادة حقيقية.
+
+```pycon
+>>> from kidepolku import Topology
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> p = t.audit_pairs("tests/fixtures/topology/pairs.json").one_four
+>>> p.lj_scale, p.electrostatic_scale
+(0.5, 0.8)
+```

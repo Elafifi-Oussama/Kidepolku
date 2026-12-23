@@ -1,0 +1,19 @@
+{
+  "topology_sha256":"757b907f524a15e7f7e68db745ba88ff8f18096bd2a883755d8275862798821b",
+  "mixing":"Lorentz-Berthelot",
+  "sites":[
+    {"id":31,"sigma":[0.25,"nm"],"epsilon":[0.25,"kJ/mol"]},
+    {"id":7,"sigma":[0.30,"nm"],"epsilon":[0.36,"kJ/mol"]},
+    {"id":92,"sigma":[0.40,"nm"],"epsilon":[0.64,"kJ/mol"]},
+    {"id":14,"sigma":[0.50,"nm"],"epsilon":[1.00,"kJ/mol"]}
+  ],
+  "scale14":{"lj":0.5,"electrostatic":0.8},
+  "exceptions":[
+    {"pair":[31,7],"lj":0,"electrostatic":0},
+    {"pair":[7,92],"lj":0,"electrostatic":0},
+    {"pair":[92,14],"lj":0,"electrostatic":0},
+    {"pair":[31,92],"lj":0,"electrostatic":0},
+    {"pair":[7,14],"lj":0,"electrostatic":0},
+    {"pair":[31,14],"lj":0.5,"electrostatic":0.8}
+  ]
+}

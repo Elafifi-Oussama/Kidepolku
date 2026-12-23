@@ -345,3 +345,103 @@ class Topology:
             "ids": ids,
             "counts": self.counts,
         }
+
+    def audit_pairs(self, path: str | Path) -> PairLedger:
+        """Check all six explicit exceptions against the declared four-site policy."""
+        raw = Path(path).read_bytes()
+        data = _fields(
+            json.loads(raw, object_pairs_hook=_unique, parse_float=Decimal),
+            "pairs",
+            {"topology_sha256", "mixing", "sites", "scale14", "exceptions"},
+        )
+        if (
+            data["topology_sha256"] != self.source_sha256
+            or data["mixing"] != "Lorentz-Berthelot"
+        ):
+            raise ValueError("Check the topology hash and Lorentz-Berthelot mixing rule.")
+        sites: dict[int, tuple[float, float]] = {}
+        for record in _rows(data["sites"], "sites"):
+            site = _fields(record, "site", {"id", "sigma", "epsilon"})
+            key = _identity(site["id"])
+            sigma = _quantity("sigma", site["sigma"], nm).value
+            epsilon = _quantity("epsilon", site["epsilon"], kJ_per_mol).value
+            if key in sites or min(sigma, epsilon) <= 0:
+                raise ValueError("Positive site parameters and unique IDs required.")
+            sites[key] = (sigma, epsilon)
+        if set(sites) != set(self.chain):
+            raise ValueError("Site IDs must cover the four atoms.")
+        factors = _scales(_fields(data["scale14"], "scale14", {"lj", "electrostatic"}))
+        charges = {a.id: a.charge for a in self.atoms}
+        entries: dict[tuple[int, int], PairEntry] = {}
+        for item in _rows(data["exceptions"], "exceptions"):
+            row = _fields(item, "exception", {"pair", "lj", "electrostatic"})
+            pair = _rows(row["pair"], "pair")
+            if len(pair) != 2:
+                raise ValueError("Expected two atom IDs.")
+            i, j = map(_identity, pair)
+            if i == j or i not in sites or j not in sites:
+                raise ValueError("Invalid pair IDs.")
+            if self.chain.index(i) > self.chain.index(j):
+                i, j = j, i
+            if (i, j) in entries:
+                raise ValueError("Duplicate pair exception.")
+            scales = _scales(row)
+            if scales != (
+                factors if (i, j) == (self.chain[0], self.chain[-1]) else (0.0, 0.0)
+            ):
+                raise ValueError("Exception disagrees with exclusions or scale14.")
+            si, ei = sites[i]
+            sj, ej = sites[j]
+            entries[i, j] = PairEntry(
+                (i, j),
+                *scales,
+                (si + sj) / 2 * nm,
+                math.sqrt(ei * ej) * scales[0] * kJ_per_mol,
+                charges[i] * charges[j] * scales[1],
+            )
+        if len(entries) != 6:
+            raise ValueError("Missing pair exception.")
+        return PairLedger(
+            tuple(entries.values()),
+            entries[self.chain[0], self.chain[-1]],
+            {
+                **self.provenance,
+                "parameters_sha256": sha256(raw).hexdigest(),
+                "mixing": data["mixing"],
+            },
+        )
+
+
+def _scales(row: dict[str, object]) -> tuple[float, float]:
+    def scale(key: str) -> float:
+        value = row[key]
+        if (
+            not isinstance(value, (Decimal, int))
+            or isinstance(value, bool)
+            or not 0 <= value <= 1
+        ):
+            raise ValueError("Supply both dimensionless scales in [0,1].")
+        return _quantity(key, [value, "1"], one).value
+
+    return scale("lj"), scale("electrostatic")
+
+
+@dataclass(frozen=True)
+class PairEntry:
+    """Mixed sigma, scaled epsilon and scaled charge product for one ordered pair."""
+
+    ids: tuple[int, int]
+    lj_scale: float
+    electrostatic_scale: float
+    sigma: Quantity
+    epsilon: Quantity
+    charge_product: Quantity
+
+
+@dataclass(frozen=True)
+class PairLedger:
+    """Validated four-site exceptions and the unique 1–4 pair."""
+
+    pairs: tuple[PairEntry, ...]
+    one_four: PairEntry
+    provenance: dict[str, object]
