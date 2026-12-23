@@ -12,7 +12,7 @@ from .lj import LennardJones
 from .neon import EDGE, NeonHellmann2021
 from .report import Report
 from .system import DEFAULT_DISTANCE, System
-from .units import K, Quantity, e, fs, nm
+from .units import K, Quantity, e, fs, nm, ps
 
 if TYPE_CHECKING:
     from ._engine import Dynamics
@@ -129,8 +129,12 @@ class Simulation:
                     "overlap",
                     f"No pair closer than {self.min_distance} under periodic boundaries.",
                 )
+        from .gromacs import GROMACS, clock_error
         from .lammps.runner import LAMMPS
 
+        if isinstance(backend, GROMACS) and step is not None:
+            if problem := clock_error(self.timestep.to(ps).value):
+                report.findings.append(problem)
         if isinstance(backend, LAMMPS):
             from .lammps.inputs import input_errors
 

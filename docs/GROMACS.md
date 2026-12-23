@@ -86,3 +86,17 @@ energy, 0.0001 K and 100 Pa. These absolute roundoff allowances are several
 single-precision spacings at the observed scales, with extra room for the virial.
 The independent TRR test allows 1e-6 nm, 1e-6 nm/ps and 0.001 kJ/mol/nm per
 component and 1e-7 ps in time. No long-run or cross-platform identity is implied.
+
+### Fresh initial states and saved states
+
+A fresh GRO supplies full-step velocities. Start velocity Verlet with
+`continuation = no` so nonzero starting forces do not introduce a half-step
+shift. The checkpoint route still resumes via `mdrun -cpi run.cpt -append`
+on the saved TPR. It never regenerates the initial state. The XVG time grid
+requires at least 0.000001 ps per step in both preflight and preparation.
+
+The 216-site symmetric grid alone did not expose a discrepancy. On the
+0.361 nm periodic pair (100 K, 0.5 fs, seed 1709) GROMACS 2025.2 mixed
+precision gave 99.891945 K at step zero with the old continuation setting
+and 100.000000 K on a fresh start. The regression checks each initial TRR
+velocity component against the GRO, separately from the restart test.

@@ -59,24 +59,37 @@ def input_errors(sim: Simulation) -> Iterator[Finding]:
             "Use a cutoff strictly below half the shortest periodic box length.",
         )
 
+    atoms = list(sim.system.atoms())
+    if len(atoms) < 2 or any(len(m.atoms) != 1 for m in sim.system.molecules):
+        yield Finding(
+            "lammps.sites",
+            "error",
+            "Expected independent monatomic sites.",
+            "Use System.from_atoms with at least two atoms.",
+        )
+    if atoms and (
+        atoms[0].mass is None
+        or any(a.mass != atoms[0].mass or a.symbol != atoms[0].symbol for a in atoms)
+    ):
+        yield Finding(
+            "lammps.species",
+            "error",
+            "Require one species with a common explicit mass.",
+            "Specify the same atom symbol and mass in g_per_mol at every site.",
+        )
+    if any(a.charge is not None and a.charge != 0 * e for a in atoms):
+        yield Finding(
+            "lammps.charge",
+            "error",
+            "Only neutral particles are supported, even at zero net charge.",
+            "Use uncharged sites. This adapter has no electrostatics.",
+        )
+
 
 def _data(sim: Simulation) -> str:
     atoms = list(sim.system.atoms())
-    if len(atoms) < 2 or any(len(m.atoms) != 1 for m in sim.system.molecules):
-        raise ValueError(
-            "Use System.from_atoms with at least two independent monatomic sites."
-        )
     first = atoms[0]
-    if first.mass is None or any(
-        a.mass != first.mass or a.symbol != first.symbol for a in atoms
-    ):
-        raise ValueError(
-            "Use one species and specify the same mass in g_per_mol for every atom."
-        )
-    if any(a.charge is not None and a.charge != 0 * e for a in atoms):
-        raise ValueError(
-            "Only neutral particles are supported. This adapter has no electrostatics."
-        )
+    assert first.mass is not None
     box = sim.system.box
     lines = [
         f"Kidepolku {sim.potential.model} neon (real units)"

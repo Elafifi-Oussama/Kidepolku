@@ -14,6 +14,7 @@ from ._engine import Dynamics, fresh, record
 from ._portable import R, State, finish, initial_state
 from .ensembles import NPT, NVE, NVT
 from .lammps.parse import Thermo
+from .report import Finding
 from .units import K, Pa, Quantity, bar, kg, kJ_per_mol, m, nm, ps
 
 if TYPE_CHECKING:
@@ -45,11 +46,23 @@ def _coordinates(state: State) -> str:
     return "\n".join(lines) + "\n"
 
 
+def clock_error(dt_ps: float) -> Finding | None:
+    """Check time resolution before writing any deck or running grompp."""
+    if dt_ps < 1e-6:
+        return Finding(
+            "gromacs.clock",
+            "error",
+            "XVG timestamps require a timestep of at least 0.000001 ps.",
+            "Choose a resolvable timestep for this GROMACS profile.",
+        )
+    return None
+
+
 def _inputs(
     state: State, output: Path | str | None, controls: dict[str, str] | None = None
 ) -> Path:
-    if state.dt < 1e-6:
-        raise ValueError("XVG timestamps require a timestep of at least 0.000001 ps.")
+    if problem := clock_error(state.dt):
+        raise ValueError(str(problem))
     gro = _coordinates(state)
     top = f"""[ defaults ]
 ; nbfunc comb-rule gen-pairs
@@ -66,6 +79,8 @@ Neutral Lennard-Jones fluid
 [ molecules ]
 LJ {len(state.positions)}
 """
+    # The GRO contains full-step velocities. Native restarts read the original
+    # TPR and checkpoint via -cpi, without regenerating an MDP.
     mdp = f"""integrator = md-vv
 nsteps = {state.steps}
 dt = {state.dt}
@@ -77,7 +92,7 @@ nstcomm = {state.steps + 1}
 gen-vel = no
 gen-seed = {state.metadata["seed"]}
 ld-seed = {state.metadata["seed"]}
-continuation = yes
+continuation = no
 pbc = xyz
 cutoff-scheme = Verlet
 nstlist = 1
