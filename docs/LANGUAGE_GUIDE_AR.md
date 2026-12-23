@@ -1048,3 +1048,12 @@ def p10_pressure():
 >>> charges = ligand.charges(method="Gasteiger")
 >>> charges.total, charges.csv_sha256
 ```
+
+## V29a · فحص سجل معاملات OpenFF
+
+بإضافة openff نفحص ledger.json. استخدمنا معاملات Sage 2.2.1 دون قيود مع شحنات Gasteiger المحددة صراحة من V28. تحققنا من 15 موقعًا و14 رابطة و25 زاوية و30 مسار التواء ومعاملات 105 أزواج. هذا نموذج اختبار مختلط ولا يثبت دقة مجال القوى.
+
+```pycon
+>>> model = charges.parameterize(force_field="openff_unconstrained-2.2.1.offxml")
+>>> model.counts, model.ledger_sha256
+```

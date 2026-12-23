@@ -9,7 +9,10 @@ from importlib import import_module
 from importlib.metadata import version
 from itertools import combinations
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from ._assignment import Assignment
 
 from .._engine import fresh, record
 from ..units import Quantity, angstrom, e, nm
@@ -276,3 +279,11 @@ class ChargeAssignment:
     values: tuple[Quantity, ...]
     total: Quantity
     csv_sha256: str
+
+    def parameterize(
+        self, *, force_field: str, directory: str | Path | None = None
+    ) -> Assignment:
+        """Assign pinned Sage valence and LJ parameters with these explicit charges."""
+        from ._assignment import parameterize
+
+        return parameterize(self, force_field, directory)

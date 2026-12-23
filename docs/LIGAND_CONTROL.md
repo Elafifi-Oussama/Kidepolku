@@ -35,3 +35,25 @@ charge within 1e-10 e. The CSV and its digest preserve this choice. The alternat
 ordering test uses the same backend. Formal neutrality and equivalent methyl
 hydrogens check bookkeeping, without validating electrostatic accuracy or any
 force field's recommended charge procedure.
+
+## Assignment ledger
+
+Install the optional `openff` extra in a compatible environment. This uses
+[OpenFF Toolkit](https://github.com/openforcefield/openff-toolkit) 0.19.1,
+openff-units 0.5.0 and openff-forcefields 2026.11.0.post1. Keep the external
+[Open Force Field Initiative parameter collection](https://github.com/openforcefield/openforcefields)
+under CC BY 4.0 with attribution. This repository does not redistribute the
+OFFXML. The exact unconstrained Sage 2.2.1 file has SHA-256
+`124f46daf213453d33d773497c35b34f29e752a42b658223355072663ba05a47`.
+The local validation used the graph and labeling packages with RDKit, without
+the optional neural charge machinery. A full extra resolution may install
+substantial additional dependencies.
+
+This hybrid **control** deliberately takes the explicit V28 Gasteiger vector.
+It does not represent the recommended Sage charge protocol. Recompute stereo
+priorities without atom maps and restore IDs by the verified original order.
+Enumerate distinct paths of one to three bonds in the acyclic graph. Each path
+must have one matching term including all periodicities. No impropers or
+constraints apply here. Across the 105 unique nonbonded pairs, 39 are excluded,
+30 use 1–4 scales (0.5 LJ, 0.8333333333 Coulomb) and 36 use full strength.
+The local ledger retains native parameter IDs, SMIRKS, units and ordered maps.

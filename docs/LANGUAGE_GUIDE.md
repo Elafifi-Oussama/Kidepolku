@@ -1070,3 +1070,12 @@ Request Gasteiger explicitly. RDKit 2025.9.6 uses 12 iterations and no conformer
 >>> charges = ligand.charges(method="Gasteiger")
 >>> charges.total, charges.csv_sha256
 ```
+
+## V29a · Audit the OpenFF assignment
+
+With the openff extra, inspect ledger.json. The [pinned control](LIGAND_CONTROL.md) uses Sage 2.2.1 unconstrained valence and LJ with the explicit V28 Gasteiger override. Check 15 sites, 14 bonds, 25 angles, 30 proper paths and 105 pair scales. This hybrid control makes no validated force-field claim.
+
+```pycon
+>>> model = charges.parameterize(force_field="openff_unconstrained-2.2.1.offxml")
+>>> model.counts, model.ledger_sha256
+```
