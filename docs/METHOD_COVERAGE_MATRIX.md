@@ -142,7 +142,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M64 · Ligand identity | [W·V26](#ev-v26) | — | — | — | P | — | U | [W·V26](#ev-v26) | — | — | — |
-| M65 · Conformer generation | — | — | — | — | — | — | — | P | — | — | — |
+| M65 · Conformer generation | — | — | — | — | — | — | — | [W·V27](#ev-v27) | — | — | — |
 | M66 · Partial charge assignment | — | — | U | U | P | — | — | P | — | — | — |
 | M67 · Small-molecule parameters | — | — | U | P | P | — | — | P | — | — | — |
 | M68 · Docking screen | P | — | — | — | — | — | — | U | — | — | — |
@@ -191,6 +191,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v24"></a>**V24** | [test_rdf.py](../tests/test_rdf.py) | Unique periodic pairs, finite N self-exclusion and coordination. Explicit ordered shell counts in fixed and variable boxes. No bulk-fluid inference. |
 | <a id="ev-v25"></a>**V25** | [test_diffusion.py](../tests/test_diffusion.py) | All-origin MSD and conditional slope/6 on 32 independent 512-frame synthetic walks. Reject duplicate or ballistic paths. No drift subtraction or transport claim. |
 | <a id="ev-v26"></a>**V26** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | [Original mapped (S)-butan-2-ol](LIGAND_CONTROL.md) SDF under RDKit 2025.9.6. Explicit hydrogen graph, all bonds, valence and stereo controls. No arbitrary ligand import. |
+| <a id="ev-v27"></a>**V27** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | Seeded ETKDGv3 on the reviewed graph. Repeated SDF hash, independent signed volume, mirrored-coordinate rejection and mocked embedding failure. |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

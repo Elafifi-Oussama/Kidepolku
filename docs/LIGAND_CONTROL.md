@@ -13,3 +13,13 @@ is a separate BSD-licensed dependency. The reader retains explicit hydrogens and
 does not assign a microstate. Stereo priorities are evaluated on a copy without
 map numbers, then mapped back to the original sites. The wedge at carbon 2
 specifies S (priorities OH, ethyl, methyl, H). The drawing has no physical scale.
+
+## One conformer
+
+[ETKDGv3](https://www.rdkit.org/docs/RDKit_Book.html#conformer-generation)
+runs with one thread, the selected positive seed and chirality enforcement.
+The native conformer SDF stores Å to four decimals. Re-read its coordinates,
+remove stereo annotations and assign chirality again from 3D before accepting.
+A 0.5 Å minimum intersite separation screens gross overlap only. Repeating seed
+42 in the pinned environment produced identical bytes. Cross-platform bit
+identity and conformational populations have not been tested.

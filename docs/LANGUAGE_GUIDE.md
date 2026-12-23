@@ -1052,3 +1052,12 @@ Install the rdkit extra. Check the original [control](LIGAND_CONTROL.md) with 15
 >>> ligand = Ligand.review_sdf("tests/fixtures/ligand/butanol.sdf")
 >>> ligand.formula, ligand.charge, ligand.stereo
 ```
+
+## V27 · Generate one starting geometry
+
+Use the V26 graph. The native conformer.sdf is in Å and positions are in nm. For seed 42 the first site is (−0.11463, −0.10973, −0.00759) nm. Recheck S from 3D coordinates. Embedding failure stops the request. This is one initial geometry without a pose or population claim.
+
+```pycon
+>>> shape = ligand.conformer(seed=42)
+>>> shape.positions[0], shape.sdf_sha256
+```

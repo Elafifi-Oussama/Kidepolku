@@ -1030,3 +1030,12 @@ def p10_pressure():
 >>> ligand = Ligand.review_sdf("tests/fixtures/ligand/butanol.sdf")
 >>> ligand.formula, ligand.charge, ligand.stereo
 ```
+
+## V27 · توليد شكل ابتدائي واحد
+
+نستخدم بنية V26. يحفظ ملف conformer.sdf الإحداثيات بالأنغستروم ويعرض البرنامج القيم بالنانومتر. بالبذرة 42 كان الموضع الأول ‎(−0.11463, −0.10973, −0.00759) نانومتر. نفحص التشكيل S من المواضع ونتوقف إن فشل التوليد. لا نستنتج وضع ارتباط أو توزيعًا.
+
+```pycon
+>>> shape = ligand.conformer(seed=42)
+>>> shape.positions[0], shape.sdf_sha256
+```
