@@ -1057,3 +1057,13 @@ def p10_pressure():
 >>> model = charges.parameterize(force_field="openff_unconstrained-2.2.1.offxml")
 >>> model.counts, model.ledger_sha256
 ```
+
+## V29b · فحص جزيء منفرد
+
+نجمع إحداثيات V27 مع معاملات V29a. الطاقة 71.54309909 كيلوجول/مول بالبذرة 42. اتفقت مركّبات القوى الـ45 مع مشتقات مستقلة ضمن 0.0001 كيلوجول/مول/نانومتر. يمكن مراجعة system.xml وstate.xml. لا توجد محاكاة بروتين أو استنتاج ارتباط.
+
+```pycon
+>>> from kidepolku import OpenMM
+>>> point = OpenMM().isolated_ligand(model, shape)
+>>> point.energy, point.forces[0]
+```

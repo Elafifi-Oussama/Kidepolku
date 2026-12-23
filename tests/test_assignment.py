@@ -45,3 +45,32 @@ def test_untyped_site() -> None:
         del labels[name][next(iter(labels[name]))]
         with pytest.raises(ValueError, match="Untyped"):
             _coverage(graph, labels)
+
+
+def test_independent_energy_forces(tmp_path: Path) -> None:
+    pytest.importorskip("openff.interchange")
+    from kidepolku import OpenMM, kJ_per_mol, nm
+
+    graph = Ligand.review_sdf(SDF)
+    charges = graph.charges(method="Gasteiger", directory=tmp_path / "q")
+    shape = graph.conformer(seed=42, directory=tmp_path / "geo")
+    model = charges.parameterize(force_field=FIELD, directory=tmp_path / "model")
+    expected = json.loads(SDF.with_name("reference.json").read_text())
+    assert expected["sha256"][1:] == [shape.sdf_sha256, charges.csv_sha256]
+    result = OpenMM(tmp_path / "point").isolated_ligand(model, shape)
+    assert result.atom_maps == graph.atom_maps
+    delta = abs(result.energy.to(kJ_per_mol).value - expected["energy_kJ_mol"])
+    largest = max(
+        abs(x.to(kJ_per_mol / nm).value - y)
+        for row, ref in zip(result.forces, expected["forces_kJ_mol_nm"], strict=True)
+        for x, y in zip(row, ref, strict=True)
+    )
+    print(result.energy, delta, largest)
+    assert delta < 1e-6 and largest < 1e-4
+    assert (result.directory / "system.xml").is_file()
+    (model.directory / "ledger.json").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="ledger"):
+        OpenMM(tmp_path / "broken").isolated_ligand(model, shape)
+    (shape.directory / "conformer.sdf").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="Geometry"):
+        OpenMM(tmp_path / "broken").isolated_ligand(model, shape)

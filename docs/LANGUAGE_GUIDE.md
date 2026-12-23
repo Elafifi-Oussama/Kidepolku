@@ -1079,3 +1079,13 @@ With the openff extra, inspect ledger.json. The [pinned control](LIGAND_CONTROL.
 >>> model = charges.parameterize(force_field="openff_unconstrained-2.2.1.offxml")
 >>> model.counts, model.ledger_sha256
 ```
+
+## V29b · Check an isolated single point
+
+Combine the V27 shape and V29a assignment on OpenMM Reference. The [seed-42 comparison](LIGAND_CONTROL.md) gives 71.54309909 kJ/mol. All 45 force components agree with independent scalar derivatives within 0.0001 kJ/mol/nm. The generated system.xml and state.xml are local. No binding inference.
+
+```pycon
+>>> from kidepolku import OpenMM
+>>> point = OpenMM().isolated_ligand(model, shape)
+>>> point.energy, point.forces[0]
+```

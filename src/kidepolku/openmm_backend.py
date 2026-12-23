@@ -11,7 +11,12 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from ._isolated import IsolatedPoint
+    from .bio._assignment import Assignment
+    from .bio._graph import Conformer
 
 from ._engine import Dynamics, estimate, fresh, record
 from ._minimum import MinimumReport, minimize
@@ -152,6 +157,12 @@ class OpenMM:
         from ._openmm_lj import execute
 
         return execute(simulation, steps, self.directory)
+
+    def isolated_ligand(self, model: Assignment, geometry: Conformer) -> IsolatedPoint:
+        """Evaluate the assigned control as an isolated nonperiodic single point."""
+        from ._isolated import single_point
+
+        return single_point(model, geometry, self.directory)
 
     def restrain_position(
         self, site: Atom, *, reference: Point, spring: Quantity, box: Box

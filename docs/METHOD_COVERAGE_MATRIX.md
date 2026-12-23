@@ -144,7 +144,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 | M64 · Ligand identity | [W·V26](#ev-v26) | — | — | — | P | — | U | [W·V26](#ev-v26) | — | — | — |
 | M65 · Conformer generation | — | — | — | — | — | — | — | [W·V27](#ev-v27) | — | — | — |
 | M66 · Partial charge assignment | — | — | U | U | P | — | — | [W·V28](#ev-v28) | — | — | — |
-| M67 · Small-molecule parameters | — | — | U | P | P | — | — | [W·V29a](#ev-v29a) | — | — | — |
+| M67 · Small-molecule parameters | — | — | U | [W·V29b](#ev-v29b) | P | — | — | [W·V29a](#ev-v29a) | — | — | — |
 | M68 · Docking screen | P | — | — | — | — | — | — | U | — | — | — |
 
 ## HPC and Slurm
@@ -194,6 +194,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v27"></a>**V27** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | Seeded ETKDGv3 on the reviewed graph. Repeated SDF hash, independent signed volume, mirrored-coordinate rejection and mocked embedding failure. |
 | <a id="ev-v28"></a>**V28** | [test_ligand_graph.py](../tests/test_ligand_graph.py) | [Gasteiger protocol](LIGAND_CONTROL.md), 15 mapped sites, repeated bytes and reversed atom order, sum, symmetry and wrong-total rejection. No alternate charge backend. |
 | <a id="ev-v29a"></a>**V29a** | [test_assignment.py](../tests/test_assignment.py) | [Pinned external Sage terms](LIGAND_CONTROL.md), explicit graph charge override, complete paths and scales on one graph. Untyped terms rejected. |
+| <a id="ev-v29b"></a>**V29b** | [test_assignment.py](../tests/test_assignment.py) | One isolated seed-42 point on Reference. [Frozen independent scalar energy and force differences](LIGAND_CONTROL.md), explicit charge override. No protein or binding. |
 | <a id="ev-linear4"></a>**linear4** | M11 · [synthetic fixture](../tests/fixtures/topology/linear4.json), [order and sums](../tests/test_topology.py#L16), [term units](../tests/test_topology.py#L40), [round trip](../tests/test_topology.py#L60), [rejections](../tests/test_topology.py#L104) | Core reader/writer for kidepolku.linear4.v1 JSON only. IDs 31, 7, 92, 14 in file order, 47.5 g/mol, +1 e. Three harmonic bonds, two harmonic angles, one periodic proper torsion. Checks completeness against a declared chain and records source SHA-256. No provider comparison, energy calculation or general force-field import. |
 | <a id="ev-alt"></a>**alt** | M03 · [sites and units](../tests/test_altloc.py#L25), [lossless selection](../tests/test_altloc.py#L54), [cached PDB](../tests/test_altloc.py#L95), [guards](../tests/test_altloc.py#L142), [map checks](../tests/test_altloc.py#L193), [partial occupancy](../tests/test_altloc.py#L209) | One user-supplied PDB asymmetric unit, one model. Explicit global or per-residue label, shared atoms, nm positions, B in nm². Selected bytes and JSON map restore original ATOM/HETATM records only. No assembly expansion, symmetry mates or repair. |
 | <a id="ev-alt-ref"></a>**alt-ref** | M03 · [MDAnalysis reference](../tests/test_altloc.py#L105) | Test reader only. MDAnalysis 2.11.0 agreed on 17 original and 13 selected sites in the synthetic PDB. Maximum absolute coordinate difference was about 3.052 × 10⁻⁸ nm across 51 and 39 components respectively (limit 10⁻⁷ nm). |

@@ -57,3 +57,19 @@ must have one matching term including all periodicities. No impropers or
 constraints apply here. Across the 105 unique nonbonded pairs, 39 are excluded,
 30 use 1–4 scales (0.5 LJ, 0.8333333333 Coulomb) and 36 use full strength.
 The local ledger retains native parameter IDs, SMIRKS, units and ordered maps.
+
+## Frozen isolated single point
+
+OpenFF Interchange 0.5.5.post1 builds the isolated unconstrained system with
+the supplied charges. Check OpenMM 8.6.1 Reference with no cutoff. The
+[independent reference](../tests/fixtures/ligand/scalar.py) reads OFFXML
+directly and assigns parameter IDs on a hand-written tree. It uses no engine,
+Toolkit or Kidepolku evaluation code. It shares the force-field source, graph
+charges and seed-42 coordinates with the engine. Regenerate the
+[fixture](../tests/fixtures/ligand/reference.json) by passing the paths to
+OFFXML, conformer.sdf and charges.csv in that order. Their hashes are pinned.
+The scalar calculation uses Å, kcal/mol converted by 4.184, a Coulomb factor
+of 1389.35457644382 kJ Å/mol/e² and central derivatives at 1e-5 Å.
+Require absolute whole-energy error below 1e-6 kJ/mol and component errors below
+1e-4 kJ/mol/nm to allow finite-difference and constant roundoff. Reference
+energy 71.54309908917692 kJ/mol. No solvent, protein, binding or sampling.
