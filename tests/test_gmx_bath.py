@@ -10,14 +10,20 @@ import pytest
 
 from kidepolku import (
     GROMACS,
+    NPT,
     NVT,
     Atom,
+    Barostat,
     Box,
+    IsotropicCRescale,
     K,
     LennardJones,
+    Pa,
+    Quantity,
     Simulation,
     System,
     Thermostat,
+    bar,
     e,
     fs,
     g_per_mol,
@@ -168,3 +174,62 @@ def test_missing_step(tmp_path: Path) -> None:
     path.write_text("\n".join(path.read_text().splitlines()[:-1]))
     with pytest.raises(ValueError, match="samples"):
         _read_xvg(path, 4, 0.001, 216)
+
+
+def argon_cell() -> Simulation:
+    return replace(
+        argon_bath(),
+        ensemble=NPT(85 * K, 100000 * Pa, Thermostat(100 * fs), Barostat(2000 * fs)),
+    )
+
+
+def test_isotropic_deck(tmp_path: Path) -> None:
+    if not shutil.which("gmx"):
+        pytest.skip("Requires GROMACS")
+    pressure = IsotropicCRescale(1e-9 / Pa, every=5)
+    GROMACS(directory=tmp_path).prepare_v_rescale(
+        argon_cell(), 20, group="System", pressure=pressure
+    )
+    _processed(
+        tmp_path,
+        {
+            "pcoupl": "C-rescale",
+            "pcoupltype": "isotropic",
+            "nstpcouple": "5",
+            "compressibility": "0.0001",
+            "ref-p": "1",
+            "tau-p": "2",
+        },
+        645,
+    )
+    assert not (tmp_path / "run.trr").exists()
+    data = json.loads((tmp_path / "provenance.json").read_text())
+    assert data["inputs"]["ensemble"]["name"] == "NPT"
+    assert data["verified_mdp"]["pcoupl"] == "C-rescale"
+    with pytest.raises(ValueError, match="pcoupl"):
+        _processed(tmp_path, {"pcoupl": "Parrinello-Rahman"}, 645)
+
+
+@pytest.mark.parametrize(
+    ("k", "every"),
+    [(1 * bar, 1), (0 / bar, 1), (-1 / bar, 1), (1 / bar, 0), (1 / bar, True)],
+)
+def test_bad_pressure_control(k: Quantity, every: int) -> None:
+    with pytest.raises(ValueError):
+        IsotropicCRescale(k, every)
+
+
+def test_wrong_cell(tmp_path: Path) -> None:
+    engine = GROMACS(directory=tmp_path)
+    control = IsotropicCRescale(0.0001 / bar, 5)
+    with pytest.raises(ValueError, match="NPT"):
+        engine.prepare_v_rescale(argon_bath(), 20, group="System", pressure=control)
+    with pytest.raises(ValueError, match="Isotropic"):
+        engine.prepare_v_rescale(argon_cell(), 20, group="System")
+    for p, t in [(1 * K, 1 * ps), (1 * bar, 2 * nm), (1 * bar, None), (-1 * bar, 1 * ps)]:
+        sim = replace(
+            argon_bath(), ensemble=NPT(85 * K, p, Thermostat(100 * fs), Barostat(t))
+        )
+        with pytest.raises(ValueError):
+            engine.prepare_v_rescale(sim, 20, group="System", pressure=control)
+    assert not list(tmp_path.iterdir())

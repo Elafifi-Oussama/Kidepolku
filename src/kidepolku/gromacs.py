@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 
 from ._engine import Dynamics, fresh, record
 from ._portable import R, State, finish, initial_state
-from .ensembles import NVE, NVT
+from .ensembles import NPT, NVE, NVT
 from .lammps.parse import Thermo
-from .units import K, Pa, bar, kJ_per_mol, ps
+from .units import K, Pa, Quantity, bar, kJ_per_mol, ps
 
 if TYPE_CHECKING:
     from .simulation import Simulation
@@ -149,6 +149,38 @@ def _read_xvg(path: Path, steps: int, dt: float, count: int) -> list[Thermo]:
 
 
 @dataclass(frozen=True)
+class IsotropicCRescale:
+    """One GROMACS stochastic cell rescaling interval and inverse pressure."""
+
+    compressibility: Quantity
+    every: int
+
+    def __post_init__(self) -> None:
+        if type(self.every) is not int or self.every < 1:
+            raise ValueError("Couple every positive integer number of steps.")
+        if (
+            not isinstance(self.compressibility, Quantity)
+            or self.compressibility.to(bar**-1).value <= 0
+        ):
+            raise ValueError("Require positive compressibility in inverse pressure units.")
+
+    def controls(self, ensemble: NPT) -> dict[str, str]:
+        """Translate explicit barostat parameters into native bar, ps and inverse bar."""
+        if ensemble.barostat is None or ensemble.barostat.coupling_time is None:
+            raise ValueError("Specify a barostat coupling time.")
+        if ensemble.pressure is None or ensemble.pressure.to(bar).value <= 0:
+            raise ValueError("This profile requires a positive target pressure.")
+        return {
+            "pcoupl": "C-rescale",
+            "pcoupltype": "isotropic",
+            "nstpcouple": str(self.every),
+            "compressibility": str(self.compressibility.to(bar**-1).value),
+            "tau-p": str(ensemble.barostat.coupling_time.to(ps).value),
+            "ref-p": str(ensemble.pressure.to(bar).value),
+        }
+
+
+@dataclass(frozen=True)
 class GROMACS:
     """Optional local GROMACS CLI with native files retained on failure."""
 
@@ -172,9 +204,16 @@ class GROMACS:
         _call(self, directory, _COMMANDS[1:])
         return _collect(state, directory)
 
-    def prepare_v_rescale(self, simulation: Simulation, steps: int, *, group: str) -> Path:
-        """Preprocess one Ar NVT deck and verify native bath controls without integrating."""
-        state, directory = _bath(self, simulation, steps, group)
+    def prepare_v_rescale(
+        self,
+        simulation: Simulation,
+        steps: int,
+        *,
+        group: str,
+        pressure: IsotropicCRescale | None = None,
+    ) -> Path:
+        """Preprocess one Ar bath deck and verify native bath controls without integrating."""
+        state, directory = _bath(self, simulation, steps, group, pressure)
         record(directory, state.metadata, ())
         return directory
 
@@ -228,17 +267,21 @@ def _processed(directory: Path, expected: dict[str, str], dof: int) -> None:
 
 
 def _bath(
-    engine: GROMACS, simulation: Simulation, steps: int, group: str
+    engine: GROMACS,
+    simulation: Simulation,
+    steps: int,
+    group: str,
+    pressure: IsotropicCRescale | None = None,
 ) -> tuple[State, Path]:
     from .provenance import _inputs as describe
 
     ensemble = simulation.ensemble
     if (
         group != "System"
-        or not isinstance(ensemble, NVT)
+        or not isinstance(ensemble, (NVT, NPT))
         or any(a.symbol != "Ar" for a in simulation.system.atoms())
     ):
-        raise ValueError("Require one System group and NVT argon.")
+        raise ValueError("Require one System group and NVT or NPT argon.")
     report = simulation.check()
     if not report.ok:
         raise ValueError(str(report))
@@ -262,6 +305,12 @@ def _bath(
         "nsttcouple": "1",
         "pcoupl": "no",
     }
+    if isinstance(ensemble, NPT):
+        if type(pressure) is not IsotropicCRescale:
+            raise ValueError("Specify IsotropicCRescale for this NPT proposal.")
+        controls.update(pressure.controls(ensemble))
+    elif pressure is not None:
+        raise ValueError("Pressure control requires NPT.")
     expected = dict(
         controls,
         **{

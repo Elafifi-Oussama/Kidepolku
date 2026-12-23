@@ -841,3 +841,14 @@ def p10_pressure():
 >>> run = GROMACS().run_v_rescale(bath, 20, group="System")
 >>> run.directory / "thermo.csv"
 ```
+
+## V15a · فحص مقترح ضبط الضغط
+
+نستخدم صندوق الأرجون نفسه مع تحكم حراري وضغط مستهدف 1 بار. نختار C-rescale لجميع المحاور كل خمس خطوات وزمن اقتران 2 بيكوثانية. الانضغاطية 0.0001 لكل بار قيمة اختبار بلا ادعاء أنها خاصية مقاسة للأرجون. الأمر يفحص إعدادات المحرك فقط.
+
+```pycon
+>>> from kidepolku import NPT, Barostat, IsotropicCRescale, ps, bar
+>>> cell = replace(bath, ensemble=NPT(85 * K, 1 * bar, Thermostat(100 * fs), Barostat(2 * ps)))
+>>> coupling = IsotropicCRescale(compressibility=0.0001 / bar, every=5)
+>>> folder = GROMACS().prepare_v_rescale(cell, 20, group="System", pressure=coupling)
+```

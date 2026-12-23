@@ -863,3 +863,14 @@ Use bath from V14a. The local CPU run stores all 21 records in thermo.csv and ke
 >>> run = GROMACS().run_v_rescale(bath, 20, group="System")
 >>> run.directory / "thermo.csv"
 ```
+
+## V15a · Inspect an isotropic pressure proposal
+
+Use the same argon cell with a v-rescale bath. This synthetic control sets a 2 ps barostat time, 1 bar target and isotropic C-rescale every five steps. The test compressibility 0.0001 per bar is an illustrative input without a materials claim. This call verifies the processed MDP only.
+
+```pycon
+>>> from kidepolku import NPT, Barostat, IsotropicCRescale, ps, bar
+>>> cell = replace(bath, ensemble=NPT(85 * K, 1 * bar, Thermostat(100 * fs), Barostat(2 * ps)))
+>>> coupling = IsotropicCRescale(compressibility=0.0001 / bar, every=5)
+>>> folder = GROMACS().prepare_v_rescale(cell, 20, group="System", pressure=coupling)
+```
