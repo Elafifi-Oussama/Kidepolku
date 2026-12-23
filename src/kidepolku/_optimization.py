@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ._engine import fresh, record
 from ._isolated import IsolatedPoint
@@ -15,6 +16,10 @@ from .molecule import Molecule
 from .quantum import BOHR_NM, HARTREE_KJ_MOL, QuantumStudy
 from .units import Quantity, angstrom, kJ_per_mol, nm
 from .xtb import XTB, _coordinates
+
+if TYPE_CHECKING:
+    from ._relaxation import GradientBackend
+    from .vibrations import Vibrations
 
 _TIGHT_GRADIENT = 8e-4  # xTB tight, hartree/bohr
 
@@ -28,6 +33,20 @@ class Optimization:
     initial: IsolatedPoint
     final: IsolatedPoint
     iterations: int
+    _backend: GradientBackend | None = field(default=None, repr=False, compare=False)
+
+    _receipt: str | None = field(default=None, repr=False, compare=False)
+
+    def frequencies(self, *, directory: str | Path | None = None) -> Vibrations:
+        """Calculate harmonic wavenumbers at this endpoint with the same gradient provider."""
+        from .vibrations import harmonic
+
+        if self._backend is None:
+            raise ValueError(
+                "Native xTB frequencies are not validated. Optimize with TBLite, "
+                "PySCF, Psi4 or DFTBPlus first."
+            )
+        return harmonic(self, self._backend, directory)
 
     @property
     def molecule(self) -> Molecule:
@@ -40,7 +59,7 @@ class Optimization:
             self.final_study,
             method=method,
             basis=basis,
-            source=f"GFN2-xTB optimised geometry, final study {self.final_study.fingerprint}",
+            source=f"{self.final_study.method} optimised geometry, final study {self.final_study.fingerprint}",
         )
 
     @property
@@ -88,8 +107,8 @@ def _geometry(plan: QuantumStudy, raw: bytes) -> Molecule:
     )
 
 
-def _write_xyz(path: Path, molecule: Molecule) -> None:
-    lines = [str(len(molecule.atoms)), "GFN2-xTB optimised geometry in angstrom"]
+def _write_xyz(path: Path, molecule: Molecule, method: str = "GFN2-xTB") -> None:
+    lines = [str(len(molecule.atoms)), f"{method} optimised geometry in angstrom"]
     for atom in molecule.atoms:
         lines.append(
             atom.symbol + " " + " ".join(repr(q.to(angstrom).value) for q in atom.position)

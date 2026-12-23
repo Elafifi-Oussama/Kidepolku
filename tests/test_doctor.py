@@ -42,7 +42,19 @@ def test_discovery() -> None:
             "DFTBPlus",
             "QuantumEspresso",
         ]
-        assert [x.name for x in items if "optimize" in x.tasks] == ["XTB"]
+        assert [x.name for x in items if "optimize" in x.tasks] == [
+            "XTB",
+            "PySCF",
+            "TBLite",
+            "Psi4",
+            "DFTBPlus",
+        ]
+        assert [x.name for x in items if "frequencies" in x.tasks] == [
+            "PySCF",
+            "TBLite",
+            "Psi4",
+            "DFTBPlus",
+        ]
         launch.assert_not_called()
 
 

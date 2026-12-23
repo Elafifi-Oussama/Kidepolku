@@ -111,6 +111,7 @@ const names = {
 const kinds = {
   point: "Single-point energy",
   optimize: "Geometry optimization",
+  frequencies: "Optimize + frequencies",
   water: "Dynamics in water",
 };
 const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -728,7 +729,10 @@ function setEngines() {
           "DFTBPlus",
           "ORCA",
         ]
-      : ["XTB"];
+      : [
+          ...(kind === "optimize" ? ["XTB"] : []),
+          ...Object.keys(catalog.providers).filter((k) => catalog.providers[k].relaxation.length),
+        ];
   $("quantum").hidden = water;
   $("water").hidden = !water;
   for (const field of $("water").querySelectorAll("input,select")) field.disabled = !water;
@@ -746,7 +750,8 @@ function setEngines() {
 }
 function setMethods() {
   const info = catalog.providers[$("engine").value];
-  setOptions("method", Object.keys(info.models));
+  const relax = ["optimize", "frequencies"].includes($("kind").value);
+  setOptions("method", relax && info.relaxation.length ? info.relaxation : Object.keys(info.models));
   $("availability").textContent = demo ? "" : info.reason;
   setBasis();
 }
@@ -756,7 +761,8 @@ function setBasis() {
   $("basisRow").hidden = !options.length;
   setOptions("basis", options);
   const water = $("kind").value === "water",
-    opt = $("kind").value === "optimize";
+    opt = $("kind").value === "optimize",
+    modes = $("kind").value === "frequencies";
   const notes = {
     MOPAC: "PM7 heat of formation and forces. Do not compare with total electronic energies.",
     ORCA: "Experimental RHF. Requires a separate licensed ORCA 6 installation. Native execution has not been validated here.",
@@ -769,12 +775,26 @@ function setBasis() {
   };
   const text = water
     ? "Sage · rigid TIP3P · 1 g/cm³. Timestep 1 fs, sampled every 50 fs. Exploratory short run."
-    : opt
-      ? "Relax the isolated geometry and recheck the final forces. A local minimum is not guaranteed."
-      : notes[$("engine").value] ||
-        "Compute energy and atomic forces at the displayed geometry. No relaxation.";
+    : modes
+      ? "Optimize a neutral molecule with 2–12 atoms, then evaluate six gradients per atom. Unscaled harmonic wavenumbers in cm⁻¹."
+      : opt
+        ? ($("engine").value === "XTB"
+            ? "Native tight optimization. "
+            : "Cartesian BFGS for 2–12 atoms. ") +
+          "Recheck the final forces. A local minimum is not guaranteed."
+        : notes[$("engine").value] ||
+          "Compute energy and atomic forces at the displayed geometry. No relaxation.";
   $("modelNote").replaceChildren(
-    node("strong", water ? "One solute in water" : opt ? "Tight optimization" : "Isolated molecule"),
+    node(
+      "strong",
+      water
+        ? "One solute in water"
+        : modes
+          ? "Harmonic vibrations"
+          : opt
+            ? "Geometry optimization"
+            : "Isolated molecule",
+    ),
     text,
   );
   updateRun();
@@ -878,7 +898,19 @@ $("config").onsubmit = async (e) => {
         ),
       );
     if (s.engine === "MOPAC") box.append(node("p", "PM7 reports heat of formation in kJ/mol."));
-    if (plan.input) box.append(fold("Engine input", plan.input));
+    if (s.kind === "frequencies") {
+      const n = plan.geometry.points.length;
+      box.append(
+        node(
+          "p",
+          "After optimization, this runs " +
+            6 * n +
+            " additional gradient calculations with the same model. Uses principal isotope masses and ±0.001 bohr displacements. Check for imaginary modes.",
+        ),
+      );
+    }
+    if (plan.input)
+      box.append(fold(s.kind === "point" ? "Engine input" : "Initial gradient input", plan.input));
     if (plan.reason) {
       box.append(node("p", plan.reason, "error"));
       return;
@@ -948,12 +980,19 @@ async function poll(job) {
     $("alert").hidden = false;
   }
 }
-function chart(xs, ys, bar) {
+function chart(xs, ys, bar, modes = false) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "chart");
   svg.setAttribute("viewBox", "0 0 530 222");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", bar ? "Atomic force magnitudes by atom" : "Sampled values over time");
+  svg.setAttribute(
+    "aria-label",
+    modes
+      ? "Signed harmonic wavenumber by mode in inverse centimetres"
+      : bar
+        ? "Atomic force magnitudes by atom"
+        : "Sampled values over time",
+  );
   const add = (tag, attrs, text = "") => {
     const child = document.createElementNS(svg.namespaceURI, tag);
     for (const [k, v] of Object.entries(attrs)) child.setAttribute(k, v);
@@ -961,8 +1000,8 @@ function chart(xs, ys, bar) {
     svg.append(child);
     return child;
   };
-  const low = bar ? 0 : Math.min(...ys),
-    high = Math.max(...ys);
+  const low = bar ? Math.min(0, ...ys) : Math.min(...ys),
+    high = bar ? Math.max(0, ...ys) : Math.max(...ys);
   const range = high - low || 1;
   const y = (v) => 183 - (165 * (v - low)) / range;
   const x = (i) => 84 + 423 * (bar ? (i + 0.5) / xs.length : i / Math.max(1, xs.length - 1));
@@ -971,6 +1010,7 @@ function chart(xs, ys, bar) {
     add("line", { x1: 80, x2: 518, y1: y(v), y2: y(v), stroke: "#dbe4eb" });
     add("text", { x: 74, y: y(v) + 4, "text-anchor": "end" }, Number(v.toPrecision(5)));
   }
+  if (modes) add("line", { x1: 80, x2: 518, y1: y(0), y2: y(0), stroke: "#536a7b" });
   if (!bar)
     add("polyline", {
       points: ys.map((v, i) => x(i) + "," + y(v)).join(" "),
@@ -981,7 +1021,14 @@ function chart(xs, ys, bar) {
   ys.forEach((v, i) => {
     const width = Math.min(32, 292 / xs.length);
     const el = bar
-      ? add("rect", { x: x(i) - width / 2, y: y(v), width, height: 183 - y(v), rx: 2, fill: "#008779" })
+      ? add("rect", {
+          x: x(i) - width / 2,
+          y: Math.min(y(v), y(0)),
+          width,
+          height: Math.abs(y(0) - y(v)),
+          rx: 2,
+          fill: v < 0 ? "#b83226" : "#008779",
+        })
       : add("circle", { cx: x(i), cy: y(v), r: ys.length > 70 ? 1.8 : 3.5, fill: "#00796e" });
     const title = document.createElementNS(svg.namespaceURI, "title");
     title.textContent = xs[i] + " · " + fmt(v);
@@ -989,7 +1036,11 @@ function chart(xs, ys, bar) {
     if (i % Math.ceil(xs.length / 9) === 0)
       add("text", { x: x(i), y: 202, "text-anchor": "middle" }, bar ? xs[i] : fmt(xs[i]));
   });
-  add("text", { x: 295, y: 221, "text-anchor": "middle" }, bar ? "Atom ID" : "Time (ps)");
+  add(
+    "text",
+    { x: 295, y: 221, "text-anchor": "middle" },
+    modes ? "Mode" : bar ? "Atom ID" : "Time (ps)",
+  );
   return svg;
 }
 function compareGeometry(job) {
@@ -1079,21 +1130,43 @@ function showResult(job) {
     ];
     if (r.optimized)
       fields.push(["Initial energy", fmt(r.initial) + " kJ/mol"], ["Iterations", r.iterations]);
-    box.append(
-      facts(fields),
-      node("h3", "Force magnitude · kJ/mol/nm", "forceLabel"),
-      chart(
-        r.forces.map((_, i) => job.request.geometry.symbols[i] + (i + 1)),
-        r.forces.map((v) => Math.hypot(...v)),
-        true,
-      ),
-      node(
-        "p",
-        s.engine === "MOPAC"
-          ? "PM7 heat of formation uses a different reference from total electronic energy."
-          : "Compare total energies only for compatible models, charges and geometries.",
-      ),
-    );
+    box.append(facts(fields));
+    if (r.wavenumbers) {
+      box.append(
+        node("h3", "Harmonic wavenumbers · cm⁻¹", "forceLabel"),
+        ...r.warnings.map((message) => node("p", message, "error")),
+        chart(
+          r.wavenumbers.map((_, i) => i + 1),
+          r.wavenumbers,
+          true,
+          true,
+        ),
+        facts(
+          r.wavenumbers.map((value, i) => [
+            "Mode " + (i + 1),
+            Math.abs(value).toFixed(2) + (value < 0 ? "i cm⁻¹ · imaginary" : " cm⁻¹"),
+          ]),
+        ),
+        node(
+          "p",
+          "Unscaled harmonic values at the optimized geometry. Bar height shows wavenumber, not IR intensity. CSV contains the signed modes. Forces are in the result JSON.",
+        ),
+      );
+    } else
+      box.append(
+        node("h3", "Force magnitude · kJ/mol/nm", "forceLabel"),
+        chart(
+          r.forces.map((_, i) => job.request.geometry.symbols[i] + (i + 1)),
+          r.forces.map((v) => Math.hypot(...v)),
+          true,
+        ),
+        node(
+          "p",
+          s.engine === "MOPAC"
+            ? "PM7 heat of formation uses a different reference from total electronic energy."
+            : "Compare total energies only for compatible models, charges and geometries.",
+        ),
+      );
     if (r.optimized)
       box.append(
         compareGeometry(job),

@@ -1,4 +1,4 @@
-"""One fixed-geometry electronic structure request, shared by local providers."""
+"""One electronic structure request shared by local providers."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from ._engine import fresh, record
 from ._isolated import IsolatedPoint
 from .molecule import Molecule
-from .units import kJ_per_mol, nm
+from .units import g_per_mol, kJ_per_mol, nm
 
 if TYPE_CHECKING:
     from ._optimization import Optimization
@@ -171,6 +171,11 @@ class QuantumStudy:
             scope="isolated closed-shell single point, fixed nuclei, total energy including nuclear repulsion",
         )
 
+        if any(a.mass is not None for a in self.molecule.atoms):
+            params["explicit_masses_g_per_mol"] = [
+                a.mass.to(g_per_mol).value if a.mass is not None else None
+                for a in self.molecule.atoms
+            ]
         if self.method == "PM7":
             params.update(
                 active_electrons=self.active_electrons,
@@ -260,11 +265,18 @@ class QuantumStudy:
             raise ValueError("Choose PySCF or NWChem for a quantum single point.")
         return backend.translate(self)
 
-    def optimize(self, *, backend: XTB, max_steps: int = 200) -> Optimization:
-        """Relax nuclei with native tight GFN2-xTB and verify the final gradient."""
+    def optimize(
+        self, *, backend: XTB | PySCF | Psi4 | TBLite | DFTBPlus, max_steps: int = 200
+    ) -> Optimization:
+        """Relax nuclei, then verify the energy and gradient with the same model."""
         from ._optimization import optimize
+        from .xtb import XTB
 
-        return optimize(self, backend, max_steps)
+        if isinstance(backend, XTB):
+            return optimize(self, backend, max_steps)
+        from ._relaxation import relax
+
+        return relax(self, backend, max_steps)
 
     def run(
         self,

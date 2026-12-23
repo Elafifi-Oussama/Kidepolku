@@ -20,6 +20,27 @@ is the vertex. Review the engine, method and settings under **Calculation**.
 **Results** shows plots, CSV exports and provenance. Use `--offline`
 to stay within the local examples and cache. Treat short runs as tests.
 
+## Optimize and check vibrations
+
+Install `python -m pip install ".[vibrations,pyscf]"` in the source checkout.
+The second call reuses the optimized geometry and the same provider.
+
+```pycon
+>>> from kidepolku import Substance, PySCF
+>>> water = Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)
+>>> optimized = water.optimize(backend=PySCF())
+>>> print(optimized.energy_change)
+>>> modes = optimized.frequencies()
+>>> print(modes.wavenumbers, modes.warnings)
+```
+
+For this fixed starting water geometry, RHF/STO-3G lowered the energy by
+7.451332 kJ/mol. The three calculated harmonic wavenumbers were
+2170.05, 4140.01 and 4391.07 cm⁻¹. A negative value denotes an imaginary
+mode. Review warnings even when the optimization converges. These values
+depend on the model. [See the method, alternatives and limits](VIBRATIONS.md).
+The shared optimizer covers neutral singlets with 2–12 atoms.
+
 ## Import a file, move one site and calculate
 
 Use **Import file**. For one XYZ frame choose Å or nm. A 3D V2000 MOL,

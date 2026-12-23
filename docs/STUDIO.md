@@ -90,8 +90,8 @@ environment. The interface does not manage accounts or submit cluster jobs.
    that file. Some other readers assume Å. In Python use
    `Molecule.from_file("geometry-nm.xyz", unit=nm)`. An XYZ export carries
    the ordered coordinates. Keep the JSON for the full source history.
-4. Review the coordinates and model, then run a single point or xTB
-   optimization. The server verifies the geometry hash again. A new copy
+4. Review the coordinates and model, then select a single point,
+   optimization or a supported harmonic calculation. The server verifies the geometry hash again. A new copy
    has no verified CID. Only the original record can start a water study.
 
 Local structures require 2–64 atoms (H, C, N, O, F), coordinates within
@@ -127,6 +127,7 @@ alone never establishes a suitable model.
 | Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces |
 | Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |
 | Single point | [CP2K](CP2K.md) | PBE/GTH, DZVP-MOLOPT-GTH, isolated molecule within the documented cell limits |
+| [Geometry optimization or Optimize + frequencies](VIBRATIONS.md) | PySCF or Psi4 (RHF), tblite (GFN1 or GFN2), DFTB+ (SCC-DFTB) | Shared Cartesian BFGS, neutral singlets, 2–12 atoms, optional `vibrations` extra |
 | Geometry optimization | xTB | Tight GFN2-xTB with separate endpoint evaluations and an initial/final 3D viewer |
 | [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
 
@@ -136,6 +137,14 @@ GROMACS also requires `gmx` and the `mdanalysis` extra. AM1-BCC needs
 AmberTools. Detection is a presence check. Missing or incompatible
 providers do not cause automatic substitution. Installed LAMMPS profiles
 cover other systems and are not used for these PubChem calculations.
+
+To try **Optimize + frequencies**, install `python -m pip install ".[rdkit,pyscf,vibrations]"`
+from a checkout. Choose **Water** in Studio, then **Optimize + frequencies**,
+**PySCF**, **RHF** and **STO-3G**. Review the Python request and the first
+gradient input. Confirm the local run. The same model is used for every
+step. Water needs 18 additional gradients after optimization. Compare the
+two geometries, inspect the mode list and export the CSV and JSON.
+The plot shows wavenumbers. IR intensities are unavailable.
 
 Water studies use a 1 fs timestep and 50 fs sampling. Choose 0.05–10 ps in
 whole sampling intervals, 273–330 K, 0.05–0.2 mol/L, 0–5 NaCl pairs and
@@ -149,9 +158,14 @@ Check the recorded minimization status and model limitations.
 Each run gets its own directory. Keep `request.json`, `result.json`,
 `engine/provenance.json` and the native files together. The request
 includes the original search evidence, settings, ordered coordinates in
-nm, bonds and a geometry SHA-256. Quantum CSV files contain energy (PM7 heat of formation or total energy)
+nm, bonds and a geometry SHA-256. Single-point and optimization CSV files contain energy (PM7 heat of formation or total energy)
 in kJ/mol and Cartesian forces in kJ/mol/nm. The chart shows the magnitude
-of each vector. The optimization chart uses the final geometry. For NPT,
+of each vector. The optimization chart uses the final geometry.
+For harmonic runs the CSV export contains signed modes. Inspect
+`engine/frequencies/hessian.json` for raw derivatives and
+`engine/frequencies/provenance.json` for masses and gradient hashes.
+The result JSON retains the endpoint forces and both stages of provenance.
+For NPT,
 `observables.csv` joins thermodynamic and cell files only when their time
 columns match. Inspect paths and native logs for local identifiers before
 sharing. A portable preview of stored results cannot start a job.

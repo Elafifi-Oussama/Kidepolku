@@ -59,6 +59,7 @@ from .units import (
     g,
     g_per_cm3,
     g_per_mol,
+    inverse_cm,
     kg,
     kJ,
     kJ_per_mol,
@@ -71,6 +72,7 @@ from .units import (
     rad,
     s,
 )
+from .vibrations import Vibrations
 from .xtb import XTB
 
 __version__ = version("kidepolku")
@@ -80,6 +82,8 @@ __all__ = [
     "CompoundSearch",
     "Ligand",
     "Optimization",
+    "Vibrations",
+    "inverse_cm",
     "XTB",
     "engines",
     "EngineInfo",

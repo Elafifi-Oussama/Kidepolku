@@ -31,6 +31,21 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Optimize a molecule and calculate harmonic frequencies
+
+Install the optional numerical tools and one provider. From a checkout
+try water with PySCF, or add `rdkit` to open the same workflow in Studio.
+
+```bash
+python -m pip install ".[vibrations,pyscf]"
+python examples/water_frequencies.py --engine pyscf
+```
+
+[Optimization and frequencies](docs/VIBRATIONS.md) use the same model
+throughout. The shared optimizer supports isolated neutral singlets with
+2–12 atoms. Inspect imaginary modes and check basis and method sensitivity
+before interpreting calculated wavenumbers.
+
 ## Choose a calculation
 
 Run `kidepolku doctor` to discover local providers. For a first example
@@ -40,6 +55,7 @@ from a checkout after installing the core.
 | Research task | English API | Engines |
 | --- | --- | --- |
 | [One solute in water, optional NaCl, NVT or NPT](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
+| [Optimize and calculate harmonic modes](docs/VIBRATIONS.md) | `optimized = study.optimize(backend=PySCF())` then `optimized.frequencies()` | PySCF or Psi4 RHF, tblite GFN1/GFN2, DFTB+ SCC-DFTB |
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [GFN1-xTB or GFN2-xTB single point](docs/MOLECULAR_ENGINES.md) | `study.run(backend=TBLite())` | tblite |
 | [Neutral PM7 heat of formation and forces](docs/MOLECULAR_ENGINES.md) | `study.run(backend=MOPAC())` | OpenMOPAC |

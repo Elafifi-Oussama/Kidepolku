@@ -28,6 +28,7 @@ def engines() -> tuple[EngineInfo, ...]:
         orca = True
     classical = ("dynamics", "single_point")
     electronic = ("quantum",)
+    harmonic = ("quantum", "optimize", "frequencies")
     return (
         EngineInfo("LAMMPS", shutil.which("lmp") is not None, classical, "lmp on PATH"),
         EngineInfo(
@@ -37,7 +38,7 @@ def engines() -> tuple[EngineInfo, ...]:
         EngineInfo(
             "XTB", shutil.which("xtb") is not None, ("quantum", "optimize"), "xtb on PATH"
         ),
-        EngineInfo("PySCF", find_spec("pyscf") is not None, electronic, "kidepolku[pyscf]"),
+        EngineInfo("PySCF", find_spec("pyscf") is not None, harmonic, "kidepolku[pyscf]"),
         EngineInfo(
             "NWChem",
             shutil.which("nwchem") is not None,
@@ -51,7 +52,7 @@ def engines() -> tuple[EngineInfo, ...]:
             "cp2k on PATH and CP2K_DATA_DIR for isolated PBE",
         ),
         EngineInfo(
-            "TBLite", find_spec("tblite") is not None, electronic, "kidepolku[tblite]"
+            "TBLite", find_spec("tblite") is not None, harmonic, "kidepolku[tblite]"
         ),
         EngineInfo(
             "MOPAC", shutil.which("mopac") is not None, electronic, "OpenMOPAC on PATH"
@@ -63,12 +64,12 @@ def engines() -> tuple[EngineInfo, ...]:
             "KIDEPOLKU_ORCA pointing to licensed ORCA 6 (experimental)",
         ),
         EngineInfo(
-            "Psi4", shutil.which("psi4") is not None, electronic, "psi4 on PATH for RHF"
+            "Psi4", shutil.which("psi4") is not None, harmonic, "psi4 on PATH for RHF"
         ),
         EngineInfo(
             "DFTBPlus",
             shutil.which("dftb+") is not None,
-            electronic,
+            harmonic,
             "dftb+ on PATH and KIDEPOLKU_DFTB_SK for mio-1-1",
         ),
         EngineInfo(
@@ -115,5 +116,8 @@ def inventory() -> str:
     lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")
     lines.append(
         "TBLite supports GFN1/2-xTB. MOPAC reports PM7 heat of formation. ORCA 6 RHF is experimental."
+    )
+    lines.append(
+        "Shared BFGS and harmonic modes require kidepolku[vibrations]. Native XTB optimization is separate."
     )
     return "\n".join(lines)

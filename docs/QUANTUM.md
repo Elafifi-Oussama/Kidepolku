@@ -90,8 +90,9 @@ are rejected. Multiplicity is 2S + 1 and must equal one. Kidepolku checks
 electron parity and basis capacity, and rejects nuclei closer than 0.01 nm.
 These checks cannot establish the ground state, a stable wavefunction,
 chemical identity, a sensible protonation state or basis adequacy.
-There is no solvent, geometry optimisation, dynamics or thermal uncertainty
-in this calculation. Classical potential energies and electronic total
+A single point keeps the nuclei fixed. For small RHF molecules see
+[geometry optimization and harmonic modes](VIBRATIONS.md). The single
+point excludes solvent, dynamics and thermal uncertainty. Classical potential energies and electronic total
 energies have different reference zeros.
 
 ## What is translated

@@ -36,6 +36,7 @@ from .. import (
     mol_per_liter,
     ps,
 )
+from .._relaxation import PROFILES, check_profile
 from ..bio._cache import Asset
 from ..bio._compound_view import _structure
 from ..bio._pubchem import prepare
@@ -132,7 +133,11 @@ def providers() -> Data:
                 reason = "Requires the OpenFF extra, including OpenMM."
             elif item.name == "GROMACS" and not find_spec("MDAnalysis"):
                 reason = "Requires MDAnalysis as well as GROMACS and OpenFF."
-        info[item.name] = dict(reason=reason, models=_MODELS.get(item.name, {}))
+        info[item.name] = dict(
+            reason=reason,
+            models=_MODELS.get(item.name, {}),
+            relaxation=PROFILES.get(item.name, ()),
+        )
     return info
 
 
@@ -289,8 +294,19 @@ class Plan:
             csv = _samples(target, bool(dynamics.pressure))
             (output / "observables.csv").write_text(csv, encoding="utf-8", newline="")
         else:
-            if kind == "optimize":
-                opt = self.study.optimize(backend=XTB(directory=target))
+            if kind in ("optimize", "frequencies"):
+                relaxer = _BACKENDS[engine](directory=target)
+                if not isinstance(relaxer, (XTB, TBLite, PySCF, Psi4, DFTBPlus)):
+                    raise ValueError("Unsupported geometry optimization engine.")
+                opt = self.study.optimize(backend=relaxer)
+                if kind == "frequencies":
+                    modes = opt.frequencies()
+                    results.update(
+                        wavenumbers=[x.value for x in modes.wavenumbers],
+                        imaginary=modes.imaginary_modes,
+                        warnings=modes.warnings,
+                        linear=modes.linear,
+                    )
                 point = opt.final
                 results.update(
                     initial=opt.initial.energy.value,
@@ -304,8 +320,15 @@ class Plan:
                 energy_kind=point.energy_kind,
                 forces=[[x.value for x in force] for force in point.forces],
             )
-            csv = point.export_csv(output / "forces.csv").read_text(encoding="utf-8")
+            path = point.export_csv(output / "forces.csv")
+            if kind == "frequencies":
+                path = target / "frequencies" / "frequencies.csv"
+            csv = path.read_text(encoding="utf-8")
         native = json.loads((target / "provenance.json").read_bytes())
+        if kind == "frequencies":
+            native["frequencies"] = json.loads(
+                (target / "frequencies" / "provenance.json").read_bytes()
+            )
         response = dict(
             id=run_id,
             settings=settings,
@@ -422,13 +445,11 @@ def prepare_plan(
         deck = None
     else:
         if (
-            kind not in ("point", "optimize")
+            kind not in ("point", "optimize", "frequencies")
             or engine not in _MODELS
             or set(settings) != fields | {"method", "basis"}
         ):
             raise ValueError("Invalid electronic study or provider.")
-        if kind == "optimize" and engine != "XTB":
-            raise ValueError("Geometry optimization requires xTB.")
         method, basis = settings["method"], settings["basis"]
         if not isinstance(method, str) or basis not in _MODELS[engine].get(method, ()):
             raise ValueError("Incompatible method, basis or engine.")
@@ -448,17 +469,23 @@ def prepare_plan(
                 basis=basis,
             )
             call = f"study = compound.quantum(confirm_cid={item.cid}, seed={seed},"
+        if kind == "frequencies" or (kind == "optimize" and engine != "XTB"):
+            check_profile(study, engine)
         deck = study.translate(backend=_BACKENDS[engine]())
         request += (
             f"from kidepolku import {engine}\n{call}\n"
             f"    charge=0, multiplicity=1, method={method!r}, basis={basis!r})\n"
-            f"result = study.{'optimize' if kind == 'optimize' else 'run'}(backend={engine}())\n"
+            f"result = study.{'optimize' if kind in ('optimize', 'frequencies') else 'run'}(backend={engine}())\n"
             + (
                 "print(result.energy_kind, result.energy)"
                 if engine == "MOPAC"
                 else "print(result.energy)"
             )
         )
+        if kind == "frequencies":
+            request += (
+                "\nmodes = result.frequencies()\nprint(modes.wavenumbers, modes.warnings)"
+            )
     geo = geometry(study.molecule)
     if (
         len(geo["points"]) > 64
@@ -467,6 +494,12 @@ def prepare_plan(
     ):
         raise ValueError("Geometry mismatch. Reload the selected structure and seed.")
     reason = providers()[engine]["reason"]
+    if (
+        kind in ("optimize", "frequencies")
+        and engine in PROFILES
+        and not all(find_spec(p) for p in ("scipy", "numpy"))
+    ):
+        reason = "Install kidepolku[vibrations] for BFGS and harmonic modes."
     if not reason and isinstance(study, QuantumStudy):
         backend = _BACKENDS[engine]()
         if isinstance(backend, (DFTBPlus, QuantumEspresso)):
