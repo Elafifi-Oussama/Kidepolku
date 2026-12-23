@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kidepolku Workspace</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script type="module" src="panel.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="row brand">
+        <img src="mark.svg" height="32" width="32" alt="" />
+        <strong>Kidepolku</strong>
+        <select id="system" aria-label="Compute centre">
+          <option value="cpu">Roihu CPU</option>
+          <option value="gpu">Roihu GPU</option>
+          <option value="lumi">LUMI</option>
+        </select>
+      </div>
+      <div id="sessionBar" class="row">
+        <div class="grow">
+          <b id="sessionStatus">Local only</b>
+          <div id="clock" hidden></div>
+          <div id="warning" role="status"></div>
+        </div>
+        <button id="manage" class="primary">Connect</button>
+      </div>
+      <nav class="row" aria-label="Workspace sections">
+        <button data-section="prepare" aria-pressed="true">Prepare</button>
+        <button data-section="files" aria-pressed="false">
+          Files <span id="fileCount"></span>
+        </button>
+        <button data-section="jobs" aria-pressed="false">Jobs <span id="jobDot"></span></button>
+      </nav>
+    </header>
+
+    <main>
+      <div id="notice" role="status" hidden></div>
+      <section id="prepare">
+        <div class="eyebrow">Kidepolku example</div>
+        <div class="row title">
+          <h1>Argon in NVT</h1>
+          <span class="pill">Local editor</span>
+        </div>
+        <p>216 atoms · 85 K · 2 fs · 2,000 steps</p>
+        <div class="switch" role="group" aria-label="Input views">
+          <button data-view="python" aria-pressed="true">Kidepolku</button>
+          <button data-view="native" aria-pressed="false">LAMMPS</button>
+          <button data-view="slurm" aria-pressed="false">Slurm</button>
+        </div>
+        <div class="code">
+          <div class="row">
+            <label for="editor" id="filename" class="grow">argon.py</label>
+            <button id="copy">Copy</button>
+          </div>
+          <textarea
+            id="editor"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            wrap="soft"
+          ></textarea>
+        </div>
+        <p class="hint" id="explain"></p>
+        <button id="reviewLink" class="wide" hidden>Review in Jobs →</button>
+        <aside>
+          <div class="row">
+            <h2>Guided assistant</h2>
+            <small>Not live AI</small>
+          </div>
+          <select id="topic" aria-label="Guidance topic" class="wide">
+            <option value="prepare">How do I prepare this example?</option>
+            <option value="connect">Where do I sign in?</option>
+            <option value="files">How do I inspect outputs?</option>
+            <option value="watch">How do I watch a job?</option>
+          </select>
+          <p id="guidance"></p>
+        </aside>
+      </section>
+
+      <section id="files" hidden>
+        <div class="eyebrow">File gate</div>
+        <h1>Inspect text files</h1>
+        <label id="drop" class="drop">
+          <strong>Drop files or choose from disk</strong>
+          <span>UTF-8 · 256 KiB per file · Up to 10 files</span>
+          <input type="file" id="localFiles" multiple aria-label="Choose local files" />
+        </label>
+        <p class="hint">
+          No uploads. Previews show up to 8,192 characters. Files and drafts stay in memory while
+          this panel is open.
+        </p>
+        <div id="localList" class="stack"></div>
+        <div id="inspect" hidden>
+          <h2 id="inspectedName"></h2>
+          <p id="integrity"></p>
+          <pre id="preview" tabindex="0"></pre>
+          <div class="row wrap">
+            <button id="save" class="primary">Save text as…</button>
+            <button id="remove">Remove</button>
+          </div>
+        </div>
+        <hr />
+        <h2>Remote files</h2>
+        <p class="requires">Connect to browse files on the selected system.</p>
+        <label for="directory">Absolute remote directory</label>
+        <div class="row">
+          <input id="directory" placeholder="/path/to/run" autocomplete="off" />
+          <button data-remote id="browse" disabled>List</button>
+        </div>
+        <div class="stack" id="remoteList"></div>
+        <label for="remoteFile">Remote text output</label>
+        <input id="remoteFile" placeholder="/path/to/run/result.out" autocomplete="off" />
+        <button data-remote class="wide" id="fetchFile" disabled>Download to file gate</button>
+      </section>
+
+      <section id="jobs" hidden>
+        <div class="eyebrow">FirecREST · Slurm</div>
+        <div class="row title">
+          <h1>My jobs</h1>
+          <button id="list" data-remote disabled>Refresh</button>
+        </div>
+        <p class="requires">Connect to review your jobs and resources.</p>
+        <p>
+          Up to 100 entries within the API time window. Regular numeric job IDs and numeric array
+          tasks only.
+        </p>
+        <div id="queue" class="stack"></div>
+        <label for="jobId">Job ID</label>
+        <div class="row wrap">
+          <input id="jobId" autocomplete="off" placeholder="Job number" />
+          <button data-remote id="status" disabled>Status</button>
+          <button data-remote id="watch" disabled>Watch</button>
+        </div>
+        <p id="jobStatus" role="status"></p>
+        <aside id="watchBox" hidden>
+          <h2 id="watched"></h2>
+          <p>One check per minute while Chrome is awake and your session is active.</p>
+          <button data-remote id="stop" disabled>Stop watching</button>
+        </aside>
+        <aside id="completion" hidden>
+          <h2 id="finished"></h2>
+          <p>
+            Look up standard output before downloading. If unavailable, enter the path under Files.
+          </p>
+          <button data-remote id="output" disabled>Find output →</button>
+        </aside>
+        <hr />
+        <h2>Review a submission</h2>
+        <p>
+          Uses your allocation. Only the Slurm script and job settings are sent. Stage inputs
+          separately and confirm the executable on your centre.
+        </p>
+        <button id="showScript">Edit Slurm script →</button>
+        <label for="account">Allocation account</label>
+        <input id="account" placeholder="Your Slurm account" autocomplete="off" />
+        <label for="workdir">Existing remote working directory</label>
+        <input id="workdir" placeholder="/path/to/staged/run" autocomplete="off" />
+        <button data-remote id="review" class="primary wide" disabled>
+          Review script and allocation
+        </button>
+      </section>
+    </main>
+
+    <footer>
+      <div class="eyebrow">Official portals · open in a new tab</div>
+      <div class="row wrap">
+        <a target="_blank" rel="noreferrer" href="https://www.roihu.csc.fi/">Roihu</a>
+        <a target="_blank" rel="noreferrer" href="https://www.lumi.csc.fi/">LUMI</a>
+        <a target="_blank" rel="noreferrer" href="https://my.csc.fi/">MyCSC</a>
+        <a target="_blank" rel="noreferrer" href="https://my-eurohpc.eu/">EuroHPC</a>
+      </div>
+    </footer>
+
+    <dialog id="connection" aria-labelledby="connectTitle">
+      <h2 id="connectTitle">FirecREST session</h2>
+      <p id="connectionHelp"></p>
+      <a id="tokenLink" target="_blank" rel="noreferrer">Open official token page</a>
+      <div id="entry">
+        <label for="personal">Personal FirecREST token</label>
+        <input
+          type="password"
+          id="personal"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="16384"
+          placeholder="Paste locally here only"
+        />
+        <p class="hint">
+          Use a personal token only. Never enter your CSC password. This grants access to jobs and
+          files. Only the chosen centre receives it.
+        </p>
+        <details id="fallback">
+          <summary>Token has no readable expiry?</summary>
+          <label for="issued">Actual issue time in your local time zone</label>
+          <input type="datetime-local" id="issued" step="1" />
+          <label class="check"
+            ><input type="checkbox" id="confirmedTime" />I confirm this issue time. Lock after 24
+            hours.</label
+          >
+        </details>
+        <p>Chrome session memory only. Reconnect manually after expiry or browser restart.</p>
+      </div>
+      <p id="connectError" role="alert"></p>
+      <div class="row wrap">
+        <button id="connect" class="primary">Start session</button>
+        <button id="forget" hidden>Forget token</button>
+        <button id="closeSession">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="approval" aria-labelledby="approveTitle">
+      <h2 id="approveTitle">Confirm Slurm submission</h2>
+      <p id="target"></p>
+      <pre id="exact" tabindex="0"></pre>
+      <p>
+        This sends the exact script above and job settings to FirecREST. Execution can consume your
+        allocation. No local files will be uploaded.
+      </p>
+      <label class="check"
+        ><input id="agree" type="checkbox" />I reviewed the centre, account, directory and script. I
+        approve this use of the allocation.</label
+      >
+      <div class="row wrap">
+        <button id="cancel" autofocus>Cancel</button>
+        <button id="submit" class="primary" disabled>Submit once</button>
+      </div>
+    </dialog>
+  </body>
+</html>
