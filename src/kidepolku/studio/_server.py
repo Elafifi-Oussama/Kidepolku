@@ -1,0 +1,246 @@
+"""Loopback-only desktop session. No arbitrary files, commands or remote jobs."""
+
+from __future__ import annotations
+
+import json
+import secrets
+from concurrent.futures import Future, ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from typing import Any, cast
+
+from ..bio._graph import chemistry
+from ..bio.search import CompoundSearch
+from ._science import (
+    Candidate,
+    Data,
+    Plan,
+    _integer,
+    _sample_pages,
+    card,
+    lookup,
+    prepare_plan,
+    providers,
+)
+
+_ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/style.css": ("style.css", "text/css"),
+    "/studio.js": ("studio.js", "text/javascript"),
+    "/viewer.js": ("viewer.js", "text/javascript"),
+}
+
+
+class Session:
+    """Hold only known candidate pages, one-use reviews and local job handles."""
+
+    def __init__(self, root: Path, cache: Path | None, offline: bool) -> None:
+        self.root = root
+        self.cache = cache
+        self.offline = offline
+        self.samples: dict[str, Candidate] = {}
+        self.records: dict[str, Candidate] = {}
+        self.lock = Lock()
+        self.pool = ThreadPoolExecutor(max_workers=1)
+        self.runs: dict[str, Future[Data]] = {}
+        self.pending: dict[str, Plan] = {}
+        for page in _sample_pages():
+            item = page.matches[0]
+            self.samples[str(item.cid)] = Candidate(page, item, True)
+
+    def _remember(self, page: CompoundSearch) -> list[Data]:
+        rows = []
+        for item in page.matches:
+            key = secrets.token_hex(12)
+            rows.append(card(key, item))
+            with self.lock:
+                if len(self.records) >= 60:
+                    self.records.pop(next(iter(self.records)))
+                self.records[key] = Candidate(page, item)
+        return rows
+
+    def _launch(self, data: Data) -> Data:
+        if set(data) != {"ticket", "cid"}:
+            raise ValueError("Run only the reviewed settings.")
+        ticket = data.get("ticket")
+        with self.lock:
+            if not isinstance(ticket, str) or ticket not in self.pending:
+                raise ValueError("Review this calculation again before running.")
+            plan = self.pending[ticket]
+            if type(data.get("cid")) is not int or data["cid"] != plan.candidate.hit.cid:
+                raise ValueError("Confirm the reviewed CID.")
+            if plan.preview["reason"]:
+                raise ValueError(plan.preview["reason"])
+            if any(not task.done() for task in self.runs.values()):
+                raise ValueError("Another local run is active. Wait for it to finish.")
+            del self.pending[ticket]
+            run_id = secrets.token_hex(8)
+            self.runs[run_id] = self.pool.submit(plan.execute, self.root, run_id)
+        return dict(id=run_id)
+
+    def dispatch(self, action: str, data: Data) -> Data:
+        """Route small JSON requests. Only an explicit run may launch a provider."""
+        if action == "init":
+            return dict(
+                providers=providers(),
+                offline=self.offline,
+                samples=[card(k, v.hit) for k, v in self.samples.items()],
+            )
+        if action == "search":
+            page = lookup(data, self.cache, self.offline)
+            return dict(
+                rows=self._remember(page),
+                total=page.total,
+                page=page.page,
+                pages=page.pages,
+            )
+        if action in ("view", "review"):
+            key = data.get("key")
+            with self.lock:
+                item = (
+                    (self.samples.get(key) or self.records.get(key))
+                    if isinstance(key, str)
+                    else None
+                )
+            if not item:
+                raise ValueError("Selection expired. Search for this compound again.")
+            if action == "view":
+                return item.preview(_integer(data.get("seed"), 1, 2147483645, "Seed"))
+            plan = prepare_plan(item, data, self.cache)
+            ticket = secrets.token_hex(16)
+            with self.lock:
+                if len(self.pending) >= 8:
+                    self.pending.pop(next(iter(self.pending)))
+                self.pending[ticket] = plan
+            return dict(ticket=ticket, **plan.preview)
+        if action == "run":
+            return self._launch(data)
+        if action == "result":
+            key = data.get("id")
+            with self.lock:
+                job = self.runs.get(key) if isinstance(key, str) else None
+            if job is None:
+                raise ValueError("Unknown run in this session.")
+            if not job.done():
+                return dict(running=True)
+            return job.result()
+        raise ValueError("Unknown Studio operation.")
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        # Keep browser queries and credentials out of the terminal.
+        pass
+
+    @property
+    def _host(self) -> Studio:
+        return cast(Studio, self.server)
+
+    def _reply(self, status: int, body: bytes, mime: str = "application/json") -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; "
+            "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        )
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _valid_host(self) -> bool:
+        return self.headers.get_all("Host") == [self._host.address]
+
+    def do_GET(self) -> None:
+        """Serve the four packaged resources only."""
+        if not self._valid_host():
+            self._reply(403, b"{}")
+        elif self.path in _ASSETS:
+            name, mime = _ASSETS[self.path]
+            self._reply(200, Path(__file__).with_name(name).read_bytes(), mime)
+        else:
+            self._reply(404, b"{}")
+
+    def do_POST(self) -> None:
+        """Require a same-origin JSON call with a per-process token."""
+        token = self.headers.get("X-Studio-Token", "")
+        if (
+            not self._valid_host()
+            or self.headers.get_all("Origin") != ["http://" + self._host.address]
+            or not token.isascii()
+            or not secrets.compare_digest(token, self._host.token)
+            or not self.path.startswith("/api/")
+        ):
+            self._reply(
+                403, b'{"error":"Open the full Studio link printed by the local command."}'
+            )
+            return
+        length = self.headers.get("Content-Length", "")
+        if (
+            self.headers.get_content_type() != "application/json"
+            or "Transfer-Encoding" in self.headers
+            or not length.isascii()
+            or not length.isdecimal()
+            or len(length) > 5
+            or not 1 <= int(length) <= 8192
+        ):
+            self._reply(400, b'{"error":"Expected a small JSON request."}')
+            return
+        try:
+            data = json.loads(self.rfile.read(int(length)))
+            if not isinstance(data, dict):
+                raise ValueError("Expected a JSON object.")
+            result = self._host.session.dispatch(self.path[5:], data)
+            body = json.dumps(result, allow_nan=False).encode()
+        except (ValueError, RuntimeError, ImportError, OSError) as exc:
+            self._reply(400, json.dumps({"error": str(exc)[:650]}).encode())
+        except Exception as exc:
+            self._reply(
+                500,
+                json.dumps(
+                    {
+                        "error": f"{type(exc).__name__} in the local calculation. Check the run folder and installed packages."
+                    }
+                ).encode(),
+            )
+        else:
+            self._reply(200, body)
+
+
+class Studio(ThreadingHTTPServer):
+    """Serve a single researcher's session on IPv4 loopback."""
+
+    def __init__(self, root: Path, cache: Path | None, offline: bool, port: int = 0):
+        self.token = secrets.token_urlsafe(32)
+        self.session = Session(root, cache, offline)
+        super().__init__(("127.0.0.1", port), _Handler)
+        self.address = f"127.0.0.1:{self.server_port}"
+
+    def server_close(self) -> None:
+        """Let an explicitly started calculation finish before exiting."""
+        super().server_close()
+        self.session.pool.shutdown(wait=True)
+
+
+def serve(root: Path, cache: Path | None, offline: bool, port: int) -> int:
+    """Print a private local URL without opening a browser or contacting PubChem."""
+    if not 0 <= port <= 65535:
+        raise ValueError("Choose a port from 0 to 65535.")
+    try:
+        chemistry()
+    except RuntimeError as exc:
+        raise RuntimeError("Install the rdkit extra (rdkit==2025.9.6) for Studio.") from exc
+    with Studio(root, cache, offline, port) as server:
+        print("Open this private URL in a browser on the same computer.")
+        print(f"http://{server.address}/#{server.token}", flush=True)
+        print(f"Results are saved in {root.resolve()}. Press Ctrl+C to stop.", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("Closing Studio after any active calculation.")
+    return 0

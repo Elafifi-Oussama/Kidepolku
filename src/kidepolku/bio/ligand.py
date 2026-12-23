@@ -42,16 +42,17 @@ class Ligand:
         name: str | None = None,
         *,
         formula: str | None = None,
+        smiles: str | None = None,
         page: int = 1,
         page_size: int = 10,
         exact: bool = False,
         cache_dir: Path | str | None = None,
         offline: bool = False,
     ) -> CompoundSearch:
-        """Review one PubChem page by name or by molecular formula, never both."""
+        """Review one PubChem page by name, molecular formula or exact SMILES."""
         from .search import search
 
-        return search(name, page, page_size, cache_dir, offline, exact, formula)
+        return search(name, page, page_size, cache_dir, offline, exact, formula, smiles)
 
     @staticmethod
     def from_selection(path: str | Path, *, cache_dir: Path | str | None = None) -> Ligand:

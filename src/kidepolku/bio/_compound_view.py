@@ -145,7 +145,7 @@ update();
 """
 
 
-def _structure(hit: CompoundMatch) -> str:
+def _structure(hit: CompoundMatch, *, thumbnail: bool = False) -> str:
     """Embed a drawing as an image, keeping untrusted record text outside SVG markup."""
     if not hit.smiles or len(hit.smiles) > 1024:
         return ""
@@ -158,7 +158,9 @@ def _structure(hit: CompoundMatch) -> str:
         mol = chem.MolFromSmiles(hit.smiles, params)
         if mol is None or mol.GetNumAtoms() > 128:
             return ""
-        canvas = draw.MolDraw2DSVG(500, 250)
+        canvas = draw.MolDraw2DSVG(220, 180) if thumbnail else draw.MolDraw2DSVG(500, 250)
+        if thumbnail:
+            canvas.drawOptions().bondLineWidth = 3.5
         draw.PrepareAndDrawMolecule(canvas, mol)
         canvas.FinishDrawing()
         svg = b64encode(canvas.GetDrawingText().encode()).decode("ascii")

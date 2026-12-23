@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kidepolku Studio · Molecular workspace</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="viewer.js" defer></script>
+<script src="studio.js" defer></script>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <svg width="35" height="38" viewBox="0 0 36 40" aria-hidden="true">
+   <path fill="#00877d" d="M18 0 35 10 18 20 1 10Z"/>
+   <path fill="#005e5c" d="M1 12 17 21.5V40L1 30Z"/>
+   <path fill="#15ac97" d="M35 12 19 21.5V40L35 30Z"/>
+   <path fill="#9aeade" d="M18 0V20L1 10Z" opacity=".57"/>
+   <path d="M9 10 26 20 26 30M10 31 10 20 26 10" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"/>
+  </svg>
+  <span>Kidepolku <b>Studio</b></span>
+ </div>
+ <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button></nav>
+ <div class="tools"><span class="status" id="status">Connecting</span><button class="icon" title="Quick guide" aria-label="Quick guide" id="help"><i data-i="help"></i></button></div>
+</header>
+<div id="alert" role="alert" hidden></div>
+<div class="mobile"><button data-pane="library">Compounds</button><button data-pane="view" class="current">Structure</button><button data-pane="settings">Calculate</button></div>
+<main data-pane="view">
+ <aside id="library">
+  <div class="padded">
+   <h2><i data-i="hex"></i>Compounds</h2>
+   <form id="lookup">
+    <div class="segments" id="modes">
+     <button type="button" class="on" data-mode="name">Name</button>
+     <button type="button" data-mode="formula">Formula</button>
+     <button type="button" data-mode="smiles">SMILES</button>
+    </div>
+    <div class="input"><i data-i="search"></i><input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Search PubChem" aria-label="Search compounds" required><button aria-label="Search" title="Search"><i data-i="arrow"></i></button></div>
+    <label class="check" id="exactRow"><input type="checkbox" id="exact"> Match complete name</label>
+   </form>
+   <div class="line"><h3 id="listing">Example library</h3><button class="link" id="samples" hidden>Examples</button></div>
+  </div>
+  <div id="list" aria-live="polite"></div>
+  <div class="line" id="pages" hidden><button id="prev" class="icon" aria-label="Previous page"><i data-i="left"></i></button><span id="page"></span><button class="icon" aria-label="Next page" id="next"><i data-i="right"></i></button></div>
+  <div class="foot"><i data-i="db"></i><span id="source">Local examples from PubChem</span></div>
+ </aside>
+ <section id="view">
+  <div class="stage">
+   <div class="heading">
+    <div><div class="title"><h1 id="name">Molecule</h1><button id="details" class="icon" title="Compound details" aria-label="Compound details"><i data-i="info"></i></button></div>
+     <div id="metadata"></div>
+    </div>
+    <div class="segments raised" id="format"><button class="on" id="three">3D</button><button id="two">2D</button></div>
+   </div>
+   <div id="viewport">
+    <canvas id="model" aria-label="Rotate the molecule by dragging or using the arrow keys. Select atoms here or use the atom list." tabindex="0"></canvas>
+    <img id="diagram" alt="RDKit structure drawing" hidden>
+    <div id="message" role="status">Loading structures…</div>
+    <div class="vertical raised" id="controls">
+     <button class="icon" id="plus" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
+     <button class="icon" id="minus" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
+     <button class="icon" id="home" title="Reset view" aria-label="Reset view"><i data-i="fit"></i></button>
+     <hr>
+     <button class="icon" id="hydrogen" title="Show hydrogen atoms" aria-label="Show hydrogen atoms" aria-pressed="true">H</button>
+     <button class="icon" id="labels" title="Atom labels" aria-label="Atom labels" aria-pressed="false"><i data-i="tag"></i></button>
+    </div>
+   </div>
+   <div class="legend"><div id="elements"></div><span id="style">Ball &amp; stick</span></div>
+   <div id="hint"><i data-i="move"></i> Drag to rotate <b>·</b> Scroll to zoom <b>·</b> Select atoms to measure</div>
+  </div>
+  <div class="selection">
+   <div class="line"><h2><i data-i="target"></i>Atom selection <span id="picked">0</span></h2>
+    <div><button id="clear" class="link" hidden>Clear</button><button class="light" id="atomList"><i data-i="list"></i>Atom list</button></div></div>
+   <div id="measure" aria-live="polite"></div>
+   <small>Measurements use the displayed conformer. Runs use the whole molecule.</small>
+  </div>
+ </section>
+ <aside id="settings">
+  <h2><i data-i="sliders"></i>Calculation</h2>
+  <form id="config">
+   <div class="options">
+    <label>Study<select id="kind"><option value="point">Single-point energy</option><option value="optimize">Geometry optimization</option><option value="water">Dynamics in water</option></select></label>
+    <label>Engine<select id="engine"></select></label>
+    <small id="availability"></small>
+    <div id="quantum">
+     <label>Method<select id="method"></select></label>
+     <label id="basisRow">Basis set<select id="basis"></select></label>
+     <div class="pair"><div><span>Charge</span><div class="fixed" id="charge">0 e</div></div><div><span>Multiplicity</span><div class="fixed">1 · Singlet</div></div></div>
+    </div>
+    <div id="water" hidden>
+     <div class="pair"><label>Temperature (K)<input type="number" id="temp" min="273" max="330" value="300" required></label><label>Duration (ps)<input type="number" id="duration" value="0.1" min="0.05" max="10" step=".05" required></label></div>
+     <div class="pair"><label>Ensemble<select id="ensemble"><option>NVT</option><option>NPT</option></select></label><label>Pressure (bar)<input id="pressure" type="number" min=".1" max="100" step="any" value="1" disabled required></label></div>
+     <div class="pair"><label>Solute (mol/L)<input type="number" id="molarity" value=".1" min=".05" max=".2" step="any" required></label><label>NaCl pairs<input type="number" id="salt" value="0" min="0" max="5" required></label></div>
+     <label>Partial charges<select id="charges"><option>Gasteiger</option><option>AM1-BCC</option></select></label>
+    </div>
+    <label>Conformer seed<input id="seed" type="number" min="1" max="2147483645" value="42" required></label>
+    <div id="modelNote"></div>
+   </div>
+   <div class="action">
+    <div role="status" id="note"></div>
+    <button class="primary" id="review" disabled>Review calculation<i data-i="arrow"></i></button>
+    <small id="local"><i data-i="monitor"></i> Runs locally on this computer</small>
+   </div>
+  </form>
+ </aside>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle">
+ <div class="line modalbar"><h2 id="modalTitle"></h2><button class="icon" id="close" title="Close" aria-label="Close dialog"><i data-i="close"></i></button></div>
+ <div id="body"></div>
+</dialog>
+</body></html>

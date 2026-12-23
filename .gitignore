@@ -17,3 +17,4 @@ SESSION_DATA*.csv
 *.bundle
 kidepolku-openmm-*/
 kidepolku-gromacs-*/
+kidepolku-runs/

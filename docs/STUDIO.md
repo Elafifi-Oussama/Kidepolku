@@ -1,0 +1,141 @@
+# Kidepolku Studio
+
+Studio is a local, single-user interface to the existing Kidepolku Python
+profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
+and launch an installed provider. The browser does not need extensions or a
+remote rendering service.
+
+## Start a session
+
+Use Python 3.11 or newer in a fresh virtual environment. From a checkout run
+
+```bash
+python -m pip install ".[rdkit]"
+kidepolku doctor
+kidepolku studio
+```
+
+Open the **complete private link** printed in the terminal on that computer.
+Keep the terminal open. Stop with Ctrl+C. Active calculations are allowed
+to finish. The default output folder is `kidepolku-runs`. For a fully local
+session with a specific cache, use
+
+```bash
+kidepolku studio --offline --cache-dir cache --output studies
+```
+
+The service binds only to IPv4 loopback on a free port by default.
+`--port 8765` requests a fixed local port. The fragment in the link holds
+an ephemeral session token. Do not share the link, forward the port or
+expose the service publicly. Browser requests cannot provide provider
+executables, commands, input scripts or server paths. Use a trusted local
+environment. The interface does not manage accounts or submit cluster jobs.
+
+## From search to review
+
+1. Studio opens with caffeine labelled as a saved example. Six examples
+   work without internet. No network request or provider run is triggered
+   by opening the workspace. On smaller screens switch between **Compounds**,
+   **Structure** and **Calculate**.
+2. Enter a public name such as `xylene`, a formula such as `C8H10`, or a
+   SMILES such as `CCO`. A new search may send the query and CIDs to
+   [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest). Keep
+   confidential structures offline. **Match complete name** also searches
+   synonyms. Select a row explicitly. The search alone never replaces your
+   current molecule. Check the title, formula, charge, CID, IUPAC name,
+   SMILES and InChIKey in the information panel.
+3. Switch between the 2D drawing and 3D ball-and-stick view. The 3D sticks
+   indicate connectivity only. Drag or use arrow keys to rotate, scroll or
+   pinch to zoom. Use **Atom list** or select atoms directly. Two atoms give
+   distance in nm. Three give the angle in degrees at the second atom.
+   A fourth selection starts over. Clicking an already selected atom removes
+   it. Labels are element plus one-based site ID in the prepared structure,
+   including hydrogens.
+4. Choose the study, engine and explicit settings. **Review calculation**
+   checks the CID, geometry hash and model. Inspect the Python request
+   and, for electronic calculations, the engine input. The reviewed seed
+   and molecular identity determine the coordinates. Rotation, zoom,
+   hydrogen visibility and atom selection do not alter a calculation.
+   All runs use the whole molecule. Confirm spin, protonation, stereochemistry,
+   model suitability and available compute resources before continuing.
+5. **Run calculation** launches one real job on this machine. Each reviewed
+   request can start once. One calculation runs at a time per session.
+   Closing the dialog does not stop the job. Use **Results** in the same
+   tab to check progress or download CSV and JSON. Keep the output directory.
+   Reloading the tab clears its job list, while the files remain.
+
+## Methods and requirements
+
+All 3D preparation uses RDKit 2025.9.6, ETKDGv3 with explicit hydrogen
+atoms and a user-visible seed (42 initially). Studio accepts neutral,
+connected molecules of 2–64 atoms made of H, C, N, O and F with resolved
+supported stereochemistry. The electronic profiles assume a singlet.
+Radicals, labelled isotopes and mapped SMILES are excluded. A database hit
+alone never establishes a suitable model.
+
+| Study | Providers | Conditions and outputs |
+| --- | --- | --- |
+| Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces |
+| Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |
+| Single point | [CP2K](CP2K.md) | PBE/GTH, DZVP-MOLOPT-GTH, isolated molecule within the documented cell limits |
+| Geometry optimization | xTB | Tight GFN2-xTB with separate endpoint evaluations and an initial/final 3D viewer |
+| [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
+
+Install engines separately. For PySCF use the `pyscf` extra. Water-box
+preparation requires the `openff` extra including OpenMM, even with GROMACS.
+GROMACS also requires `gmx` and the `mdanalysis` extra. AM1-BCC needs
+AmberTools. Detection is a presence check. Missing or incompatible
+providers do not cause automatic substitution. Installed LAMMPS profiles
+cover other systems and are not used for these PubChem calculations.
+
+Water studies use a 1 fs timestep and 50 fs sampling. Choose 0.05–10 ps in
+whole sampling intervals, 273–330 K, 0.05–0.2 mol/L, 0–5 NaCl pairs and
+optionally an NPT target of 0.1–100 bar. Initial target density is 1 g/cm³.
+Short NPT runs can fail if the sampled volume never changes. Curves include
+startup. Do not infer equilibration, a reliable uncertainty or solubility.
+Check the recorded minimization status and model limitations.
+
+## Evidence and interpretation
+
+Each run gets its own directory. Keep `request.json`, `result.json`,
+`engine/provenance.json` and the native files together. The request
+includes the original search evidence, settings, ordered coordinates in
+nm, bonds and a geometry SHA-256. Quantum CSV files contain total energy
+in kJ/mol and Cartesian forces in kJ/mol/nm. The chart shows the magnitude
+of each vector. The optimization chart uses the final geometry. For NPT,
+`observables.csv` joins thermodynamic and cell files only when their time
+columns match. Inspect paths and native logs for local identifiers before
+sharing. A portable preview of stored results cannot start a job.
+
+For an offline Python equivalent of an example, try
+
+```python
+from kidepolku import XTB
+from kidepolku.studio import example
+
+compound = example(cid=2519)
+study = compound.quantum(
+    confirm_cid=2519, seed=42, method="GFN2-xTB", charge=0, multiplicity=1
+)
+print(study.translate(backend=XTB()))
+```
+
+For seed 42, our caffeine preview had 24 sites. C1–N2 measured
+0.14332 nm and C1–N2–C3 measured 126.42°. These are measurements of one
+generated conformer. They are not experimental or optimized values.
+
+## Example data
+
+The small read-only snapshots in `studio/examples.json` contain the original
+NCBI PubChem PUG REST exact-name CID and property responses, retrieval
+timestamps and SHA-256 hashes. The reader reconstructs the query URLs
+and checks both responses before use. Source records are
+[caffeine](https://pubchem.ncbi.nlm.nih.gov/compound/2519),
+[aspirin](https://pubchem.ncbi.nlm.nih.gov/compound/2244),
+[benzene](https://pubchem.ncbi.nlm.nih.gov/compound/241),
+[ethanol](https://pubchem.ncbi.nlm.nih.gov/compound/702),
+[acetone](https://pubchem.ncbi.nlm.nih.gov/compound/180) and
+[water](https://pubchem.ncbi.nlm.nih.gov/compound/962).
+See [Kim et al. (2018)](https://doi.org/10.1093/nar/gky294),
+[PubChem data sources](https://pubchem.ncbi.nlm.nih.gov/sources/)
+and [NOTICE](../NOTICE). Database records retain their source terms.

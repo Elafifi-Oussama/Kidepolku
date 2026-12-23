@@ -1,4 +1,4 @@
-"""Page through PubChem names or formulas and bind an explicit CID to two cached responses."""
+"""Page through PubChem names, formulas or structures and bind an explicit CID to two cached responses."""
 
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ class SearchChoice:
     iupac_name: str | None
     inchikey: str | None
     by_formula: bool = False
+    by_smiles: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,10 +70,13 @@ class CompoundSearch:
     index: Asset = field(repr=False)
     records: Asset = field(repr=False)
     by_formula: bool = False
+    by_smiles: bool = False
 
     @property
     def mode(self) -> str:
         """Show which PubChem lookup produced the CID list."""
+        if self.by_smiles:
+            return "SMILES"
         return (
             "molecular formula"
             if self.by_formula
@@ -138,6 +142,7 @@ class CompoundSearch:
                 self.records,
                 self.exact,
                 self.by_formula,
+                self.by_smiles,
             )
             != self
         ):
@@ -160,6 +165,7 @@ class CompoundSearch:
             match.iupac_name,
             match.inchikey,
             self.by_formula,
+            self.by_smiles,
         )
         return Ligand(
             cid,
@@ -172,8 +178,34 @@ class CompoundSearch:
         )
 
 
-def _index_url(name: str, page: int, size: int, exact: bool, by_formula: bool) -> str:
-    if type(exact) is not bool or type(by_formula) is not bool:
+def _structure(text: str | None) -> str:
+    """Compare sanitised isomeric graphs, retaining isotope and stereo information."""
+    from ._graph import chemistry
+
+    if not isinstance(text, str) or not re.fullmatch(
+        r"[a-zA-Z0-9@+\-=\[\]()#%/\\.]{1,256}", text
+    ):
+        raise BioError(
+            "Use one SMILES string of up to 256 characters, without a name or atom maps."
+        )
+    chem = chemistry()
+    params = chem.SmilesParserParams()
+    params.parseName = False
+    params.allowCXSMILES = False
+    graph = chem.MolFromSmiles(text, params)
+    if (
+        graph is None
+        or not graph.GetNumAtoms()
+        or any(not a.GetAtomicNum() for a in graph.GetAtoms())
+    ):
+        raise BioError("Invalid SMILES structure.")
+    return str(chem.MolToSmiles(graph, isomericSmiles=True))
+
+
+def _index_url(
+    name: str, page: int, size: int, exact: bool, by_formula: bool, by_smiles: bool
+) -> str:
+    if any(type(flag) is not bool for flag in (exact, by_formula, by_smiles)):
         raise BioError("Choose exact=True or exact=False.")
     if (
         type(page) is not int
@@ -184,6 +216,11 @@ def _index_url(name: str, page: int, size: int, exact: bool, by_formula: bool) -
         raise BioError(
             f"Use a positive page number and page_size from 1 to {SEARCH_LIMIT}."
         )
+    if by_smiles:
+        if exact or by_formula:
+            raise BioError("Specify only the SMILES query.")
+        _structure(name)
+        return f"{_BASE}/smiles/cids/JSON?smiles={quote(name, safe='')}"
     if by_formula:
         if exact or molecular_formula(name) != name:
             raise BioError(
@@ -239,8 +276,9 @@ def _snapshot(
     records: Asset,
     exact: bool,
     by_formula: bool,
+    by_smiles: bool = False,
 ) -> CompoundSearch:
-    url = _index_url(name, page, size, exact, by_formula)
+    url = _index_url(name, page, size, exact, by_formula, by_smiles)
     ids = _ids(index)
     batch, properties = _slice(ids, page, size)
     for asset, expected in ((index, url), (records, properties)):
@@ -264,6 +302,10 @@ def _snapshot(
         composition = re.sub(r"[+-][0-9]*$", "", record.formula)
         if by_formula and molecular_formula(composition) != name:
             raise BioError(f"PubChem formula mismatch for CID {record.cid}.")
+        if by_smiles and _structure(record.smiles) != _structure(name):
+            raise BioError(
+                f"Different PubChem structure for CID {record.cid}. Check stereo and protonation."
+            )
         if record.cid in found or record.cid not in batch:
             raise BioError("Duplicate or unexpected PubChem CID in property response.")
         key = _text(entry.get("InChIKey"))
@@ -281,10 +323,19 @@ def _snapshot(
         )
     # Keep PubChem's page boundaries. Promote exact titles only within this page.
     ordered = [found[cid] for cid in batch]
-    if not by_formula:
+    if not by_formula and not by_smiles:
         ordered.sort(key=lambda hit: (hit.title or "").casefold() != name.casefold())
     return CompoundSearch(
-        name, exact, page, size, len(ids), tuple(ordered), index, records, by_formula
+        name,
+        exact,
+        page,
+        size,
+        len(ids),
+        tuple(ordered),
+        index,
+        records,
+        by_formula,
+        by_smiles,
     )
 
 
@@ -302,6 +353,7 @@ def verify_choice(ligand: Ligand) -> None:
         records,
         choice.exact,
         choice.by_formula,
+        choice.by_smiles,
     )
     if results._selected(ligand.cid) != ligand:
         raise BioError("Changed PubChem selection or identity.")
@@ -315,20 +367,24 @@ def search(
     offline: bool,
     exact: bool,
     formula: str | None = None,
+    smiles: str | None = None,
 ) -> CompoundSearch:
     """Fetch only one bounded property page and reuse the CID list offline."""
 
     by_formula = formula is not None
-    if (name is None) == (formula is None):
-        raise BioError("Provide either a name or a molecular formula.")
+    by_smiles = smiles is not None
+    if sum(x is not None for x in (name, formula, smiles)) != 1:
+        raise BioError("Provide one name, molecular formula or SMILES string.")
     query = molecular_formula(formula) if formula is not None else name
+    if smiles is not None:
+        query = smiles
     assert query is not None
 
     def parse_index(asset: Asset) -> tuple[Asset, list[int]]:
         return asset, _ids(asset)
 
     index, ids = fetch(
-        _index_url(query, page, size, exact, by_formula),
+        _index_url(query, page, size, exact, by_formula, by_smiles),
         source=_SOURCE,
         citation=_CITATION,
         parse=parse_index,
@@ -341,7 +397,7 @@ def search(
         source=_SOURCE,
         citation=_CITATION,
         parse=lambda records: _snapshot(
-            query, page, size, index, records, exact, by_formula
+            query, page, size, index, records, exact, by_formula, by_smiles
         ),
         cache_dir=cache_dir,
         offline=offline,
@@ -379,7 +435,7 @@ def restore_choice(path: Path, cache_dir: Path | str | None) -> Ligand:
     if (
         data.get("schema") != "kidepolku.compound.v1"
         or not isinstance(query, str)
-        or mode not in ("molecular formula", "word", "complete name")
+        or mode not in ("molecular formula", "word", "complete name", "SMILES")
         or type(cid) is not int
         or type(data.get("charge")) is not int
         or type(data.get("page")) is not int
@@ -388,7 +444,8 @@ def restore_choice(path: Path, cache_dir: Path | str | None) -> Ligand:
         raise BioError("Invalid PubChem selection.")
     by_formula = mode == "molecular formula"
     page = Ligand.search(
-        None if by_formula else query,
+        None if by_formula or mode == "SMILES" else query,
+        smiles=query if mode == "SMILES" else None,
         formula=query if by_formula else None,
         page=data["page"],
         page_size=data["page_size"],

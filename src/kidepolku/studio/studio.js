@@ -1,0 +1,824 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const paths = {
+  cube: "M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10",
+  chart: "M3 3v18h18M8 16v-5m5 5V6m5 10V9",
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10h.01",
+  hex: "M12 2 3 7v10l9 5 9-5V7ZM7 9v6m5 3 5-3m0-6-5-3",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+  arrow: "M4 12h16m-7-7 7 7-7 7",
+  left: "M15 5l-7 7 7 7",
+  right: "M9 5l7 7-7 7",
+  db: "M3 6c0-5 18-5 18 0S3 11 3 6v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  fit: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
+  tag: "M3 3h9l10 10-9 9L3 12ZM8 8h.01",
+  move: "M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3",
+  target: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5M12 12h.01",
+  list: "M4 5h.01M4 12h.01M4 19h.01M9 5h12M9 12h12M9 19h12",
+  sliders: "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7ZM13 10h4v4h-4ZM7 16h4v4H7Z",
+  monitor: "M2 4h20v13H2ZM12 17v4M8 21h8",
+  close: "M6 6l12 12M6 18 18 6",
+  check: "M4 12l5 5L20 6",
+};
+function icon(node) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  for (const [key, value] of Object.entries({
+    viewBox: "0 0 24 24",
+    stroke: "currentColor",
+    fill: "none",
+    "stroke-width": 1.8,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+  }))
+    svg.setAttribute(key, value);
+  path.setAttribute("d", paths[node.dataset.i]);
+  svg.append(path);
+  node.replaceChildren(svg);
+}
+document.querySelectorAll("i[data-i]").forEach(icon);
+function node(tag, text = "", cls = "") {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  n.className = cls;
+  return n;
+}
+function btn(text, fn, cls = "light") {
+  const b = node("button", text, cls);
+  b.type = "button";
+  b.onclick = fn;
+  return b;
+}
+function facts(rows) {
+  const box = node("dl");
+  for (const [k, v] of rows) {
+    const row = node("div");
+    row.append(node("dt", k), node("dd", v ?? "Unavailable"));
+    box.append(row);
+  }
+  return box;
+}
+function fold(title, content) {
+  const section = node("details");
+  section.append(node("summary", title), node("pre", content));
+  return section;
+}
+function download(name, data) {
+  const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
+    type: name.endsWith(".json") ? "application/json" : "text/csv",
+  });
+  const link = node("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 20000);
+}
+const token = location.hash.slice(1);
+const demo = window.studioPreview;
+let catalog,
+  rows = [],
+  active,
+  geometry,
+  searchMode = "name",
+  lastQuery,
+  viewSequence = 0,
+  searchSequence = 0,
+  busy = false;
+let jobs = [],
+  visibleJob;
+const names = {
+  XTB: "xTB",
+  PySCF: "PySCF",
+  CP2K: "CP2K",
+  NWChem: "NWChem",
+  OpenMM: "OpenMM",
+  GROMACS: "GROMACS",
+};
+const kinds = {
+  point: "Single-point energy",
+  optimize: "Geometry optimization",
+  water: "Dynamics in water",
+};
+const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 6 });
+const formula = (x) => x.replace(/[0-9]/g, (s) => "₀₁₂₃₄₅₆₇₈₉"[s]);
+async function api(action, payload = {}) {
+  if (demo) {
+    if (action === "init") return demo.init;
+    if (action === "view" && payload.seed === 42) return demo.views[payload.key];
+    if (action === "search") {
+      const query = payload.query.toLowerCase();
+      const found = catalog.samples.filter((x) =>
+        payload.mode === "formula"
+          ? x.formula === payload.query
+          : payload.mode === "smiles"
+            ? x.smiles === payload.query
+            : payload.mode === "exact"
+              ? x.title.toLowerCase() === query
+              : (x.title + " " + x.iupac).toLowerCase().includes(query),
+      );
+      return { rows: found, total: found.length, page: 1, pages: 1 };
+    }
+    throw Error("Run kidepolku studio locally to prepare new calculations.");
+  }
+  const r = await fetch("/api/" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json();
+  if (!r.ok) throw Error(data.error || "Studio connection failed. Check the terminal.");
+  return data;
+}
+function pane(which) {
+  document.querySelector("main").dataset.pane = which;
+  for (const b of document.querySelectorAll(".mobile button"))
+    b.classList.toggle("current", b.dataset.pane === which);
+  view.draw();
+}
+function modal(title, ...items) {
+  visibleJob = null;
+  $("modalTitle").textContent = title;
+  $("body").replaceChildren(...items);
+  $("modal").showModal();
+  $("modal").scrollTop = 0;
+}
+function failure(e) {
+  return node("div", e.message, "error");
+}
+$("close").onclick = () => $("modal").close();
+$("modal").onclose = () => {
+  visibleJob = null;
+};
+$("work").onclick = () => pane("view");
+document.querySelectorAll(".mobile button").forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
+$("help").onclick = () =>
+  modal(
+    "Using Studio",
+    node("h3", "1   Find a structure"),
+    node(
+      "p",
+      "Start with a saved example or submit a public name, molecular formula or exact SMILES. Check the CID, IUPAC name and stereochemistry in compound details.",
+    ),
+    node("h3", "2   Inspect the conformer"),
+    node(
+      "p",
+      "Drag or use arrow keys to rotate. Select two atoms to measure a distance or three to measure an angle at the second atom. The 3D view shows connectivity. Use 2D for bond orders.",
+    ),
+    node("h3", "3   Review before running"),
+    node(
+      "p",
+      "Choose an installed engine and check charge, singlet assumption, method and conditions. Studio supports small, neutral H/C/N/O/F molecules. A seeded conformer is a starting guess.",
+    ),
+    node(
+      "p",
+      "Results remain on disk. The results list belongs to this tab. Changing a view never changes the coordinates sent to an engine.",
+    ),
+  );
+function renderRows() {
+  $("list").replaceChildren();
+  for (const hit of rows) {
+    const isActive = hit.key === active?.key;
+    const c = btn("", () => choose(hit), "row" + (isActive ? " selected" : ""));
+    c.title = hit.iupac || hit.title;
+    c.setAttribute("aria-pressed", String(isActive));
+    const thumbnail = node("span", "", "thumb");
+    if (hit.image) {
+      const img = node("img");
+      img.src = hit.thumb || hit.image;
+      img.alt = "";
+      thumbnail.append(img);
+    }
+    const desc = node("span", "", "text");
+    desc.append(node("strong", hit.title), node("small", formula(hit.formula) + "  ·  " + hit.cid));
+    c.append(thumbnail, desc);
+    if (isActive) {
+      const tick = node("i");
+      tick.dataset.i = "check";
+      icon(tick);
+      c.append(tick);
+    }
+    $("list").append(c);
+  }
+  if (!rows.length) $("list").append(node("p", "No matches. Try a different query."));
+}
+function examples() {
+  searchSequence++;
+  rows = catalog.samples;
+  $("listing").textContent = "Example library";
+  $("pages").hidden = $("samples").hidden = true;
+  $("query").value = "";
+  renderRows();
+  $("list").scrollTop = 0;
+}
+$("samples").onclick = examples;
+for (const b of document.querySelectorAll("#modes button"))
+  b.onclick = () => {
+    searchMode = b.dataset.mode;
+    for (const item of b.parentNode.children) item.classList.toggle("on", item === b);
+    $("query").placeholder = {
+      name: demo ? "Search six examples" : "Search PubChem",
+      formula: demo ? "e.g. C8H10N4O2" : "e.g. C8H10",
+      smiles: "e.g. CCO",
+    }[searchMode];
+    $("exactRow").hidden = searchMode !== "name";
+    $("query").focus();
+  };
+async function search(req) {
+  const seq = ++searchSequence;
+  $("listing").textContent = "Searching…";
+  $("samples").hidden = false;
+  $("pages").hidden = true;
+  $("list").replaceChildren();
+  try {
+    const reply = await api("search", req);
+    if (seq !== searchSequence) return;
+    lastQuery = req;
+    rows = reply.rows;
+    $("listing").textContent = fmt(reply.total) + " " + (reply.total === 1 ? "record" : "records");
+    $("pages").hidden = reply.pages <= 1;
+    $("page").textContent = reply.page + " / " + reply.pages;
+    $("prev").disabled = reply.page <= 1;
+    $("next").disabled = reply.page >= reply.pages;
+    renderRows();
+    $("list").scrollTop = 0;
+  } catch (e) {
+    if (seq === searchSequence) {
+      $("listing").textContent = "Search unavailable";
+      $("list").replaceChildren(failure(e));
+    }
+  }
+}
+$("lookup").onsubmit = (e) => {
+  e.preventDefault();
+  search({
+    mode: searchMode === "name" && $("exact").checked ? "exact" : searchMode,
+    query: $("query").value.trim(),
+    page: 1,
+  });
+};
+$("prev").onclick = () => search({ ...lastQuery, page: lastQuery.page - 1 });
+$("next").onclick = () => search({ ...lastQuery, page: lastQuery.page + 1 });
+
+const view = new MoleculeView($("model"), selection);
+function selection() {
+  const target = $("measure");
+  $("picked").textContent = view.picks.length;
+  $("clear").hidden = !view.picks.length;
+  $("hydrogen").setAttribute("aria-pressed", view.hydrogen);
+  target.replaceChildren();
+  for (const id of view.picks)
+    target.append(btn(view.data.symbols[id - 1] + id + " ×", () => view.select(id), "sel"));
+  const value = view.measurement();
+  if (value !== "")
+    target.append(node("strong", typeof value === "number" ? value.toFixed(2) + "°" : value));
+  else
+    target.append(
+      node(
+        "span",
+        !view.data
+          ? "Choose a supported 3D structure."
+          : view.picks.length
+            ? "Select another atom for distance."
+            : "Select two atoms for distance or three for an angle.",
+      ),
+    );
+}
+$("clear").onclick = () => {
+  view.picks = [];
+  view.draw();
+  selection();
+};
+$("atomList").onclick = () => {
+  const keys = node("div");
+  keys.id = "atomgrid";
+  const update = () => {
+    keys.replaceChildren();
+    view.data.symbols.forEach((s, i) => {
+      const b = btn(s + (i + 1), () => {
+        view.select(i + 1);
+        update();
+      });
+      b.classList.toggle("on", view.picks.includes(i + 1));
+      b.setAttribute("aria-pressed", view.picks.includes(i + 1));
+      keys.append(b);
+    });
+  };
+  update();
+  modal(
+    "Select atoms",
+    node("p", "Choose up to three atoms in order. A fourth starts a new measurement."),
+    keys,
+    btn("Show measurement", () => $("modal").close(), "primary"),
+  );
+};
+function format(three) {
+  $("model").hidden = $("controls").hidden = $("hint").hidden = !three || !geometry;
+  $("diagram").hidden = three || !active.image;
+  $("three").classList.toggle("on", three);
+  $("two").classList.toggle("on", !three);
+  $("style").textContent = three ? "Ball & stick" : "2D structure";
+  $("atomList").disabled = !geometry || !three;
+  view.draw();
+}
+$("three").onclick = () => format(true);
+$("two").onclick = () => format(false);
+$("plus").onclick = () => view.zoom(1.18);
+$("minus").onclick = () => view.zoom(1 / 1.18);
+$("home").onclick = () => view.reset();
+$("labels").onclick = () => {
+  view.labels = !view.labels;
+  $("labels").setAttribute("aria-pressed", view.labels);
+  view.draw();
+};
+$("hydrogen").onclick = () => {
+  view.hydrogen = !view.hydrogen;
+  if (!view.hydrogen) view.picks = view.picks.filter((n) => view.data.symbols[n - 1] !== "H");
+  selection();
+  view.draw();
+};
+async function choose(hit, move = true) {
+  const seq = ++viewSequence;
+  active = hit;
+  geometry = null;
+  view.load(null);
+  if (move) pane("view");
+  renderRows();
+  $("name").textContent = $("name").title = hit.title;
+  $("metadata").replaceChildren(node("b", formula(hit.formula)), node("span", "CID " + hit.cid));
+  $("charge").textContent = hit.charge + " e";
+  $("diagram").removeAttribute("src");
+  if (hit.image) $("diagram").src = hit.image;
+  $("three").disabled = true;
+  $("two").disabled = !hit.image;
+  $("message").hidden = false;
+  $("message").textContent = "Preparing conformer…";
+  $("elements").replaceChildren();
+  format(true);
+  updateRun();
+  try {
+    const g = await api("view", { key: hit.key, seed: $("seed").valueAsNumber });
+    if (seq !== viewSequence) return;
+    geometry = g;
+    view.load(g);
+    $("three").disabled = false;
+    $("message").hidden = true;
+    $("metadata").append(node("span", g.symbols.length + " atoms"));
+    for (const sym of ["C", "H", "N", "O", "F"]) {
+      const count = g.symbols.filter((x) => x === sym).length;
+      if (!count) continue;
+      const el = node("span");
+      el.append(node("b", "", sym), sym + " " + count);
+      $("elements").append(el);
+    }
+    format(true);
+  } catch (e) {
+    if (seq !== viewSequence) return;
+    $("message").hidden = !!hit.image;
+    $("message").textContent = e.message;
+    $("elements").textContent = e.message;
+    format(!hit.image);
+  }
+  updateRun();
+}
+$("details").onclick = () => {
+  if (!active) return;
+  const link = node("a", "View CID " + active.cid + " on PubChem ↗");
+  link.href = active.url;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  const fields = [
+    ["Formula", active.formula],
+    ["IUPAC name", active.iupac],
+    ["Charge", active.charge + " e"],
+    ["InChIKey", active.inchikey],
+    ["SMILES", active.smiles],
+  ];
+  if (geometry)
+    fields.push(
+      ["Conformer", geometry.source + " · seed " + geometry.seed],
+      ["Record SHA-256", geometry.receipt.records_sha256],
+    );
+  modal(active.title, link, facts(fields));
+};
+function setOptions(id, keys, titles = {}, preferred) {
+  $(id).replaceChildren(...keys.map((k) => new Option(titles[k] || k, k)));
+  if (keys.includes(preferred)) $(id).value = preferred;
+}
+function setEngines() {
+  const kind = $("kind").value,
+    water = kind === "water";
+  const keys = water
+    ? ["OpenMM", "GROMACS"]
+    : kind === "point"
+      ? ["XTB", "PySCF", "NWChem", "CP2K"]
+      : ["XTB"];
+  $("quantum").hidden = water;
+  $("water").hidden = !water;
+  for (const field of $("water").querySelectorAll("input,select")) field.disabled = !water;
+  $("pressure").disabled = !water || $("ensemble").value === "NVT";
+  const labels = {};
+  for (const key of keys)
+    labels[key] = names[key] + (!demo && catalog.providers[key].reason ? " · unavailable" : "");
+  setOptions(
+    "engine",
+    keys,
+    labels,
+    keys.find((k) => !catalog.providers[k].reason),
+  );
+  setMethods();
+}
+function setMethods() {
+  const info = catalog.providers[$("engine").value];
+  setOptions("method", Object.keys(info.models));
+  $("availability").textContent = demo ? "" : info.reason;
+  setBasis();
+}
+function setBasis() {
+  const info = catalog.providers[$("engine").value];
+  const options = info.models[$("method").value]?.filter((x) => x) || [];
+  $("basisRow").hidden = !options.length;
+  setOptions("basis", options);
+  const water = $("kind").value === "water",
+    opt = $("kind").value === "optimize";
+  const text = water
+    ? "Sage · rigid TIP3P · 1 g/cm³. Timestep 1 fs, sampled every 50 fs. Exploratory short run."
+    : opt
+      ? "Relax the isolated geometry and recheck the final forces. A local minimum is not guaranteed."
+      : $("engine").value === "CP2K"
+        ? "Isolated PBE with GTH pseudopotentials. Grid 400 Ry. Check cell and basis convergence."
+        : "Compute energy and atomic forces at the displayed geometry. No relaxation.";
+  $("modelNote").replaceChildren(
+    node("strong", water ? "One solute in water" : opt ? "Tight optimization" : "Isolated molecule"),
+    text,
+  );
+  updateRun();
+}
+function updateRun() {
+  const reason = busy
+    ? "A calculation is running. Follow it in Results."
+    : !geometry
+      ? "A supported 3D structure is required."
+      : geometry.seed !== $("seed").valueAsNumber
+        ? "Apply the new seed by leaving the field."
+        : "";
+  $("note").textContent = reason;
+  $("review").disabled = !!reason;
+}
+$("kind").onchange = setEngines;
+$("engine").onchange = setMethods;
+$("method").onchange = setBasis;
+$("ensemble").onchange = () => {
+  $("pressure").disabled = $("ensemble").value === "NVT";
+};
+$("seed").oninput = updateRun;
+$("seed").onchange = () => {
+  if (active && $("seed").checkValidity()) choose(active, false);
+};
+function settings() {
+  const s = { engine: $("engine").value, kind: $("kind").value, seed: $("seed").valueAsNumber };
+  if (s.kind === "water")
+    Object.assign(s, {
+      temperature: $("temp").valueAsNumber,
+      duration: $("duration").valueAsNumber,
+      pressure: $("pressure").disabled ? null : $("pressure").valueAsNumber,
+      concentration: $("molarity").valueAsNumber,
+      charges: $("charges").value,
+      salt: $("salt").valueAsNumber,
+    });
+  else Object.assign(s, { method: $("method").value, basis: $("basis").value || null });
+  return s;
+}
+function summary(s, who, cid) {
+  const rows = [
+    ["Compound", who + " · CID " + cid],
+    ["Study", kinds[s.kind]],
+    ["Engine", names[s.engine]],
+    ["Seed", s.seed],
+  ];
+  if (s.kind === "water")
+    rows.push(
+      [
+        "Conditions",
+        s.temperature +
+          " K · " +
+          s.duration +
+          " ps · " +
+          (s.pressure ? s.pressure + " bar (NPT)" : "NVT"),
+      ],
+      ["Model", "Sage / TIP3P · " + s.charges],
+      ["Composition", s.concentration + " mol/L · " + s.salt + " NaCl pairs"],
+    );
+  else
+    rows.push(
+      ["Electronic model", [s.method, s.basis].filter(Boolean).join(" / ")],
+      ["State", "Neutral singlet"],
+    );
+  return facts(rows);
+}
+$("config").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!geometry || busy) return;
+  const cid = active.cid,
+    s = settings(),
+    seq = viewSequence;
+  modal("Review calculation", summary(s, active.title, cid));
+  const box = node("div");
+  $("body").append(box);
+  if (demo) {
+    box.append(
+      node(
+        "p",
+        "This portable preview shows recorded examples only. Start the installed app to run new calculations.",
+      ),
+      node("pre", "kidepolku studio"),
+      btn("View recorded results", historyList),
+    );
+    return;
+  }
+  box.textContent = "Checking structure and settings…";
+  try {
+    const plan = await api("review", { key: active.key, cid, settings: s, geometry: geometry.sha256 });
+    if (seq !== viewSequence) return;
+    box.replaceChildren(fold("Python request", plan.code));
+    if (plan.input) box.append(fold("Engine input", plan.input));
+    if (plan.reason) {
+      box.append(node("p", plan.reason, "error"));
+      return;
+    }
+    const run = btn(
+      "Run calculation",
+      async () => {
+        run.disabled = true;
+        try {
+          const reply = await api("run", { cid, ticket: plan.ticket });
+          const job = { id: reply.id, cid, title: active.title, settings: s };
+          jobs.unshift(job);
+          busy = true;
+          updateRun();
+          countJobs();
+          showResult(job);
+          poll(job);
+        } catch (err) {
+          box.append(failure(err));
+        }
+      },
+      "primary",
+    );
+    box.append(
+      node(
+        "p",
+        "This starts a real local calculation on the whole molecule. Confirm the identity and model. Keep the terminal open.",
+      ),
+      run,
+    );
+  } catch (err) {
+    box.replaceChildren(failure(err));
+  }
+};
+function countJobs() {
+  $("runs").textContent = jobs.length;
+  $("runs").classList.toggle("active", jobs.length > 0);
+}
+async function poll(job) {
+  try {
+    while (true) {
+      await new Promise((resolve) => setTimeout(resolve, 950));
+      const data = await api("result", { id: job.id });
+      if (!data.running) {
+        Object.assign(job, data);
+        break;
+      }
+    }
+  } catch (err) {
+    job.error = err.message;
+  }
+  busy = false;
+  updateRun();
+  if ($("modal").open && visibleJob === job) showResult(job);
+  else if ($("modal").open && visibleJob === "history") historyList();
+  else {
+    $("alert").replaceChildren(
+      btn(
+        job.title + " · " + (job.error ? "Run failed" : "Results ready") + " — Open",
+        () => showResult(job),
+        "link",
+      ),
+    );
+    $("alert").hidden = false;
+  }
+}
+function chart(xs, ys, bar) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "chart");
+  svg.setAttribute("viewBox", "0 0 530 222");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", bar ? "Atomic force magnitudes by atom" : "Sampled values over time");
+  const add = (tag, attrs, text = "") => {
+    const child = document.createElementNS(svg.namespaceURI, tag);
+    for (const [k, v] of Object.entries(attrs)) child.setAttribute(k, v);
+    child.textContent = text;
+    svg.append(child);
+    return child;
+  };
+  const low = bar ? 0 : Math.min(...ys),
+    high = Math.max(...ys);
+  const range = high - low || 1;
+  const y = (v) => 183 - (165 * (v - low)) / range;
+  const x = (i) => 84 + 423 * (bar ? (i + 0.5) / xs.length : i / Math.max(1, xs.length - 1));
+  for (let i = 0; i < 5; i++) {
+    const v = low + (range * i) / 4;
+    add("line", { x1: 80, x2: 518, y1: y(v), y2: y(v), stroke: "#dbe4eb" });
+    add("text", { x: 74, y: y(v) + 4, "text-anchor": "end" }, Number(v.toPrecision(5)));
+  }
+  if (!bar)
+    add("polyline", {
+      points: ys.map((v, i) => x(i) + "," + y(v)).join(" "),
+      fill: "none",
+      stroke: "#00796e",
+      "stroke-width": 2.5,
+    });
+  ys.forEach((v, i) => {
+    const width = Math.min(32, 292 / xs.length);
+    const el = bar
+      ? add("rect", { x: x(i) - width / 2, y: y(v), width, height: 183 - y(v), rx: 2, fill: "#008779" })
+      : add("circle", { cx: x(i), cy: y(v), r: ys.length > 70 ? 1.8 : 3.5, fill: "#00796e" });
+    const title = document.createElementNS(svg.namespaceURI, "title");
+    title.textContent = xs[i] + " · " + fmt(v);
+    el.append(title);
+    if (i % Math.ceil(xs.length / 9) === 0)
+      add("text", { x: x(i), y: 202, "text-anchor": "middle" }, bar ? xs[i] : fmt(xs[i]));
+  });
+  add("text", { x: 295, y: 221, "text-anchor": "middle" }, bar ? "Atom ID" : "Time (ps)");
+  return svg;
+}
+function compareGeometry(job) {
+  const box = node("div"),
+    stage = node("div", "", "compare"),
+    canvas = node("canvas"),
+    status = node("p");
+  const tabs = node("div", "", "segments");
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-label", "Rotate and inspect the initial or optimized geometry");
+  const structures = [job.request.geometry, job.results.optimized];
+  stage.append(canvas);
+  box.append(tabs, stage, status);
+  const viewer = new MoleculeView(canvas, () => {
+    const names = viewer.picks.map((i) => viewer.data.symbols[i - 1] + i).join(" – ");
+    const value = viewer.measurement();
+    status.textContent = names
+      ? names + "   " + (typeof value === "number" ? value.toFixed(2) + "°" : value)
+      : "Drag to rotate. Select atoms to measure this geometry.";
+  });
+  const switchTo = (i) => {
+    const chosen = viewer.picks.slice();
+    viewer.load(structures[i]);
+    chosen.forEach((n) => viewer.select(n));
+    Array.from(tabs.children).forEach((tab, k) => tab.classList.toggle("on", k === i));
+  };
+  tabs.append(
+    btn("Initial geometry", () => switchTo(0), ""),
+    btn("Optimized geometry", () => switchTo(1), ""),
+  );
+  switchTo(1);
+  return box;
+}
+function showResult(job) {
+  $("alert").hidden = true;
+  const s = job.settings,
+    r = job.results;
+  modal(
+    job.title + " · " + names[s.engine],
+    node(
+      "p",
+      kinds[s.kind] + " · CID " + job.cid + " · " + (demo ? "Recorded example" : "Run " + job.id),
+    ),
+  );
+  visibleJob = job;
+  const box = $("body");
+  if (job.error) {
+    box.append(node("p", job.error, "error"));
+    return;
+  }
+  if (!r) {
+    box.append(
+      node("h2", "Running locally…"),
+      node("p", "Leave the terminal open. You can close this dialog and return through Results."),
+    );
+    return;
+  }
+  if (r.series) {
+    box.append(
+      facts([
+        ["Atoms", r.atoms],
+        ["Water molecules", r.waters],
+        ["Minimization", r.minimization],
+        ["Samples", r.times.length],
+      ]),
+    );
+    const metric = node("select");
+    metric.id = "metric";
+    metric.setAttribute("aria-label", "Plotted observable");
+    const graph = node("div");
+    box.append(metric, graph);
+    for (const title of Object.keys(r.series)) metric.add(new Option(title, title));
+    metric.onchange = () => graph.replaceChildren(chart(r.times, r.series[metric.value], false));
+    metric.onchange();
+    box.append(
+      node("p", "Includes startup. These short traces cannot establish equilibration or solubility."),
+    );
+  } else {
+    const fields = [["Energy", fmt(r.energy) + " kJ/mol"]];
+    if (r.optimized)
+      fields.push(["Initial energy", fmt(r.initial) + " kJ/mol"], ["Iterations", r.iterations]);
+    box.append(
+      facts(fields),
+      node("h3", "Force magnitude · kJ/mol/nm", "forceLabel"),
+      chart(
+        r.forces.map((_, i) => job.request.geometry.symbols[i] + (i + 1)),
+        r.forces.map((v) => Math.hypot(...v)),
+        true,
+      ),
+      node("p", "Compare total energies only for compatible models, charges and geometries."),
+    );
+    if (r.optimized)
+      box.append(
+        compareGeometry(job),
+        fold("Optimized geometry (nm)", JSON.stringify(r.optimized, null, 2)),
+      );
+  }
+  const actions = node("div", "", "line");
+  actions.append(
+    btn("Export CSV", () => download("kidepolku-" + job.id + ".csv", job.csv)),
+    btn("Result + provenance", () => download("kidepolku-" + job.id + ".json", job)),
+  );
+  box.append(actions, fold("Calculation settings", JSON.stringify(s, null, 2)));
+}
+function historyList() {
+  $("alert").hidden = true;
+  modal(demo ? "Recorded examples" : "Session results");
+  visibleJob = "history";
+  if (!jobs.length)
+    $("body").append(node("p", "No runs in this tab yet. Select a compound and review a calculation."));
+  for (const job of jobs) {
+    const row = btn("", () => showResult(job), "result-row");
+    row.append(
+      node("span", job.title + " · " + names[job.settings.engine]),
+      node(
+        "small",
+        kinds[job.settings.kind] +
+          " · " +
+          (job.error ? "Failed" : job.results ? "Complete" : "Running"),
+      ),
+    );
+    $("body").append(row);
+  }
+  if (!demo)
+    $("body").append(
+      node(
+        "small",
+        "Keep the run folder printed in the terminal. Refreshing this tab clears the list.",
+      ),
+    );
+}
+$("history").onclick = historyList;
+async function init() {
+  catalog = await api("init");
+  $("status").textContent = demo
+    ? "Offline preview"
+    : catalog.offline
+      ? "Offline session"
+      : "Local session";
+  $("source").textContent = demo
+    ? "Preview · six saved PubChem records"
+    : catalog.offline
+      ? "Offline · saved PubChem pages only"
+      : "Search sends public queries to PubChem.";
+  if (demo) {
+    jobs = demo.jobs;
+    countJobs();
+    $("seed").disabled = true;
+    $("help").onclick = () =>
+      modal(
+        "Portable preview",
+        node(
+          "p",
+          "Inspect the six saved compounds, rotate them and select atoms. The Results tab contains actual recorded local calculations. Install Studio to search PubChem or run your own.",
+        ),
+        node("pre", "kidepolku studio"),
+      );
+    $("review").firstChild.textContent = "Preview settings";
+    $("local").textContent = "Install Studio to run locally";
+    $("query").placeholder = "Search six examples";
+  }
+  setEngines();
+  examples();
+  await choose(rows[0]);
+}
+init().catch((err) => {
+  $("message").textContent = err.message;
+  $("status").textContent = "Disconnected";
+});

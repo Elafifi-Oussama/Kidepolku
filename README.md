@@ -6,6 +6,23 @@ Kidepolku helps researchers describe a molecular simulation in Python,
 check units and geometry, and trace results back to the inputs and engine.
 Start with a local plan or choose an installed engine to run a small study.
 
+## Start Kidepolku Studio
+
+From a checkout, use Python 3.11+ and open the private local link printed
+by the second command.
+
+```bash
+python -m pip install ".[rdkit]"
+kidepolku studio
+```
+
+[Studio](docs/STUDIO.md) includes six offline examples. Search PubChem by
+name, formula or SMILES, inspect 2D and 3D structures, and select atoms to
+measure distances or angles. Review the Python request and settings before
+running an installed provider. Plots, CSV and provenance are available in
+**Results**. Use `kidepolku studio --offline` to prevent network lookups.
+No calculation starts on opening the workspace.
+
 ## Choose a calculation
 
 Run `kidepolku doctor` to discover local providers. For a first example

@@ -1,0 +1,80 @@
+[
+  {
+    "name": "caffeine",
+    "index": {
+      "fetched_at": "2026-12-23T19:39:10.848714+00:00",
+      "sha256": "58a01255f2d62fa04adf83df257326e51236851020b5c2ce517c4740656b985e",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      2519\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T19:40:24.412034+00:00",
+      "sha256": "60b82d3481cc1d10145929405010898f6ebb014441bfa917dcfb47d069c90fb9",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 2519,\n        \"MolecularFormula\": \"C8H10N4O2\",\n        \"SMILES\": \"CN1C=NC2=C1C(=O)N(C(=O)N2C)C\",\n        \"InChIKey\": \"RYYVLZVUVIJVGH-UHFFFAOYSA-N\",\n        \"IUPACName\": \"1,3,7-trimethylpurine-2,6-dione\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 1,\n        \"Title\": \"Caffeine\"\n      }\n    ]\n  }\n}\n"
+    }
+  },
+  {
+    "name": "aspirin",
+    "index": {
+      "fetched_at": "2026-12-23T20:19:47.358253+00:00",
+      "sha256": "217350bd27003581a1cc36eefabfb1c9037b1f672f0e3d6c1c819f85de05da16",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      2244\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T20:19:48.524736+00:00",
+      "sha256": "c057af748e38ea34558f0660f1ebb6ddc3deb31378144a195c1a7b71e9de2f89",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 2244,\n        \"MolecularFormula\": \"C9H8O4\",\n        \"SMILES\": \"CC(=O)OC1=CC=CC=C1C(=O)O\",\n        \"InChIKey\": \"BSYNRYMUTXBXSQ-UHFFFAOYSA-N\",\n        \"IUPACName\": \"2-acetyloxybenzoic acid\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 10,\n        \"Title\": \"Aspirin\"\n      }\n    ]\n  }\n}\n"
+    }
+  },
+  {
+    "name": "benzene",
+    "index": {
+      "fetched_at": "2026-12-23T20:19:49.245122+00:00",
+      "sha256": "7159dfdccf7d8ad36d0e1b6d09646375af830609c17b0685e648aa91e68abec9",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      241\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T20:19:50.497380+00:00",
+      "sha256": "0773640d95a683ca9603f04599b2420be89285bb72cbc25262e67a23725f4b84",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 241,\n        \"MolecularFormula\": \"C6H6\",\n        \"SMILES\": \"C1=CC=CC=C1\",\n        \"InChIKey\": \"UHOVQNZJYSORNB-UHFFFAOYSA-N\",\n        \"IUPACName\": \"benzene\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 1,\n        \"Title\": \"Benzene\"\n      }\n    ]\n  }\n}\n"
+    }
+  },
+  {
+    "name": "ethanol",
+    "index": {
+      "fetched_at": "2026-12-23T19:41:37.859996+00:00",
+      "sha256": "74cf082a1881e1f05290535eb6851126fbcf9b2b9940c41947d48007de34d843",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      702\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T19:42:40.322926+00:00",
+      "sha256": "598ce7e31733bce3338d7d64282132d6ff6565ce64e16c41301c0a91507db366",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 702,\n        \"MolecularFormula\": \"C2H6O\",\n        \"SMILES\": \"CCO\",\n        \"InChIKey\": \"LFQSCWFLJHTTHZ-UHFFFAOYSA-N\",\n        \"IUPACName\": \"ethanol\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 1,\n        \"Title\": \"Ethanol\"\n      }\n    ]\n  }\n}\n"
+    }
+  },
+  {
+    "name": "acetone",
+    "index": {
+      "fetched_at": "2026-12-23T20:19:51.150922+00:00",
+      "sha256": "31de1fa42de48135457389a61122f95d5f7cbac9e269ffe8da894cede3773b66",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      180\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T20:19:52.628915+00:00",
+      "sha256": "636d91e5255dbdf951c7882515c904fc9baf2dfc983788c446338e952e6c91a9",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 180,\n        \"MolecularFormula\": \"C3H6O\",\n        \"SMILES\": \"CC(=O)C\",\n        \"InChIKey\": \"CSCPPACGZOOCGX-UHFFFAOYSA-N\",\n        \"IUPACName\": \"propan-2-one\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 1,\n        \"Title\": \"Acetone\"\n      }\n    ]\n  }\n}\n"
+    }
+  },
+  {
+    "name": "water",
+    "index": {
+      "fetched_at": "2026-12-23T20:20:04.394725+00:00",
+      "sha256": "585b0858a8817248c51dadee80a66a74590bb6c4056e5a30898b3eb104924080",
+      "data": "{\n  \"IdentifierList\": {\n    \"CID\": [\n      962\n    ]\n  }\n}\n"
+    },
+    "records": {
+      "fetched_at": "2026-12-23T20:20:05.591905+00:00",
+      "sha256": "531731febc7c5f93921d10d95eb10651857b00e819c1391e13bdc657ea3f200e",
+      "data": "{\n  \"PropertyTable\": {\n    \"Properties\": [\n      {\n        \"CID\": 962,\n        \"MolecularFormula\": \"H2O\",\n        \"SMILES\": \"O\",\n        \"InChIKey\": \"XLYOFNOQVPJJNP-UHFFFAOYSA-N\",\n        \"IUPACName\": \"oxidane\",\n        \"Charge\": 0,\n        \"ConformerCount3D\": 1,\n        \"Title\": \"Water\"\n      }\n    ]\n  }\n}\n"
+    }
+  }
+]

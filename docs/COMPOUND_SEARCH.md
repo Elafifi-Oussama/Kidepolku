@@ -6,6 +6,33 @@ positional isomers or stereoisomers. Kidepolku keeps each PubChem Compound
 identifier (CID) separate. Searching never prepares a geometry or runs an
 engine.
 
+## Search by molecular structure
+
+With the `rdkit` extra, choose **SMILES** in [Studio](STUDIO.md) or use
+
+```bash
+kidepolku search --smiles 'CCO' --html ethanol.html
+```
+
+```python
+from kidepolku import Ligand
+
+hits = Ligand.search(smiles="c1ccccc1")
+print(hits)
+```
+
+This uses the PubChem PUG REST SMILES identity route. A new search sends
+the SMILES to PubChem as a URL query. Do not send confidential inputs.
+Only bounded conventional SMILES (up to 256 characters) are supported.
+Omit names, atom maps, query atoms and extended SMILES annotations.
+RDKit compares the sanitised canonical isomeric SMILES of each returned
+record with the query. A different structure, including altered stereo,
+is rejected. Standardisation at the provider may therefore prevent some
+lookups. The search does not expand tautomers or perform similarity or
+substructure matching. In the live check, `CCO` returned ethanol (702)
+and `c1ccccc1` benzene (241). Name and formula lookup still work without
+RDKit.
+
 ## Search by elemental composition
 
 Run `python -m pip install '.[rdkit]'` in the checkout to enable drawings.

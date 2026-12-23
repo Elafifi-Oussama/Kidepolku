@@ -2,6 +2,24 @@
 
 [Project website](https://elafifi-oussama.github.io/Kidepolku/) · [Kidepolku on YouTube](https://www.youtube.com/@Kidepolku/videos)
 
+## Run the visual workspace
+
+From a checkout with Python 3.11+, install the drawing extra and start
+[Studio](STUDIO.md). Open the full private link in the terminal.
+
+```bash
+python -m pip install ".[rdkit]"
+kidepolku studio
+```
+
+Select a saved example or submit a public name, formula or SMILES.
+Choose the CID explicitly. Drag to rotate and select two atoms to
+measure distance in nm or three for an angle in degrees. The second atom
+is the vertex. Review the engine, method and settings under **Calculation**.
+**Run calculation** uses the whole molecule and an installed provider.
+**Results** shows plots, CSV exports and provenance. Use `--offline`
+to stay within the local examples and cache. Treat short runs as tests.
+
 ## Search by formula and choose visually
 
 Install the `rdkit` extra for local drawings. A new search sends the

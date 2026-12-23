@@ -14,9 +14,17 @@ def main() -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="list local providers without starting any engines")
+    studio = commands.add_parser("studio", help="open the local 3D research workspace")
+    studio.add_argument("--offline", action="store_true", help="never contact PubChem")
+    studio.add_argument("--cache-dir", type=Path)
+    studio.add_argument("--output", type=Path, default=Path("kidepolku-runs"))
+    studio.add_argument(
+        "--port", type=int, default=0, help="local port (default: automatic)"
+    )
     search = commands.add_parser(
         "search", help="review PubChem candidates without starting a calculation"
     )
+    search.add_argument("--smiles", help="exact chemical graph, requires RDKit")
     search.add_argument("--formula", help="molecular formula such as C8H10")
     search.add_argument("name", nargs="?", help="compound name such as caffeine or xylene")
     search.add_argument("--page", type=int, default=1)
@@ -40,6 +48,14 @@ def main() -> int:
         "path", type=Path, help="trusted Python file (top-level code will execute)"
     )
     args = parser.parse_args()
+    if args.command == "studio":
+        from .studio._server import serve
+
+        try:
+            return serve(args.output, args.cache_dir, args.offline, args.port)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Studio could not start. {exc}", file=sys.stderr)
+            return 2
     if args.command == "doctor":
         from ._discovery import inventory
 
@@ -52,6 +68,7 @@ def main() -> int:
             page = Ligand.search(
                 args.name,
                 formula=args.formula,
+                smiles=args.smiles,
                 page=args.page,
                 exact=args.exact,
                 page_size=args.page_size,

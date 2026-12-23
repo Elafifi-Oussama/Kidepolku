@@ -29,7 +29,7 @@ kidepolku = "kidepolku.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-kidepolku = ["py.typed", "data/*.table", "data/*.sdf", "data/ATTRIBUTION.md", "data/candidate.json"]
+kidepolku = ["studio/*.json", "studio/*.html", "studio/*.css", "studio/*.js", "py.typed", "data/*.table", "data/*.sdf", "data/ATTRIBUTION.md", "data/candidate.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
