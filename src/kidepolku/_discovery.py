@@ -63,7 +63,12 @@ def inventory() -> str:
     lines.append(
         "Named classical single points require kidepolku[openff] on all three engines."
     )
-    lines.append("Neutral solute in TIP3P water requires OpenMM and kidepolku[openff].")
+    lines.append("Water boxes use kidepolku[openff] including OpenMM for preparation.")
+    lines.append("GROMACS solution dynamics also requires gmx and kidepolku[mdanalysis].")
+    amber = all(shutil.which(exe) for exe in ("antechamber", "sqm"))
+    lines.append(
+        f"AmberTools {'FOUND' if amber else 'MISSING'}  AM1-BCC requires antechamber and sqm on PATH."
+    )
     lines.append("GROMACS single-point forces also require kidepolku[mdanalysis].")
     lines.append("GFN2-xTB uses XTB. RHF and PBE0 use PySCF or NWChem.")
     lines.append("PubChem and seeded alcohol geometries require kidepolku[rdkit].")

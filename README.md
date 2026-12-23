@@ -14,7 +14,7 @@ from a checkout after installing the core.
 
 | Research task | English API | Engines |
 | --- | --- | --- |
-| [One neutral solute in explicit water](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM CPU |
+| [One neutral solute in explicit water](docs/SOLUTION.md) | `compound.dissolve(...)` then `solution.simulate(...)` | OpenMM or GROMACS on CPU, OpenMM preparation |
 | [Geometry optimisation and semiempirical forces](docs/XTB.md) | `study.optimize(backend=XTB())` or `study.run(backend=XTB())` with GFN2-xTB | xTB |
 | [Electronic energy and forces](docs/QUANTUM.md) | `Substance("water").quantum(method="RHF", basis="STO-3G", charge=0, multiplicity=1)` | PySCF, NWChem |
 | [Classical molecular energy and forces](docs/NAMED_STUDIES.md) | `Substance("ethanol").single_point(seed=42)` | OpenMM, LAMMPS, GROMACS |
@@ -31,16 +31,20 @@ Both kinds of single point provide `result.energy`, `result.forces` and
 Install the optional `openff` profile and inspect the public record
 before confirming the CID. This [exploratory example](docs/SOLUTION.md)
 uses **one neutral solute**, rigid TIP3P water and Sage 2.2.1 with an
-explicit Gasteiger charge override. Density is a setup choice. The
-short NVT run includes the initial transient.
+explicit choice of partial charges. The first run uses RDKit Gasteiger
+charges and OpenMM. The last command requires local AmberTools, GROMACS
+and the `mdanalysis` extra. Both runs include the initial transient.
 
 ```bash
 python examples/solute_in_water.py caffeine
 python examples/solute_in_water.py caffeine --offline --confirm-cid 2519
+python examples/solute_in_water.py caffeine --offline --confirm-cid 2519 --charges AM1-BCC --engine GROMACS
 ```
 
-The example saves the actual force field, time series, mapped trajectory
-and input hashes. Use `--optimize` to start from a local xTB result.
+Choose charges and engine independently. Both save the force field, time
+series, trajectory and input hashes. OpenMM writes a mapped DCD. GROMACS
+writes a TRR and TPR and checks endpoint energies and forces with OpenMM.
+Use `--optimize` to start from a local xTB result.
 Packing one solute at a chosen concentration does not measure solubility.
 
 ## From PubChem to an optimised structure

@@ -123,7 +123,9 @@ nstlog = 1
     return directory
 
 
-def _read_xvg(path: Path, steps: int, dt: float, count: int) -> list[Thermo]:
+def _read_xvg(
+    path: Path, steps: int, dt: float, count: int, *, constraints: int = 0
+) -> list[Thermo]:
     text = path.read_text(encoding="utf-8")
     legends = re.findall(r'(?m)^@\s+s(\d+)\s+legend\s+"([^"]+)"', text)
     if legends != [(str(i), name) for i, name in enumerate(_TERMS)]:
@@ -145,9 +147,8 @@ def _read_xvg(path: Path, steps: int, dt: float, count: int) -> list[Thermo]:
             raise ValueError(f"Unexpected GROMACS time at step {step}.")
         if not math.isclose(pe + ke, total, rel_tol=1e-6, abs_tol=1e-6 * abs(ke) + 1e-9):
             raise ValueError(f"Inconsistent GROMACS energy at step {step}.")
-        # The input already has zero COM momentum. Linear removal runs at
-        # initialisation only, which requests native 3N-3 temperature reporting.
-        native = 2 * ke / ((3 * count - 3) * R)
+        # Linear COM removal and each independent constraint remove modes.
+        native = 2 * ke / ((3 * count - 3 - constraints) * R)
         if ke < 0 or not math.isclose(temp, native, rel_tol=2e-6, abs_tol=1e-8):
             raise ValueError(f"Unexpected GROMACS kinetic temperature at step {step}.")
         rows.append(

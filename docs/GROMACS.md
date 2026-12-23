@@ -1,6 +1,10 @@
 # A periodic argon comparison in GROMACS
 
-The reference case is one neutral species with an energy-shifted 12–6
+For a neutral organic molecule in explicit TIP3P water, use the separate
+[solution workflow](SOLUTION.md). It prepares a shared OpenFF system with
+OpenMM and checks GROMACS forces and energies at two snapshots.
+
+The reference case here is one neutral species with an energy-shifted 12–6
 Lennard-Jones potential in a fixed periodic cell. NVE conserves the particle
 count and volume and aims to conserve total energy. The temperature used to
 initialise velocities is **not** maintained by a bath.

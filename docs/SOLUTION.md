@@ -28,6 +28,26 @@ To include the optional [xTB executable](XTB.md) in the workflow, run
 python examples/solute_in_water.py caffeine --offline --confirm-cid 2519 --optimize --duration-ps 20
 ```
 
+### Choose the charge model and the dynamics engine
+
+The CLI defaults to Gasteiger and OpenMM. The choices are independent.
+For AM1-BCC, activate a local [AmberTools](https://ambermd.org/AmberTools.php)
+installation with both `antechamber` and `sqm` on PATH. The tested tools
+came from conda-forge AmberTools 26.0 (Linux CPU, no MPI). For GROMACS,
+install a separate local `gmx` and the MDAnalysis extra. Both routes use
+OpenMM for preparation. From the checkout with the cached CID above, run
+
+```bash
+python -m pip install '.[openff,mdanalysis]'
+kidepolku doctor
+python examples/solute_in_water.py caffeine --offline --confirm-cid 2519 --charges AM1-BCC --engine OpenMM --output omm-bcc
+python examples/solute_in_water.py caffeine --offline --confirm-cid 2519 --charges AM1-BCC --engine GROMACS --output gmx-bcc
+```
+
+Discovery checks command availability. The first calculation checks actual
+file formats, convergence and engine output. No external binaries ship
+with Kidepolku.
+
 ## In Python
 
 ```python
@@ -55,9 +75,11 @@ print(run.directory, run.minimization.status)
 print(run.diagnose("temperature"))
 ```
 
-`solution.run(...)` accepts the same arguments. Select `OpenMM()`
-explicitly. Other engines fail before packing. For the optimised path,
-add `geometry=relaxed` to the same `dissolve` call after running
+`solution.run(...)` accepts the same arguments. Set `charges="AM1-BCC"`
+in `dissolve` to request AmberTools. Import `GROMACS` from `kidepolku`
+and pass `backend=GROMACS()` for native GROMACS dynamics. Other engines
+fail before packing. For the optimised path, add `geometry=relaxed` to
+the same `dissolve` call after running
 
 ```python
 from kidepolku import XTB
@@ -73,6 +95,34 @@ final study fingerprint, convergence record and exported XYZ hash. It uses
 the full-precision in-memory geometry. Charges and energies from the isolated
 quantum calculation are not reused in the classical simulation.
 
+## How AM1-BCC is transferred
+
+The input SDF contains the explicit, ordered solute sites and one selected
+geometry in Å. Antechamber runs SQM AM1 and bond charge corrections for a
+neutral singlet with equivalent sites averaged by atomic paths (`-eq 1`).
+GAFF atom labels are intermediate. Only partial charges are transferred
+to the original Sage graph. The SQM geometry used for charges does not
+replace the requested starting coordinates.
+
+Inspect `ambertools/solute.sdf`, `sqm.out`, `charged.mol2` and
+`charges.csv` in the same subdirectory. A failed command, warning,
+unconverged AM1 geometry, non-neutral reported total, changed site order,
+bond mismatch or invalid charge stops the run. Coordinates in the MOL2
+are matched to the input within 0.000551 Å for SDF and AC rounding.
+The stored charge ledger includes the command, SQM version, input and
+output hashes, available provider hashes and applied correction.
+The main record links it by SHA-256.
+
+SQM prints each Mulliken charge to three decimal places. For N atoms,
+the sum must be within N × 0.0005 e of zero. The six-decimal MOL2 total
+must match that sum within N × 0.0000005 e. Larger residuals fail.
+Within those bounds add `−sum(raw) / N` to every site, following the
+[OpenFF Toolkit charge normalisation convention](https://github.com/openforcefield/openff-toolkit/blob/0.19.1/openff/toolkit/topology/molecule.py).
+For caffeine, the printed SQM sum was −0.001 e, the MOL2 sum was
+−0.000998 e and the offset was +0.00004158333 e per site. The remaining
+sum was below 2 × 10⁻¹⁶ e. Geometry and charge method can affect the model.
+This check concerns transfer and round-off, not experimental accuracy.
+
 ## Model and boundaries
 
 - The [PubChem preparation checks](XTB.md) apply. The model accepts one
@@ -86,11 +136,11 @@ quantum calculation are not reused in the classical simulation.
   `openff_unconstrained-2.2.1.offxml` is checked against SHA-256
   `124f46daf213453d33d773497c35b34f29e752a42b658223355072663ba05a47`.
   It supplies the solute valence and Lennard-Jones terms and the rigid
-  TIP3P parameters. RDKit calculates Gasteiger charges for all explicit
-  solute sites in 12 iterations. The sum must agree with zero within
-  1e-10 e without renormalisation. This explicit override **changes the
-  Sage charge model**. It is an exploratory combination without a
-  quantitative accuracy claim. There is no fallback to another method.
+  TIP3P parameters. Both options supply explicit solute charges. With
+  Gasteiger, RDKit uses 12 iterations and the sum must agree with zero
+  within 1e-10 e without renormalisation. This override changes the Sage
+  charge model. AM1-BCC uses the separate procedure above. No failed
+  method is replaced automatically.
 - For concentration c in mol/L, the cubic volume in nm³ is
   `V = 1 / (0.602214076 c)` using the exact Avogadro constant.
   For target solution density ρ in g/cm³, choose
@@ -116,8 +166,10 @@ quantum calculation are not reused in the classical simulation.
   stored `constrained_cap_observed` or `constrained_unverified` status
   does not certify a stationary point. Raw forces include directions
   restricted by the constraints.
-- NVT uses LangevinMiddle at 273–330 K, friction 1/ps and a positive
-  timestep up to 1 fs. The solute is flexible. RDKit uses the requested
+- NVT uses a target of 273–330 K and a positive timestep up to 1 fs.
+  OpenMM uses LangevinMiddle with friction 1/ps. GROMACS uses velocity
+  Verlet and stochastic velocity rescaling with a 1 ps coupling time
+  for the whole system. The solute is flexible. RDKit uses the requested
   seed, the integrator uses seed + 1 and velocities seed + 2. Initial
   centre-of-mass motion is removed. Temperature is `2 KE / (R f)` with
   `f = 3 N_atoms − 3 N_water − 3`. Both duration and sample interval
@@ -126,19 +178,57 @@ quantum calculation are not reused in the classical simulation.
   No samples are discarded. Do not assume identical trajectories across
   CPU platforms or use a short run as production data.
 
+## GROMACS translation checks
+
+Both engines receive the same relaxed structure and input velocity draw.
+Interchange writes the topology. Check the ordered names, charges,
+masses and water multiplicity, and restore the Sage 1–4 electrostatic
+scale of 0.8333333333 after six-place export. GROMACS uses SETTLE for
+water. The GRO stores nm and nm/ps. Request a fresh start with
+`continuation = no` and `gen-vel = no`. Treating the input as a restart
+can advance the velocities by half a step. Reject any step-zero TRR
+velocity component differing from the supplied value by more than
+0.0001 nm/ps, allowing for mixed precision and constraint projection.
+This is a check on the supplied draw. LangevinMiddle and velocity Verlet
+use different velocity conventions during integration.
+
+The PME grid comes from the live OpenMM context, with
+order 5 and `ewald-rtol = erfc(alpha × 0.9 nm)`. For the example the grid
+is 35³ and the tolerance is 3.67089736 × 10⁻⁵. See the [GROMACS MDP
+options](https://manual.gromacs.org/2025.2/user-guide/mdp-options.html).
+The thermostat and integrator differ, so the same seed does not imply
+the same subsequent path.
+
+Inspect `system.top`, `system.gro`, `run.mdp`, the processed `mdout.mdp`,
+`run.tpr`, `run.trr` and `energy.xvg`. Check the TRR clock, cell, site
+count and finite positions at every sample, and the initial coordinates
+modulo periodic translations within 0.000002 nm. At step zero and the
+last step, **evaluate OpenMM on the GROMACS positions**. Reject if the
+absolute potential-energy difference exceeds 0.002 × N_atoms kJ/mol of
+cells or the Cartesian force difference exceeds 0.1 kJ/mol/nm RMS or
+1 kJ/mol/nm on any component. These are translation screens for this
+profile. They are not error bars. No fitted energy offset is removed.
+Only the two snapshots are checked for energy and force agreement.
+
 ## Read the evidence
 
 Open `solute.csv` for pre-centring coordinates in nm and charges in e.
-`system.xml` and `integrator.xml` contain the native input. `packed.xml`,
-`initial.xml` and `final.xml` preserve the constrained starting placement,
-post-relaxation step zero and last step. `samples.csv` contains time in ps,
+Both routes write `system.xml`, `packed.xml` and `initial.xml` for the
+common system, constrained placement and relaxed starting state. OpenMM
+writes `integrator.xml` and `final.xml`. GROMACS retains the OpenMM
+`preparation-integrator.xml` separately from its native run files.
+`samples.csv` contains time in ps,
 temperature in K and total cell potential and kinetic energies in kJ/mol
 of simulation cells. These energies are not solute free energies.
 `provenance.json` records settings, checks, versions, record identity
 and artifact hashes. Keep it with the outputs.
 
-Install the `mdanalysis` extra to open the labelled PDB and DCD. The writer
-records absolute image flags, stride, step zero and order. The reader
+Use `run.trajectory` for the native file path. For GROMACS, read `run.trr`
+with `run.tpr`. Absolute image counters are absent, so `read_trajectory()`
+refuses that route. No unwrapping is inferred.
+
+For OpenMM, install the `mdanalysis` extra to open the labelled PDB and DCD.
+The writer records absolute image flags, stride, step zero and order. The reader
 checks the three file hashes before returning data. Loading all frames
 stores all sites in memory. Choose a recording interval appropriate for
 disk space and the need to resolve boundary crossings.
@@ -154,7 +244,44 @@ on at least 100 samples. Shorter runs keep the observations and reject the
 uncertainty calculation. A drift or effective-sample warning can withhold
 the reported SEM. Any discard is a researcher decision in sample units.
 
-## Local checks
+## Local AM1-BCC checks
+
+The [provider tests](../tests/test_solution_providers.py) include a synthetic
+methanol record. The local runs below used the four cached PubChem records,
+OpenMM 8.6.1 CPU, GROMACS 2025.2 mixed precision,
+MDAnalysis 2.11.0 and Interchange 0.5.5.post1. For each compound at
+0.1 mol/L, 1 g/cm³ target and 300 K, both engines started with identical
+SHA-256 hashes for `system.xml`, `initial.xml` and `solute.csv`. These
+runs used seed 42, RDKit geometry, 1 fs steps and 50 fs sampling.
+The table reports the larger of the two same-position differences.
+
+| Compound | Steps per engine | Max absolute ΔU (kJ/mol of cells) | Max force RMS (kJ/mol/nm) |
+| --- | ---: | ---: | ---: |
+| Caffeine | 5000 | 0.364867 | 0.001493 |
+| Acetone | 100 | 0.303413 | 0.001472 |
+| Ethanol | 100 | 0.292606 | 0.001463 |
+| Methanol | 100 | 0.303608 | 0.001485 |
+
+The largest individual force-component difference was 0.009064 kJ/mol/nm
+(rounded up). The largest step-zero velocity component difference was
+0.0000103 nm/ps. OpenFF Toolkit 0.19.1's AmberTools wrapper on the same SDF
+geometries agreed with the applied values in `solute.csv` within 5.6 × 10⁻¹⁷ e
+across all 49 solute sites.
+This checks two transfer paths using the same underlying charge program.
+
+The caffeine relaxation used 199, 500, 105 and 5 iterations. The second
+pass reached the cap. Over 5 ps including step zero, 101 samples gave
+descriptive temperature means of 273.19 K (OpenMM) and 252.38 K (GROMACS).
+Both diagnostics flagged drift and withheld the SEM. The last samples
+were 299.43 K and 273.58 K. The initial temperatures were 296.23366 K
+and 296.23364 K, respectively. These runs test execution and translation.
+They do not establish thermal equilibrium or convergence.
+
+The same CLI also completed two 100-step GROMACS checks on caffeine
+with `--optimize` (GFN2-xTB), once with AM1-BCC and once with Gasteiger.
+Each produced three samples, too few for an uncertainty estimate.
+
+## Earlier OpenMM Gasteiger checks
 
 The [offline regression tests](../tests/test_solution.py) exercise a
 synthetic caffeine response, charge order, constraints, a second energy

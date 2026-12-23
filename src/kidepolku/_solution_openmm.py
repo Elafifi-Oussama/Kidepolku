@@ -1,4 +1,4 @@
-"""Translate a one-solute fixed-volume request to OpenFF and OpenMM on CPU."""
+"""Prepare one shared OpenFF solution and run OpenMM or dispatch to GROMACS."""
 
 from __future__ import annotations
 
@@ -11,15 +11,20 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
+from . import _ambertools
 from ._dcd import finish_map, start_map, write_frame
 from ._engine import fresh, record
 from ._minimum import minimize
 from .bio._assignment import PINS, _sage
 from .bio._graph import _gasteiger, chemistry
 from .bio._pubchem import _graph
+from .gromacs import GROMACS
+from .openmm_backend import OpenMM
 from .solution import _MOLAR_NM3, Solution, SolutionRun
 from .trajectory import AtomIdentity
 from .units import K, fs, g_per_cm3, kJ_per_mol, mol_per_liter, nm, ps
+
+_COLUMNS = ("step", "time_ps", "temperature_K", "potential_kJ_mol", "kinetic_kJ_mol")
 
 
 @dataclass(frozen=True)
@@ -31,6 +36,7 @@ class _Packed:
     mass: float
     charges: list[float]
     packing_side: float
+    interchange: Any
 
 
 class _SoluteRadii:
@@ -101,7 +107,7 @@ def _check_system(
     return math.fsum(mass)
 
 
-def _pack(spec: Solution, mm: Any, app: Any, np: Any) -> _Packed:
+def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     toolkit, field = _sage()
     if version("openff-interchange") != "0.5.5.post1" or version("openmm") != "8.6.1":
         raise RuntimeError("Use the pinned kidepolku[openff] profile.")
@@ -109,11 +115,14 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any) -> _Packed:
     chem = chemistry()
     graph = chem.AddHs(_graph(spec.origin))
     n = graph.GetNumAtoms()
-    for i, atom in enumerate(graph.GetAtoms(), 1):
-        atom.SetAtomMapNum(i)
-    charges = _gasteiger(graph, tuple(range(1, n + 1)), 0.0)
-    for atom in graph.GetAtoms():
-        atom.SetAtomMapNum(0)
+    if spec.charges == "AM1-BCC":
+        charges = _ambertools.assign(graph, spec.molecule, out / "ambertools")
+    else:
+        for i, atom in enumerate(graph.GetAtoms(), 1):
+            atom.SetAtomMapNum(i)
+        charges = _gasteiger(graph, tuple(range(1, n + 1)), 0.0)
+        for atom in graph.GetAtoms():
+            atom.SetAtomMapNum(0)
     solute = toolkit.Molecule.from_rdkit(
         graph, hydrogens_are_explicit=True, allow_undefined_stereo=False
     )
@@ -137,6 +146,9 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any) -> _Packed:
         atom.metadata["residue_name"] = "LIG"
     solute.partial_charges = np.array(charges) * unit.elementary_charge
     water = toolkit.Molecule.from_smiles("O")
+    for atom, name in zip(water.atoms, ("O", "H1", "H2"), strict=True):
+        atom.name = name
+        atom.metadata["residue_name"] = "HOH"
     topology = solute.to_topology()
     isolated = field.create_openmm_system(topology, charge_from_molecules=[solute])
     solute_mass = math.fsum(
@@ -168,11 +180,14 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any) -> _Packed:
     model.topology.setUnitCellDimensions(mm.Vec3(side, side, side) * mm.unit.nanometer)
     all_sites = toolkit.Topology.from_molecules([solute] + [water] * waters)
     all_sites.box_vectors = np.eye(3) * side * unit.nanometer
-    system = field.create_openmm_system(all_sites, charge_from_molecules=[solute])
+    interchange = field.create_interchange(all_sites, charge_from_molecules=[solute])
+    system = interchange.to_openmm(combine_nonbonded_forces=True)
     mass = _check_system(mm, system, charges, waters, side)
     if abs(mass - target) > 0.5 * water_mass + 1e-6:
         raise ValueError("Final cell mass is outside the nearest-water rounding bound.")
-    return _Packed(system, model.topology, positions, waters, mass, charges, pack_side)
+    return _Packed(
+        system, model.topology, positions, waters, mass, charges, pack_side, interchange
+    )
 
 
 def _labels(app: Any, path: Path, topology: Any, positions: Any) -> list[dict[str, Any]]:
@@ -211,7 +226,7 @@ def _check_geometry(spec: Solution, positions: Any) -> None:
 
 def run(
     spec: Solution,
-    directory: str | Path | None,
+    backend: OpenMM | GROMACS,
     kelvin: float,
     dt: float,
     steps: int,
@@ -224,8 +239,15 @@ def run(
         np = import_module("numpy")
     except ImportError as exc:
         raise RuntimeError("Install the optional kidepolku[openff] profile.") from exc
-    box = _pack(spec, mm, app, np)
-    out = fresh(directory, "openmm-solution")
+    if spec.charges == "AM1-BCC":
+        _ambertools.require()
+    gmx = isinstance(backend, GROMACS)
+    if isinstance(backend, GROMACS):
+        from ._solution_gromacs import require
+
+        require(backend, dt)
+    out = fresh(backend.directory, "gromacs-solution" if gmx else "openmm-solution")
+    box = _pack(spec, mm, app, np, out)
     u = mm.unit
     energy = u.kilojoule_per_mole
     n = box.system.getNumParticles()
@@ -251,7 +273,7 @@ def run(
         (out / name).write_text(mm.XmlSerializer.serialize(obj), encoding="utf-8")
 
     save("system.xml", box.system)
-    save("integrator.xml", integrator)
+    save("preparation-integrator.xml" if gmx else "integrator.xml", integrator)
     packed = ctx.getState(getPositions=True, getEnergy=True)
     save("packed.xml", packed)
     before = packed.getPotentialEnergy().value_in_unit(energy)
@@ -293,49 +315,84 @@ def run(
                 )
             )
 
-    times, temperatures, potential, kinetic = [], [], [], []
-    path = out / "trajectory.dcd"
-    mapping_path = out / "trajectory.dcd.atoms.json"
-    with (
-        path.open("xb") as binary,
-        mapping_path.open("x", encoding="ascii") as mapping,
-        (out / "samples.csv").open("x", newline="") as table,
-    ):
-        writer = csv.writer(table)
-        writer.writerow(
-            ("step", "time_ps", "temperature_K", "potential_kJ_mol", "kinetic_kJ_mol")
+    if isinstance(backend, GROMACS):
+        from ._solution_gromacs import execute
+
+        samples, details = execute(
+            backend, out, box, ctx, kelvin, dt, steps, stride, spec.seed + 1
         )
-        dcd = app.DCDFile(
-            binary, box.topology, dt * u.picosecond, firstStep=0, interval=stride
+        _check_geometry(
+            spec,
+            ctx.getState(getPositions=True)
+            .getPositions(asNumpy=True)
+            .value_in_unit(u.nanometer),
         )
-        start_map(mapping, labels, (dt * ps).to(fs).value, stride)
-        for step in range(0, steps + 1, stride):
-            if step:
-                integrator.step(stride)
-            state = ctx.getState(
-                getPositions=True,
-                getVelocities=step == steps,
-                getEnergy=True,
-                enforcePeriodicBox=False,
+        times = [r.step * stride * dt * ps for r in samples]
+        temperatures = [r.temperature for r in samples]
+        potential = [r.potential_energy for r in samples]
+        kinetic = [r.kinetic_energy for r in samples]
+        with (out / "samples.csv").open("x", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(_COLUMNS)
+            for i in range(len(samples)):
+                writer.writerow(
+                    (
+                        i * stride,
+                        times[i].value,
+                        temperatures[i].value,
+                        potential[i].value,
+                        kinetic[i].value,
+                    )
+                )
+    else:
+        details = dict(
+            engine="OpenMM",
+            integrator="LangevinMiddle",
+            friction_per_ps=1,
+            trajectory_unit="angstrom",
+            trajectory_mapping="trajectory.dcd.atoms.json",
+        )
+        times, temperatures, potential, kinetic = [], [], [], []
+        path = out / "trajectory.dcd"
+        mapping_path = out / "trajectory.dcd.atoms.json"
+        with (
+            path.open("xb") as binary,
+            mapping_path.open("x", encoding="ascii") as mapping,
+            (out / "samples.csv").open("x", newline="") as table,
+        ):
+            writer = csv.writer(table)
+            writer.writerow(_COLUMNS)
+            dcd = app.DCDFile(
+                binary, box.topology, dt * u.picosecond, firstStep=0, interval=stride
             )
-            xyz = state.getPositions(asNumpy=True).value_in_unit(u.nanometer)
-            pe = state.getPotentialEnergy().value_in_unit(energy)
-            ke = state.getKineticEnergy().value_in_unit(energy)
-            temp = 2 * ke / (dof * gas)
-            stamp = state.getTime().value_in_unit(u.picosecond)
-            if not math.isclose(stamp, step * dt, rel_tol=1e-7, abs_tol=1e-12):
-                raise ValueError("OpenMM clock differs from requested sample time.")
-            times.append(step * dt * ps)
-            temperatures.append(temp * K)
-            potential.append(pe * kJ_per_mol)
-            kinetic.append(ke * kJ_per_mol)
-            if step in (0, steps):
-                _check_geometry(spec, xyz)
-            if step == steps:
-                save("final.xml", state)
-            writer.writerow((step, step * dt, temp, pe, ke))
-            write_frame(dcd, mapping, step, xyz, (side, side, side))
-        finish_map(path, mapping)
+            start_map(mapping, labels, (dt * ps).to(fs).value, stride)
+            for step in range(0, steps + 1, stride):
+                if step:
+                    integrator.step(stride)
+                state = ctx.getState(
+                    getPositions=True,
+                    getVelocities=step == steps,
+                    getEnergy=True,
+                    enforcePeriodicBox=False,
+                )
+                xyz = state.getPositions(asNumpy=True).value_in_unit(u.nanometer)
+                pe = state.getPotentialEnergy().value_in_unit(energy)
+                ke = state.getKineticEnergy().value_in_unit(energy)
+                temp = 2 * ke / (dof * gas)
+                stamp = state.getTime().value_in_unit(u.picosecond)
+                if not math.isclose(stamp, step * dt, rel_tol=1e-7, abs_tol=1e-12):
+                    raise ValueError("OpenMM clock differs from requested sample time.")
+                times.append(step * dt * ps)
+                temperatures.append(temp * K)
+                potential.append(pe * kJ_per_mol)
+                kinetic.append(ke * kJ_per_mol)
+                if step in (0, steps):
+                    _check_geometry(spec, xyz)
+                if step == steps:
+                    save("final.xml", state)
+                writer.writerow((step, step * dt, temp, pe, ke))
+                write_frame(dcd, mapping, step, xyz, (side, side, side))
+            finish_map(path, mapping)
 
     result = SolutionRun(
         out,
@@ -349,6 +406,7 @@ def run(
         tuple(temperatures),
         tuple(potential),
         tuple(kinetic),
+        engine=details["engine"],
     )
     if not app.__file__:
         raise RuntimeError("Missing TIP3P packing template.")
@@ -357,7 +415,12 @@ def run(
         out,
         dict(
             parameters=spec.parameters,
-            engine="OpenMM",
+            ambertools_provenance_sha256=hashlib.sha256(
+                (out / "ambertools" / "provenance.json").read_bytes()
+            ).hexdigest()
+            if spec.charges == "AM1-BCC"
+            else None,
+            **details,
             platform="CPU",
             threads=1,
             versions=dict(
@@ -378,20 +441,16 @@ def run(
             cutoff_nm=0.9,
             lj_switch_nm=0.8,
             dispersion_correction=True,
-            integrator="LangevinMiddle",
-            friction_per_ps=1,
             ensemble="NVT",
             temperature_K=kelvin,
             timestep_ps=dt,
             steps=steps,
             stride_steps=stride,
-            trajectory_mapping=mapping_path.name,
             integrator_seed=spec.seed + 1,
             velocity_seed=spec.seed + 2,
             degrees_of_freedom=dof,
-            centre_of_mass="Subtract initial mass-weighted velocity, then OpenMM CMMotionRemover",
+            centre_of_mass="Subtract initial mass-weighted velocity, then remove linear motion every step",
             discarded_samples=0,
-            trajectory_unit="angstrom",
             warning="Packing relaxation only. Check minimization status and stationarity before averaging.",
         ),
         (),

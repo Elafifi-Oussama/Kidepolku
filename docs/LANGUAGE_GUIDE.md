@@ -36,8 +36,29 @@ The box contains 544 water molecules and 1,656 atoms in total.
 The actual density reflects integer water counts. The temperature
 series includes initial heating and may have no reportable uncertainty.
 A prescribed concentration cannot establish solubility or equilibration.
-Only OpenMM CPU supports this route. See the [water box guide](SOLUTION.md)
-to start from xTB or read the trajectory with the `mdanalysis` extra.
+
+To use AmberTools, set `charges="AM1-BCC"` in the same `dissolve` call.
+The local `antechamber` and `sqm` programs must be on PATH. Inspect the
+raw and applied charges in `ambertools/charges.csv`. A failed assignment
+stops the run. Either charge choice works with either dynamics engine.
+
+To run the prepared solution with local GROMACS, install the `mdanalysis`
+extra and `gmx`. OpenMM still prepares the box and checks the energy and
+forces at both ends of the GROMACS trajectory.
+
+```pycon
+>>> from kidepolku import GROMACS
+>>> run = solution.simulate(
+...     temperature=300 * K, duration=5 * ps, sample_every=50 * fs, backend=GROMACS()
+... )
+>>> print(run.engine, run.trajectory, run.temperature[-1])
+```
+
+OpenMM uses Langevin dynamics and GROMACS uses velocity rescaling.
+The paths will differ. Read GROMACS `run.trr` with `run.tpr`. It lacks
+absolute image counters, so `run.read_trajectory()` is available only
+for the mapped OpenMM DCD. See the [water box guide](SOLUTION.md)
+for setup, xTB preparation and measured differences.
 
 ## Prepare a public molecule and optimise its geometry
 

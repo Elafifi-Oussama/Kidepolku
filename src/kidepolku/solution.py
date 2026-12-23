@@ -16,6 +16,7 @@ from .bio._assignment import FIELD, SHA256
 from .bio._pubchem import PubChemPreparation, _graph, prepare
 from .bio.ligand import Ligand
 from .diagnostics import Diagnostics, diagnose
+from .gromacs import GROMACS
 from .molecule import Molecule, magnitude
 from .openmm_backend import OpenMM
 from .simulation import _steps_for
@@ -45,13 +46,21 @@ class SolutionRun:
     potential_energy: tuple[Quantity, ...]
     kinetic_energy: tuple[Quantity, ...]
 
+    engine: str = "OpenMM"
+
     @property
     def trajectory(self) -> Path:
-        """Return the DCD with its matching PDB and atom ledger alongside."""
-        return self.directory / "trajectory.dcd"
+        """Return the OpenMM DCD or GROMACS native TRR."""
+        return self.directory / (
+            "run.trr" if self.engine == "GROMACS" else "trajectory.dcd"
+        )
 
     def read_trajectory(self) -> Trajectory:
         """Verify files and read time stamps, identities and periodic images."""
+        if self.engine == "GROMACS":
+            raise ValueError(
+                "GROMACS TRR lacks absolute image counters. Use the native run.trr with run.tpr."
+            )
         return _read_trajectory(self.directory, self.trajectory)
 
     def diagnose(self, observable: str, *, discard: int = 0) -> Diagnostics:
@@ -63,7 +72,7 @@ class SolutionRun:
 
 @dataclass(frozen=True)
 class Solution:
-    """An exploratory Sage/Gasteiger solute and rigid TIP3P water request."""
+    """One neutral Sage solute with explicit partial charges and rigid TIP3P water."""
 
     compound: Ligand
     confirm_cid: int
@@ -77,9 +86,9 @@ class Solution:
     origin: PubChemPreparation = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        if self.solvent != "water" or self.charges != "Gasteiger":
+        if self.solvent != "water" or self.charges not in ("Gasteiger", "AM1-BCC"):
             raise ValueError(
-                "Use solvent='water' and explicitly request charges='Gasteiger'."
+                "Use solvent='water' and choose charges='Gasteiger' or 'AM1-BCC'."
             )
         if not 0.05 <= magnitude(self.concentration, mol_per_liter, "Concentration") <= 0.2:
             raise ValueError("The small one-solute profile supports 0.05 to 0.2 mol/L.")
@@ -157,8 +166,11 @@ class Solution:
             field_sha256=SHA256,
             attribution="Open Force Field Initiative, Sage 2.2.1, CC BY 4.0",
             charge_override=self.charges,
-            charge_iterations=12,
-            limits="Exploratory hybrid model. No equilibration, solubility or accuracy claim.",
+            charge_iterations=12 if self.charges == "Gasteiger" else None,
+            charge_provider="RDKit"
+            if self.charges == "Gasteiger"
+            else "AmberTools Antechamber/SQM",
+            limits="Exploratory fixed-volume model. No equilibration, solubility or accuracy claim.",
         )
 
     def simulate(
@@ -166,13 +178,15 @@ class Solution:
         *,
         temperature: Quantity,
         duration: Quantity,
-        backend: OpenMM,
+        backend: OpenMM | GROMACS,
         timestep: Quantity = 1 * fs,
         sample_every: Quantity = 10 * fs,
     ) -> SolutionRun:
         """Relax packing clashes, then record NVT dynamics from step zero."""
-        if type(backend) is not OpenMM:
-            raise ValueError("Explicit small-molecule water simulations require OpenMM().")
+        if type(backend) not in (OpenMM, GROMACS):
+            raise ValueError(
+                "Explicit small-molecule water simulations require OpenMM() or GROMACS()."
+            )
         kelvin = magnitude(temperature, K, "Temperature")
         if not 273 <= kelvin <= 330:
             raise ValueError("This water profile supports 273 to 330 K.")
@@ -189,6 +203,6 @@ class Solution:
             self._check_optimization(self.origin)
         from ._solution_openmm import run
 
-        return run(self, backend.directory, kelvin, timestep.to(ps).value, steps, stride)
+        return run(self, backend, kelvin, timestep.to(ps).value, steps, stride)
 
     run = simulate
