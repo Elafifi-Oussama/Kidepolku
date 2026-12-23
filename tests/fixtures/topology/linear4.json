@@ -1,0 +1,22 @@
+{
+  "format": "kidepolku.linear4.v1",
+  "chain": [31, 7, 92, 14],
+  "atoms": [
+    {"id": 31, "name": "X1", "residue_id": 8, "residue_name": "SYN", "mass": [10.25, "g/mol"], "charge": [0.500, "e"]},
+    {"id": 7,  "name": "X2", "residue_id": 8, "residue_name": "SYN", "mass": [11.50, "g/mol"], "charge": [-0.250, "e"]},
+    {"id": 92, "name": "X3", "residue_id": 8, "residue_name": "SYN", "mass": [12.75, "g/mol"], "charge": [0.125, "e"]},
+    {"id": 14, "name": "X4", "residue_id": 8, "residue_name": "SYN", "mass": [13.00, "g/mol"], "charge": [0.625, "e"]}
+  ],
+  "bonds": [
+    {"atoms": [31, 7], "form": "harmonic", "length": [0.15, "nm"], "k": [1200, "kJ/mol/nm^2"]},
+    {"atoms": [7, 92], "form": "harmonic", "length": [0.16, "nm"], "k": [1400, "kJ/mol/nm^2"]},
+    {"atoms": [92, 14], "form": "harmonic", "length": [0.17, "nm"], "k": [1600, "kJ/mol/nm^2"]}
+  ],
+  "angles": [
+    {"atoms": [31, 7, 92], "form": "harmonic", "angle": [1.75, "rad"], "k": [45, "kJ/mol/rad^2"]},
+    {"atoms": [7, 92, 14], "form": "harmonic", "angle": [2.00, "rad"], "k": [55, "kJ/mol/rad^2"]}
+  ],
+  "torsions": [
+    {"atoms": [31, 7, 92, 14], "form": "periodic_proper", "k": [2.5, "kJ/mol"], "periodicity": [3, "1"], "phase": [0.25, "rad"]}
+  ]
+}

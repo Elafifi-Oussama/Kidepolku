@@ -167,3 +167,14 @@ def test_guide_altloc(guide: dict[str, object]) -> None:
         for row in path.read_bytes().splitlines(True)
         if row.startswith((b"ATOM  ", b"HETATM"))
     )
+
+
+def test_guide_topology(guide: dict[str, object], tmp_path: Path) -> None:
+    inspect = guide["inspect_topology"]
+    assert callable(inspect)
+    path = Path(__file__).parent / "fixtures" / "topology" / "linear4.json"
+    output = tmp_path / "copy.json"
+    topology = inspect(path, output)
+    assert topology.counts == {"atoms": 4, "bonds": 3, "angles": 2, "torsions": 1}
+    assert [a.id for a in topology.atoms] == [31, 7, 92, 14]
+    assert json.loads(output.read_bytes()) == json.loads(path.read_bytes())

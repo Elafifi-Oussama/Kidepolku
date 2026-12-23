@@ -316,6 +316,47 @@ including line endings. Keep the source file for headers and other records.
 The caller supplies the asymmetric unit. Biological assembly generation, symmetry mates
 and multiple models are refused. This step does no gap filling or protein repair.
 
+## Read a four-site bonded topology
+
+From the repository root, choose a fresh output filename. The [fixture](../tests/fixtures/topology/linear4.json)
+is original Kidepolku test data under Apache-2.0. All numbers are synthetic.
+They have no force-field calibration.
+
+```python
+from kidepolku import Topology
+
+
+def inspect_topology(path, output):
+    topology = Topology.read(path)
+    print(topology.counts, topology.total_mass, topology.total_charge)
+    for atom in topology.atoms:
+        print(atom.id, atom.name, atom.residue_id, atom.mass, atom.charge)
+    print(topology.provenance)
+    topology.write(output)
+    return topology
+```
+
+```pycon
+>>> example = inspect_topology("tests/fixtures/topology/linear4.json", "copy.json")
+```
+
+The atom IDs in file order are **31, 7, 92, 14**. The masses sum to
+10.25 + 11.50 + 12.75 + 13.00 = **47.5 g/mol**. The charges sum to
+0.500 − 0.250 + 0.125 + 0.625 = **+1 e**.
+
+This reader accepts only `kidepolku.linear4.v1` JSON. The separate `chain` lists positive
+atom IDs. It defines which three bonds, two angles and one proper torsion must appear.
+Reversing a path identifies the same term. A missing, repeated or unexpected term fails
+validation. Each quantity is a pair of number and unit. Harmonic bonds use nm and
+kJ/mol/nm², harmonic angles use rad and kJ/mol/rad². A periodic proper torsion has
+an amplitude in kJ/mol, a phase in rad and a positive integer periodicity with unit
+`"1"`. Use the exact unit strings in the fixture. The reader supplies no defaults.
+
+Export preserves IDs, order, parameter values and units. JSON whitespace and number
+spelling may change. The SHA-256 in provenance identifies the actual input bytes.
+This is a local import check only. Second-provider comparison and energy evaluation
+are planned separately.
+
 ## Five rules for writing a study
 
 1. Give every physical value a unit. Counts and seeds are integers.
@@ -326,10 +367,17 @@ and multiple models are refused. This step does no gap filling or protein repair
 
 ## Works today · Optional 1UBQ in water
 
-Install with `python -m pip install '.[openmm]'` and call `inspect_records()` once. Read the [assumptions](OPENMM.md) before accepting `reviewed=True`. We keep low-occupancy sites 73–76, replace crystal waters and add hydrogens at pH 7 and 0.15 M NaCl. Only chain A of 1UBQ is supported.
+Install with `python -m pip install '.[openmm]'` and cache 1UBQ once with network access.
+
+```bash
+python -c 'from kidepolku.bio import Protein; print(Protein.from_rcsb("1UBQ").inspect())'
+```
+
+Read the [assumptions](OPENMM.md) before accepting `reviewed=True`. We keep low-occupancy sites 73–76, replace crystal waters and add hydrogens at pH 7 and 0.15 M NaCl. Only chain A of 1UBQ is supported.
 
 ```python
-from kidepolku import Amber14, TIP3P, OpenMM, ProteinSimulation, NPT, bar
+from kidepolku import NPT, TIP3P, Amber14, K, OpenMM, ProteinSimulation, bar, fs
+from kidepolku.bio import Protein
 
 
 def protein_study():

@@ -304,6 +304,46 @@ def choose_sites(structure, choice):
 يتولى الباحث توفير الوحدة غير المتماثلة. تُرفض طلبات توليد التجميع البيولوجي ونسخ التناظر
 والملفات متعددة النماذج. لا تشمل هذه الخطوة سدّ الفجوات أو إصلاح البروتين.
 
+## قراءة طوبولوجيا سلسلة من أربع ذرات
+
+شغّل المثال من المجلد الرئيسي للمستودع واختر اسمًا جديدًا لملف الإخراج.
+[ملف الاختبار](../tests/fixtures/topology/linear4.json) من إعداد مشروع Kidepolku
+بترخيص Apache-2.0. القيم اصطناعية ولم تُعاير لتمثيل نظام فيزيائي.
+
+```python
+from kidepolku import Topology
+
+
+def inspect_topology(path, output):
+    topology = Topology.read(path)
+    print(topology.counts, topology.total_mass, topology.total_charge)
+    for atom in topology.atoms:
+        print(atom.id, atom.name, atom.residue_id, atom.mass, atom.charge)
+    print(topology.provenance)
+    topology.write(output)
+    return topology
+```
+
+```pycon
+>>> example = inspect_topology("tests/fixtures/topology/linear4.json", "copy.json")
+```
+
+ترتيب المعرّفات في الملف هو `31, 7, 92, 14`. مجموع الكتل
+`10.25 + 11.50 + 12.75 + 13.00 = 47.5 g/mol`، ومجموع الشحنات
+`0.500 − 0.250 + 0.125 + 0.625 = +1 e`.
+
+يدعم القارئ حاليًا صيغة JSON الخاصة بـ `kidepolku.linear4.v1` فقط. تحدد قائمة
+`chain` بمعرّفات الذرات الموجبة الروابط الثلاث والزّاويتين وزاوية الالتواء الرباعية
+الواجب وجودها. عكس ترتيب المسار يصف الحدّ نفسه. يُرفض أي حدّ مفقود أو مكرّر
+أو خارج السلسلة. تكتب كل قيمة مع وحدتها. تستخدم الروابط التوافقية nm وkJ/mol/nm²،
+والزوايا التوافقية rad وkJ/mol/rad². للالتواء الدوري سعة بوحدة kJ/mol وطور بوحدة
+rad ودورية صحيحة موجبة بوحدة `"1"`. استخدم رموز الوحدات كما في الملف. لا يضيف
+القارئ قيمًا افتراضية.
+
+يحفظ التصدير المعرّفات والترتيب والقيم والوحدات. قد تتغيّر المسافات وطريقة كتابة الأرقام.
+تخصّ بصمة SHA-256 بايتات ملف الإدخال. يقتصر الفحص على الاستيراد المحلي.
+المقارنة مع قارئ ثانٍ وحساب الطاقة مرحلتان لاحقتان.
+
 ## خمس قواعد لكتابة دراسة
 
 1. اكتب وحدة كل قيمة فيزيائية. استخدم أعدادًا صحيحة للعدّ والبذور.
@@ -314,10 +354,17 @@ def choose_sites(structure, choice):
 
 ## يعمل اليوم اختياريًا · بروتين 1UBQ في الماء
 
-ثبّت `python -m pip install '.[openmm]'` وشغّل `inspect_records()` مرة واحدة. راجع [الافتراضات](OPENMM.md) قبل قبول `reviewed=True`. نحتفظ بإحداثيات البقايا 73–76 منخفضة الإشغال، ونستبدل مياه البلورة، ونضيف الهيدروجين عند pH 7 وملح NaCl بتركيز 0.15 مول/لتر. هذه التجربة مخصصة للسلسلة A من 1UBQ فقط.
+ثبّت `python -m pip install '.[openmm]'` ثم اجلب 1UBQ واحفظه محليًا مرة واحدة مع اتصال بالإنترنت.
+
+```bash
+python -c 'from kidepolku.bio import Protein; print(Protein.from_rcsb("1UBQ").inspect())'
+```
+
+راجع [الافتراضات](OPENMM.md) قبل قبول `reviewed=True`. نحتفظ بإحداثيات البقايا 73–76 منخفضة الإشغال، ونستبدل مياه البلورة، ونضيف الهيدروجين عند pH 7 وملح NaCl بتركيز 0.15 مول/لتر. هذه التجربة مخصصة للسلسلة A من 1UBQ فقط.
 
 ```python
-from kidepolku import Amber14, TIP3P, OpenMM, ProteinSimulation, NPT, bar
+from kidepolku import NPT, TIP3P, Amber14, K, OpenMM, ProteinSimulation, bar, fs
+from kidepolku.bio import Protein
 
 
 def protein_study():

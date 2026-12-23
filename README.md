@@ -239,7 +239,13 @@ Run [one script](examples/compare_engines.py) with local LAMMPS, OpenMM and GROM
 
 ## Optional protein example
 
-Install with `python -m pip install '.[openmm]'`. Follow the [1UBQ review and run instructions](docs/OPENMM.md) before running the [protein example](examples/protein_in_water.py). It uses Amber14, TIP3P, PME and a short local NVT to NPT protocol on the CPU. Review the [verification log](docs/ENGINE_VERIFICATION.md) for measured results.
+Install with `python -m pip install '.[openmm]'`. Cache 1UBQ once while online.
+
+```bash
+python -c 'from kidepolku.bio import Protein; print(Protein.from_rcsb("1UBQ").inspect())'
+```
+
+Follow the [1UBQ review and run instructions](docs/OPENMM.md) before running the [protein example](examples/protein_in_water.py). It uses Amber14, TIP3P, PME and a short local NVT to NPT protocol on the CPU. Review the [verification log](docs/ENGINE_VERIFICATION.md) for measured results.
 
 ## Limits and next steps
 

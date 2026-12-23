@@ -24,6 +24,7 @@ from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
 from .system import Box, Inspection, Overlap, System
+from .topology import Topology
 from .trajectory import Trajectory
 from .units import (
     J,
@@ -70,6 +71,7 @@ __all__ = [
     "LAMMPSRun",
     "LAMMPSPlan",
     "Frame",
+    "Topology",
     "Trajectory",
     "RMSDSeries",
     "Thermo",
