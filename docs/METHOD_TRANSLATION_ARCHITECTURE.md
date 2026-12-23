@@ -25,7 +25,7 @@ An in-memory inspection at the baseline used eight neutral Ar sites, 39.948 g/mo
 | potential None | True | Needs a supported potential | lammps.potential |
 | cutoff 1.1 nm | True | Must be strictly below half the shortest side | lammps.cutoff |
 
-Rendering already blocks execution. A common, pure validation function should answer both callers before any directory is created. Avoid recursion between `check` and rendering. An explicit backend check can validate scientific compatibility without asserting that the executable is installed. Preserve generic geometry checks.
+[V01](../tests/test_lammps_preflight.py) resolved these four cases by sharing checks before any directory is created. The table records the historical failures. An explicit backend check can validate scientific compatibility without asserting that the executable is installed. Preserve generic geometry checks.
 
 ## Proposed contract
 
@@ -52,7 +52,7 @@ Use ordinary typed records. Introduce the smallest common fields when two provid
 | Generic LJ NPT on LAMMPS | Reject before files or process. A native command alone is insufficient. | [Input tests](../tests/test_lammps_inputs.py) |
 | Neon M3 stress on LAMMPS | Only at 30.26 K with pinned M1 table, external binary and parameter hashes, both styles, valid cell and 1.21 Å guard. Require the rank-specific probe for MPI. | [Plugin](NEON_M3.md), [sector tests](../tests/test_neon_stress.py), [MPI plan](NEON_PRESSURE.md#roihu-benchmark) |
 | Same model on GROMACS or OpenMM | Reject before launch. The LJ FH2 model cannot replace the Hellmann table or Ne₃. | [M1 tests](../tests/test_neon_lammps.py), [M3 tests](../tests/test_neon_m3.py) |
-| RMSD of an uploaded DCD | Planned reader needs topology, selection, atom order, cell handling, frame times, fit and reference. No engine run required. | [MDAnalysis](https://docs.mdanalysis.org/stable/documentation_pages/analysis/rms.html), [MDTraj](https://mdtraj.readthedocs.io/en/latest/api/generated/mdtraj.rmsd.html) |
+| RMSD of an uploaded DCD | V02–V06 require a labelled topology, trusted order sidecar, valid time origin, selection and explicit alignment policy. No engine run required. | [MDAnalysis](https://docs.mdanalysis.org/stable/documentation_pages/analysis/rms.html), [MDTraj](https://mdtraj.readthedocs.io/en/latest/api/generated/mdtraj.rmsd.html) |
 
 ## What survives translation
 

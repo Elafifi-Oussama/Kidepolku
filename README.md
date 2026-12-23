@@ -8,8 +8,17 @@ Start with a local plan or choose an installed engine to run a small study.
 
 ## What works today
 
+See the [local candidate checks](docs/CANDIDATE_VERIFICATION.md) and
+[coverage by provider](docs/METHOD_COVERAGE_MATRIX.md) for exact fixtures
+and limits. This is a development build. Independent walkthroughs are pending.
+
+
 | Study | Verified scope | Where to start |
 | --- | --- | --- |
+| Structure and topology | Explicit PDB alternate sites, a reversible record map and a four-site bonded audit | [Language guide](docs/LANGUAGE_GUIDE.md) |
+| Trajectory and evidence | Trusted PDB/DCD mapping, unwrapping, fitting, geometric analyses, conditional diffusion, drift checks and equal-weight replicas | [Analysis examples](docs/LANGUAGE_GUIDE.md) |
+| Controlled comparisons | Short GROMACS argon baths, same-build NVE continuation, two static restraints and a three-engine artifact check | [Controls](docs/CANDIDATE_VERIFICATION.md) |
+| Isolated ligand | One mapped S-butanol structure, seeded conformer, Gasteiger override and OpenFF/OpenMM energy and force check | [Limits](docs/LIGAND_CONTROL.md) |
 | Classical argon | Inspect the cited Lennard-Jones preset, override a parameter or specify your own. Compare matched NVE trajectories in LAMMPS, OpenMM and GROMACS. | [Preset](docs/PRESETS.md) · [Three-engine comparison](examples/compare_engines.py) |
 | Feynman–Hibbs argon | LAMMPS tables for the second-order correction at a fixed NVT target | [FH2 checks](docs/FEYNMAN_HIBBS.md) |
 | Neon at 30.26 K | Local LAMMPS checks for an M1 pair and an M3 trimer. M3 adds the external classical Ne₃ plugin to M1. | [M1](docs/NEON_M1.md) · [M3 and plugin requirements](docs/NEON_M3.md) |

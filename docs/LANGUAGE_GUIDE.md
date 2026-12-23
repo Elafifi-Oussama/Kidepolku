@@ -354,8 +354,8 @@ an amplitude in kJ/mol, a phase in rad and a positive integer periodicity with u
 
 Export preserves IDs, order, parameter values and units. JSON whitespace and number
 spelling may change. The SHA-256 in provenance identifies the actual input bytes.
-This is a local import check only. Second-provider comparison and energy evaluation
-are planned separately.
+This step checks local import only. See V09b for the PSF graph comparison and
+V10 for separate OpenMM energy controls on this fixture.
 
 ## Five rules for writing a study
 
@@ -1123,4 +1123,14 @@ The packaged candidate.json records the 80 roadmap dispositions and named profil
 >>> capability("preflight").limit
 >>> capability("mpi").status
 >>> capability("argon").evidence
+```
+
+## V33 · Inspect the local verification report
+
+The [V32 snapshot report](CANDIDATE_VERIFICATION.md) links 14 profiles to their limits. Its 741 tests passed in the full environment and across ten isolated jobs, with overlapping checks counted once. A local pass gives no evidence of deployment or independent researcher use.
+
+```pycon
+>>> from kidepolku import capability
+>>> capability("ligand").providers
+>>> capability("ligand").manifest_sha256
 ```
