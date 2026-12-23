@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field, replace
 from typing import Self, TypedDict, Unpack
 
 from .molecule import magnitude
 from .presets import Preset
 from .units import Quantity, kJ_per_mol, nm
+
+
+@dataclass(frozen=True)
+class CutoffAudit:
+    """One-sided two-site limits for an energy-shifted, unswitched potential."""
+
+    energy_offset: Quantity
+    inside_force: Quantity
+    at_cutoff_energy: Quantity
+    at_cutoff_force: Quantity
+    provenance: dict[str, object]
 
 
 class _Changes(TypedDict, total=False):
@@ -91,6 +104,35 @@ class LennardJones:
         return {
             key: value for key, value in self.parameters.items() if value != defaults[key]
         }
+
+    def audit_cutoff(
+        self, *, tail: bool, switch_start: Quantity | None = None
+    ) -> CutoffAudit:
+        """Report the constant energy offset and radial force jump for the portable profile."""
+        if switch_start is not None:
+            raise ValueError("Switching is unsupported. Do not supply a switch radius.")
+        if tail is not False or not self.shift:
+            raise ValueError("This audit requires shift=True and tail=False.")
+        r = self.cutoff.to(nm)
+        eps = self.epsilon.to(kJ_per_mol)
+        q = self._ratio6(r)
+        settings = {
+            "epsilon_kJ_per_mol": eps.value,
+            "sigma_nm": self.sigma.to(nm).value,
+            "cutoff_nm": r.value,
+            "shift": self.shift,
+            "tail": tail,
+            "switch_start": None,
+            "source": self.source,
+        }
+        digest = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
+        return CutoffAudit(
+            4 * eps * q * (1 - q),
+            24 * eps * q * (2 * q - 1) / r,
+            self.pair_energy(r),
+            self.pair_force(r),
+            {**settings, "settings_sha256": digest},
+        )
 
     def _ratio6(self, distance: Quantity) -> float:
         r = magnitude(distance, nm, "Pair distance")

@@ -823,3 +823,13 @@ The Apache-2.0 synthetic pairs.json declares Lorentz–Berthelot mixing, five ex
 >>> p.lj_scale, p.electrostatic_scale
 (0.5, 0.8)
 ```
+
+## V12 · Check the cutoff policy
+
+For the shifted Ar pair the inward limit of the radial force is nonzero. The energy offset is constant inside. At and beyond the cutoff both quantities returned by the pair model are zero. No switching or tail correction.
+
+```pycon
+>>> from kidepolku import LennardJones
+>>> audit = LennardJones.for_substance("argon").audit_cutoff(tail=False)
+>>> audit.energy_offset, audit.inside_force
+```

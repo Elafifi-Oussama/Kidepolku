@@ -801,3 +801,13 @@ def p10_pressure():
 >>> p.lj_scale, p.electrostatic_scale
 (0.5, 0.8)
 ```
+
+## V12 · فحص سياسة القطع
+
+الإزاحة ثابتة لطاقة زوج الأرجون داخل مسافة القطع. تتغير القوة فجأة إلى الصفر عند القطع. لا يدعم الفحص التبديل أو تصحيح الذيل.
+
+```pycon
+>>> from kidepolku import LennardJones
+>>> audit = LennardJones.for_substance("argon").audit_cutoff(tail=False)
+>>> audit.energy_offset, audit.inside_force
+```
