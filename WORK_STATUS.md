@@ -1,7 +1,7 @@
-# Roadmap checkpoint · V09b
+# Roadmap checkpoint · V10
 
-- Done — Cross-check the ordered four-site graph against an independent MDAnalysis PSF
-- Current — verified locally. Full Python 646 passed, focused 50, installed wheel 50. Ruff, formatting, strict mypy, build and clean core import passed.
-- Next — V10
+- Done — Audit harmonic and proper energies with scalar derivatives and an OpenMM control
+- Current — verified locally. Full Python 651 passed, focused 55, installed wheel 55. Ruff, formatting, strict mypy, build and clean core import passed.
+- Next — V11
 - Blockers — no independent trials, live HPC or authenticated extension verification. Managed Chromium refused unpacked loading. W01 passed 26 offline checks.
-- Exact HEAD entering this checkpoint — `03ee8a880f1fe05d99ea88b98e77d97c9ee59531`. Resolve the resulting commit with `git log -1 --format=%H -- WORK_STATUS.md`. The commit cannot embed its own hash.
+- Exact HEAD entering this checkpoint — `5e27e07df145e39eb531b73813af2fb4d8867b10`. Resolve the resulting commit with `git log -1 --format=%H -- WORK_STATUS.md`. The commit cannot embed its own hash.

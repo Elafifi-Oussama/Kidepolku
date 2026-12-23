@@ -11,13 +11,12 @@ from hashlib import sha256
 from pathlib import Path
 from types import MappingProxyType
 
-from .units import Quantity, Unit, e, g_per_mol, kJ_per_mol, nm, one
+from .units import Quantity, Unit, e, g_per_mol, kJ_per_mol, nm, one, rad
 
 _FORMAT = "kidepolku.linear4.v1"
-_RAD = Unit("rad", one.dimensions)
 _BOND = {"length": nm, "k": kJ_per_mol / nm**2}
-_ANGLE = {"angle": _RAD, "k": kJ_per_mol / _RAD**2}
-_PROPER = {"k": kJ_per_mol, "periodicity": one, "phase": _RAD}
+_ANGLE = {"angle": rad, "k": kJ_per_mol / rad**2}
+_PROPER = {"k": kJ_per_mol, "periodicity": one, "phase": rad}
 
 
 def _symbol(unit: Unit) -> str:
@@ -116,6 +115,15 @@ class TopologyAtom:
             "mass": _pair(self.mass),
             "charge": _pair(self.charge),
         }
+
+
+@dataclass(frozen=True)
+class TermAudit:
+    """One internal-coordinate energy and derivative, without Cartesian forces."""
+
+    energy: Quantity
+    gradient: Quantity
+    provenance: dict[str, object]
 
 
 @dataclass(frozen=True)
@@ -247,6 +255,44 @@ class Topology:
         }
         Path(path).write_text(
             json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+
+    def audit_term(self, atom_ids: tuple[int, ...], *, at: Quantity) -> TermAudit:
+        """Evaluate one term in its declared orientation and internal coordinate."""
+        terms = {t.atom_ids: t for t in self.bonds + self.angles + self.torsions}
+        if atom_ids not in terms:
+            raise ValueError(
+                "Choose one ordered bond, angle or proper torsion from the file."
+            )
+        term = terms[atom_ids]
+        unit = nm if len(atom_ids) == 2 else rad
+        if not isinstance(at, Quantity) or (unit == rad and at.unit != rad):
+            raise ValueError("Use a length or an explicitly labelled angle in rad.")
+        x = at.to(unit).value
+        p = term.parameters
+        k = p["k"].value
+        if term.form == "harmonic" and len(atom_ids) in (2, 3):
+            if (unit == nm and x <= 0) or (unit == rad and not 0 <= x <= math.pi):
+                raise ValueError("Expected positive distance or angle in [0, pi].")
+            diff = x - p["length" if unit == nm else "angle"].value
+            energy = 0.5 * k * diff**2
+            gradient = k * diff
+        elif term.form == "periodic_proper" and len(atom_ids) == 4:
+            n = p["periodicity"].value
+            phase = n * x - p["phase"].value
+            energy = k * (1 + math.cos(phase))
+            gradient = -k * n * math.sin(phase)
+        else:
+            raise ValueError("Unsupported functional form for this path.")
+        return TermAudit(
+            energy * kJ_per_mol,
+            gradient * (kJ_per_mol / unit),
+            {
+                **self.provenance,
+                **term._record(),
+                "coordinate": _pair(at),
+                "derivative": "dU/dx",
+            },
         )
 
     def check_graph(self, psf: str | Path) -> dict[str, object]:

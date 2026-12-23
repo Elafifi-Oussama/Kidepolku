@@ -777,3 +777,15 @@ def p10_pressure():
 >>> t.check_graph("tests/fixtures/topology/linear4.psf")["ids"]
 (31, 7, 92, 14)
 ```
+
+## V10 · فحص حدّ واحد
+
+استخدم المعرّفات بترتيب الملف وزوايا بالراديان. النتيجة طاقة ومشتقة بالنسبة للمسافة أو الزاوية. المقارنة مع OpenMM اختبار فقط.
+
+```pycon
+>>> from kidepolku import Topology, nm, rad
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> t.audit_term((31, 7), at=0.20 * nm).energy
+1.5 kJ/mol
+>>> t.audit_term(t.chain, at=1.5 * rad).gradient
+```

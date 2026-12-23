@@ -799,3 +799,15 @@ Install the mdanalysis extra. The original Apache-2.0 PSF uses one-based slots a
 >>> t.check_graph("tests/fixtures/topology/linear4.psf")["ids"]
 (31, 7, 92, 14)
 ```
+
+## V10 · Audit one internal coordinate
+
+Use the ordered IDs from linear4. Harmonic energy is ½kΔx² and the proper torsion is k[1 + cos(nφ − phase)]. Angles require `rad`. The result reports dU/dx in kJ/mol per nm or rad. This derivative is along the coordinate. OpenMM Reference is a test only.
+
+```pycon
+>>> from kidepolku import Topology, nm, rad
+>>> t = Topology.read("tests/fixtures/topology/linear4.json")
+>>> t.audit_term((31, 7), at=0.20 * nm).energy
+1.5 kJ/mol
+>>> t.audit_term(t.chain, at=1.5 * rad).gradient
+```

@@ -49,6 +49,7 @@ from .units import (
     nm,
     one,
     ps,
+    rad,
     s,
 )
 
@@ -136,5 +137,6 @@ __all__ = [
     "nm",
     "one",
     "ps",
+    "rad",
     "s",
 ]

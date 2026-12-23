@@ -189,6 +189,7 @@ class Quantity:
 
 
 one = Unit("1", (0, 0, 0, 0, 0, 0))
+rad = Unit("rad", one.dimensions)
 m = Unit("m", (1, 0, 0, 0, 0, 0))
 nm = Unit("nm", m.dimensions, -9)
 angstrom = Unit("angstrom", m.dimensions, -10)
