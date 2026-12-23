@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from .bio._pubchem import PubChemPreparation
     from .cp2k import CP2K
     from .dftbplus import DFTBPlus
+    from .engine_choice import EngineOption
     from .espresso import QuantumEspresso
     from .mopac import MOPAC
     from .nwchem import NWChem
@@ -42,6 +43,13 @@ class ElectronicOutput:
     version: str
     energy: float
     gradient: tuple[Vector, ...]
+    dipole_au: Vector | None = None
+
+    def __post_init__(self) -> None:
+        if self.dipole_au is not None and (
+            len(self.dipole_au) != 3 or any(not math.isfinite(x) for x in self.dipole_au)
+        ):
+            raise ValueError("Expected three finite total dipole components in e bohr.")
 
 
 @dataclass(frozen=True)
@@ -265,6 +273,12 @@ class QuantumStudy:
             raise ValueError("Choose PySCF or NWChem for a quantum single point.")
         return backend.translate(self)
 
+    def engines_for(self, task: str) -> tuple[EngineOption, ...]:
+        """Check candidate engines without changing this method, basis, charge or spin."""
+        from .engine_choice import options
+
+        return options(self.molecule, task, self)
+
     def optimize(
         self, *, backend: XTB | PySCF | Psi4 | TBLite | DFTBPlus, max_steps: int = 200
     ) -> Optimization:
@@ -318,6 +332,7 @@ class QuantumStudy:
                     **{kind + "_hartree": raw.energy},
                     gradient_hartree_per_bohr=raw.gradient,
                     centers_bohr=self.centers,
+                    dipole_e_bohr=raw.dipole_au,
                 ),
                 allow_nan=False,
                 indent=2,

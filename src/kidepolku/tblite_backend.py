@@ -57,8 +57,10 @@ class TBLite:
         calc.set("temperature", args["temperature_hartree"])
         calc.set("verbosity", 0)
         result = calc.singlepoint()
+        x_mu, y_mu, z_mu = result.get("dipole")
         return ElectronicOutput(
             version("tblite"),
             float(result.get("energy")),
             tuple((float(x), float(y), float(z)) for x, y, z in result.get("gradient")),
+            (float(x_mu), float(y_mu), float(z_mu)),
         )

@@ -30,6 +30,13 @@ or a confirmed PubChem structure. Inspect the proposed geometry, charge,
 multiplicity, connectivity and stereochemistry. In [Studio](STUDIO.md)
 choose **Geometry optimization** or **Optimize + frequencies**. A complete
 harmonic calculation needs six more gradient evaluations per atom.
+
+Select any mode to inspect its mass-normalized Cartesian direction in
+`modes.vectors`. Studio uses these vectors for **Play mode** and the
+displacement slider. Zero and imaginary modes allow manual inspection
+only. A saved set of modes with validated dipoles supports
+`spectrum = modes.infrared_spectrum()` on [these IR profiles](INFRARED.md).
+This reuses the displaced evaluations and checks their receipts.
 The atom cap bounds local cost. Runtime and storage vary by engine.
 
 | Example option | Python backend | Method and basis | Required installation |

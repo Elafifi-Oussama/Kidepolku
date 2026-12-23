@@ -165,4 +165,12 @@ def parse(
             or any(abs(number(v) + g) > 1e-9 for v, g in zip(values[1:], row, strict=True))
         ):
             raise ValueError("DFTB+ forces disagree with detailed output.")
-    return ElectronicOutput(version[1].strip(), energies[0], gradient)
+    moments = re.findall(r"(?m)^[ \t]*Dipole moment:[ \t]+(.+?)[ \t]+au[ \t]*$", detail)
+    if len(moments) > 1:
+        raise ValueError("Duplicate DFTB+ dipole.")
+    return ElectronicOutput(
+        version[1].strip(),
+        energies[0],
+        gradient,
+        vectors([number(x) for x in moments[0].split()], 1)[0] if moments else None,
+    )

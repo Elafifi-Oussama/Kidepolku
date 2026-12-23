@@ -112,6 +112,7 @@ const kinds = {
   point: "Single-point energy",
   optimize: "Geometry optimization",
   frequencies: "Optimize + frequencies",
+  infrared: "Optimize + IR spectrum",
   water: "Dynamics in water",
 };
 const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -150,7 +151,10 @@ function pane(which) {
     b.classList.toggle("current", b.dataset.pane === which);
   view.draw();
 }
+let disposeMotion = null;
 function modal(title, ...items) {
+  disposeMotion?.();
+  disposeMotion = null;
   visibleJob = null;
   $("modalTitle").textContent = title;
   $("body").replaceChildren(...items);
@@ -162,6 +166,8 @@ function failure(e) {
 }
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
+  disposeMotion?.();
+  disposeMotion = null;
   visibleJob = null;
 };
 $("work").onclick = () => pane("view");
@@ -711,6 +717,76 @@ function setOptions(id, keys, titles = {}, preferred) {
   $(id).replaceChildren(...keys.map((k) => new Option(titles[k] || k, k)));
   if (keys.includes(preferred)) $(id).value = preferred;
 }
+$("advice").onclick = async () => {
+  const task = $("kind").value,
+    snapshot = geometry,
+    panel = node("div", "Checking the selected geometry…");
+  modal(
+    "Compare engines",
+    node("p", active.title + " · " + kinds[task] + " · " + snapshot.points.length + " atoms"),
+    panel,
+  );
+  try {
+    let choices;
+    if (demo) {
+      choices = demo.options?.[active.key]?.[task];
+      if (!choices) throw Error("Use installed Studio to check this local copy.");
+    } else {
+      const response = await api("options", {
+        task,
+        key: active.key,
+        geometry: snapshot.sha256,
+        seed: active.local ? undefined : $("seed").valueAsNumber,
+      });
+      choices = response.options;
+    }
+    if (!panel.isConnected || snapshot !== geometry) return;
+    panel.replaceChildren(
+      node(
+        "p",
+        demo
+          ? "Example profiles only. Install Studio to check your own computer."
+          : "Local checks only. Select a model to review it. No calculation will start.",
+      ),
+    );
+    panel.append(
+      node(
+        "p",
+        "Work estimates count model evaluations. Runtime depends on hardware and convergence. Changing method or basis can change the result.",
+        "advisory",
+      ),
+    );
+    for (const choice of choices) {
+      const title = [names[choice.engine], choice.method, choice.basis].filter(Boolean).join(" · ");
+      const row = btn(
+        "",
+        () => {
+          $("engine").value = choice.engine;
+          setMethods();
+          $("method").value = choice.method;
+          setBasis();
+          if (choice.basis) $("basis").value = choice.basis;
+          $("modal").close();
+          $("engine").focus();
+        },
+        "engine-option",
+      );
+      row.disabled = !choice.available;
+      row.append(
+        node("strong", title + (choice.experimental ? " · experimental" : "")),
+        node("span", choice.workload),
+        node(
+          "small",
+          choice.available ? (demo ? "Preview settings" : "Use these settings") : choice.reason,
+        ),
+      );
+      panel.append(row);
+    }
+  } catch (e) {
+    panel.replaceChildren(failure(e));
+  }
+};
+
 function setEngines() {
   const kind = $("kind").value,
     water = kind === "water";
@@ -733,6 +809,7 @@ function setEngines() {
           ...(kind === "optimize" ? ["XTB"] : []),
           ...Object.keys(catalog.providers).filter((k) => catalog.providers[k].relaxation.length),
         ];
+  $("advice").hidden = water;
   $("quantum").hidden = water;
   $("water").hidden = !water;
   for (const field of $("water").querySelectorAll("input,select")) field.disabled = !water;
@@ -750,8 +827,9 @@ function setEngines() {
 }
 function setMethods() {
   const info = catalog.providers[$("engine").value];
-  const relax = ["optimize", "frequencies"].includes($("kind").value);
-  setOptions("method", relax && info.relaxation.length ? info.relaxation : Object.keys(info.models));
+  const relax = ["optimize", "frequencies", "infrared"].includes($("kind").value);
+  const profiles = $("kind").value === "infrared" ? info.infrared : info.relaxation;
+  setOptions("method", relax && profiles.length ? profiles : Object.keys(info.models));
   $("availability").textContent = demo ? "" : info.reason;
   setBasis();
 }
@@ -762,7 +840,8 @@ function setBasis() {
   setOptions("basis", options);
   const water = $("kind").value === "water",
     opt = $("kind").value === "optimize",
-    modes = $("kind").value === "frequencies";
+    modes = $("kind").value === "frequencies",
+    ir = $("kind").value === "infrared";
   const notes = {
     MOPAC: "PM7 heat of formation and forces. Do not compare with total electronic energies.",
     ORCA: "Experimental RHF. Requires a separate licensed ORCA 6 installation. Native execution has not been validated here.",
@@ -775,25 +854,29 @@ function setBasis() {
   };
   const text = water
     ? "Sage · rigid TIP3P · 1 g/cm³. Timestep 1 fs, sampled every 50 fs. Exploratory short run."
-    : modes
-      ? "Optimize a neutral molecule with 2–12 atoms, then evaluate six gradients per atom. Unscaled harmonic wavenumbers in cm⁻¹."
-      : opt
-        ? ($("engine").value === "XTB"
-            ? "Native tight optimization. "
-            : "Cartesian BFGS for 2–12 atoms. ") +
-          "Recheck the final forces. A local minimum is not guaranteed."
-        : notes[$("engine").value] ||
-          "Compute energy and atomic forces at the displayed geometry. No relaxation.";
+    : ir
+      ? "Optimize 2–12 atoms, then compute intensities from dipole changes at six displacements per atom."
+      : modes
+        ? "Optimize a neutral molecule with 2–12 atoms, then evaluate six gradients per atom. Unscaled harmonic wavenumbers in cm⁻¹."
+        : opt
+          ? ($("engine").value === "XTB"
+              ? "Native tight optimization. "
+              : "Cartesian BFGS for 2–12 atoms. ") +
+            "Recheck the final forces. A local minimum is not guaranteed."
+          : notes[$("engine").value] ||
+            "Compute energy and atomic forces at the displayed geometry. No relaxation.";
   $("modelNote").replaceChildren(
     node(
       "strong",
       water
         ? "One solute in water"
-        : modes
-          ? "Harmonic vibrations"
-          : opt
-            ? "Geometry optimization"
-            : "Isolated molecule",
+        : ir
+          ? "Infrared spectrum"
+          : modes
+            ? "Harmonic vibrations"
+            : opt
+              ? "Geometry optimization"
+              : "Isolated molecule",
     ),
     text,
   );
@@ -809,6 +892,7 @@ function updateRun() {
         : "";
   $("note").textContent = reason;
   $("review").disabled = !!reason;
+  $("advice").disabled = !!reason || !!(demo && active?.local);
 }
 $("kind").onchange = setEngines;
 $("engine").onchange = setMethods;
@@ -898,7 +982,7 @@ $("config").onsubmit = async (e) => {
         ),
       );
     if (s.engine === "MOPAC") box.append(node("p", "PM7 reports heat of formation in kJ/mol."));
-    if (s.kind === "frequencies") {
+    if (["frequencies", "infrared"].includes(s.kind)) {
       const n = plan.geometry.points.length;
       box.append(
         node(
@@ -1043,6 +1127,192 @@ function chart(xs, ys, bar, modes = false) {
   );
   return svg;
 }
+function infraredChart(result, select) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "chart spectrum");
+  svg.setAttribute("viewBox", "0 0 530 188");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Integrated IR intensity in km/mol by decreasing wavenumber");
+  function add(tag, attrs, text = "") {
+    const child = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs)) child.setAttribute(key, value);
+    child.textContent = text;
+    svg.append(child);
+    return child;
+  }
+  const left = Math.ceil(Math.max(...result.wavenumbers) / 500) * 500,
+    top = Math.max(...result.intensities) || 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = 138 - i * 31;
+    add("path", { d: "M70 " + y + "H512", stroke: "#dbe4eb" });
+    add("text", { x: 62, y: y + 4, "text-anchor": "end" }, Number(((top * i) / 4).toPrecision(4)));
+    add("text", { x: 70 + i * 110.5, y: 156, "text-anchor": "middle" }, (left * (4 - i)) / 4);
+  }
+  add("text", { x: 291, y: 182, "text-anchor": "middle" }, "Wavenumber (cm⁻¹)");
+  result.intensities.forEach((value, i) => {
+    const x = 512 - (result.wavenumbers[i] * 442) / left,
+      y = 138 - (124 * value) / top;
+    const line = add("line", { x1: x, x2: x, y1: 138, y2: y, "data-mode-id": i });
+    const area = add("rect", {
+      x: x - 6,
+      y: 6,
+      width: 12,
+      height: 134,
+      fill: "transparent",
+      cursor: "pointer",
+    });
+    area.onclick = () => select(i);
+    const title = document.createElementNS(svg.namespaceURI, "title");
+    title.textContent = "Mode " + (i + 1) + " · " + fmt(value) + " km/mol";
+    area.append(title);
+  });
+  return svg;
+}
+
+function exploreModes(job) {
+  const r = job.results,
+    box = node("section", "", "mode-panel"),
+    stage = node("div", "", "compare"),
+    canvas = node("canvas");
+  const controls = node("div", "", "mode-controls"),
+    phase = node("input"),
+    list = node("div", "", "mode-list");
+  let index = 0,
+    frame = null,
+    angle = 0,
+    last = 0;
+  canvas.tabIndex = 0;
+  canvas.setAttribute(
+    "aria-label",
+    "Normal mode at the optimized geometry. Drag or use arrow keys to rotate.",
+  );
+  stage.append(canvas);
+  const viewer = new MoleculeView(canvas, () => {});
+  viewer.load(r.optimized);
+  viewer.scale = 0.88;
+  viewer.draw();
+  phase.type = "range";
+  phase.min = "-100";
+  phase.max = "100";
+  phase.value = "0";
+  phase.setAttribute("aria-label", "Displacement from optimized geometry");
+  const play = btn("Play mode", toggle, "primary");
+  play.id = "play-mode";
+  const reset = btn("Reset", () => {
+    stop();
+    setPose(0);
+  });
+  controls.append(play, phase, reset);
+  const ir = !!r.intensities;
+  const graph = ir
+    ? infraredChart(r, chooseMode)
+    : chart(
+        r.wavenumbers.map((_, i) => i + 1),
+        r.wavenumbers,
+        true,
+        true,
+      );
+  box.append(
+    node("h3", ir ? "Integrated IR intensity · km/mol" : "Harmonic wavenumbers · cm⁻¹", "forceLabel"),
+    ...r.warnings.map((x) => node("p", x, "error")),
+    graph,
+  );
+  const activeMode = node("strong", "", "mode-label");
+  activeMode.setAttribute("aria-live", "polite");
+  box.append(
+    activeMode,
+    stage,
+    controls,
+    node(
+      "p",
+      "Select a mode and drag to rotate. Motion is magnified and slowed for inspection. Use the slider to inspect a displacement.",
+      "advisory",
+    ),
+    list,
+  );
+  r.wavenumbers.forEach((v, i) => {
+    const row = btn("", () => chooseMode(i), "mode-row");
+    row.append(
+      node("span", "Mode " + (i + 1)),
+      node("strong", Math.abs(v).toFixed(2) + (v < 0 ? "i" : "") + " cm⁻¹"),
+    );
+    if (ir) row.append(node("span", r.intensities[i].toFixed(3) + " km/mol"));
+    list.append(row);
+  });
+  box.append(
+    node(
+      "p",
+      ir
+        ? "Unscaled harmonic sticks. Lines show integrated intensity without broadening."
+        : "Bar height shows wavenumber. This calculation did not request IR intensities.",
+      "advisory",
+    ),
+  );
+  function stop() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    last = 0;
+    play.textContent = "Play mode";
+    play.setAttribute("aria-pressed", "false");
+  }
+  function setPose(value) {
+    const vector = r.mode_vectors[index];
+    const peak = Math.max(...vector.map((v) => Math.hypot(...v)));
+    viewer.displace(vector, (0.012 * value) / peak);
+    phase.value = String(Math.round(value * 100));
+  }
+  function tick(time) {
+    if (!box.isConnected || !$("modal").open || document.hidden) {
+      stop();
+      return;
+    }
+    if (!last || time - last >= 40) {
+      if (last) angle += (Math.min(100, time - last) * Math.PI) / 1000;
+      last = time;
+      setPose(Math.sin(angle));
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function toggle() {
+    if (frame !== null) {
+      stop();
+      return;
+    }
+    if (r.wavenumbers[index] <= 0) return;
+    play.textContent = "Pause";
+    play.setAttribute("aria-pressed", "true");
+    angle = Math.asin(phase.valueAsNumber / 100);
+    frame = requestAnimationFrame(tick);
+  }
+  phase.oninput = () => {
+    stop();
+    setPose(phase.valueAsNumber / 100);
+  };
+  function chooseMode(i) {
+    stop();
+    index = i;
+    const v = r.wavenumbers[i];
+    play.disabled = v <= 0;
+    activeMode.textContent =
+      "Mode " +
+      (i + 1) +
+      " · " +
+      Math.abs(v).toFixed(2) +
+      (v < 0 ? "i" : "") +
+      " cm⁻¹" +
+      (ir ? " · " + r.intensities[i].toFixed(3) + " km/mol" : "");
+    for (const [j, row] of Array.from(list.children).entries())
+      row.setAttribute("aria-pressed", j === i ? "true" : "false");
+    graph
+      .querySelectorAll("[data-mode-id]")
+      .forEach((line) => line.classList.toggle("chosen", Number(line.dataset.modeId) === i));
+    setPose(0);
+  }
+  chooseMode(0);
+  disposeMotion = stop;
+  return box;
+}
+
 function compareGeometry(job) {
   const box = node("div"),
     stage = node("div", "", "compare"),
@@ -1131,7 +1401,8 @@ function showResult(job) {
     if (r.optimized)
       fields.push(["Initial energy", fmt(r.initial) + " kJ/mol"], ["Iterations", r.iterations]);
     box.append(facts(fields));
-    if (r.wavenumbers) {
+    if (r.mode_vectors) box.append(exploreModes(job));
+    else if (r.wavenumbers) {
       box.append(
         node("h3", "Harmonic wavenumbers · cm⁻¹", "forceLabel"),
         ...r.warnings.map((message) => node("p", message, "error")),

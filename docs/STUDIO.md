@@ -128,6 +128,7 @@ alone never establishes a suitable model.
 | Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |
 | Single point | [CP2K](CP2K.md) | PBE/GTH, DZVP-MOLOPT-GTH, isolated molecule within the documented cell limits |
 | [Geometry optimization or Optimize + frequencies](VIBRATIONS.md) | PySCF or Psi4 (RHF), tblite (GFN1 or GFN2), DFTB+ (SCC-DFTB) | Shared Cartesian BFGS, neutral singlets, 2–12 atoms, optional `vibrations` extra |
+| [Optimize + IR spectrum](INFRARED.md) | PySCF or Psi4 (RHF), tblite (GFN2), DFTB+ (SCC-DFTB) | Same size and spin limits, positive harmonic modes, checked total dipoles |
 | Geometry optimization | xTB | Tight GFN2-xTB with separate endpoint evaluations and an initial/final 3D viewer |
 | [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
 
@@ -144,7 +145,23 @@ from a checkout. Choose **Water** in Studio, then **Optimize + frequencies**,
 gradient input. Confirm the local run. The same model is used for every
 step. Water needs 18 additional gradients after optimization. Compare the
 two geometries, inspect the mode list and export the CSV and JSON.
-The plot shows wavenumbers. IR intensities are unavailable.
+The frequency chart shows signed wavenumbers. Choose **Optimize + IR spectrum**
+to calculate integrated intensities from dipole changes at those same points.
+
+For any isolated-molecule task, click **Compare engines** to inspect the
+available methods, basis sizes where relevant and number of displaced
+gradients. Missing prerequisites and incompatible geometries are flagged.
+Choosing an option sets the form for review. Only **Run calculation** starts
+a job. A portable preview lists example profiles without checking your system.
+
+In the result, select a mode row or a line in the IR spectrum. Click
+**Play mode** to watch the movement. **Pause** stops it and **Reset** returns
+to the optimized positions. Drag to rotate or use the slider to inspect
+the two extremes. Motion uses the computed Cartesian vectors, with the
+largest displacement scaled to 0.012 nm and a display cycle of about two
+seconds. The display has no physical time or amplitude calibration.
+The saved geometry stays unchanged. Nonpositive modes have no playback.
+Check the calculation warnings before interpreting the plot.
 
 Water studies use a 1 fs timestep and 50 fs sampling. Choose 0.05–10 ps in
 whole sampling intervals, 273–330 K, 0.05–0.2 mol/L, 0–5 NaCl pairs and
@@ -164,7 +181,10 @@ of each vector. The optimization chart uses the final geometry.
 For harmonic runs the CSV export contains signed modes. Inspect
 `engine/frequencies/hessian.json` for raw derivatives and
 `engine/frequencies/provenance.json` for masses and gradient hashes.
-The result JSON retains the endpoint forces and both stages of provenance.
+The result JSON retains the endpoint forces, ordered displacement vectors
+and calculation receipts. IR adds a CSV of wavenumbers and intensities,
+a stick spectrum in `engine/frequencies/infrared/infrared.svg` and an IR
+receipt with the dipole derivatives. See [infrared checks](INFRARED.md).
 For NPT,
 `observables.csv` joins thermodynamic and cell files only when their time
 columns match. Inspect paths and native logs for local identifiers before

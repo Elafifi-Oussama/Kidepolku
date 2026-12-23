@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .engine_choice import EngineOption
     from .quantum import QuantumStudy
 
 from .units import Quantity, Unit, UnitError, angstrom, e, g_per_mol, nm
@@ -165,6 +166,12 @@ class Molecule:
             ],
             [Bond(0, 1), Bond(0, 2)],
         )
+
+    def engines_for(self, task: str) -> tuple[EngineOption, ...]:
+        """Compare local electronic profiles for this molecule as a neutral singlet."""
+        from .engine_choice import options
+
+        return options(self, task)
 
     def quantum(
         self, *, method: str, basis: str | None = None, charge: int, multiplicity: int

@@ -28,14 +28,19 @@ PROFILES = {
     "TBLite": ("GFN1-xTB", "GFN2-xTB"),
     "DFTBPlus": ("SCC-DFTB",),
 }
+IR_PROFILES = {**PROFILES, "TBLite": ("GFN2-xTB",)}
 GTOL = 1e-6  # Euclidean norm in hartree/bohr
 
 
-def check_profile(study: QuantumStudy, engine: str) -> None:
+def check_profile(study: QuantumStudy, engine: str, *, infrared: bool = False) -> None:
     """Check the shared subset before starting any electronic calculation."""
     if study.method not in PROFILES.get(engine, ()):
         raise ValueError(
             "Choose RHF with PySCF or Psi4, GFN1/2-xTB with TBLite, or SCC-DFTB with DFTBPlus."
+        )
+    if infrared and study.method not in IR_PROFILES.get(engine, ()):
+        raise ValueError(
+            "IR is not validated for GFN1-xTB. Choose a supported method explicitly."
         )
     if not 2 <= len(study.centers) <= 12 or study.charge != 0:
         raise ValueError(

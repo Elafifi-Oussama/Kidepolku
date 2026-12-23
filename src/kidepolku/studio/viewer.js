@@ -86,6 +86,7 @@ class MoleculeView {
       const v = this.data.points.map((x) => x[k]);
       return (Math.min(...v) + Math.max(...v)) / 2;
     });
+    this.mid = mid;
     this.axes = [
       [1, 0, 0],
       [0, 1, 0],
@@ -110,6 +111,18 @@ class MoleculeView {
     };
     this.xyz = this.xyz.map(rotate);
     this.axes = this.axes.map(rotate);
+    this.draw();
+  }
+  displace(vectors, scale) {
+    // Always transform from the fixed equilibrium positions. Never accumulate screen shifts.
+    this.xyz = this.data.points.map((point, i) =>
+      [0, 1, 2].map((j) =>
+        this.axes.reduce(
+          (value, axis, k) => value + (point[k] - this.mid[k] + vectors[i][k] * scale) * axis[j],
+          0,
+        ),
+      ),
+    );
     this.draw();
   }
   moveAtom(point) {

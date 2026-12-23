@@ -28,7 +28,7 @@ def engines() -> tuple[EngineInfo, ...]:
         orca = True
     classical = ("dynamics", "single_point")
     electronic = ("quantum",)
-    harmonic = ("quantum", "optimize", "frequencies")
+    harmonic = ("quantum", "optimize", "frequencies", "infrared")
     return (
         EngineInfo("LAMMPS", shutil.which("lmp") is not None, classical, "lmp on PATH"),
         EngineInfo(

@@ -53,7 +53,11 @@ set {{
 grad, wfn = gradient('scf', return_wfn=True)
 import json
 import psi4
-record = dict(version=psi4.__version__, energy=wfn.energy(), gradient=grad.np.tolist(),
+# In C1 the RHF alpha density and dipole integrals share the AO basis.
+integrals = psi4.core.MintsHelper(wfn.basisset()).ao_dipole()
+nuclear = mol.nuclear_dipole()
+dipole = [2 * wfn.Da().vector_dot(integrals[i]) + nuclear[i] for i in range(3)]
+record = dict(dipole_e_bohr=dipole, version=psi4.__version__, energy=wfn.energy(), gradient=grad.np.tolist(),
               coords=mol.geometry().np.tolist(), symbols=[mol.symbol(i) for i in range(mol.natom())],
               alpha=wfn.nalpha(), beta=wfn.nbeta(), basis=wfn.basisset().name())
 with open("point.json","x") as handle:
@@ -102,6 +106,12 @@ def parse(study: QuantumStudy, text: str, raw: str) -> ElectronicOutput:
         return [number(str(x)) for row in rows for x in row]
 
     check_centers(study, data.get("symbols", []), values("coords"))
+    dipole = data.get("dipole_e_bohr")
+    if dipole is not None and (not isinstance(dipole, list) or len(dipole) != 3):
+        raise ValueError("Invalid Psi4 dipole.")
     return ElectronicOutput(
-        data["version"], energy, vectors(values("gradient"), len(study.centers))
+        data["version"],
+        energy,
+        vectors(values("gradient"), len(study.centers)),
+        vectors([number(str(x)) for x in dipole], 1)[0] if dipole is not None else None,
     )

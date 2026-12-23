@@ -19,6 +19,7 @@ from .xtb import XTB, _coordinates
 
 if TYPE_CHECKING:
     from ._relaxation import GradientBackend
+    from .infrared import InfraredSpectrum
     from .vibrations import Vibrations
 
 _TIGHT_GRADIENT = 8e-4  # xTB tight, hartree/bohr
@@ -47,6 +48,14 @@ class Optimization:
                 "PySCF, Psi4 or DFTBPlus first."
             )
         return harmonic(self, self._backend, directory)
+
+    def infrared_spectrum(self) -> InfraredSpectrum:
+        """Calculate harmonic modes and their integrated IR intensities at this geometry."""
+        from ._relaxation import check_profile
+
+        if self._backend is not None:
+            check_profile(self.final_study, type(self._backend).__name__, infrared=True)
+        return self.frequencies().infrared_spectrum()
 
     @property
     def molecule(self) -> Molecule:

@@ -41,6 +41,28 @@ mode. Review warnings even when the optimization converges. These values
 depend on the model. [See the method, alternatives and limits](VIBRATIONS.md).
 The shared optimizer covers neutral singlets with 2–12 atoms.
 
+## See which atoms move and how strong each line is
+
+Use the water study and modes above. Compare providers without starting
+a calculation. For RHF/STO-3G the matching providers are PySCF and Psi4.
+Both need 18 displaced gradients after optimization. The next step uses
+the dipoles saved at those same points.
+
+```pycon
+>>> for option in water.engines_for("infrared"):
+...     print(option.engine, option.workload, option.reason)
+>>> spectrum = modes.infrared_spectrum()
+>>> print(spectrum.intensities)
+>>> print(spectrum.plot())
+```
+
+PySCF gave 7.238, 44.287 and 29.973 km/mol in order of increasing
+wavenumber. In Studio choose **Water** and **Optimize + IR spectrum**,
+then **Compare engines**. Select the model and review it before running.
+Click a line and **Play mode** to inspect the magnified atomic motion.
+[These calculated harmonic intensities](INFRARED.md) depend on the
+electronic model. The display speed is for inspection only.
+
 ## Import a file, move one site and calculate
 
 Use **Import file**. For one XYZ frame choose Å or nm. A 3D V2000 MOL,

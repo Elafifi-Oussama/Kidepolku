@@ -210,6 +210,7 @@ kJ = Unit("kJ", J.dimensions, 3)
 mol_per_liter = Unit("mol/L", (mol / m**3).dimensions, 3)
 g_per_cm3 = Unit("g/cm^3", (g / m**3).dimensions, 3)
 g_per_mol = g / mol
+km_per_mol = Unit("km/mol", (m / mol).dimensions, 3)
 inverse_cm = Unit("cm^-1", (-1, 0, 0, 0, 0, 0), 2)
 kJ_per_mol = kJ / mol
 KJ_PER_KCAL = 4.184  # Thermochemical calorie, exactly 4.184 J.

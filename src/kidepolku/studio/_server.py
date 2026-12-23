@@ -5,14 +5,16 @@ from __future__ import annotations
 import json
 import secrets
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 from typing import Any, cast
 
 from ..bio._graph import chemistry
+from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
-from ._geometry import LocalGeometry, import_file, move_atom
+from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._science import (
     Candidate,
     Data,
@@ -110,7 +112,7 @@ class Session:
             )
         if action == "import":
             return self._keep(import_file(data))
-        if action in ("view", "review", "edit"):
+        if action in ("view", "review", "edit", "options"):
             key = data.get("key")
             with self.lock:
                 item = (
@@ -120,6 +122,17 @@ class Session:
                 )
             if not item:
                 raise ValueError("Selection expired. Search for this compound again.")
+            if action == "options":
+                if isinstance(item, LocalGeometry):
+                    molecule = item.molecule
+                else:
+                    seed = _integer(data.get("seed"), 1, 2147483645, "Seed")
+                    molecule, _ = prepare(item.ligand(), item.hit.cid, 0, seed)
+                if data.get("geometry") != geometry(molecule)["sha256"]:
+                    raise ValueError("Geometry changed. Reload the selected structure.")
+                return dict(
+                    options=[asdict(x) for x in molecule.engines_for(data.get("task", ""))]
+                )
             if action in ("view", "edit"):
                 view = (
                     item.preview()

@@ -5,11 +5,11 @@ from __future__ import annotations
 import csv
 import json
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ._engine import fresh, record
 from ._optimization import Optimization
@@ -24,6 +24,9 @@ from ._relaxation import (
 )
 from .quantum import BOHR_NM, HARTREE_KJ_MOL, QuantumStudy
 from .units import Quantity, g_per_mol, inverse_cm
+
+if TYPE_CHECKING:
+    from .infrared import InfraredSpectrum
 
 # Principal isotopes, rounded to six decimals as in PySCF data.elements.COMMON_ISOTOPE_MASSES.
 _MASSES = {"H": 1.007825, "C": 12.0, "N": 14.003074, "O": 15.994915, "F": 18.998403}
@@ -41,6 +44,17 @@ class Vibrations:
     masses: tuple[Quantity, ...]
     linear: bool
     warnings: tuple[str, ...]
+    # One mass-normalized Cartesian vector per atom, in (g/mol)^(-1/2).
+    vectors: tuple[tuple[tuple[float, float, float], ...], ...] = field(
+        default=(), repr=False
+    )
+    _receipt: str | None = field(default=None, repr=False, compare=False)
+
+    def infrared_spectrum(self, *, directory: str | Path | None = None) -> InfraredSpectrum:
+        """Project the saved dipole derivatives onto these modes without another SCF."""
+        from .infrared import infrared
+
+        return infrared(self, directory)
 
     @property
     def imaginary_modes(self) -> tuple[int, ...]:
@@ -76,7 +90,9 @@ def _basis(np: Any, positions: Any, masses: Any) -> tuple[bool, Any]:
     return linear, q[:, len(rigid) :]
 
 
-def _modes(np: Any, raw: Any, masses: Any, basis: Any) -> tuple[list[float], float, float]:
+def _modes(
+    np: Any, raw: Any, masses: Any, basis: Any
+) -> tuple[list[float], float, float, Any]:
     """Validate Cartesian derivatives before symmetrizing and mass weighting."""
     asymmetry = float(np.max(np.abs(raw - raw.T)))
     translation = float(np.max(np.abs(raw.reshape(len(masses), 3, -1).sum(axis=0))))
@@ -86,9 +102,11 @@ def _modes(np: Any, raw: Any, masses: Any, basis: Any) -> tuple[list[float], flo
         )
     weight = np.repeat(masses**-0.5, 3)
     weighted = (raw + raw.T) * 0.5 * np.outer(weight, weight)
-    curvature = np.linalg.eigvalsh(basis.T @ weighted @ basis)
+    curvature, internal = np.linalg.eigh(basis.T @ weighted @ basis)
+    # Back-transform the mass-weighted eigenvectors to the original Cartesian frame.
+    vectors = ((basis @ internal).T * weight).reshape(len(curvature), len(masses), 3)
     values = np.sign(curvature) * np.sqrt(abs(curvature)) * _SCALE
-    return values.tolist(), asymmetry, translation
+    return values.tolist(), asymmetry, translation, vectors
 
 
 def _masses(study: QuantumStudy) -> list[float]:
@@ -96,6 +114,10 @@ def _masses(study: QuantumStudy) -> list[float]:
         a.mass.to(g_per_mol).value if a.mass is not None else _MASSES[a.symbol]
         for a in study.molecule.atoms
     ]
+
+
+def _sample_name(index: int, sign: int) -> str:
+    return f"atom-{index // 3 + 1}-{'xyz'[index % 3]}-{'plus' if sign > 0 else 'minus'}"
 
 
 def harmonic(
@@ -132,7 +154,7 @@ def harmonic(
     def sample(index: int, sign: int) -> Any:
         moved = positions.copy()
         moved.flat[index] += sign * _STEP
-        name = f"atom-{index // 3 + 1}-{'xyz'[index % 3]}-{'plus' if sign > 0 else 'minus'}"
+        name = _sample_name(index, sign)
         point = at_positions(study, moved).run(
             backend=replace(backend, directory=root / name)
         )
@@ -152,7 +174,7 @@ def harmonic(
         )
         + "\n"
     )
-    values, asymmetry, translation = _modes(np, raw, masses, basis)
+    values, asymmetry, translation, vectors = _modes(np, raw, masses, basis)
     warnings = []
     if min(values) < 0:
         warnings.append(
@@ -168,6 +190,9 @@ def harmonic(
         tuple(float(m) * g_per_mol for m in masses),
         linear,
         tuple(warnings),
+        tuple(
+            tuple((float(x), float(y), float(z)) for x, y, z in mode) for mode in vectors
+        ),
     )
     result.export_csv(root / "frequencies.csv")
     record(
@@ -191,10 +216,13 @@ def harmonic(
             max_asymmetry_hartree_per_bohr2=asymmetry,
             translation_residual_hartree_per_bohr2=translation,
             wavenumbers_cm_inverse=values,
+            cartesian_modes=result.vectors,
+            mode_unit="(g/mol)^(-1/2)",
+            normalization="sum over atoms of mass times squared displacement equals one",
             imaginary_modes=result.imaginary_modes,
             warnings=warnings,
             component_provenance_sha256=hashes,
         ),
         (),
     )
-    return result
+    return replace(result, _receipt=digest(root))

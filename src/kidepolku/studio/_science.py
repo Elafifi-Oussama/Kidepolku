@@ -13,15 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from .. import (
-    CP2K,
     GROMACS,
-    MOPAC,
-    ORCA,
     XTB,
     DFTBPlus,
     K,
     Ligand,
-    NWChem,
     OpenMM,
     Psi4,
     PySCF,
@@ -36,7 +32,7 @@ from .. import (
     mol_per_liter,
     ps,
 )
-from .._relaxation import PROFILES, check_profile
+from .._relaxation import IR_PROFILES, PROFILES, check_profile
 from ..bio._cache import Asset
 from ..bio._compound_view import _structure
 from ..bio._pubchem import prepare
@@ -51,34 +47,12 @@ from ..bio.search import (
     _slice,
     _snapshot,
 )
+from ..engine_choice import BACKENDS as _BACKENDS
+from ..engine_choice import MODELS as _MODELS
 from ._geometry import LocalGeometry, geometry
 
 Data = dict[str, Any]
 _EXAMPLES = Path(__file__).with_name("examples.json")
-_MODELS: dict[str, dict[str, tuple[str | None, ...]]] = {
-    "Psi4": {"RHF": ("STO-3G", "6-31G")},
-    "DFTBPlus": {"SCC-DFTB": (None,)},
-    "QuantumEspresso": {"PBE": ("PW-PAW-50RY",)},
-    "XTB": {"GFN2-xTB": (None,)},
-    "TBLite": {"GFN1-xTB": (None,), "GFN2-xTB": (None,)},
-    "MOPAC": {"PM7": (None,)},
-    "ORCA": {"RHF": ("STO-3G", "6-31G")},
-    "CP2K": {"PBE": ("DZVP-MOLOPT-GTH",)},
-    "NWChem": {"RHF": ("STO-3G", "6-31G"), "PBE0": ("STO-3G", "6-31G")},
-    "PySCF": {"RHF": ("STO-3G", "6-31G"), "PBE0": ("STO-3G", "6-31G")},
-}
-_BACKENDS = {
-    "Psi4": Psi4,
-    "QuantumEspresso": QuantumEspresso,
-    "DFTBPlus": DFTBPlus,
-    "MOPAC": MOPAC,
-    "TBLite": TBLite,
-    "ORCA": ORCA,
-    "XTB": XTB,
-    "CP2K": CP2K,
-    "PySCF": PySCF,
-    "NWChem": NWChem,
-}
 
 
 def _sample_pages() -> list[CompoundSearch]:
@@ -137,6 +111,7 @@ def providers() -> Data:
             reason=reason,
             models=_MODELS.get(item.name, {}),
             relaxation=PROFILES.get(item.name, ()),
+            infrared=IR_PROFILES.get(item.name, ()),
         )
     return info
 
@@ -294,19 +269,23 @@ class Plan:
             csv = _samples(target, bool(dynamics.pressure))
             (output / "observables.csv").write_text(csv, encoding="utf-8", newline="")
         else:
-            if kind in ("optimize", "frequencies"):
+            if kind in ("optimize", "frequencies", "infrared"):
                 relaxer = _BACKENDS[engine](directory=target)
                 if not isinstance(relaxer, (XTB, TBLite, PySCF, Psi4, DFTBPlus)):
                     raise ValueError("Unsupported geometry optimization engine.")
                 opt = self.study.optimize(backend=relaxer)
-                if kind == "frequencies":
+                if kind in ("frequencies", "infrared"):
                     modes = opt.frequencies()
                     results.update(
                         wavenumbers=[x.value for x in modes.wavenumbers],
                         imaginary=modes.imaginary_modes,
                         warnings=modes.warnings,
                         linear=modes.linear,
+                        mode_vectors=modes.vectors,
                     )
+                    if kind == "infrared":
+                        spectrum = modes.infrared_spectrum()
+                        results.update(intensities=[x.value for x in spectrum.intensities])
                 point = opt.final
                 results.update(
                     initial=opt.initial.energy.value,
@@ -321,13 +300,19 @@ class Plan:
                 forces=[[x.value for x in force] for force in point.forces],
             )
             path = point.export_csv(output / "forces.csv")
-            if kind == "frequencies":
+            if kind in ("frequencies", "infrared"):
                 path = target / "frequencies" / "frequencies.csv"
+            if kind == "infrared":
+                path = target / "frequencies" / "infrared" / "infrared.csv"
             csv = path.read_text(encoding="utf-8")
         native = json.loads((target / "provenance.json").read_bytes())
-        if kind == "frequencies":
+        if kind in ("frequencies", "infrared"):
             native["frequencies"] = json.loads(
                 (target / "frequencies" / "provenance.json").read_bytes()
+            )
+        if kind == "infrared":
+            native["infrared"] = json.loads(
+                (target / "frequencies" / "infrared" / "provenance.json").read_bytes()
             )
         response = dict(
             id=run_id,
@@ -445,7 +430,7 @@ def prepare_plan(
         deck = None
     else:
         if (
-            kind not in ("point", "optimize", "frequencies")
+            kind not in ("point", "optimize", "frequencies", "infrared")
             or engine not in _MODELS
             or set(settings) != fields | {"method", "basis"}
         ):
@@ -469,23 +454,25 @@ def prepare_plan(
                 basis=basis,
             )
             call = f"study = compound.quantum(confirm_cid={item.cid}, seed={seed},"
-        if kind == "frequencies" or (kind == "optimize" and engine != "XTB"):
-            check_profile(study, engine)
+        if kind in ("frequencies", "infrared") or (kind == "optimize" and engine != "XTB"):
+            check_profile(study, engine, infrared=kind == "infrared")
         deck = study.translate(backend=_BACKENDS[engine]())
         request += (
             f"from kidepolku import {engine}\n{call}\n"
             f"    charge=0, multiplicity=1, method={method!r}, basis={basis!r})\n"
-            f"result = study.{'optimize' if kind in ('optimize', 'frequencies') else 'run'}(backend={engine}())\n"
+            f"result = study.{'optimize' if kind != 'point' else 'run'}(backend={engine}())\n"
             + (
                 "print(result.energy_kind, result.energy)"
                 if engine == "MOPAC"
                 else "print(result.energy)"
             )
         )
-        if kind == "frequencies":
+        if kind in ("frequencies", "infrared"):
             request += (
                 "\nmodes = result.frequencies()\nprint(modes.wavenumbers, modes.warnings)"
             )
+        if kind == "infrared":
+            request += "\nspectrum = modes.infrared_spectrum()\nprint(spectrum.intensities, spectrum.plot())"
     geo = geometry(study.molecule)
     if (
         len(geo["points"]) > 64
@@ -495,7 +482,7 @@ def prepare_plan(
         raise ValueError("Geometry mismatch. Reload the selected structure and seed.")
     reason = providers()[engine]["reason"]
     if (
-        kind in ("optimize", "frequencies")
+        kind in ("optimize", "frequencies", "infrared")
         and engine in PROFILES
         and not all(find_spec(p) for p in ("scipy", "numpy"))
     ):

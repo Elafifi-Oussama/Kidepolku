@@ -66,6 +66,8 @@ def test_known_diatomic_masses_and_units(tmp_path: Path, mass: float) -> None:
             opt.frequencies()
     assert opt.iterations == 0
     assert result.linear and not result.imaginary_modes and not result.warnings
+    with pytest.raises(ValueError, match="total dipole"):
+        result.infrared_spectrum()
     assert len(result.wavenumbers) == 1
     assert result.masses == (mass * g_per_mol,) * 2
     # SI spring constant and reduced mass. Check cm^-1 to m^-1 separately.
@@ -104,6 +106,8 @@ def test_negative_curvature_is_imaginary(tmp_path: Path) -> None:
     ):
         result = spring_study().optimize(backend=PySCF(tmp_path)).frequencies()
     assert result.imaginary_modes == (1,)
+    with pytest.raises(ValueError, match="imaginary"):
+        result.infrared_spectrum()
     assert result.wavenumbers[0].value < 0
     assert "Imaginary" in result.warnings[0]
     assert (result.directory / "frequencies.csv").read_text().strip().endswith(",True")
@@ -285,6 +289,9 @@ def test_native_psi4_harmonic_water(tmp_path: Path) -> None:
     pytest.importorskip("scipy")
     opt = water().optimize(backend=Psi4(directory=tmp_path))
     result = opt.frequencies()
+    assert [v.value for v in result.infrared_spectrum().intensities] == pytest.approx(
+        [7.23762263, 44.28717912, 29.97220895], abs=0.005
+    )
     assert opt.energy.value == pytest.approx(-196822.946554, abs=0.0001)
     assert [v.value for v in result.wavenumbers] == pytest.approx(
         [2170.046, 4140.006, 4391.069], abs=0.03
@@ -306,3 +313,6 @@ def test_native_dftb_harmonic_water(tmp_path: Path) -> None:
     )
     assets = opt.final_study.parameters["skf_sha256"]
     assert isinstance(assets, dict) and len(assets) == 4
+    assert [v.value for v in result.infrared_spectrum().intensities] == pytest.approx(
+        [73.46, 33.78, 21.44], abs=0.03
+    )

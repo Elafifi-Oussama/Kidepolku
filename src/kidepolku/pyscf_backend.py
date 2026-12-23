@@ -81,8 +81,10 @@ class PySCF:
             if "grid_response" in args:
                 derivative.grid_response = args["grid_response"]
             gradient = derivative.kernel()
+            x_mu, y_mu, z_mu = solver.dip_moment(unit="AU", verbose=0)
         return ElectronicOutput(
             pyscf.__version__,
             float(energy),
             tuple((float(x), float(y), float(z)) for x, y, z in gradient),
+            (float(x_mu), float(y_mu), float(z_mu)),
         )

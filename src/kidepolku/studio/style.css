@@ -1148,3 +1148,41 @@ dd {
     padding: 16px;
   }
 }
+
+#settings #advice { font-size: 13px; margin: -7px 0 12px; }
+.engine-option, .mode-row {
+  display: flex;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  padding: 11px 14px;
+  margin-bottom: 7px;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.engine-option { flex-direction: column; align-items: flex-start; gap: 5px; }
+.engine-option span, .advisory { color: #435b6d; font-size: 13px; font-weight: 400; }
+.engine-option small { color: var(--deep); }
+.engine-option:disabled { opacity: 1; background: #f5f7f9; color: var(--dim); }
+.engine-option:disabled small { color: #864224; }
+.engine-option:enabled:hover,.mode-row[aria-pressed=true] {
+  border-color: var(--teal); background: var(--aqua);
+}
+.mode-row { flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 13px; }
+.mode-row strong { margin-left:auto; }
+.mode-label { display:block; font-size: 14px; color:var(--deep); text-align:center; }
+.mode-panel .compare {height:210px;}
+.mode-controls { display: flex; align-items: center; gap:12px; margin:10px 0; }
+.mode-controls input {min-width:0; flex:1; accent-color:var(--teal);}
+#body .mode-controls button {width:auto; margin:0; padding:9px 13px;}
+.mode-list { max-height: 216px; overflow:auto; margin-bottom: 10px; }
+.spectrum line { stroke:#537186; stroke-width: 2.5; }
+.spectrum line.chosen { stroke:#00816e; stroke-width:4; }
+@media (max-width:480px) {
+  .mode-controls {gap:6px;}
+  #body .mode-controls button {font-size:13px; padding:8px;}
+  .mode-row {padding:9px 6px; font-size:12px; column-gap:6px;}
+  .mode-panel .chart text {font-size:16px;}
+}

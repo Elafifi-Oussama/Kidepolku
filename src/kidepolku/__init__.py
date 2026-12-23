@@ -13,11 +13,13 @@ from .cp2k import CP2K
 from .dftbplus import DFTBPlus
 from .diagnostics import Diagnostics, diagnose
 from .diffusion import Diffusion, diffusion
+from .engine_choice import EngineOption
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .espresso import QuantumEspresso
 from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .gromacs import GROMACS, IsotropicCRescale
+from .infrared import InfraredSpectrum
 from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lammps.stress import PressureTensor, StressSample
@@ -63,6 +65,7 @@ from .units import (
     kg,
     kJ,
     kJ_per_mol,
+    km_per_mol,
     m,
     mol,
     mol_per_liter,
@@ -83,10 +86,13 @@ __all__ = [
     "Ligand",
     "Optimization",
     "Vibrations",
+    "InfraredSpectrum",
+    "km_per_mol",
     "inverse_cm",
     "XTB",
     "engines",
     "EngineInfo",
+    "EngineOption",
     "PySCF",
     "NWChem",
     "CP2K",
