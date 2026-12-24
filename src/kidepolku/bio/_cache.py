@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import tempfile
@@ -35,6 +36,8 @@ _ROUTES = {
     ),
     "rest.uniprot.org": rf"/uniprotkb/{ACCESSION}\.json",
     "pubchem.ncbi.nlm.nih.gov": (
+        r"/rest/autocomplete/compound/[a-z][a-z0-9-]{2,39}/json\?limit=10"
+        r"|"
         r"/rest/pug/compound/(?:cid/[1-9][0-9]{0,9}|name/(?:%28[RS]%29-)?[a-z0-9](?:[a-z0-9-]|%20){0,79})"
         rf"/property/{PROPERTIES}/JSON"
         r"|/rest/pug/compound/smiles/cids/JSON\?smiles=(?:[A-Za-z0-9.-]|%(?:2[3589BF]|3D|40|5[BCD])){1,256}"
@@ -49,6 +52,19 @@ _TIMEOUT = 15
 _AGENT = f"Kidepolku/{version('kidepolku')} (public scientific record inspection)"
 _GATE = threading.Lock()
 _NEXT: dict[str, float] = {}
+
+
+class DownloadPause(BioError):
+    """Distinguish a deferred first attempt from an HTTP failure."""
+
+    def __init__(self, message: str, delay: float, *, sent: bool) -> None:
+        self.seconds = math.ceil(delay)
+        self.sent = sent
+        super().__init__(f"{message} Wait at least {self.seconds} s.")
+
+
+class NoMatches(BioError):
+    """A public compound query returned no identifiers."""
 
 
 @dataclass(frozen=True)
@@ -96,16 +112,33 @@ def _retry_delay(value: str) -> float:
         return 60.0
 
 
+def _no_identifiers(url: str, exc: HTTPError) -> bool:
+    """Only PubChem's explicit no-CID response means an empty result."""
+    if exc.code != 404 or not urlsplit(url).path.endswith("/cids/JSON"):
+        return False
+    try:
+        body = json.loads(exc.read(8192))
+    except (ValueError, RecursionError, HTTPException, OSError):
+        return False
+    fault = body.get("Fault") if isinstance(body, dict) else None
+    return (
+        isinstance(fault, dict)
+        and fault.get("Code") == "PUGREST.NotFound"
+        and fault.get("Message") == "No CID found"
+    )
+
+
 def _download(url: str) -> tuple[bytes, str | None]:
     host = _host(url)
     request = Request(url, headers={"User-Agent": _AGENT, "Accept-Encoding": "identity"})
     # Serialize misses in this process. Do not retry failed requests automatically.
     with _GATE:
         wait = _NEXT.get(host, 0) - time.monotonic()
-        if wait > 1:
-            raise BioError(
-                f"{host} requested a pause. Try again later or use cached records."
-            )
+        # A successful CID lookup can signal Yellow. Honour its short delay
+        # before the first property request, keeping the CID response cached.
+        properties = url.endswith(f"/property/{SEARCH_PROPERTIES}/JSON")
+        if wait > (5 if properties else 1):
+            raise DownloadPause(f"{host} requested a pause.", wait, sent=False)
         if wait > 0:
             time.sleep(wait)
         _NEXT[host] = time.monotonic() + 1
@@ -138,12 +171,18 @@ def _download(url: str) -> tuple[bytes, str | None]:
                 )
                 return data, release
         except HTTPError as exc:
-            exc.close()
+            with exc:
+                if _no_identifiers(url, exc):
+                    raise NoMatches(
+                        "PubChem returned no matches for this query (HTTP 404)."
+                    ) from exc
             if exc.code in (429, 503):
-                delay = exc.headers.get("Retry-After", "")
-                _NEXT[host] = time.monotonic() + _retry_delay(delay)
-                raise BioError(
-                    f"{host} returned HTTP {exc.code}. Respect Retry-After and try later."
+                delay = _retry_delay(exc.headers.get("Retry-After", ""))
+                _NEXT[host] = time.monotonic() + delay
+                raise DownloadPause(
+                    f"{host} returned HTTP {exc.code}. Respect Retry-After and try later.",
+                    delay,
+                    sent=True,
                 ) from exc
             raise BioError(
                 f"HTTP {exc.code} from {host}. Check the identifier and format availability. Redirects are disabled."

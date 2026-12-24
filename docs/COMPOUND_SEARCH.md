@@ -6,6 +6,25 @@ positional isomers or stereoisomers. Kidepolku keeps each PubChem Compound
 identifier (CID) separate. Searching never prepares a geometry or runs an
 engine.
 
+## Suggestions in the installed Studio
+
+The [Compounds field](STUDIO.md#from-search-to-review) offers up to eight
+spelling hints while you type. The packaged words contain no compound
+records, coordinates or identifiers. They include teaching examples and
+short names and formulas derived from the identifier tables of
+[chemicals 1.5.2](https://pypi.org/project/chemicals/1.5.2/). See
+[the MIT notice](../src/kidepolku/studio/THIRD_PARTY.txt). Regenerate
+them with `python developer/build_suggestions.py PATH_TO_WHEEL` in an
+installed checkout. The script checks the source wheel SHA-256.
+
+Optional live completion uses the PubChem compound autocomplete endpoint
+only for public name prefixes, such as
+[`caf`](https://pubchem.ncbi.nlm.nih.gov/rest/autocomplete/compound/caf/json?limit=10).
+It is off by default and unavailable in offline sessions. Local hints
+remain available if the service is busy. No hint is evidence of identity.
+Choosing one submits a regular search. The complete-name option is on by
+default in Studio. The Python and CLI defaults remain word searches.
+
 ## Search by molecular structure
 
 With the `rdkit` extra, choose **SMILES** in [Studio](STUDIO.md) or use
@@ -156,8 +175,12 @@ allow up to 25 (`--page-size`). PubChem defines page membership. Exact
 title matches move to the front of that page. This is a display order,
 never a suggested identity. Totals refer to the search snapshot, including
 mixtures and records unsuitable for simulation. They can change over time.
-If PubChem requests a pause, leave the valid index cached and try again
-later. Use the same query, case, mode, page, page size and cache directory
+After a successful CID lookup, a short service pause of up to five seconds
+is honoured before requesting properties. Studio can count down longer
+pauses of up to a minute and continue an unsent request. Changing the
+query or choosing **Examples** cancels the pending continuation. HTTP
+429 and 503 require an explicit retry after the indicated wait. The
+valid CID list stays cached. Use the same query, case, mode, page, page size and cache directory
 with `offline=True` or `--offline`. A new cache directory starts a fresh
 search.
 

@@ -203,7 +203,7 @@ $("help").onclick = () =>
     node("h3", "1   Find a structure"),
     node(
       "p",
-      "Import a local XYZ, MOL, SDF or PDB, start with a saved example or submit a public name, molecular formula or exact SMILES. Check the CID, IUPAC name and stereochemistry in compound details.",
+      "In Compounds, start typing a name, formula or SMILES. Click a suggestion, use the arrows and Enter, or submit your own text. Clear Match complete name to search related names. Choose a record and check the CID, IUPAC name and stereochemistry. You can also import XYZ, MOL, SDF or PDB files.",
     ),
     node("h3", "2   Inspect the conformer"),
     node(
@@ -222,6 +222,10 @@ $("help").onclick = () =>
   );
 function renderRows() {
   $("list").replaceChildren();
+  if (lastQuery && rows.length)
+    $("list").append(
+      node("p", "Choose a record to display it. Check the structure and CID.", "search-note"),
+    );
   for (const hit of rows) {
     const isActive = hit.key === active?.key;
     const c = btn("", () => choose(hit), "row" + (isActive ? " selected" : ""));
@@ -237,8 +241,10 @@ function renderRows() {
     const desc = node("span", "", "text");
     desc.append(
       node("strong", hit.title),
-      node("small", formula(hit.formula) + "  ·  " + hit.cid),
+      node("small", formula(hit.formula) + "  ·  CID " + hit.cid),
     );
+    if (lastQuery && hit.iupac && hit.iupac.toLowerCase() !== hit.title.toLowerCase())
+      desc.append(node("small", hit.iupac, "systematic"));
     c.append(thumbnail, desc);
     if (isActive) {
       const tick = node("i");
@@ -248,43 +254,198 @@ function renderRows() {
     }
     $("list").append(c);
   }
-  if (!rows.length) $("list").append(node("p", "No matches. Try a different query."));
+  if (!rows.length && lastQuery) {
+    $("list").append(
+      node("p", "Try another name, check formula capitalization or use SMILES."),
+      currentStructure(),
+    );
+    if (lastQuery.mode === "exact" && !demo && !catalog.offline)
+      $("list").append(btn("Search related names", () => {
+        $("exact").checked = false;
+        search({ ...lastQuery, mode: "name", page: 1 });
+      }));
+  }
 }
-function examples() {
+function currentStructure() {
+  return node("p", active ? "Still displaying " + active.title + "." : "", "search-note");
+}
+// Hints complete a query. Only an explicit search can return a compound record.
+const queryBox = $("query"), suggestions = $("suggestions");
+let hintTimer, hintSequence = 0, highlighted = -1;
+function closeSuggestions() {
+  clearTimeout(hintTimer);
+  hintSequence++;
+  highlighted = -1;
+  suggestions.hidden = true;
+  suggestions.replaceChildren();
+  queryBox.setAttribute("aria-expanded", "false");
+  queryBox.removeAttribute("aria-activedescendant");
+}
+function useSuggestion(word) {
+  queryBox.value = word;
+  $("lookup").requestSubmit();
+}
+function suggest() {
+  closeSuggestions();
+  const prefix = queryBox.value.trim();
+  if (!prefix || !catalog || demo) return;
+  const byName = searchMode === "name";
+  const normalize = (s) => byName ? s.toLowerCase() : s;
+  const needle = normalize(prefix);
+  const local = [];
+  for (const word of catalog.hints[searchMode]) {
+    if (normalize(word).startsWith(needle)) local.push(word);
+    if (local.length === 8) break;
+  }
+  const seq = hintSequence;
+  function show(live) {
+    if (seq !== hintSequence || highlighted !== -1) return;
+    const seen = new Set();
+    suggestions.replaceChildren();
+    function addOption(word, label, source) {
+      const option = node("div");
+      option.id = "hint-" + suggestions.childElementCount;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      option.append(label);
+      if (source) option.append(node("small", source));
+      option.onmousedown = (e) => e.preventDefault();
+      option.onclick = () => useSuggestion(word);
+      suggestions.append(option);
+    }
+    for (const word of [...live, ...local]) {
+      if (seen.has(normalize(word))) continue;
+      seen.add(normalize(word));
+      const label = node("span");
+      label.append(node("strong", word.slice(0, prefix.length)), word.slice(prefix.length));
+      addOption(word, label, live.includes(word) ? "PubChem" : "Local");
+      if (seen.size === 8) break;
+    }
+    if (!seen.size) addOption(prefix, "Search for “" + prefix + "”");
+    suggestions.hidden = false;
+    queryBox.setAttribute("aria-expanded", "true");
+  }
+  show([]);
+  if (
+    byName && !catalog.offline && $("liveNames").checked &&
+    /^[a-z][a-z0-9-]{2,39}$/.test(needle)
+  ) {
+    hintTimer = setTimeout(async () => {
+      try {
+        const { names } = await api("suggest", { prefix: needle });
+        show(names);
+      } catch {
+        // Keep local hints usable when the public service is busy.
+      }
+    }, 350);
+  }
+}
+queryBox.addEventListener("input", (event) => {
+  if (!$("samples").hidden) examples(false);
+  if (!event.isComposing) suggest();
+});
+queryBox.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
+  if (event.key === "Escape" && !suggestions.hidden) {
+    event.preventDefault();
+    closeSuggestions();
+  } else if (event.key === "Enter" && highlighted >= 0) {
+    event.preventDefault();
+    suggestions.children[highlighted].click();
+  } else if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+    if (suggestions.hidden) suggest();
+    const items = suggestions.children;
+    if (!items.length) return;
+    event.preventDefault();
+    if (highlighted >= 0) items[highlighted].setAttribute("aria-selected", "false");
+    highlighted = event.key === "ArrowDown"
+      ? (highlighted + 1) % items.length
+      : highlighted <= 0 ? items.length - 1 : highlighted - 1;
+    const chosen = items[highlighted];
+    chosen.setAttribute("aria-selected", "true");
+    chosen.scrollIntoView({ block: "nearest" });
+    queryBox.setAttribute("aria-activedescendant", chosen.id);
+  }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (e.target !== queryBox && !suggestions.contains(e.target)) closeSuggestions();
+});
+document.addEventListener("focusin", (e) => {
+  if (e.target !== queryBox) closeSuggestions();
+});
+$("liveNames").onchange = () => {
+  queryBox.focus();
+  suggest();
+};
+function examples(clear = true) {
+  closeSuggestions();
   searchSequence++;
+  lastQuery = null;
   rows = catalog.samples;
   $("listing").textContent = "Example library";
   $("pages").hidden = $("samples").hidden = true;
-  $("query").value = "";
+  if (clear) $("query").value = "";
   renderRows();
   $("list").scrollTop = 0;
 }
-$("samples").onclick = examples;
+$("samples").onclick = () => examples();
+
 for (const b of document.querySelectorAll("#modes button"))
   b.onclick = () => {
+    if (b.dataset.mode !== searchMode && !$("samples").hidden) examples(false);
     searchMode = b.dataset.mode;
     for (const item of b.parentNode.children) item.classList.toggle("on", item === b);
     $("query").placeholder = {
-      name: demo ? "Search six examples" : "Search PubChem",
-      formula: demo ? "e.g. C8H10N4O2" : "e.g. C8H10",
+      name: demo ? "Search six examples" : "e.g. methane",
+      formula: demo ? "e.g. C8H10N4O2" : "e.g. CH4",
       smiles: "e.g. CCO",
     }[searchMode];
     $("exactRow").hidden = searchMode !== "name";
+    $("liveRow").hidden = searchMode !== "name" || !!demo || catalog.offline;
+    closeSuggestions();
     $("query").focus();
   };
-async function search(req) {
+async function search(req, continuations = 0) {
+  closeSuggestions();
   const seq = ++searchSequence;
+  lastQuery = null;
+  rows = [];
   $("listing").textContent = "Searching…";
   $("samples").hidden = false;
   $("pages").hidden = true;
-  $("list").replaceChildren();
+  const status = node("p", "", "search-note");
+  if (!demo && !catalog.offline)
+    status.textContent = "Looking up PubChem records. Busy periods can take longer.";
+  $("list").replaceChildren(status, currentStructure());
   try {
     const reply = await api("search", req);
     if (seq !== searchSequence) return;
+    if (reply.wait) {
+      // Continue only unsent requests, once per lookup leg. Never retry an HTTP failure.
+      const resume = reply.deferred && reply.wait <= 60 && continuations < 2;
+      $("listing").textContent = "PubChem busy";
+      const retry = btn("Try again", () => search(req));
+      retry.disabled = true;
+      if (!resume) $("list").append(retry);
+      const deadline = Date.now() + reply.wait * 1000;
+      while (seq === searchSequence) {
+        const left = Math.ceil((deadline - Date.now()) / 1000);
+        if (left <= 0) break;
+        status.textContent = resume
+          ? "Continuing in " + left + " s. Choose Examples to cancel."
+          : "PubChem paused requests. Try again in " + left + " s.";
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (seq !== searchSequence) return;
+      if (resume) return search(req, continuations + 1);
+      retry.disabled = false;
+      status.textContent = "You can try the same search again now.";
+      return;
+    }
     lastQuery = req;
     rows = reply.rows;
     $("listing").textContent =
-      fmt(reply.total) + " " + (reply.total === 1 ? "record" : "records");
+      (demo ? "" : "PubChem · ") + fmt(reply.total) + (reply.total === 1 ? " record" : " records");
     $("pages").hidden = reply.pages <= 1;
     $("page").textContent = reply.page + " / " + reply.pages;
     $("prev").disabled = reply.page <= 1;
@@ -293,8 +454,10 @@ async function search(req) {
     $("list").scrollTop = 0;
   } catch (e) {
     if (seq === searchSequence) {
-      $("listing").textContent = "Search unavailable";
-      $("list").replaceChildren(failure(e));
+      $("listing").textContent = "Search incomplete";
+      $("list").replaceChildren(failure(e), currentStructure());
+      if (!catalog.offline && !demo)
+        $("list").append(btn("Try again", () => search(req)));
     }
   }
 }
@@ -1719,6 +1882,9 @@ async function historyList() {
 $("history").onclick = historyList;
 async function init() {
   catalog = await api("init");
+  $("exact").checked = !demo;
+  $("liveNames").checked = false;
+  $("liveRow").hidden = !!demo || catalog.offline;
   $("status").textContent = demo
     ? "Offline preview"
     : catalog.offline

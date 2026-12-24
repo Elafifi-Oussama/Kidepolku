@@ -15,9 +15,10 @@ from typing import Any, cast
 
 from .._geometries import template
 from ..bio import ProteinComplex
+from ..bio._cache import DownloadPause, NoMatches
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
-from ..bio.search import CompoundSearch
+from ..bio.search import CompoundSearch, _suggest_names
 from ..complex_md import ComplexRun
 from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
@@ -242,10 +243,20 @@ class Session:
             return dict(
                 providers=providers(),
                 offline=self.offline,
+                hints=json.loads(Path(__file__).with_name("suggestions.json").read_bytes()),
                 samples=[card(k, v.hit) for k, v in self.samples.items()],
             )
+        if action == "suggest":
+            if self.offline:
+                raise ValueError("Offline sessions cannot request live suggestions.")
+            return dict(names=_suggest_names(data.get("prefix")))
         if action == "search":
-            page = lookup(data, self.cache, self.offline)
+            try:
+                page = lookup(data, self.cache, self.offline)
+            except DownloadPause as pause:
+                return dict(wait=pause.seconds, deferred=not pause.sent)
+            except NoMatches:
+                return dict(rows=[], total=0, page=1, pages=1)
             return dict(
                 rows=self._remember(page),
                 total=page.total,

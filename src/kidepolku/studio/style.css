@@ -278,6 +278,44 @@ h3 {
   box-shadow: 0 0 0 2px #40b7a84a;
   border-color: var(--teal);
 }
+.search-field {
+  position: relative;
+}
+#suggestions {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  z-index: 4;
+  max-height: min(320px, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 7px 24px #172f4526;
+}
+#suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#suggestions [role="option"]:hover,
+#suggestions [aria-selected="true"] {
+  background: #e2f5f0;
+  color: var(--deep);
+}
+#suggestions small {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+}
 #query {
   outline: 0;
   background: transparent;
@@ -371,6 +409,21 @@ input[type="checkbox"] {
 .text small {
   font-size: 12.5px;
   margin-top: 3px;
+}
+.search-note {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0 6px 10px;
+  overflow-wrap: anywhere;
+}
+.text .systematic {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--dim);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .row.selected {
   background: #edf9f6;

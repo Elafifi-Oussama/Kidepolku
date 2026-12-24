@@ -431,11 +431,24 @@ environment. The interface does not manage accounts or submit cluster jobs.
    work without internet. No network request or provider run is triggered
    by opening the workspace. On smaller screens switch between **Compounds**,
    **Structure** and **Calculate**.
-2. Enter a public name such as `xylene`, a formula such as `C8H10`, or a
-   SMILES such as `CCO`. A new search may send the query and CIDs to
+2. In **Compounds**, start typing in **Name** (try `me`), **Formula**
+   (`CH`) or **SMILES** (`CC`). Click a suggestion or use the arrow keys
+   and Enter. Escape closes the list. You can always submit your own
+   query, including a compound missing from the suggestions.
+   The installed app offers local spelling hints from the first character.
+   **Send prefixes to PubChem** is off by default. Turning it on sends
+   simple public name prefixes of 3–40 characters after a short typing
+   pause. Neither formulas nor SMILES are sent as you type. The standalone
+   six-example preview has no live search.
+
+   Submitting a search or picking a suggestion may send the query and CIDs to
    [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest). Keep
-   confidential structures offline. **Match complete name** also searches
-   synonyms. Select a row explicitly. The search alone never replaces your
+   confidential structures offline. **Match complete name** starts checked
+   and includes synonyms. Clear it to search related names. For example,
+   `methane` gives a much narrower search than a word search including
+   names that contain methane. Select a row explicitly. A formula can
+   return several structures, such as ethanol and dimethyl ether for
+   `C2H6O`. The search alone never replaces your
    current molecule. Check the title, formula, charge, CID, IUPAC name,
    SMILES and InChIKey in the information panel.
 3. Switch between the 2D drawing and 3D ball-and-stick view. The 3D sticks

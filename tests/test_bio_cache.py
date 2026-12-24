@@ -185,3 +185,90 @@ def test_reject_modified_cache(tmp_path: Path, change: str) -> None:
         with pytest.raises(BioError, match="SHA-256"):
             snapshot(tmp_path, True)
         transport.assert_called_once()
+
+
+def test_compound_page_waits_after_successful_yellow_lookup(tmp_path: Path) -> None:
+    from kidepolku import Ligand
+
+    ids = json.dumps({"IdentifierList": {"CID": [297]}}).encode()
+    records = json.dumps(
+        {
+            "PropertyTable": {
+                "Properties": [
+                    {
+                        "CID": 297,
+                        "Title": "Methane",
+                        "MolecularFormula": "CH4",
+                        "Charge": 0,
+                        "SMILES": "C",
+                    }
+                ]
+            }
+        }
+    ).encode()
+    with (
+        patch.object(cache, "build_opener") as opener,
+        patch.object(time, "sleep") as pause,
+    ):
+        opened = opener.return_value.open
+        opened.side_effect = [
+            response(
+                ids,
+                {
+                    "X-Throttling-Control": "Request Count status: Green, Service status: Yellow (63%)"
+                },
+            ),
+            response(records, {}),
+        ]
+        hits = Ligand.search(formula="CH4", cache_dir=tmp_path)
+        assert hits.matches[0].cid == 297
+        assert hits == Ligand.search(formula="CH4", cache_dir=tmp_path, offline=True)
+        assert opened.call_count == 2
+        pause.assert_called_once()
+        assert 4 < pause.call_args.args[0] <= 5
+
+
+def test_studio_defers_only_unsent_requests(tmp_path: Path) -> None:
+    pytest.importorskip("rdkit")
+    from kidepolku.studio._server import Session
+
+    session = Session(tmp_path / "runs", tmp_path / "cache", False)
+    query = dict(mode="exact", query="methane", page=1)
+    ids = json.dumps({"IdentifierList": {"CID": [297]}}).encode()
+    headers = Message()
+    headers["Retry-After"] = "120"
+    with patch.object(cache, "build_opener") as opener:
+        opened = opener.return_value.open
+        opened.side_effect = [
+            response(ids, {"X-Throttling-Control": "Service status: Red"}),
+            HTTPError(PUB, 429, "busy", headers, None),
+        ]
+        pending = session.dispatch("search", query)
+        assert pending["deferred"] and 59 <= pending["wait"] <= 60
+        assert opened.call_count == 1
+        cache._NEXT.clear()  # Simulate the end of the service pause.
+        assert session.dispatch("search", query) == {"deferred": False, "wait": 120}
+        assert opened.call_count == 2
+        assert "/cid/297/property/" in opened.call_args.args[0].full_url
+    session.pool.shutdown()
+
+
+def test_studio_distinguishes_empty_search_from_bad_gateway(tmp_path: Path) -> None:
+    from io import BytesIO
+
+    pytest.importorskip("rdkit")
+    from kidepolku.studio._server import Session
+
+    session = Session(tmp_path / "runs", tmp_path / "cache", False)
+    query = dict(mode="exact", query="xylene", page=1)
+    body = b'{"Fault":{"Code":"PUGREST.NotFound","Message":"No CID found"}}'
+    with patch.object(cache, "build_opener") as opener, patch.object(time, "sleep"):
+        opened = opener.return_value.open
+        opened.side_effect = [
+            HTTPError(PUB, 404, "not found", Message(), BytesIO(content))
+            for content in [body, b"<html>not found</html>"]
+        ]
+        assert session.dispatch("search", query)["rows"] == []
+        with pytest.raises(BioError, match="HTTP 404"):
+            session.dispatch("search", query)
+    session.pool.shutdown()

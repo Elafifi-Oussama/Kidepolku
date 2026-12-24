@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..units import Quantity
+from . import _cache
 from ._cache import SEARCH_LIMIT, SEARCH_PROPERTIES, Asset, fetch
 from ._common import BioError, json_record
 from ._formula import molecular_formula
@@ -200,6 +201,34 @@ def _structure(text: str | None) -> str:
     ):
         raise BioError("Invalid SMILES structure.")
     return str(chem.MolToSmiles(graph, isomericSmiles=True))
+
+
+def _suggest_names(prefix: object) -> list[str]:
+    """Fetch transient spelling hints only. Never cache typing or choose a CID."""
+    if not isinstance(prefix, str) or not re.fullmatch("[a-z][a-z0-9-]{2,39}", prefix):
+        raise BioError("Use a short public name prefix.")
+    url = f"https://pubchem.ncbi.nlm.nih.gov/rest/autocomplete/compound/{prefix}/json?limit=10"
+    raw, _ = _cache._download(url)
+    record = json_record(raw, "PubChem autocomplete")
+    status = record.get("status")
+    terms = record.get("dictionary_terms", {})
+    names = terms.get("compound", []) if isinstance(terms, dict) else None
+    if (
+        not isinstance(status, dict)
+        or status.get("code") != 0
+        or not isinstance(names, list)
+        or len(names) != record.get("total")
+        or len(names) > 10
+    ):
+        raise BioError("Invalid PubChem suggestions.")
+    return [
+        name
+        for name in names
+        if isinstance(name, str)
+        and name.lower().startswith(prefix)
+        and name == name.strip()
+        and re.fullmatch(r"[a-zA-Z0-9(),+\[\] -]{1,100}", name)
+    ]
 
 
 def _index_url(

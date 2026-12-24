@@ -64,8 +64,12 @@
      <button type="button" data-mode="formula">Formula</button>
      <button type="button" data-mode="smiles">SMILES</button>
     </div>
-    <div class="input"><i data-i="search"></i><input id="query" type="search" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Search PubChem" aria-label="Search compounds" required><button aria-label="Search" title="Search"><i data-i="arrow"></i></button></div>
+    <div class="search-field">
+     <div class="input"><i data-i="search"></i><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="e.g. methane" aria-label="Search compounds" required><button aria-label="Search" title="Search"><i data-i="arrow"></i></button></div>
+     <div id="suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+    </div>
     <label class="check" id="exactRow"><input type="checkbox" id="exact"> Match complete name</label>
+    <label class="check" id="liveRow" hidden><input type="checkbox" id="liveNames" autocomplete="off"> Send prefixes to PubChem</label>
    </form>
    <div class="line"><h3 id="listing">Example library</h3><button class="link" id="samples" hidden>Examples</button></div>
   </div>
