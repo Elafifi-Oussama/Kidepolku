@@ -18,6 +18,7 @@ from ..bio import ProteinComplex
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
+from ..complex_md import ComplexRun
 from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
 from ._analysis import analyze
@@ -39,6 +40,7 @@ from ._science import (
     prepare_plan,
     providers,
 )
+from ._stability import stability
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
@@ -48,6 +50,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/stability.js": ("stability.js", "text/javascript"),
     "/modes.js": ("modes.js", "text/javascript"),
     "/complex.js": ("complex.js", "text/javascript"),
     "/docking.js": ("docking.js", "text/javascript"),
@@ -78,6 +81,7 @@ class Session:
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
         self.dock_lock = Lock()
+        self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
         self.pool = ThreadPoolExecutor(max_workers=1)
@@ -173,14 +177,16 @@ class Session:
             with self.lock:
                 ligand_cache = self.dock_ligands.copy()
             return docking(data, self.root, ligand_cache)
-        if action in ("docking", "complex"):
+        if action in ("docking", "complex", "stability"):
             if not self.dock_lock.acquire(blocking=False):
                 raise ValueError("A local docking or complex calculation is active.")
             try:
                 with self.lock:
                     cache = self.dock_ligands.copy()
+                if action == "stability":
+                    return stability(data, self.root, self.complex_runs)
                 if action == "complex":
-                    return complex_dynamics(data, self.root, self.docked)
+                    return complex_dynamics(data, self.root, self.docked, self.complex_runs)
                 return docking(data, self.root, cache, self.docked)
             finally:
                 self.dock_lock.release()

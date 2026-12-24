@@ -202,6 +202,21 @@ const StudioComplex = (() => {
     const keys = Object.keys(frames[0]).filter((k) => k !== "points_nm");
     const rows = [keys.join(","), ...frames.map((f) => keys.map((k) => f[k]).join(","))];
     actions.append(
+      btn(
+        "Equilibration & stability",
+        () => {
+          disposeMotion?.();
+          disposeMotion = null;
+          const resume = () => show(root, result, goBack);
+          StudioStability.open(
+            root,
+            () => root.isConnected,
+            result.complex_key || "startup",
+            resume,
+          );
+        },
+        "primary",
+      ),
       btn("Samples CSV", () => download("samples.csv", rows.join("\r\n") + "\r\n")),
       btn("Motion JSON", () => download("motion.json", motion)),
       btn("Run details", () => download("complex.json", record)),

@@ -9,7 +9,7 @@ from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
 from .bio import CompoundMatch, CompoundSearch, Ligand, ProteinComplex
 from .capabilities import Capability, capability
-from .complex_md import ComplexDynamics
+from .complex_md import ComplexDynamics, ComplexRun
 from .cp2k import CP2K
 from .dftbplus import DFTBPlus
 from .diagnostics import Diagnostics, diagnose
@@ -137,6 +137,7 @@ __all__ = [
     "diffusion",
     "Diffusion",
     "ComplexDynamics",
+    "ComplexRun",
     "Docking",
     "MSDSeries",
     "RMSDSeries",

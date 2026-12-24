@@ -62,6 +62,32 @@ The DCD contains the solvent hidden in the view. These directories are
 separate from Results. A recorded preview can replay one saved pose only.
 Short startup motion cannot determine binding stability.
 
+## Inspect equilibration and stability
+
+In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &
+stability**. In **General** the same tool is under **Analyze → Data source**.
+Select the recorded startup or the two-phase BRD4 example. Opening either
+is free of engine calls. The startup has no pressure samples.
+
+1. Choose **NVT** or **NPT**. Each has its own sample count, clock range
+   and pressure treatment. Compare the half means before relying on an average.
+2. Select temperature, pressure where measured, potential energy or RMSD.
+   Move the slider to read one observation. Check the warnings below the plot.
+3. Choose **Cα fluctuations · RMSF**, **Contact persistence** or **Hydrogen
+   bond geometry** to inspect individual sites. Percentages count saved
+   frames of this phase. They do not measure bond lifetimes.
+4. Save the selected phase as **CSV** or **Stability JSON** for the full
+   report with site labels, hit frames, diagnostics and hashes.
+
+For your own data install [the local environment](COMPLEX_MD.md#run-locally)
+including MDTraj. Follow **Simulate pose** with **Equilibration & stability**
+or pick a recent run in **Complex run**. Studio keeps the latest eight
+complex entries in this session. On a local startup, choose **Review
+equilibration** and read the settings. Tick the approval only if appropriate,
+then select **Run NVT + NPT** and keep the view open. The new directory is
+separate. Keep both directories. This action is unavailable on the recorded
+examples. Reopen older trusted directories from Python.
+
 ## Analyze a trajectory or log
 
 Open **Analyze** and change **Observable** to explore the recorded argon

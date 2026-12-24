@@ -15,7 +15,7 @@ from ._engine import fresh
 from .bio._graph import chemistry
 from .docking import _structure
 from .molecule import Atom, Bond, Molecule
-from .units import Quantity, angstrom
+from .units import Quantity, angstrom, bar
 
 Data = dict[str, Any]
 _BCC = "8295c6ebfd78a7d9e5478b8f57008b09fb075b23b934296efc595947d1f9ebc7"
@@ -166,7 +166,7 @@ def _inputs(folder: Path, pose: int) -> tuple[Data, bytes, bytes, list[_pdbqt.Po
 
 @dataclass(frozen=True)
 class ComplexSample:
-    """One startup sample after a protein-only fit to minimized frame zero."""
+    """One sample after a protein-only fit to this segment’s first frame."""
 
     step: int
     time: Quantity
@@ -176,6 +176,8 @@ class ComplexSample:
     ligand_rmsd: Quantity
     closest_distance: Quantity
     contacts: int
+    pressure: Quantity | None = None
+    ensemble: str = "NVT"
 
 
 @dataclass(frozen=True)
@@ -185,6 +187,37 @@ class ComplexRun:
     directory: Path
     samples: tuple[ComplexSample, ...]
     provenance: Data = field(repr=False)
+
+    @classmethod
+    def open(cls, directory: str | Path) -> ComplexRun:
+        """Reopen trusted local output, checking files against the run record."""
+        from ._complex_stability import reopen
+
+        return reopen(Path(directory).resolve())
+
+    def stability(self) -> Data:
+        """Describe motion and screen each ensemble separately, including startup."""
+        from ._complex_stability import analyze
+
+        return analyze(self)
+
+    def equilibrate(
+        self,
+        *,
+        seed: int,
+        nvt_steps: int = 500,
+        npt_steps: int = 2500,
+        every: int = 25,
+        pressure: Quantity = 1 * bar,
+        reviewed: bool = False,
+        directory: str | Path | None = None,
+    ) -> ComplexRun:
+        """Continue a trusted startup at 300 K, then enable isotropic pressure control."""
+        from ._complex_equilibration import continue_run
+
+        return continue_run(
+            self, nvt_steps, npt_steps, every, pressure, seed, reviewed, directory
+        )
 
 
 @dataclass(frozen=True)

@@ -449,6 +449,7 @@ const StudioAnalysis = (() => {
       preparation: "Prepare protein · PDB",
       ligand: "Prepare ligand · 3D",
       docking: "Dock ligand · Vina",
+      stability: "Equilibration & stability",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -848,12 +849,16 @@ const StudioAnalysis = (() => {
       if (profile) StudioModes.highlight(form, source.value);
       inputs.replaceChildren();
       const kind = source.value;
-      if (["preparation", "ligand", "docking"].includes(kind)) {
+      if (["preparation", "ligand", "docking", "stability"].includes(kind)) {
         clear();
         fields.replaceChildren();
         submit.hidden = true;
         note.textContent = "";
         const active = revision;
+        if (kind === "stability") {
+          StudioStability.open(panel, () => active === revision && !!visible());
+          return;
+        }
         if (kind === "docking") {
           StudioDocking.open(
             inputs,
@@ -963,7 +968,7 @@ const StudioAnalysis = (() => {
     }
     form.oninput = (e) => {
       if (
-        !["preparation", "ligand", "docking"].includes(source.value) &&
+        !["preparation", "ligand", "docking", "stability"].includes(source.value) &&
         e.target !== source &&
         e.target !== metric
       )
@@ -973,9 +978,15 @@ const StudioAnalysis = (() => {
       e.preventDefault();
       if (
         demo ||
-        ["example", "protein", "brd4", "preparation", "ligand", "docking"].includes(
-          source.value,
-        )
+        [
+          "example",
+          "protein",
+          "brd4",
+          "preparation",
+          "ligand",
+          "docking",
+          "stability",
+        ].includes(source.value)
       )
         return;
       clear();
@@ -1037,5 +1048,5 @@ const StudioAnalysis = (() => {
       panel.replaceChildren(failure(err));
     }
   }
-  return { open };
+  return { open, plot };
 })();

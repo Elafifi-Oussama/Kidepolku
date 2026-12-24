@@ -4,12 +4,13 @@ import csv
 import json
 import math
 from hashlib import sha256
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from kidepolku import ComplexDynamics, Docking, K, nm, ps
+from kidepolku import ComplexDynamics, ComplexRun, Docking, K, nm, ps
 from kidepolku._complex_system import _append
 from kidepolku.complex_md import _reference
 from kidepolku.studio._docking import complex_dynamics
@@ -138,6 +139,38 @@ def test_complex_startup(tmp_path: Path) -> None:
         dist = np.linalg.norm(xyz[ligand, None, :] - xyz[None, : ligand[0], :], axis=2)
         assert dist.min() == pytest.approx(sample.closest_distance.to(nm).value, abs=2e-6)
         assert np.count_nonzero(dist <= 0.4) == sample.contacts
+    assert ComplexRun.open(out).samples == result.samples
+    if find_spec("mdtraj") is not None:
+        stage = result.stability()["stages"][0]
+        assert not stage["pressure_available"] and len(stage["rmsf"]) == 127
+        assert stage["metrics"]["temperature"]["sem"] is None
+        assert sum(len(row["frames"]) for row in stage["contacts"]) == sum(
+            s.contacts for s in result.samples
+        )
+        eq = result.equilibrate(
+            seed=84,
+            nvt_steps=10,
+            npt_steps=30,
+            every=5,
+            reviewed=True,
+            directory=tmp_path / "eq",
+        )
+        assert eq.samples[0].temperature.value == pytest.approx(
+            result.samples[-1].temperature.value, rel=1e-5
+        )
+        assert all(s.pressure is not None for s in eq.samples)
+        report = eq.stability()
+        assert [(a["ensemble"], a["frames"]) for a in report["stages"]] == [
+            ("NVT", 3),
+            ("NPT", 6),
+        ]
+        assert report["stages"][1]["metrics"]["pressure"]["target"] == 1
+        assert report["stages"][0]["metrics"]["pressure"]["target"] is None
+        with pytest.raises(ValueError, match="startup"):
+            eq.equilibrate(seed=90, reviewed=True)
+        (eq.directory / "trajectory.dcd.atoms.json").write_text("{}")
+        with pytest.raises(ValueError, match="hash mismatch"):
+            eq.stability()
     (dock / "pose-1.pdb").write_bytes((dock / "pose-1.pdb").read_bytes() + b" ")
     with pytest.raises(ValueError, match="hash mismatch"):
         plan.run(seed=42, reviewed=True, directory=tmp_path / "invalid")

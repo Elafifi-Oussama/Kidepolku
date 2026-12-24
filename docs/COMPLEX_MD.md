@@ -1,6 +1,6 @@
 # Inspect the first motion of a docked complex
 
-**Experimental startup only.** Follow one [AutoDock Vina prediction](DOCKING.md)
+**Experimental startup and short conditioning.** Follow one [AutoDock Vina prediction](DOCKING.md)
 into explicit solvent. The demonstrated system is BRD4 chain A from
 [3MXF](https://doi.org/10.2210/pdb3MXF/pdb) and the +1 CCD form of JQ1.
 A score ranks poses in a rigid receptor. The measurements here describe
@@ -15,7 +15,7 @@ Interchange provider and a working CPU installation of its dependencies.
 Availability on other platforms varies. From a checkout, run
 
 ```bash
-python -m pip install '.[docking,openff]'
+python -m pip install '.[docking,openff,mdtraj]'
 kidepolku studio --offline --output studies
 ```
 
@@ -180,3 +180,116 @@ differences for Cα RMSD, ligand RMSD and closest distance were
 This checks analysis and storage, not the physical validity of the model.
 The [tests](../tests/test_complex_md.py) also compare the intermolecular energy
 to an analytic two-partner control with an internal exclusion.
+
+## Check equilibration and stability
+
+Use [Studio](STUDIO.md#inspect-equilibration-and-stability) to read the
+bundled example, or inspect a local startup with the environment above.
+Open only trusted Kidepolku output. Hash checks compare files with the
+local record. They cannot authenticate a record supplied by someone else.
+Continuation deserializes OpenMM System and State objects.
+
+```python
+from kidepolku import ComplexRun, bar
+
+md = ComplexRun.open("startup")  # Replace with the startup directory.
+print(md.provenance["review"], md.provenance["minimization"])
+print(md.stability()["stages"][0]["metrics"]["temperature"])
+```
+
+Check the state and the protocol below before approving an additional run.
+
+```python
+run = md.equilibrate(
+    seed=84,
+    nvt_steps=500,
+    npt_steps=2500,
+    every=25,
+    pressure=1 * bar,
+    reviewed=True,
+    directory="conditioning",
+)
+report = run.stability()
+for phase in report["stages"]:
+    print(phase["ensemble"], phase["frames"])
+    for name, measurement in phase["metrics"].items():
+        print(
+            name,
+            measurement["mean"],
+            measurement["unit"],
+            measurement["sem"],
+            measurement["warnings"],
+        )
+```
+
+### Protocol and interpretation
+
+- Start from the saved final positions, velocities and cell of a verified
+  OpenMM 8.6.1 startup. Keep the parent directory. The continuation uses
+  new random streams, with seed 84 for LangevinMiddle and 85 for the
+  isotropic Monte Carlo barostat in this example. The local clock restarts
+  at zero. This does not resume a binary checkpoint or its random stream.
+- Use the same 1 fs step, 300 K target, constraints and friction. Record
+  step zero through step 500 as fixed-volume NVT. Then enable volume
+  proposals every 25 steps toward 1 bar. The first saved NPT frame is
+  step 525. No frame appears in both phases. Store both system XML files,
+  including `system-npt.xml.gz`, the parent record and final state hashes,
+  and every sampled cell. The API accepts 0.1–100 bar, integral multiples
+  of the sample stride, ≥1 stride of NVT, ≥2 strides and ≥25 steps of NPT,
+  ≤20,000 total steps and ≤201 saved frames. Start from a startup only.
+- Pressure comes from OpenMM's [MonteCarloBarostat.computeCurrentPressure](https://docs.openmm.org/latest/api-python/generated/openmm.openmm.MonteCarloBarostat.html)
+  using the molecular virial. In NVT the barostat frequency is zero and
+  pressure is a measurement without a pressure target. The original
+  startup lacked a pressure series. Leave that field unavailable.
+  Instantaneous pressure fluctuates strongly in a small cell.
+- Show descriptive means, both half means and all samples by phase. The
+  [diagnostic](../src/kidepolku/diagnostics.py) requires 100 observations,
+  checks for drift above two combined correlation-corrected standard errors,
+  and withholds the SEM on drift, unresolved correlation or too few
+  effective samples. When an SEM is available, a mean more than two SEMs
+  from its target gets a separate warning. There is no automatic discard
+  or equilibrium verdict. Under temperature and pressure control the
+  potential energy can change. Its trend is a diagnostic.
+- Restore continuous copies with the saved image counters and each frame's
+  box. Both RMSDs use a common Cα fit to continuation step zero. For Cα
+  RMSF, superpose separately on the first frame of each phase and take
+  the root mean square fluctuation about each site's temporal centroid.
+  A site label refers to the written system PDB. Contact occupancy is the
+  fraction of phase samples containing a particular protein–ligand heavy
+  pair at ≤0.40 nm. The DCD check allows 0.000002 nm around this cutoff
+  for single-precision storage. The geometry screen uses explicit bonded
+  N/O–H donors on either partner, N/O on the other, 0.20 ≤ donor–acceptor
+  distance < 0.35 nm and a donor–H–acceptor angle >150°. Check acceptor
+  chemistry before assigning a hydrogen bond. The longest observed run
+  counts consecutive saved samples. The gaps between them are unobserved.
+
+### Recorded continuation of pose 1
+
+The parent above ended at 0.2 ps. Conditioning added 3 ps in 419 s on
+this CPU. Volume changed from 222.61 to 208.66 nm³. Each row describes
+the whole corresponding phase, including its transients.
+
+| Window | Samples | Mean K | Mean bar | Mean potential kJ/mol | Final Cα RMSD nm | Final ligand RMSD nm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NVT 0–0.5 ps | 21 | 219.50 | −1631.52 | −293815.40 | 0.05442 | 0.05988 |
+| NPT 0.525–3 ps | 100 | 277.05 | −420.18 | −284463.95 | 0.07733 | 0.06552 |
+
+NPT half means changed from 266.86 to 287.24 K and −610.14 to −230.22 bar.
+Temperature, pressure, potential energy and protein RMSD triggered drift
+warnings. Ligand RMSD had too few effective samples. **No equilibrium
+uncertainty is supported.** Seven of 132 observed heavy pairs occurred
+in every NPT sample. Two geometric candidates appeared in 73 and 26
+samples, with longest runs of 13 and 6. These observations cannot establish
+binding or residence times. The parent minimization limit still applies.
+
+An independent MDTraj 1.11.2 read with QCP fitting checked all 121 heavy
+pair counts and the hit frames for each reported pair and geometry.
+Maximum differences were below 6.51 × 10⁻⁸ nm for Cα RMSF, 1.38 × 10⁻⁷ nm
+for protein RMSD and 2.10 × 10⁻⁷ nm for ligand RMSD. This checks trajectory
+handling. Pressure comes from the same OpenMM provider throughout.
+
+Loading the saved initial and final states into fresh CPU contexts with
+their respective systems and recomputing the two pressures gave absolute
+differences of 0.0603 and 0.0615 bar from the integration log in this
+check. This same-provider check is not an independent pressure reference
+or a guarantee of bitwise repeatability.

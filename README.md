@@ -23,6 +23,11 @@ running an installed provider. Plots, CSV and provenance are available in
 **Results**. Use `kidepolku studio --offline` to prevent network lookups.
 No calculation starts on opening the workspace.
 
+Choose **Mode · General** beside the logo to focus on **Proteins**,
+**Peptides**, **Molecular dynamics**, **Protein–ligand** or **Quantum
+chemistry**. **All tools** brings back the full workspace. [Mode
+guide](docs/STUDIO.md#choose-a-studio-mode)
+
 Use **Import file** for XYZ (choose Å or nm), 3D MOL, SDF (choose a record)
 or a single PDB residue. Keep explicit hydrogens and review the coordinates.
 **Edit atom** moves one site on a separate copy. **Save XYZ** exports nm.
@@ -100,6 +105,12 @@ review the charge model and choose **Run OpenMM**. See the ligand move
 relative to BRD4 in explicit water and salt. The [startup example](docs/COMPLEX_MD.md)
 records 21 frames over 0.2 ps. This checks preparation and initial motion.
 It cannot establish binding, stability or equilibration.
+
+Open **Equilibration & stability** in **Molecular dynamics** or
+**Protein–ligand**. Explore recorded measurements offline. With MDTraj and
+the local complex environment you can review a separate NVT → NPT run
+from your saved startup. The [3 ps control](docs/COMPLEX_MD.md#check-equilibration-and-stability)
+still showed drift in temperature, pressure and potential energy.
 
 ## Continue a study
 

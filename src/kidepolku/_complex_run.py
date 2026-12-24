@@ -6,6 +6,7 @@ import csv
 import gzip
 import json
 import math
+from dataclasses import replace
 from hashlib import sha256
 from importlib import import_module
 from importlib.metadata import version
@@ -18,12 +19,20 @@ from ._minimum import minimize
 from ._solution_openmm import _labels
 from .complex_md import ComplexRun, ComplexSample, Data
 from .trajectory import AtomIdentity, Trajectory, TrajectoryFrame
-from .units import K, kJ_per_mol, nm, ps
+from .units import K, bar, kJ_per_mol, nm, ps
 
 
 def _save(path: Path, data: Data) -> None:
     path.write_text(
         json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
+
+
+def save_xml(out: Path, name: str, obj: Any) -> None:
+    """Save a native OpenMM object without losing coordinate precision."""
+    mm = import_module("openmm")
+    (out / (name + ".xml.gz")).write_bytes(
+        gzip.compress(mm.XmlSerializer.serialize(obj).encode(), mtime=0)
     )
 
 
@@ -36,7 +45,6 @@ def simulate(
     energy = u.kilojoule_per_mole
     n = box.system.getNumParticles()
     dof = 3 * n - box.system.getNumConstraints() - 3
-    gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(energy / u.kelvin)
     integrator = mm.LangevinMiddleIntegrator(
         300 * u.kelvin, 1 / u.picosecond, 1 * u.femtosecond
     )
@@ -49,15 +57,10 @@ def simulate(
     ctx.setPositions(box.positions * u.nanometer)
     ctx.applyConstraints(1e-6)
 
-    def save(name: str, obj: Any) -> None:
-        (out / (name + ".xml.gz")).write_bytes(
-            gzip.compress(mm.XmlSerializer.serialize(obj).encode(), mtime=0)
-        )
-
-    save("system", box.system)
-    save("integrator", integrator)
+    save_xml(out, "system", box.system)
+    save_xml(out, "integrator", integrator)
     packed = ctx.getState(getPositions=True, getEnergy=True)
-    save("packed", packed)
+    save_xml(out, "packed", packed)
     before = packed.getPotentialEnergy().value_in_unit(energy)
     if not math.isfinite(before):
         raise ValueError("Nonfinite initial energy.")
@@ -77,58 +80,7 @@ def simulate(
     after = initial.getPotentialEnergy().value_in_unit(energy)
     if not math.isfinite(after) or after >= before:
         raise ValueError("Minimization did not lower the potential energy.")
-    save("initial", initial)
-    labels = _labels(app, out / "system.pdb", box.topology, initial.getPositions())
-    heavy = [
-        a.index
-        for a in box.topology.atoms()
-        if (a.index < box.protein_count or a.index >= box.ligand_start)
-        and a.element.symbol != "H"
-    ]
-    frames = []
-    path = out / "trajectory.dcd"
-    with (
-        path.open("xb") as binary,
-        (out / "trajectory.dcd.atoms.json").open("x", encoding="ascii") as mapping,
-    ):
-        dcd = app.DCDFile(
-            binary, box.topology, 0.001 * u.picosecond, firstStep=0, interval=every
-        )
-        start_map(mapping, labels, 1.0, every)
-        for step in range(0, steps + 1, every):
-            if step:
-                integrator.step(every)
-            state = ctx.getState(
-                getPositions=True,
-                getEnergy=True,
-                getVelocities=step == steps,
-                enforcePeriodicBox=False,
-            )
-            xyz = state.getPositions(asNumpy=True).value_in_unit(u.nanometer)
-            pe = state.getPotentialEnergy().value_in_unit(energy)
-            temp = 2 * state.getKineticEnergy().value_in_unit(energy) / (dof * gas)
-            stamp = state.getTime().value_in_unit(u.picosecond)
-            if (
-                not math.isclose(stamp, step * 0.001, abs_tol=1e-12)
-                or not math.isfinite(temp + pe)
-                or temp <= 0
-            ):
-                raise ValueError("Invalid OpenMM time, energy or kinetic temperature.")
-            write_frame(dcd, mapping, step, xyz, box.box)
-            frames.append((step, temp, pe, xyz[heavy]))
-        binary.flush()
-        finish_map(path, mapping)
-    save("final", state)
-    samples, motion = _measure(box, heavy, labels, frames)
-    _save(out / "motion.json", motion)
-    with (out / "samples.csv").open("x", newline="") as stream:
-        writer = csv.DictWriter(
-            stream,
-            [key for key in motion["frames"][0] if key != "points_nm"],
-            extrasaction="ignore",
-        )
-        writer.writeheader()
-        writer.writerows(motion["frames"])
+    save_xml(out, "initial", initial)
     details = dict(
         review=review,
         system=box.details,
@@ -150,6 +102,101 @@ def simulate(
         packed_kJ_mol=before,
         minimized_kJ_mol=after,
         minimization=report.record(),
+    )
+    return collect(ctx, box, out, initial, details)
+
+
+def collect(
+    ctx: Any, box: Assembly, out: Path, initial: Any, details: Data, monitor: Any = None
+) -> ComplexRun:
+    """Record the native cell, observables and motion at the same sample times."""
+    mm, app, np = map(import_module, ("openmm", "openmm.app", "numpy"))
+    u = mm.unit
+    energy = u.kilojoule_per_mole
+    gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(energy / u.kelvin)
+    steps, every, dof = details["steps"], details["every"], details["dof"]
+    integrator = ctx.getIntegrator()
+    stage = details.get("equilibration")
+    pressures = []
+    cells = []
+    labels = _labels(app, out / "system.pdb", box.topology, initial.getPositions())
+    heavy = [
+        a.index
+        for a in box.topology.atoms()
+        if (a.index < box.protein_count or a.index >= box.ligand_start)
+        and a.element.symbol != "H"
+    ]
+    frames = []
+    path = out / "trajectory.dcd"
+    with (
+        path.open("xb") as binary,
+        (out / "trajectory.dcd.atoms.json").open("x", encoding="ascii") as mapping,
+    ):
+        dcd = app.DCDFile(
+            binary, box.topology, 0.001 * u.picosecond, firstStep=0, interval=every
+        )
+        start_map(mapping, labels, 1.0, every)
+        for step in range(0, steps + 1, every):
+            if step:
+                if stage and step - every == stage["nvt_steps"]:
+                    monitor.setFrequency(stage["frequency"])
+                    save_xml(out, "system-npt", box.system)
+                integrator.step(every)
+            state = ctx.getState(
+                getPositions=True,
+                getEnergy=True,
+                getVelocities=step == steps,
+                enforcePeriodicBox=False,
+            )
+            xyz = state.getPositions(asNumpy=True).value_in_unit(u.nanometer)
+            pe = state.getPotentialEnergy().value_in_unit(energy)
+            temp = 2 * state.getKineticEnergy().value_in_unit(energy) / (dof * gas)
+            stamp = state.getTime().value_in_unit(u.picosecond)
+            if (
+                not math.isclose(stamp, step * 0.001, abs_tol=1e-12)
+                or not math.isfinite(temp + pe)
+                or temp <= 0
+            ):
+                raise ValueError("Invalid OpenMM time, energy or kinetic temperature.")
+            cell = state.getPeriodicBoxVectors(asNumpy=True).value_in_unit(u.nanometer)
+            sides = np.diag(cell)
+            if (
+                not np.all(np.isfinite(cell))
+                or np.any(sides <= 2)
+                or not np.array_equal(cell, np.diag(sides))
+            ):
+                raise ValueError("Invalid orthorhombic simulation cell.")
+            if stage:
+                p = monitor.computeCurrentPressure(ctx).value_in_unit(u.bar)
+                if not math.isfinite(p):
+                    raise ValueError("Invalid instantaneous pressure.")
+                pressures.append(p)
+                cells.append(sides.tolist())
+            write_frame(dcd, mapping, step, xyz, tuple(sides.tolist()))
+            frames.append((step, temp, pe, xyz[heavy]))
+        binary.flush()
+        finish_map(path, mapping)
+    save_xml(out, "final", state)
+    samples, motion = _measure(box, heavy, labels, frames)
+    if stage:
+        motion["analysis"]["reference"] = "Continuation step 0, after the parent startup"
+        for i, sample in enumerate(samples):
+            phase = "NVT" if sample.step <= stage["nvt_steps"] else "NPT"
+            samples[i] = replace(sample, pressure=pressures[i] * bar, ensemble=phase)
+            motion["frames"][i].update(
+                pressure_bar=pressures[i], ensemble=phase, volume_nm3=math.prod(cells[i])
+            )
+        stage["cells_nm"] = cells
+    _save(out / "motion.json", motion)
+    with (out / "samples.csv").open("x", newline="") as stream:
+        writer = csv.DictWriter(
+            stream,
+            [key for key in motion["frames"][0] if key != "points_nm"],
+            extrasaction="ignore",
+        )
+        writer.writeheader()
+        writer.writerows(motion["frames"])
+    details.update(
         analysis=motion["analysis"],
         sha256={
             str(p.relative_to(out)): sha256(p.read_bytes()).hexdigest()

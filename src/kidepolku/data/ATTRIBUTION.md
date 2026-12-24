@@ -66,3 +66,12 @@ records the input, output and provider hashes, raw values, uniform
 rounding correction and command (AmberTools 26.0, SQM 19). It includes
 no AmberTools program or parameter files. The [complex dynamics
 guide](../../../docs/COMPLEX_MD.md) explains the exact-input restriction.
+
+### BRD4–JQ1 measurements
+
+`studio/complex-example.json.gz` contains measurements and run records from
+Kidepolku's OpenMM CPU control, calculated on 2026-12-24. They derive from
+the [3MXF structure](https://doi.org/10.2210/pdb3MXF/pdb) and the JQ1
+graph and charge preparation described above. The records include the
+parent and continuation hashes. The [protocol](../../../docs/COMPLEX_MD.md)
+identifies the specific pose, model, sampling windows and limits.

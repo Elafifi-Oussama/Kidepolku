@@ -179,6 +179,28 @@ protein use one protein Cα fit to the minimized first frame. The final
 temperature was 191.8 K at a target of 300 K. This short transient
 cannot establish equilibration or binding stability.
 
+### Check the startup before interpreting motion
+
+In Studio choose **Mode · General** to switch to **Molecular dynamics**
+or **Protein–ligand**, then **Equilibration & stability**. **All tools**
+returns to General. Compare the recorded windows without running anything.
+For the local startup above, install [MDTraj and the pinned
+environment](COMPLEX_MD.md). Review 500 NVT steps followed by 2,500 NPT
+steps at 300 K and 1 bar, then explicitly approve the extra calculation.
+
+```text
+>>> from kidepolku import bar
+>>> run = md.equilibrate(seed=84, pressure=1*bar, reviewed=True)
+>>> for phase in run.stability()["stages"]:
+...     temp = phase["metrics"]["temperature"]
+...     print(phase["ensemble"], temp["mean"], temp["unit"], temp["warnings"])
+```
+
+In one control, the NPT halves averaged 266.86 and 287.24 K. The temperature
+was still changing. The diagnostic withheld uncertainty and kept every
+sample. Inspect RMSF and contact fractions as descriptions of the saved
+frames. The short run cannot certify equilibrium or binding stability.
+
 ### Review protein preparation
 
 Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before

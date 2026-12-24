@@ -26,6 +26,7 @@ const StudioModes = (() => {
       summary: "Inspect trajectories, thermodynamics and transport.",
       tools: {
         example: "Explore argon",
+        stability: "Equilibration & stability",
         log: "Thermodynamic log",
         dump: "LAMMPS trajectory",
         replicas: "Diffusion replicas",
@@ -47,6 +48,7 @@ const StudioModes = (() => {
         pdb: "Open a complex PDB",
         ligand: "Prepare a ligand",
         docking: "Dock and simulate",
+        stability: "Equilibration & stability",
       },
     },
     quantum: {
@@ -192,6 +194,7 @@ const StudioModes = (() => {
             docking: "cube",
             ligand: "hex",
             example: "pulse",
+            stability: "chart",
             replicas: "chart",
             log: "list",
           }[id] || "folder",

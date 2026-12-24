@@ -8,11 +8,13 @@ from hashlib import sha256
 from pathlib import Path
 
 from ..bio import ProteinComplex
+from ..complex_md import ComplexRun
 from ..docking import Docking, DockingResult
 from ..ligand_preparation import PreparedLigand
 from ..units import e
 from ._pocket import _site, pocket_report
 from ._science import Data
+from ._stability import keep_complex
 
 
 def remember(result: Data, cache: dict[str, PreparedLigand]) -> Data:
@@ -100,7 +102,12 @@ def docking(
     return result
 
 
-def complex_dynamics(data: Data, root: Path, completed: dict[str, DockingResult]) -> Data:
+def complex_dynamics(
+    data: Data,
+    root: Path,
+    completed: dict[str, DockingResult],
+    runs: dict[str, ComplexRun] | None = None,
+) -> Data:
     """Allow only an explicitly reviewed pose from this session, never a client path."""
     action = data.get("action")
     fields = {"action", "key", "pose"}
@@ -123,6 +130,7 @@ def complex_dynamics(data: Data, root: Path, completed: dict[str, DockingResult]
         reviewed=True, directory=root / ("complex-" + secrets.token_hex(8)), **settings
     )
     return dict(
+        complex_key=keep_complex(runs, run) if runs is not None else None,
         record=run.provenance,
         folder=run.directory.name,
         motion=json.loads((run.directory / "motion.json").read_bytes()),
