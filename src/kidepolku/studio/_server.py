@@ -30,6 +30,8 @@ from ._science import (
 _ASSETS = {
     "/": ("index.html", "text/html"),
     "/style.css": ("style.css", "text/css"),
+    "/classroom.js": ("classroom.js", "text/javascript"),
+    "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/viewer.js": ("viewer.js", "text/javascript"),

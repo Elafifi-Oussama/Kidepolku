@@ -20,6 +20,16 @@ is the vertex. Review the engine, method and settings under **Calculation**.
 **Results** shows plots, CSV exports and provenance. Use `--offline`
 to stay within the local examples and cache. Treat short runs as tests.
 
+## Assign a lab by subject
+
+Open **Classroom → Create**. Try **Protein structure**, choose a contact
+threshold and a class size, then **Create assignment**. Use **Try as student**
+or **Download assignment** for your group. **Solve** accepts the class file
+and a variant number. Return **Download response** to the instructor.
+In **Review**, import the responses and export individual feedback. A teacher
+reviews the written reasoning. The [Classroom guide](CLASSROOM.md) also
+covers quantum chemistry, molecular dynamics and liquid physics.
+
 ## Practice the science before writing code
 
 Open **Learn**, select atoms in order, and use **Check answer** for feedback.

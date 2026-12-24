@@ -31,6 +31,14 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Teach a small lab
+
+Open **Classroom** in Studio to assign up to 30 variants of a protein,
+quantum chemistry, molecular dynamics or liquid physics exercise. Learners
+return a file with two calculations, an interpretation and a written
+explanation. Review the reasoning and export individual feedback locally.
+The [Classroom guide](docs/CLASSROOM.md) includes a ubiquitin example.
+
 ## Practice without coding
 
 Open **Learn** in Studio for five [practice questions](docs/LEARN.md) on

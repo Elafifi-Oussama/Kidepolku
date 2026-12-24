@@ -5,6 +5,14 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Teach with Classroom
+
+Choose **Classroom → Create** to set up a lab. Share the downloaded assignment
+and a variant number with each learner. Learners use **Solve** on their own
+device. **Review** reads returned files, checks numerical work and lets you
+write printable feedback. Save your work before reloading. See the
+[Classroom guide](CLASSROOM.md) for data sources, examples and privacy.
+
 ## Learn and report assistance
 
 Open **Learn** to practice five simulation decisions with a fixed water

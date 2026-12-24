@@ -32,3 +32,11 @@ Records obtained from RCSB PDB, AlphaFold DB, UniProtKB and PubChem
 remain subject to their source licences, attribution requirements and
 any applicable depositor terms. The Apache licence for the connector
 code does not cover downloaded records. Check each record before reuse.
+
+Classroom structure data
+
+The Classroom protein exercise uses residue names and 76 alpha-carbon
+coordinates from chain A of PDB entry 1UBQ, S. Vijay-Kumar, C. E. Bugg
+and W. J. Cook, https://doi.org/10.2210/pdb1UBQ/pdb. Coordinate data
+are available under CC0 1.0, https://www.wwpdb.org/about/usage-policies.
+Kidepolku draws the trace and computes teaching distances locally.

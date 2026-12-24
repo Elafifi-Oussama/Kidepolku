@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  school: "M2 9l10-5 10 5-10 5-10-5Zm4 2v6q6 5 12 0v-6m4-2v7",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   cube: "M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10",
   chart: "M3 3v18h18M8 16v-5m5 5V6m5 10V9",
@@ -174,6 +175,7 @@ $("modal").onclose = () => {
   visibleJob = null;
 };
 $("learn").onclick = Learning.open;
+$("classroom").onclick = ClassroomUI.open;
 $("work").onclick = () => pane("view");
 document.querySelectorAll(".mobile button").forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
 $("help").onclick = () =>

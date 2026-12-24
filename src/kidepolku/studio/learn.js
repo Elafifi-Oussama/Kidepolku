@@ -517,7 +517,7 @@ strong{display:block;color:#006558} section{border-top:1px solid #c5d2db;padding
     title.focus({ preventScroll: true });
   }
 
-  return { open, forResult, exercises, practiceReport, resultReport, disclosure };
+  return { open, forResult, exercises, practiceReport, resultReport, disclosure, disclosureText, disclosurePanel };
 })();
 
 if (typeof module !== "undefined") module.exports = Learning;
