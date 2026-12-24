@@ -175,10 +175,21 @@ const StudioProteinWater = (() => {
     const actions = node("div", "", "analysis-actions");
     actions.append(
       btn("Export NPT CSV", () => download("protein-npt.csv", csv(m))),
-      btn("Run JSON", () => download("protein-water.json", data)),
+      btn("Run JSON", () =>
+        download("protein-water.json", {
+          review: r,
+          measurements: m,
+          record,
+          folder: data.folder,
+        }),
+      ),
     );
     const system = node("details");
-    system.append(node("summary", "Water box and protocol"), inventory(r));
+    system.append(node("summary", "Original water box and startup settings"), inventory(r));
+    const cp = record.checkpoint;
+    const context = cp?.block
+      ? "NPT block " + cp.block + " · " + record.npt_steps
+      : r.nvt_steps + " NVT + " + r.npt_steps;
     const minimum =
       record.minimization.status === "constrained_cap_observed"
         ? "A minimization pass hit its iteration cap."
@@ -191,15 +202,29 @@ const StudioProteinWater = (() => {
           " residues · " +
           decimal(r.total_atoms) +
           " atoms · " +
-          r.nvt_steps +
-          " NVT + " +
-          r.npt_steps +
+          context +
           " NPT steps · " +
           r.timestep_fs +
           " fs",
       ),
       summary,
-      node("p", minimum + " " + r.limits, "stability-status"),
+      node(
+        "p",
+        (cp?.block ? "Original startup · " : "") + minimum + " " + r.limits,
+        "stability-status",
+      ),
+      ...(cp?.block
+        ? [
+            node(
+              "small",
+              "Native checkpoint · steps " +
+                cp.start_step +
+                " → " +
+                cp.end_step +
+                " · same reference · no heating or restraints. Statistics cover this block only.",
+            ),
+          ]
+        : []),
       selector,
       reading,
     );
@@ -229,6 +254,7 @@ const StudioProteinWater = (() => {
         ? { chain: "My prepared protein", recorded: "BRD4 · recorded run" }
         : { recorded: "BRD4 · recorded run" },
     );
+    if (!demo) source.add(new Option("Saved in this session", "recent"));
     const ctl = node("div", "", "water-config");
     const prepareButton = btn(
       model ? "Prepare another chain" : "Prepare a protein",
@@ -244,10 +270,166 @@ const StudioProteinWater = (() => {
         ),
       );
     let version = 0;
-    async function configure() {
+    function savedView(key) {
+      source.value = "recent";
+      configure(key);
+    }
+    function extension(data, active, blockPicker) {
+      const box = node("div", "", "water-extend");
+      const cp = data.record.checkpoint;
+      box.append(
+        node("h3", "Continue NPT"),
+        node(
+          "small",
+          "Step " + cp.end_step + " · same targets. The previous folder stays unchanged.",
+        ),
+      );
+      ctl.append(box);
+      if (data.record.npt_steps % 25) {
+        box.append(
+          node(
+            "p",
+            "Resume requires complete 25-step pressure-control intervals. This block ended between intervals.",
+            "prep-missing",
+          ),
+        );
+        return;
+      }
+      const steps = input("number", 500);
+      steps.min = 25;
+      steps.max = 5000;
+      steps.step = 25;
+      const inspect = btn("Review continuation", review);
+      const pending = node("div", "", "water-approval");
+      box.append(
+        field("Extra NPT steps", steps),
+        node("small", "25–5,000 steps in multiples of 25."),
+        inspect,
+      );
+      pending.setAttribute("aria-live", "polite");
+      panel.querySelector(".water-run .stability-row").before(pending);
+      let revision = 0;
+      steps.oninput = () => {
+        revision++;
+        pending.replaceChildren();
+        inspect.disabled = false;
+      };
+      async function review() {
+        const id = ++revision;
+        const valid = () => active() && id === revision;
+        inspect.disabled = true;
+        pending.textContent = "Checking checkpoint files…";
+        try {
+          const { plan, review_id } = await api("protein-water", {
+            action: "review-extension",
+            key: data.key,
+            steps: steps.valueAsNumber,
+          });
+          if (!valid()) return;
+          const ok = input("checkbox");
+          const launch = btn(
+            "Resume OpenMM",
+            async () => {
+              if (!ok.checked || launch.disabled || !valid()) return;
+              const locked = [source, blockPicker, steps, prepareButton];
+              locked.forEach((el) => (el.disabled = true));
+              launch.disabled = true;
+              pending.textContent =
+                "Restoring the checkpoint and sampling NPT. Keep this view open.";
+              try {
+                const response = await api("protein-water", {
+                  action: "extend",
+                  review_id,
+                  reviewed: true,
+                });
+                if (valid()) savedView(response.key);
+              } catch (e) {
+                if (valid()) {
+                  pending.replaceChildren(failure(e));
+                  inspect.disabled = false;
+                }
+              } finally {
+                locked.forEach((el) => (el.disabled = false));
+              }
+            },
+            "primary",
+          );
+          launch.disabled = true;
+          ok.onchange = () => (launch.disabled = !ok.checked);
+          pending.replaceChildren(
+            node(
+              "strong",
+              "Continue from step " +
+                plan.start_step +
+                " · +" +
+                decimal(plan.additional_ps) +
+                " ps",
+            ),
+            node(
+              "small",
+              "Block " +
+                plan.block +
+                " · " +
+                plan.steps +
+                " steps to " +
+                plan.end_step +
+                " · " +
+                plan.steps / plan.every +
+                " samples · " +
+                plan.target_K +
+                " K · " +
+                plan.target_bar +
+                " bar.",
+            ),
+            node(
+              "small",
+              "No new velocities, seed or warmup. Only resume a trusted local run on the same OpenMM build and hardware.",
+            ),
+            check("I reviewed this checkpoint and duration.", ok),
+            launch,
+            fold("Checkpoint and parent hashes", JSON.stringify(plan, null, 2)),
+          );
+          pending.scrollIntoView({ block: "nearest" });
+        } catch (e) {
+          if (valid()) {
+            pending.replaceChildren(failure(e));
+            inspect.disabled = false;
+          }
+        }
+      }
+    }
+    async function configure(preferred) {
+      ctl.oninput = null;
       ctl.replaceChildren();
       const page = ++version;
       const active = () => current() && version === page;
+      if (source.value === "recent") {
+        panel.textContent = "Opening local runs…";
+        try {
+          const { runs } = await api("protein-water", { action: "recent" });
+          if (!active()) return;
+          if (!runs.length) {
+            panel.textContent =
+              "No completed protein simulations in this session. Prepare a protein or reopen a trusted run in Python with ProteinRun.open().";
+            return;
+          }
+          const picker = choice(
+            Object.fromEntries(
+              runs.map((r) => [r.key, "Step " + r.step + " · " + r.folder.slice(-8)]),
+            ),
+          );
+          if (preferred && runs.some((r) => r.key === preferred)) picker.value = preferred;
+          ctl.append(field("Saved NPT block", picker));
+          picker.onchange = () => savedView(picker.value);
+          const data = await api("protein-water", { action: "inspect", key: picker.value });
+          if (!active()) return;
+          result(panel, data, false, choice, field);
+          extension(data, active, picker);
+        } catch (e) {
+          if (active()) panel.replaceChildren(failure(e));
+        }
+        return;
+      }
       if (source.value === "recorded") {
         ctl.append(
           node(
@@ -260,7 +442,30 @@ const StudioProteinWater = (() => {
           const data = demo
             ? demo.proteinWater
             : await api("protein-water", { action: "example" });
-          if (active()) result(panel, data, true, choice, field);
+          if (!active()) return;
+          const blocks = [data, ...(data.continuations || [])];
+          const picker = choice(
+            Object.fromEntries(
+              blocks.map((b, i) => [
+                i,
+                (i ? "Block " + i : "Startup") +
+                  " · " +
+                  b.measurements.steps.at(-1) +
+                  " steps",
+              ]),
+            ),
+          );
+          if (blocks.length > 1) ctl.prepend(field("Recorded NPT block", picker));
+          picker.onchange = () => {
+            const previous = panel.querySelector('[aria-label="NPT measurement"]')?.value;
+            result(panel, blocks[Number(picker.value)], true, choice, field);
+            if (previous) {
+              const next = panel.querySelector('[aria-label="NPT measurement"]');
+              next.value = previous;
+              next.onchange();
+            }
+          };
+          picker.onchange();
         } catch (e) {
           if (active()) panel.replaceChildren(failure(e));
         }
@@ -377,7 +582,7 @@ const StudioProteinWater = (() => {
                   review_id,
                   reviewed: true,
                 });
-                if (valid()) result(panel, response, false, choice, field);
+                if (valid()) savedView(response.key);
               } catch (e) {
                 if (valid()) panel.replaceChildren(failure(e));
               } finally {
@@ -406,7 +611,7 @@ const StudioProteinWater = (() => {
         }
       }
     }
-    source.onchange = configure;
+    source.onchange = () => configure();
     configure();
   }
   return { open };

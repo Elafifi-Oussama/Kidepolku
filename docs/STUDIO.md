@@ -185,8 +185,9 @@ Read the [supported inputs and assumptions](PROTEIN_PREPARATION.md).
 ### Protein in water
 
 Use **Proteins → Protein in water** or **Analyze → Protein in water ·
-OpenMM**. **BRD4 · recorded run** displays 100 NPT frames for the isolated
-chain. Inspect **NPT measurement** and the two half means, then choose
+OpenMM**. **BRD4 · recorded run** opens the initial 100 NPT frames for
+the isolated chain. Two continuations add 100 and 200 frames.
+Inspect **NPT measurement** and the two half means, then choose
 **Export NPT CSV** or **Run JSON**. The recording works offline.
 
 For a new local run choose **Prepare a protein**. After preparing a chain
@@ -195,6 +196,20 @@ choose **Simulate in water**. Set solvent, targets, timing and optional
 model. Inspect the ions and settings before approving **Run OpenMM**.
 Keep this view open. The output folder contains the full trajectory and
 native XML. Review [the limits](OPENMM_TOOLS.md) before interpretation.
+
+#### Continue an isolated protein
+
+After a local run, **Saved in this session** lists the eight most recent
+prepared-chain runs. Choose **Saved NPT block**, enter **Extra NPT steps**
+and select **Review continuation**. Inspect the folder, duration and
+clock. Confirm and select **Resume OpenMM**. Changing the step count
+requires a new review. A failed continuation leaves the source folder
+intact. Each chart and download covers only the selected block. Use
+[Python](OPENMM_TOOLS.md#continue-a-saved-run) for older trusted folders
+and statistics across consecutive blocks.
+
+In the recorded BRD4 view, switch **Recorded NPT block** to compare
+the three saved segments. These measurements contain no native checkpoint.
 
 ### Prepare a ligand
 

@@ -6,7 +6,8 @@ import csv
 import json
 import math
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from hashlib import sha256
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
@@ -49,6 +50,39 @@ class ProteinRun(Dynamics):
     density: Result
     minimization: MinimumReport = field(kw_only=True)
     measurements: dict[str, Any] = field(default_factory=dict, kw_only=True, repr=False)
+
+    _record_sha256: str = field(default="", kw_only=True, repr=False)
+
+    @classmethod
+    def open(cls, directory: str | Path) -> ProteinRun:
+        """Verify and reopen a trusted prepared-chain NPT block without running OpenMM."""
+        from ._protein_checkpoint import reopen
+
+        return reopen(Path(directory))
+
+    def npt_window(self, *following: ProteinRun, discard: int = 0) -> dict[str, Any]:
+        """Diagnose consecutive checkpoint blocks as one correlated NPT trajectory."""
+        from ._protein_checkpoint import window
+
+        return window((self, *following), discard)
+
+    def review_extension(self, *, steps: int) -> dict[str, Any]:
+        """Inspect the checkpoint identity, fixed settings and additional NPT time."""
+        from ._protein_checkpoint import review
+
+        return review(self, steps)
+
+    def extend_npt(
+        self,
+        *,
+        steps: int,
+        reviewed: bool = False,
+        directory: str | Path | None = None,
+    ) -> ProteinRun:
+        """Resume the native checkpoint into a new directory without repeating warmup."""
+        from ._protein_checkpoint import extend
+
+        return extend(self, steps, reviewed, directory)
 
     @property
     def results(self) -> tuple[Result, ...]:
@@ -284,160 +318,238 @@ class OpenMM:
         context.reinitialize(preserveState=True)
         if spring is not None and context.getParameter("k_ca") != 0:
             raise ValueError("The Cα restraint was not released before NPT.")
-        mass = sum(
-            system.getParticleMass(i).value_in_unit(u.dalton)
-            for i in range(system.getNumParticles())
+        return _sample_npt(
+            sim,
+            directory,
+            preparation,
+            stop,
+            steps=steps,
+            nvt_steps=nvt_steps,
+            check=check,
+            temp=temp,
+            pressure=pressure,
+            timestep=timestep,
+            seed=seed,
+            ca_frames=ca_frames,
+            bias=bias,
         )
-        dof = 3 * system.getNumParticles() - system.getNumConstraints() - 3
-        gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(u.kilojoules_per_mole / u.kelvin)
-        trajectory = directory / "npt.dcd"
-        rows: list[tuple[float, ...]] = []
-        volumes: list[float] = []
-        with (
-            trajectory.open("xb") as stream,
-            (directory / "npt.csv").open("x", newline="") as out,
-        ):
-            dcd = app.DCDFile(
-                stream,
-                model.topology,
-                timestep * u.femtosecond,
-                firstStep=nvt_steps + 5,
-                interval=5,
-            )
-            writer = csv.writer(out)
-            writer.writerow(
-                (
-                    "npt_step",
-                    "K",
-                    "bar",
-                    "potential_kJ_mol",
-                    "kinetic_kJ_mol",
-                    "total_kJ_mol",
-                    "kg_m3",
-                    "volume_nm3",
-                )
-            )
-            for step in range(5, steps + 1, 5):
-                sim.step(5)
-                obs = context.getState(
-                    getPositions=True, getEnergy=True, enforcePeriodicBox=True
-                )
-                dcd.writeModel(
-                    obs.getPositions(), periodicBoxVectors=obs.getPeriodicBoxVectors()
-                )
-                volume = obs.getPeriodicBoxVolume().value_in_unit(u.nanometer**3)
-                pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
-                ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
-                p = barostat.computeCurrentPressure(context).value_in_unit(u.bar)
-                rows.append(
-                    (2 * ke / (dof * gas), p, pe, ke, pe + ke, mass / volume / 0.602214076)
-                )
-                if prepared:
-                    if (
-                        obs.getStepCount() != nvt_steps + step
-                        or not math.isclose(
-                            obs.getTime().value_in_unit(u.picosecond),
-                            (nvt_steps + step) * timestep / 1000,
-                            abs_tol=1e-10,
-                        )
-                        or not math.isfinite(volume)
-                        or volume <= 8
-                        or ke < 0
-                    ):
-                        raise ValueError("Invalid NPT clock, volume or kinetic energy.")
-                    volumes.append(volume)
-                    ca_frames.append(ca_positions(context, preparation["ca_indices"], u))
-                writer.writerow((step, *rows[-1], volume))
-        sim.saveState(str(directory / "final.xml"))
-        names = (
-            "Temperature",
-            "Pressure",
-            "Potential energy",
-            "Kinetic energy",
-            "Total energy",
-            "Density",
-        )
-        units = (K, bar, kJ_per_mol, kJ_per_mol, kJ_per_mol, kg / m**3)
-        thermo = tuple(
-            Thermo(
-                nvt_steps + i * 5,
-                t * K,
-                p * bar,
-                pe * kJ_per_mol,
-                ke * kJ_per_mol,
-                total * kJ_per_mol,
-            )
-            for i, (t, p, pe, ke, total, _) in enumerate(rows, 1)
-        )
-        measurements: dict[str, Any] = {}
-        if prepared:
-            from ._protein_measure import measure
 
-            results, measurements = measure(
-                model.topology, preparation, rows, names, units, volumes, ca_frames, bias
-            )
-            (directory / "measurements.json").write_text(
-                json.dumps(measurements, allow_nan=False), encoding="utf-8"
-            )
-        else:
-            results = [
-                estimate(name, [row[i] for row in rows], units[i])
-                for i, name in enumerate(names)
-            ]
-        run = ProteinRun(
-            directory,
-            trajectory,
-            *results,
-            minimization=stop,
-            thermo=thermo,
-            timestep=timestep * fs,
-            measurements=measurements,
+
+def _sample_npt(
+    sim: Any,
+    directory: Path,
+    preparation: dict[str, Any],
+    stop: MinimumReport,
+    *,
+    steps: int,
+    nvt_steps: int,
+    check: str,
+    temp: float,
+    pressure: float,
+    timestep: float,
+    seed: int,
+    ca_frames: list[Any],
+    bias: float | None,
+    parent: dict[str, Any] | None = None,
+) -> ProteinRun:
+    """Write one NPT block. Its first observation follows the starting state by five steps."""
+    from ._protein_measure import ca_positions
+
+    mm, app = map(import_module, ("openmm", "openmm.app"))
+    u = mm.unit
+    context = sim.context
+    start = context.getStepCount()
+    prepared = bool(ca_frames)
+    platform = context.getPlatform()
+    properties = {
+        key: platform.getPropertyValue(context, key)
+        for key in ("Threads", "DeterministicForces")
+    }
+    system = sim.system
+    (barostat,) = (f for f in system.getForces() if isinstance(f, mm.MonteCarloBarostat))
+    mass = sum(
+        system.getParticleMass(i).value_in_unit(u.dalton)
+        for i in range(system.getNumParticles())
+    )
+    dof = 3 * system.getNumParticles() - system.getNumConstraints() - 3
+    gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(u.kilojoules_per_mole / u.kelvin)
+    trajectory = directory / "npt.dcd"
+    rows: list[tuple[float, ...]] = []
+    volumes: list[float] = []
+    with (
+        trajectory.open("xb") as stream,
+        (directory / "npt.csv").open("x", newline="") as out,
+    ):
+        dcd = app.DCDFile(
+            stream,
+            sim.topology,
+            timestep * u.femtosecond,
+            firstStep=start + 5,
+            interval=5,
         )
-        record(
-            directory,
-            dict(
-                engine="OpenMM",
-                version=version("openmm"),
-                build=mm.version.full_version,
-                pdbfixer=version("pdbfixer"),
-                preparation=preparation,
-                platform=platform.getName(),
-                properties=properties,
-                reviewed=True,
-                check=check,
-                force_field="amber14/protein.ff14SB.xml",
-                water="amber14/tip3p.xml",
-                nonbonded="PME",
-                cutoff_nm=1,
-                ewald_tolerance=0.0005,
-                constraints="HBonds and rigid water",
-                degrees_of_freedom=dof,
-                minimization=stop.record(),
-                nvt_steps=nvt_steps,
-                npt_steps=steps,
-                timestep_fs=timestep,
-                sample_every=5,
-                target_K=temp,
-                target_bar=pressure,
-                seed=seed,
-                langevin_seed=seed + 1,
-                barostat_seed=seed + 2,
-                friction_per_ps=1,
-                barostat_interval=25,
-                trajectory_unit="angstrom",
-                pressure_method="instantaneous molecular virial via MonteCarloBarostat",
-            ),
-            run.results,
-        )
-        if any(result.uncertainty is None for result in run.results):
-            warnings.warn(
-                "Standard errors unavailable for some NPT measurements. Check their diagnostics."
-                if prepared
-                else "Short or constant NPT series. Standard errors unavailable. Run longer.",
-                RuntimeWarning,
-                stacklevel=2,
+        writer = csv.writer(out)
+        writer.writerow(
+            (
+                "npt_step",
+                "K",
+                "bar",
+                "potential_kJ_mol",
+                "kinetic_kJ_mol",
+                "total_kJ_mol",
+                "kg_m3",
+                "volume_nm3",
             )
-        return run
+        )
+        for step in range(5, steps + 1, 5):
+            sim.step(5)
+            obs = context.getState(
+                getPositions=True, getEnergy=True, enforcePeriodicBox=True
+            )
+            dcd.writeModel(
+                obs.getPositions(), periodicBoxVectors=obs.getPeriodicBoxVectors()
+            )
+            volume = obs.getPeriodicBoxVolume().value_in_unit(u.nanometer**3)
+            pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
+            ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
+            p = barostat.computeCurrentPressure(context).value_in_unit(u.bar)
+            rows.append(
+                (2 * ke / (dof * gas), p, pe, ke, pe + ke, mass / volume / 0.602214076)
+            )
+            if prepared:
+                if (
+                    obs.getStepCount() != start + step
+                    or not math.isclose(
+                        obs.getTime().value_in_unit(u.picosecond),
+                        (start + step) * timestep / 1000,
+                        abs_tol=1e-10,
+                    )
+                    or not math.isfinite(volume)
+                    or volume <= 8
+                    or ke < 0
+                ):
+                    raise ValueError("Invalid NPT clock, volume or kinetic energy.")
+                volumes.append(volume)
+                ca_frames.append(ca_positions(context, preparation["ca_indices"], u))
+            writer.writerow((step, *rows[-1], volume))
+    sim.saveState(str(directory / "final.xml"))
+    metadata: dict[str, Any] = {}
+    if prepared:
+        from ._complex_extension import _runtime
+
+        sim.saveCheckpoint(str(directory / "restart.chk"))
+        metadata["checkpoint"] = dict(
+            schema="protein-npt-v1",
+            block=parent["block"] if parent else 0,
+            start_step=start,
+            end_step=start + steps,
+            runtime=_runtime(mm),
+            parent=parent,
+        )
+    names = (
+        "Temperature",
+        "Pressure",
+        "Potential energy",
+        "Kinetic energy",
+        "Total energy",
+        "Density",
+    )
+    units = (K, bar, kJ_per_mol, kJ_per_mol, kJ_per_mol, kg / m**3)
+    thermo = tuple(
+        Thermo(
+            start + i * 5,
+            t * K,
+            p * bar,
+            pe * kJ_per_mol,
+            ke * kJ_per_mol,
+            total * kJ_per_mol,
+        )
+        for i, (t, p, pe, ke, total, _) in enumerate(rows, 1)
+    )
+    measurements: dict[str, Any] = {}
+    if prepared:
+        from ._protein_measure import measure
+
+        results, measurements = measure(
+            sim.topology,
+            preparation,
+            rows,
+            names,
+            units,
+            volumes,
+            ca_frames,
+            bias,
+            start_step=start,
+        )
+        (directory / "measurements.json").write_text(
+            json.dumps(measurements, allow_nan=False), encoding="utf-8"
+        )
+    else:
+        results = [
+            estimate(name, [row[i] for row in rows], units[i])
+            for i, name in enumerate(names)
+        ]
+    run = ProteinRun(
+        directory,
+        trajectory,
+        *results,
+        minimization=stop,
+        thermo=thermo,
+        timestep=timestep * fs,
+        measurements=measurements,
+    )
+    record(
+        directory,
+        dict(
+            **metadata,
+            engine="OpenMM",
+            version=version("openmm"),
+            build=mm.version.full_version,
+            pdbfixer=version("pdbfixer"),
+            preparation=preparation,
+            platform=platform.getName(),
+            properties=properties,
+            reviewed=True,
+            check=check,
+            force_field="amber14/protein.ff14SB.xml",
+            water="amber14/tip3p.xml",
+            nonbonded="PME",
+            cutoff_nm=1,
+            ewald_tolerance=0.0005,
+            constraints="HBonds and rigid water",
+            degrees_of_freedom=dof,
+            minimization=stop.record(),
+            nvt_steps=nvt_steps,
+            npt_steps=steps,
+            timestep_fs=timestep,
+            sample_every=5,
+            target_K=temp,
+            target_bar=pressure,
+            seed=seed,
+            langevin_seed=seed + 1,
+            barostat_seed=seed + 2,
+            friction_per_ps=1,
+            barostat_interval=25,
+            trajectory_unit="angstrom",
+            pressure_method="instantaneous molecular virial via MonteCarloBarostat",
+        ),
+        run.results,
+    )
+    if any(result.uncertainty is None for result in run.results):
+        warnings.warn(
+            "Standard errors unavailable for some NPT measurements. Check their diagnostics."
+            if prepared
+            else "Short or constant NPT series. Standard errors unavailable. Run longer.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    return (
+        replace(
+            run,
+            _record_sha256=sha256((directory / "provenance.json").read_bytes()).hexdigest(),
+        )
+        if prepared
+        else run
+    )
 
 
 def _periodic_system(ff: Any, topology: Any) -> Any:

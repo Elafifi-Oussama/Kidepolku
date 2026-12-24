@@ -292,6 +292,31 @@ Cα أثناء تقليل الطاقة والتسخين بحجم ثابت، ثم
 المطلوبة. صِغر الانحراف RMSD وحده لا يثبت استقرار البروتين.
 راجع [إعدادات OpenMM وحدود التجربة](OPENMM_TOOLS.md).
 
+### استئناف محاكاة بروتين من آخر مرحلة مكتملة
+
+احتفظ بمجلد التشغيل كاملًا واستخدم الجهاز نفسه وإصدار OpenMM نفسه.
+إذا أعدت فتح بايثون، ضع مسار المجلد مكان `run.directory`.
+
+```text
+>>> from kidepolku import ProteinRun
+>>> prior = ProteinRun.open(run.directory)
+>>> print(prior.review_extension(steps=500))
+```
+
+تحقق من مصدر الملف ومدة التشغيل الإضافية قبل الموافقة.
+
+```text
+>>> block = prior.extend_npt(steps=500, reviewed=True)
+>>> report = prior.npt_window(block)
+>>> print(report["frames"], report["metrics"]["temperature"]["mean"])
+```
+
+في المثال السابق نحصل على 110 عيّنات من مسار واحد مترابط زمنيًا، بواقع
+عيّنة كل خمس خطوات. لا تُحذف أي عيّنة تلقائيًا. يمكنك تحديد عدد العيّنات
+الأولى التي تريد استبعادها باستخدام `discard` في `npt_window`.
+في **Proteins → Protein in water** اختر **Saved in this session** ثم
+**Review continuation**. راجع [الحدود والفحوص](OPENMM_TOOLS.md#continue-a-saved-run).
+
 ### اختر حالة الليغاند
 
 في **Analyze** اختر **Prepare ligand · 3D** ثم راجع رسم الأسبرين وشحنته.

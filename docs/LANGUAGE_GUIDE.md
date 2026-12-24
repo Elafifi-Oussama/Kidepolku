@@ -269,6 +269,32 @@ observations are too few for a reliable SEM. Compare temperature and
 pressure with their targets. A small RMSD cannot establish stability.
 See [the OpenMM controls and recording](OPENMM_TOOLS.md).
 
+### Continue a completed NPT block
+
+Use the same CPU hardware and OpenMM build. Keep the whole local run
+directory. After restarting Python, replace `run.directory` with its path.
+
+```text
+>>> from kidepolku import ProteinRun
+>>> prior = ProteinRun.open(run.directory)
+>>> print(prior.review_extension(steps=500))
+```
+
+Only approve a trusted checkpoint after checking its identity and duration.
+
+```text
+>>> block = prior.extend_npt(steps=500, reviewed=True)
+>>> report = prior.npt_window(block)
+>>> print(report["frames"], report["metrics"]["temperature"]["mean"])
+```
+
+For the example above this gives 110 observations from one correlated
+trajectory. The original 50 NPT steps and the extra 500 each contribute
+one sample every five steps. Use `discard=` in `npt_window` to omit an
+explicit number of observations. In **Proteins → Protein in water**,
+select **Saved in this session → Review continuation**. See
+[limits and continuity checks](OPENMM_TOOLS.md#continue-a-saved-run).
+
 ### Choose a ligand form
 
 In **Analyze → Prepare ligand · 3D**, select an aspirin card and review its

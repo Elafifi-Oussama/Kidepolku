@@ -85,7 +85,10 @@ OpenMM dependency, the 3MXF example and PDB export. Select
 before running a short NVT and NPT check. In **Proteins → Protein in water**
 explore eight recorded traces or run your own reviewed chain locally.
 [OpenMM tools and limits](docs/OPENMM_TOOLS.md) ·
-[Interactive Python example](examples/prepared_protein_in_water.py).
+[Interactive Python example](examples/prepared_protein_in_water.py) ·
+[Resume a trusted NPT checkpoint](docs/OPENMM_TOOLS.md#continue-a-saved-run).
+Each completed prepared-chain block saves its own restart file. Keep the
+whole folder and use the same OpenMM build and CPU hardware.
 
 For an isolated ligand, use **Analyze → Prepare ligand · 3D** with
 the optional RDKit extra. Review the supplied graph and choose a form

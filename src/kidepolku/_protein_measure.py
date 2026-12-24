@@ -39,6 +39,8 @@ def measure(
     volumes: list[float],
     ca_frames: list[Any],
     bias: float | None,
+    *,
+    start_step: int | None = None,
 ) -> tuple[list[Result], dict[str, Any]]:
     """Use every NPT observation, keeping the minimized reference out of the series."""
     sites = list(topology.atoms())
@@ -53,7 +55,8 @@ def measure(
         )
         for a in (sites[i] for i in review["ca_indices"])
     )
-    steps = [review["nvt_steps"] + 5 * i for i in range(1, len(rows) + 1)]
+    start = review["nvt_steps"] if start_step is None else start_step
+    steps = [start + 5 * i for i in range(1, len(rows) + 1)]
     dt = review["timestep_fs"] * fs
     frames = tuple(
         TrajectoryFrame(

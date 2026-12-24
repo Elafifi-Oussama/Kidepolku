@@ -4,6 +4,8 @@ import base64
 import csv
 import json
 import random
+import shutil
+import struct
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -17,6 +19,7 @@ from kidepolku import (
     OpenMM,
     PreparedProtein,
     ProteinPreparation,
+    ProteinRun,
     ProteinWaterPlan,
     e,
     fs,
@@ -255,6 +258,40 @@ def test_studio_one_use_review(tmp_path: Path) -> None:
         assert (tmp_path / done["folder"] / "npt.dcd").is_file()
         with pytest.raises(ValueError, match="confirm"):
             session.dispatch("protein-water", job)
+        key = done["key"]
+        assert (
+            session.dispatch("protein-water", {"action": "recent"})["runs"][0]["key"] == key
+        )
+        assert (
+            session.dispatch("protein-water", dict(action="inspect", key=key))["record"]
+            == done["record"]
+        )
+        request = dict(action="review-extension", key=key, steps=25)
+        for delta in (
+            dict(key="unknown"),
+            dict(directory="/tmp"),
+            dict(seed=21),
+            dict(steps=1),
+        ):
+            with pytest.raises(ValueError):
+                session.dispatch("protein-water", request | delta)
+        approval = session.dispatch("protein-water", request)
+        assert approval["plan"]["start_step"] == 30
+        continuation = dict(action="extend", reviewed=True, review_id=approval["review_id"])
+        for delta in (
+            dict(steps=50),
+            dict(reviewed=1),
+            dict(review_id="old"),
+            dict(key=key),
+        ):
+            with pytest.raises(ValueError, match="confirm"):
+                session.dispatch("protein-water", continuation | delta)
+        with pytest.warns(RuntimeWarning, match="unavailable"):
+            following = session.dispatch("protein-water", continuation)
+        assert following["measurements"]["steps"] == [35, 40, 45, 50, 55]
+        assert following["folder"] != done["folder"]
+        with pytest.raises(ValueError, match="confirm"):
+            session.dispatch("protein-water", continuation)
     finally:
         session.pool.shutdown()
 
@@ -350,6 +387,168 @@ def test_packaged_recording_matches_original_measurements(tmp_path: Path) -> Non
             assert metric["mean"] == pytest.approx(sum(metric["values"]) / 100)
             if metric["drift"]:
                 assert metric["sem"] is None
+        parent = record
+        for data_block, start, end in zip(
+            data["continuations"], (1000, 1500), (1500, 2500), strict=True
+        ):
+            child, series = data_block["record"], data_block["measurements"]
+            original = (json.dumps(parent, indent=2, allow_nan=False) + "\n").encode()
+            link = child["checkpoint"]["parent"]
+            assert link["parent_sha256"] == sha256(original).hexdigest()
+            assert link["parent_checkpoint_sha256"] == parent["sha256"]["restart.chk"]
+            assert child["sha256"]["resume.xml"] == parent["sha256"]["final.xml"]
+            assert child["preparation"] == data_block["review"] == review
+            assert series["steps"] == list(range(start + 5, end + 1, 5))
+            assert (
+                child["sha256"]["measurements.json"]
+                == sha256(json.dumps(series, allow_nan=False).encode()).hexdigest()
+            )
+            parent = child
         assert not list(tmp_path.iterdir())
     finally:
         session.pool.shutdown()
+
+
+@pytest.fixture(scope="module")
+def original(
+    solvated: ProteinWaterPlan, tmp_path_factory: pytest.TempPathFactory
+) -> ProteinRun:
+    with pytest.warns(RuntimeWarning, match="unavailable"):
+        return solvated.run(
+            backend=OpenMM(directory=tmp_path_factory.mktemp("checkpoint")), reviewed=True
+        )
+
+
+def test_native_restart_and_continuous_control(
+    original: ProteinRun, prepared: PreparedProtein, tmp_path: Path
+) -> None:
+    mm = pytest.importorskip("openmm")
+    np = pytest.importorskip("numpy")
+    saved = ProteinRun.open(original.directory)
+    assert saved.thermo == original.thermo
+    assert saved.density.value == original.density.value
+    plan = saved.review_extension(steps=25)
+    assert plan["start_step"] == 30 and plan["end_step"] == 55
+    assert (
+        plan["parent_checkpoint_sha256"]
+        == sha256((original.directory / "restart.chk").read_bytes()).hexdigest()
+    )
+    assert plan["additional_ps"] == 0.05
+    with pytest.warns(RuntimeWarning, match="unavailable"):
+        after = saved.extend_npt(steps=25, reviewed=True, directory=tmp_path / "after")
+    assert after.measurements["times_ps"] == pytest.approx([0.07, 0.08, 0.09, 0.10, 0.11])
+    assert [r.step for r in after.thermo] == [35, 40, 45, 50, 55]
+    assert struct.unpack_from("<iii", after.trajectory.read_bytes(), 8) == (5, 35, 5)
+    assert not (after.directory / "after-nvt.xml").exists()
+    entry = json.loads((after.directory / "provenance.json").read_bytes())
+    assert entry["checkpoint"]["parent"] == plan
+    assert entry["nvt_steps"] == 0
+    assert entry["sha256"]["minimized.xml"] == plan["reference_sha256"]
+    assert entry["sha256"]["resume.xml"] == plan["parent_state_sha256"]
+
+    def xml(path: Path) -> Any:
+        return mm.XmlSerializer.deserialize(path.read_text())
+
+    loaded = xml(after.directory / "resume.xml")
+    parent = xml(original.directory / "final.xml")
+    assert loaded.getStepCount() == parent.getStepCount() == 30
+    assert loaded.getTime() == parent.getTime()
+    assert loaded.getParameters()["k_ca"] == 0
+    for name in ("getPositions", "getVelocities", "getPeriodicBoxVectors"):
+        assert np.array_equal(
+            getattr(parent, name)(asNumpy=True), getattr(loaded, name)(asNumpy=True)
+        )
+    with pytest.warns(RuntimeWarning, match="unavailable"):
+        continuous = prepared.in_water(
+            seed=84,
+            nvt_steps=5,
+            npt_steps=50,
+            salt=0 * mol_per_liter,
+            ca_restraint=500 * kJ_per_mol / nm**2,
+        ).run(backend=OpenMM(directory=tmp_path / "continuous"), reviewed=True)
+    window = saved.npt_window(after)
+    assert window["steps"] == continuous.measurements["steps"]
+    tolerances = {
+        "temperature": 0.001,
+        "pressure": 5,
+        "potential_energy": 0.05,
+        "kinetic_energy": 0.05,
+        "total_energy": 0.05,
+        "volume": 1e-8,
+        "density": 1e-6,
+        "ca_rmsd": 1e-6,
+    }
+    for key, tol in tolerances.items():
+        assert window["metrics"][key]["values"] == pytest.approx(
+            continuous.measurements["metrics"][key]["values"], abs=tol, rel=0
+        )
+        assert window["metrics"][key]["sem"] is None
+    with pytest.warns(RuntimeWarning, match="unavailable"):
+        next_run = ProteinRun.open(after.directory).extend_npt(
+            steps=25, reviewed=True, directory=tmp_path / "next"
+        )
+    report = saved.npt_window(after, next_run, discard=3)
+    assert report["discarded_samples"] == 3 and report["frames"] == 12
+    assert report["steps"] == list(range(25, 81, 5))
+    for other in (saved, continuous, next_run):
+        with pytest.raises(ValueError, match="consecutive"):
+            saved.npt_window(other)
+    with pytest.raises(ValueError, match="Retain"):
+        saved.npt_window(discard=4)
+    assert original.review_extension(steps=25) == plan
+
+
+@pytest.mark.parametrize("steps", [True, 0, 1, 24, 30, 5025, 25.0])
+def test_bad_extra_steps(original: ProteinRun, steps: int) -> None:
+    with pytest.raises(ValueError, match="steps"):
+        original.review_extension(steps=steps)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "restart.chk",
+        "npt.xml",
+        "integrator.xml",
+        "solvated.pdb",
+        "final.xml",
+        "minimized.xml",
+        "measurements.json",
+        "npt.dcd",
+    ],
+)
+def test_restart_tampering(original: ProteinRun, tmp_path: Path, name: str) -> None:
+    folder = tmp_path / "copy"
+    shutil.copytree(original.directory, folder)
+    saved = ProteinRun.open(folder)
+    (folder / name).write_bytes(b"edited")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        saved.extend_npt(steps=25, reviewed=True, directory=tmp_path / "failed")
+    assert not (tmp_path / "failed").exists()
+
+
+def test_refuse_stale_review_and_incompatible_runtime(
+    original: ProteinRun, tmp_path: Path
+) -> None:
+    folder = tmp_path / "copy"
+    shutil.copytree(original.directory, folder)
+    saved = ProteinRun.open(folder)
+    with pytest.raises(ValueError, match="Review"):
+        saved.extend_npt(steps=25)
+    with pytest.raises(ValueError, match="separate"):
+        saved.extend_npt(steps=25, reviewed=True, directory=folder / "subdir")
+    with patch("kidepolku._protein_checkpoint._runtime", return_value={}):
+        with pytest.raises(ValueError, match="Incompatible"):
+            saved.extend_npt(steps=25, reviewed=True, directory=tmp_path / "child")
+    record = folder / "provenance.json"
+    changed = json.loads(record.read_bytes())
+    changed["checkpoint"]["end_step"] += 1
+    record.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="changed"):
+        saved.review_extension(steps=25)
+    with pytest.raises(ValueError, match="clock"):
+        ProteinRun.open(folder)
+    record.write_text("{}")
+    with pytest.raises(ValueError, match="native checkpoint"):
+        ProteinRun.open(folder)
+    assert not (tmp_path / "child").exists()

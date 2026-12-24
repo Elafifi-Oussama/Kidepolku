@@ -69,6 +69,13 @@ const { createInterface } = require("node:readline");
     await p.click("[data-tool=protein-water]");
     await p.getByLabel("NPT measurement", { exact: true }).selectOption("ca_rmsd");
     assert.match(await p.locator(".water-run").innerText(), /Kabsch/);
+    await p.getByLabel("Recorded NPT block", { exact: true }).selectOption("2");
+    assert.ok((await p.locator(".water-run").innerText()).includes("3.01 – 5 ps"));
+    assert.equal(
+      await p.getByLabel("NPT measurement", { exact: true }).inputValue(),
+      "ca_rmsd",
+    );
+    assert.equal(await p.getByRole("button", { name: "Resume OpenMM" }).count(), 0);
     assert.equal(await p.getByRole("button", { name: "Run OpenMM" }).count(), 0);
     await widths();
     await choose("dynamics");

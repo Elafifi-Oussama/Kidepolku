@@ -96,7 +96,6 @@ class ProteinWaterPlan:
         ):
             raise ValueError("Solvated system or provider changed after review.")
         system = mm.XmlSerializer.deserialize(self._system_xml)
-        self._model.topology.setPeriodicBoxVectors(system.getDefaultPeriodicBoxVectors())
         out = fresh(backend.directory, "protein-water")
         (out / "protein.pdb").write_bytes(self._protein.pdb)
         (out / "preparation.json").write_bytes(source)

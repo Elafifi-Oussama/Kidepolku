@@ -147,8 +147,10 @@ The separate 3MXF recording starts afresh with 500 NVT + 500 NPT steps
 on OpenMM 8.6.1 CPU, one thread. Sampling covers steps 505–1,000
 (1.01–2.00 ps). The final NVT restraint energy was 110.81562 kJ/mol.
 The NPT spring coefficient was zero. One or more minimisation passes
-reached the iteration limit. The calculation took 474 s on a shared
-CPU, excluding preparation. This timing is machine dependent.
+reached the iteration limit. The original calculation took 474 s on a
+shared CPU. Regenerating this startup with checkpoint output took 282 s
+and reproduced the saved measurements exactly. Both timings exclude
+preparation and depend on machine load.
 
 | NPT measurement | First 50 | Last 50 | Mean |
 | --- | ---: | ---: | ---: |
@@ -166,7 +168,130 @@ a control setting, not a pressure observation.
 
 [Regression tests](../tests/test_protein_water.py) cover a four-residue
 fragment, an analytic periodic spring crossing, release, approval checks,
-an analytic RMSD after a warmup gap and the recorded hashes. The startup
-workflow has no isolated-chain checkpoint continuation, production
-sampling or GPU selector. The next OpenMM task is to verify continuation
-of this specific system across a saved checkpoint.
+an analytic RMSD after a warmup gap and the recorded hashes.
+
+## Continue a saved run
+
+Prepared-chain startup and continuation runs write a native
+[OpenMM Context checkpoint](https://docs.openmm.org/latest/api-python/generated/openmm.openmm.Context.html#openmm.openmm.Context.createCheckpoint)
+at the **end of each completed NPT block**. No intermediate recovery
+point is written during a running block. If the process stops, start
+again from the last completed folder. The earlier XML-only format, the
+fixed `ProteinSimulation` control and downloaded measurements are
+insufficient. There is no automatic conversion from a State XML or a
+trajectory to a restart.
+
+Use only **trusted, locally generated** folders. Checkpoint and XML
+deserialisation invoke native software. A manifest hash detects changes
+relative to that manifest and cannot authenticate who produced it.
+Stay on the same hardware, OS, CPU platform and OpenMM build. Kidepolku
+compares the recorded build, architecture, endianness and CPU settings.
+These checks cannot establish exact hardware compatibility on their own.
+The controller uses one thread and deterministic forces.
+
+From the checkout run the [interactive continuation](../examples/resume_protein.py)
+on the complete folder from `box.run`, replacing `chain-water` with your
+actual path. Read the review and enter `yes` only after accepting it.
+
+```bash
+python examples/resume_protein.py chain-water --steps 500 --output chain-next
+```
+
+Or reopen the run even after restarting Python.
+
+```python
+from kidepolku import ProteinRun
+
+prior = ProteinRun.open("chain-water")
+print(prior.review_extension(steps=500))
+```
+
+Inspect the target temperature and pressure, time, checkpoint identity
+and step range. Then use a new or empty folder outside the source.
+
+```python
+block = prior.extend_npt(steps=500, reviewed=True, directory="chain-next")
+print(block.temperature, block.pressure)
+joined = prior.npt_window(block)
+print(joined["frames"], joined["metrics"]["ca_rmsd"]["warnings"])
+```
+
+- Extensions allow 25–5,000 steps in multiples of 25. End the previous
+  NPT stage on a full 25-step pressure-control interval too. For example,
+  30 startup NPT steps give valid measurements but cannot be continued
+  here. Keep the five-step sampling stride. Budget for disk space before
+  approval. A 5,000-step continuation of 24,182 atoms writes about
+  290 MB of DCD coordinates alone.
+- The system, integrator, topology, targets, step size, random seeds,
+  unrestrained NPT settings and minimised RMSD reference are fixed.
+  The parent record, checkpoint and final state are hashed in the child.
+  The native checkpoint restores the internal state OpenMM saved.
+  The code never regenerates velocities, applies a new seed, repeats
+  minimisation or switches to a portable-state fallback. A load failure
+  stops the extension.
+- Before stepping, compare positions, velocities, box vectors, external
+  parameters, time and step against the parent final XML. The child
+  stores the restored state as `resume.xml`, alongside its own `final.xml`,
+  `restart.chk`, NPT system, integrator, reference and output files.
+  Its minimisation report describes the original startup. Its
+  `nvt_steps` is zero. `preparation` retains the initial box and protocol.
+- The first saved sample is five steps after the parent endpoint. The
+  native `npt.csv` restarts its local NPT counter for each block. DCD
+  headers, `run.thermo`, JSON and Studio exports use the continuous clock.
+  `npt_window` checks direct ancestry, timing, shared inputs and hashes
+  before recomputing the eight diagnostics across the selected series.
+  `discard` counts observations from its beginning, default zero. Never
+  count consecutive blocks as independent replicas.
+
+### Split-run control
+
+A four-residue test from 3MXF residues 42–45 used pH 7, preparation
+seed 42, dynamics seed 84, zero added salt, 500 kJ/mol/nm² Cα warmup
+springs, 2 fs, five NVT steps and 50 NPT steps. A second calculation
+stopped at 25 NPT steps and continued for another 25 in a fresh Python
+process on the same OpenMM 8.6.1 CPU installation.
+
+At step 30 the maximum differences in positions, velocities and cell
+vectors were all zero. All eight traces agreed exactly through this
+point. After 25 further steps, the largest Cartesian component differences
+were 1.16 × 10⁻⁷ nm in positions and 6.88 × 10⁻⁶ nm/ps in velocities.
+The final cells agreed exactly. Across the ten samples, the largest
+differences were 1.10 × 10⁻⁵ K, 0.321 bar, 0.00226 kJ/mol or less for
+each energy and 1.24 × 10⁻¹⁰ nm or less for Cα RMSD. Density and volume
+agreed exactly. These are observations on this control. A checkpoint
+does not guarantee identical future trajectories. The
+[short regression](../tests/test_protein_water.py) checks this fixture,
+state identity, chained resumes and rejection of changed files,
+unsupported runtimes and nonconsecutive windows.
+
+### Recorded 3MXF continuation
+
+For the isolated BRD4 chain above (127 residues, 24,182 solvated atoms,
+no JQ1), we reopened the new startup folder and added 500 NPT steps,
+then reopened that block and added 1,000 more. Both used the original
+300 K and 1 bar targets and 2 fs timestep. The two extensions took
+195 s and 481 s on the shared CPU. The 5 ps clock includes 1 ps of
+restrained NVT warmup. The table shows only unrestrained NPT samples.
+Temperature, pressure and density are means. The last column compares
+the last frame of each segment to the same minimised Cα reference.
+
+| Segment | Time (ps) | Samples | T (K) | P (bar) | Density (kg/m³) | Final Cα RMSD (nm) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Startup | 1.01–2.00 | 100 | 288.09 | −363.36 | 974.81 | 0.06127 |
+| Block 1 | 2.01–3.00 | 100 | 295.37 | −336.28 | 991.06 | 0.05396 |
+| Block 2 | 3.01–5.00 | 200 | 297.45 | −243.55 | 1000.52 | 0.06411 |
+| All NPT samples | 1.01–5.00 | 400 | 294.59 | −296.68 | 991.73 | 0.06411 |
+
+At steps 1,000 and 1,500, each restored XML matched the previous final
+XML byte for byte. Positions, velocities and box vectors agreed exactly.
+The three DCD headers gave first steps 505, 1,005 and 1,505 with stride
+five. MDTraj read all 400 frames. Its largest absolute Cα RMSD difference
+was 0.000007714 nm (acceptance limit 0.0001 nm).
+
+Calling `startup.npt_window(block1, block2)` retained every observation.
+The combined half means for pressure were −349.82 and −243.55 bar.
+The drift screen flagged temperature, pressure, density, volume, kinetic
+and total energy. Potential energy and Cα RMSD had too few effective
+samples. All eight corrected standard errors were withheld. The run
+demonstrates restart continuity. Extending the clock to 5 ps cannot
+establish equilibrium, structural stability or convergence to 1 bar.

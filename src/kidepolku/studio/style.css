@@ -2229,3 +2229,12 @@ dd {
 .water-inventory .stability-stats strong { font-size:clamp(15px,2.4cqw,20px); }
 .water-run .analysis-actions, .water-run .stability-reading { margin:14px 0; }
 .water-run .stability-summary { gap:8px; }
+.water-extend { display:grid; gap:10px; min-width:0; margin-top:18px; border-top:1px solid var(--rule); padding-top:16px; }
+.water-extend h3, .water-extend button { margin:0; }
+.water-approval { display:grid; gap:10px; min-width:0; overflow-wrap:anywhere; }
+.water-approval pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.water-approval:empty { display:none; }
+.water-approval:not(:empty) { margin:16px 0; border:1px solid #b5dfd9; border-radius:12px; padding:16px; background:#f2fbf9; scroll-margin-top:80px; }
+.water-approval button { justify-self:start; }
+.water-approval strong { color:var(--deep); }
+.water-approval .analysis-check { margin:4px 0; }
