@@ -39,6 +39,8 @@ class LocalGeometry:
 
     @property
     def title(self) -> str:
+        if self.receipt["origin"] == "Classroom water":
+            return "Water · Classroom"
         return (
             "Edited geometry"
             if self.receipt["edits"]

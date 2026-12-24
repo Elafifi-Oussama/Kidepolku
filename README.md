@@ -31,6 +31,14 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Continue a study
+
+Start Studio in the same folder or point `--output` to your previous run
+directory. **Results** lets you find a run by name, engine, method or ID
+and reopen its plots and exports. Refreshing during a calculation reconnects
+to the running Studio process. New runs include file checksums.
+See [how recovery works](docs/STUDIO.md#reopen-local-results).
+
 ## Teach a small lab
 
 Open **Classroom** in Studio to assign up to 30 variants of a protein,
@@ -38,6 +46,11 @@ quantum chemistry, molecular dynamics or liquid physics exercise. Learners
 return a file with two calculations, an interpretation and a written
 explanation. Review the reasoning and export individual feedback locally.
 The [Classroom guide](docs/CLASSROOM.md) includes a ubiquitin example.
+
+Use **Save draft** to pause a response and **Save review** to keep a
+private copy of the class feedback. In installed Studio, the quantum
+chemistry exercise can also [calculate water frequencies](docs/CLASSROOM.md#optional-live-water-lab)
+with PySCF. Each basis requires an explicit review and launch.
 
 ## Practice without coding
 

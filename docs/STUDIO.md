@@ -77,9 +77,43 @@ environment. The interface does not manage accounts or submit cluster jobs.
    model suitability and available compute resources before continuing.
 5. **Run calculation** launches one real job on this machine. Each reviewed
    request can start once. One calculation runs at a time per session.
-   Closing the dialog does not stop the job. Use **Results** in the same
-   tab to check progress or download CSV and JSON. Keep the output directory.
-   Reloading the tab clears its job list, while the files remain.
+   Closing the dialog does not stop the job. Use **Results** to check
+   progress or download CSV and JSON. Keep the output directory.
+
+## Reopen local results
+
+Launch `kidepolku studio --offline --output studies` again from the same
+working directory if you used `studies` before. Open **Results**. Search by
+compound, CID, engine, method, basis, study or run ID. **Refresh** rereads
+the folder. Choose a row to inspect the plots, settings, CSV and calculation
+record. Opening a result never starts a calculation or queries PubChem.
+
+A browser refresh reconnects to an active job while the original Studio
+process is alive. After restarting Studio, open the new private URL.
+Only completed records can be recovered across process restarts. A stopped
+engine cannot resume from these files. Failed jobs are listed in the process
+that started them. Preserve their native logs for diagnosis. Unsaved geometry
+edits, searches and in-tab AI statements are transient.
+
+Each new run writes `studio-run.json` last, with the completion time in UTC,
+a summary and SHA-256 digests of the local `request.json` and `result.json`.
+Dates are displayed in local time. New summaries load first. On opening a run,
+Studio rereads both files, checks the digests and compares the embedded
+request, settings, ID and input geometry. Changes to a file can block
+reopening even if only whitespace changed. The browser download is a separate
+serialization with its own [disclosure digest](LEARN.md). The local digests
+do not authenticate the writer, cover changes to all native engine files or
+certify scientific validity.
+
+Older original folders containing both records can appear as **Older · no
+checksum** with the modification time of the result. Structural consistency
+checks still apply, but there is no independent file digest. Incomplete or
+unreadable folders may be omitted with a count. Keep originals when
+investigating an error. Point Studio only at a trusted, private folder.
+The reader examines direct children named with a 16-character lowercase
+hexadecimal run ID. It skips linked directories and rejects linked records,
+files over 8 MiB each and indexes over 32 KiB. It accepts no arbitrary path
+from a browser. A downloaded JSON alone is insufficient to restore a run.
 
 ## Local coordinates and editing
 

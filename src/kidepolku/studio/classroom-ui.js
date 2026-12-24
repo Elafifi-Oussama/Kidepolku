@@ -71,7 +71,7 @@ const ClassroomUI = (() => {
     n.replaceChildren(failure(e));
     n.scrollIntoView({ block: "nearest" });
   }
-  function picker(label, multiple, accept) {
+  function picker(label, multiple, accept, limit = 16384) {
     const holder = node("div", "", "cr-picker");
     const error = status();
     const files = node("input");
@@ -86,9 +86,13 @@ const ClassroomUI = (() => {
       if (!list.length) return;
       trigger.disabled = true;
       try {
-        if (list.length > (multiple ? 30 : 1) || list.some((f) => !f.size || f.size > 16384))
+        if (list.length > (multiple ? 30 : 1) || list.some((f) => !f.size || f.size > limit))
           throw Error(
-            "Choose " + (multiple ? "up to 30 files" : "one file") + " of 1–16,384 bytes each.",
+            "Choose " +
+              (multiple ? "up to 30 files" : "one file") +
+              " of 1–" +
+              limit.toLocaleString("en-US") +
+              " bytes each.",
           );
         const data = await Promise.all(
           list.map(async (f) => {
@@ -191,7 +195,14 @@ const ClassroomUI = (() => {
           tx = k ? 312 : 48,
           ty = k ? 160 : 38;
         add("line", { x1: x, y1: y, x2: tx, y2: ty, stroke: "#963a15" });
-        add("circle", { cx: x, cy: y, r: 6, fill: "#d35421", stroke: "#fff", "stroke-width": 2 });
+        add("circle", {
+          cx: x,
+          cy: y,
+          r: 6,
+          fill: "#d35421",
+          stroke: "#fff",
+          "stroke-width": 2,
+        });
         add("rect", { x: tx - 30, y: ty - 12, width: 60, height: 24, rx: 6, fill: "#fff2e4" });
         add(
           "text",
@@ -247,7 +258,13 @@ const ClassroomUI = (() => {
           y = (v) => 164 - (126 * (v - lo)) / (hi - lo);
         add("text", { x: 18, y: 19 }, p.frames ? "x (nm)" : "Shifted energy (kJ/mol)");
         for (const v of [lo, 0, hi]) {
-          add("line", { x1: 40, x2: 335, y1: y(v), y2: y(v), stroke: v ? "#ccdce3" : "#7f98a6" });
+          add("line", {
+            x1: 40,
+            x2: 335,
+            y1: y(v),
+            y2: y(v),
+            stroke: v ? "#ccdce3" : "#7f98a6",
+          });
           add("text", { x: 34, y: y(v) + 4, "text-anchor": "end" }, v);
         }
         add("polyline", {
@@ -338,7 +355,13 @@ const ClassroomUI = (() => {
   }
   function description(a) {
     return (
-      topics[a.topic].title + " · " + a.setting + " · " + a.size + (a.size === 1 ? " variant · " : " variants · ") + a.id.slice(0, 8)
+      topics[a.topic].title +
+      " · " +
+      a.setting +
+      " · " +
+      a.size +
+      (a.size === 1 ? " variant · " : " variants · ") +
+      a.id.slice(0, 8)
     );
   }
   function classFile(a) {
@@ -414,7 +437,9 @@ const ClassroomUI = (() => {
       "Create assignment",
       () => {
         try {
-          setClass(Classroom.create(draft.topic, draft.setting, draft.size, draft.prompt.trim()));
+          setClass(
+            Classroom.create(draft.topic, draft.setting, draft.size, draft.prompt.trim()),
+          );
         } catch (e) {
           issue(error, e);
         }
@@ -447,9 +472,40 @@ const ClassroomUI = (() => {
     split(panel, preview);
   }
 
+  function resumeDraft() {
+    return picker("Open draft", false, ([file]) => {
+      const restored = Classroom.readDraft(file);
+      if (work && !confirm("Replace the current answers? Save your draft first.")) return;
+      work = restored;
+      render(1);
+    });
+  }
+  function resumeReview() {
+    return picker(
+      "Open review",
+      false,
+      ([file]) => {
+        const restored = Classroom.readReview(file);
+        if (
+          active &&
+          !confirm("Replace this class, responses and notes? Save your review first.")
+        )
+          return;
+        active = restored.a;
+        responses = restored.responses;
+        notes = restored.notes;
+        selected = restored.selected;
+        render(2);
+      },
+      1048576,
+    );
+  }
   function start(a) {
     Classroom.validate(a);
-    if (work && !confirm("Replace your current answers? Download your response first if needed."))
+    if (
+      work &&
+      !confirm("Replace your current answers? Download your response first if needed.")
+    )
       return;
     work = { a, slot: 1, numbers: ["", ""], choice: "", reason: "", roles: [] };
     render(1);
@@ -464,7 +520,7 @@ const ClassroomUI = (() => {
             "p",
             "Open the class JSON from your instructor, then select your assigned number. Keep your name and other personal details out of the response.",
           ),
-          load,
+          line(load, resumeDraft()),
         ),
       );
       if (active) root.append(btn("Try this class", () => start(active), "primary"));
@@ -525,6 +581,26 @@ const ClassroomUI = (() => {
     const message = status();
     answers.append(
       details,
+      line(
+        btn("Save draft", () => {
+          try {
+            download(
+              "draft-" + a.id.slice(0, 8) + "-" + slot + ".json",
+              Classroom.draftFile(work),
+            );
+            message.replaceChildren(
+              node(
+                "p",
+                "Private draft saved. Reopen it with Solve → Open draft.",
+                "cr-success",
+              ),
+            );
+          } catch (e) {
+            issue(message, e);
+          }
+        }),
+        resumeDraft(),
+      ),
       message,
       btn(
         "Download response",
@@ -554,7 +630,35 @@ const ClassroomUI = (() => {
         "primary",
       ),
     );
-    split(scenario(a, slot), answers);
+    const task = scenario(a, slot);
+    if (a.topic === "spectrum") {
+      const lab = node("div", "", "cr-lab");
+      lab.append(node("strong", "Optional · Calculate water frequencies"));
+      if (demo) {
+        lab.append(
+          node(
+            "p",
+            "Open installed Studio with PySCF and the vibrations extra to calculate these lines. This preview uses recorded data.",
+          ),
+        );
+      } else {
+        lab.append(
+          node(
+            "p",
+            "Review one real PySCF RHF optimization and 18 displaced gradients per basis. Only the basis goes to local Studio for review. The exercise still uses the printed values.",
+          ),
+        );
+        lab.append(
+          line(
+            ...a.setting
+              .split(" → ")
+              .map((basis) => btn("Review " + basis, () => reviewWater(basis))),
+          ),
+        );
+      }
+      task.append(lab);
+    }
+    split(task, answers);
   }
 
   function worked(a, r) {
@@ -628,7 +732,7 @@ const ClassroomUI = (() => {
             "p",
             "Open your original assignment before importing response files. The checks are recalculated here.",
           ),
-          load,
+          line(load, resumeReview()),
         ),
       );
       return;
@@ -642,7 +746,7 @@ const ClassroomUI = (() => {
       selected = files[0].variant;
       render(2);
     });
-    root.append(line(node("strong", description(a)), load));
+    root.append(line(node("strong", description(a)), load, resumeReview()));
     if (!responses.size) {
       const save = btn("Download assignment", () => classFile(a), "primary");
       const panel = section(
@@ -669,10 +773,27 @@ const ClassroomUI = (() => {
       split(panel, scenario(a, 1));
       return;
     }
+    const saveStatus = status();
+    const saveReview = btn("Save review", () => {
+      try {
+        const file = Classroom.reviewFile(a, responses, notes, selected);
+        download("private-review-" + code + ".json", file);
+        saveStatus.replaceChildren(
+          node("p", "Reopen with Review → Open review.", "cr-success"),
+        );
+      } catch (e) {
+        issue(saveStatus, e);
+      }
+    });
     const list = section(
       node("h2", responses.size + " of " + a.size + " received"),
       submit,
-      sheet,
+      line(saveReview, sheet),
+      node(
+        "small",
+        "Keep the review private. It contains all responses, disclosures and notes. Share only the assignment or individual feedback.",
+      ),
+      saveStatus,
       node(
         "p",
         "Choose a variant to review. Counts cover only the three objective checks.",
@@ -714,7 +835,8 @@ const ClassroomUI = (() => {
     cue.append(node("summary", "Instructor discussion guide"), node("p", topics[a.topic].cue));
     const note = written(notes.get(selected) || "", 1200, (v) => {
       notes.set(r.variant, v);
-      list.querySelector('[aria-pressed=true] span:last-child').textContent =
+      saveStatus.replaceChildren();
+      list.querySelector("[aria-pressed=true] span:last-child").textContent =
         (v ? "Commented · " : "") + assessed.correct + "/3";
     });
     const pane = section(

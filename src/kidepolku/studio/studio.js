@@ -177,7 +177,9 @@ $("modal").onclose = () => {
 $("learn").onclick = Learning.open;
 $("classroom").onclick = ClassroomUI.open;
 $("work").onclick = () => pane("view");
-document.querySelectorAll(".mobile button").forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
+document
+  .querySelectorAll(".mobile button")
+  .forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
 $("help").onclick = () =>
   modal(
     "Using Studio",
@@ -203,7 +205,7 @@ $("help").onclick = () =>
     ),
     node(
       "p",
-      "Results remain on disk. The results list belongs to this tab. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
+      "Results reopens saved calculations from the same output folder. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
     ),
   );
 function renderRows() {
@@ -221,7 +223,10 @@ function renderRows() {
       thumbnail.append(img);
     }
     const desc = node("span", "", "text");
-    desc.append(node("strong", hit.title), node("small", formula(hit.formula) + "  ·  " + hit.cid));
+    desc.append(
+      node("strong", hit.title),
+      node("small", formula(hit.formula) + "  ·  " + hit.cid),
+    );
     c.append(thumbnail, desc);
     if (isActive) {
       const tick = node("i");
@@ -266,7 +271,8 @@ async function search(req) {
     if (seq !== searchSequence) return;
     lastQuery = req;
     rows = reply.rows;
-    $("listing").textContent = fmt(reply.total) + " " + (reply.total === 1 ? "record" : "records");
+    $("listing").textContent =
+      fmt(reply.total) + " " + (reply.total === 1 ? "record" : "records");
     $("pages").hidden = reply.pages <= 1;
     $("page").textContent = reply.page + " / " + reply.pages;
     $("prev").disabled = reply.page <= 1;
@@ -426,7 +432,8 @@ $("import").onclick = () => {
     open.disabled = true;
     if (!item) return;
     try {
-      if (!item.size || item.size > 16384) throw Error("Choose a non-empty file of at most 16 KiB.");
+      if (!item.size || item.size > 16384)
+        throw Error("Choose a non-empty file of at most 16 KiB.");
       format = item.name.split(".").pop().toLowerCase();
       if (!["xyz", "mol", "sdf", "pdb"].includes(format))
         throw Error("Use a .xyz, .mol, .sdf or .pdb extension.");
@@ -489,7 +496,10 @@ $("edit").onclick = () => {
     message = node("div");
   stage.append(canvas);
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "Drag the highlighted atom to move it. Drag elsewhere to rotate.");
+  canvas.setAttribute(
+    "aria-label",
+    "Drag the highlighted atom to move it. Drag elsewhere to rotate.",
+  );
   const viewer = new MoleculeView(canvas, () => {});
   viewer.load(draft);
   chooseAtom.id = "editAtom";
@@ -657,7 +667,10 @@ async function choose(hit, move = true) {
   $("name").textContent = $("name").title = hit.title;
   $("metadata").replaceChildren(
     node("b", formula(hit.formula)),
-    node("span", hit.local ? (hit.record ? "Record " + hit.record : "Local") : "CID " + hit.cid),
+    node(
+      "span",
+      hit.local ? (hit.record ? "Record " + hit.record : "Local") : "CID " + hit.cid,
+    ),
   );
   $("charge").textContent = hit.charge + " e";
   $("diagram").removeAttribute("src");
@@ -672,7 +685,10 @@ async function choose(hit, move = true) {
   try {
     const g =
       hit.preview ||
-      (await api("view", { key: hit.key, seed: hit.local ? undefined : $("seed").valueAsNumber }));
+      (await api("view", {
+        key: hit.key,
+        seed: hit.local ? undefined : $("seed").valueAsNumber,
+      }));
     if (seq !== viewSequence) return;
     geometry = g;
     view.load(g);
@@ -701,7 +717,10 @@ $("details").onclick = () => {
   if (active.local) {
     modal(
       active.title,
-      node("p", "No verified database identity. Check charge, multiplicity and stereochemistry."),
+      node(
+        "p",
+        "No verified database identity. Check charge, multiplicity and stereochemistry.",
+      ),
       fold("Geometry and source history", JSON.stringify(geometry, null, 2)),
     );
     return;
@@ -768,7 +787,9 @@ $("advice").onclick = async () => {
       ),
     );
     for (const choice of choices) {
-      const title = [names[choice.engine], choice.method, choice.basis].filter(Boolean).join(" · ");
+      const title = [names[choice.engine], choice.method, choice.basis]
+        .filter(Boolean)
+        .join(" · ");
       const row = btn(
         "",
         () => {
@@ -818,7 +839,9 @@ function setEngines() {
         ]
       : [
           ...(kind === "optimize" ? ["XTB"] : []),
-          ...Object.keys(catalog.providers).filter((k) => catalog.providers[k].relaxation.length),
+          ...Object.keys(catalog.providers).filter(
+            (k) => catalog.providers[k].relaxation.length,
+          ),
         ];
   $("advice").hidden = water;
   $("quantum").hidden = water;
@@ -960,13 +983,31 @@ function summary(s, who, cid) {
     );
   return facts(rows);
 }
-$("config").onsubmit = async (e) => {
+$("config").onsubmit = (e) => {
   e.preventDefault();
   if (!geometry || busy) return;
-  const cid = active.cid,
-    s = settings(),
-    seq = viewSequence;
-  modal("Review calculation", summary(s, active.title, cid));
+  const s = settings(),
+    cid = active.cid;
+  reviewRun(active.title, cid, s, "review", {
+    key: active.key,
+    cid,
+    settings: s,
+    geometry: geometry.sha256,
+  });
+};
+function reviewWater(basis) {
+  const s = { kind: "frequencies", engine: "PySCF", method: "RHF", basis };
+  reviewRun("Water · Classroom", null, s, "review-water", { basis });
+}
+async function reviewRun(title, cid, s, action, payload) {
+  modal("Review calculation", summary(s, title, cid));
+  if (action === "review-water") {
+    $("body").append(btn("Back to Classroom", ClassroomUI.open));
+    if (busy) {
+      $("body").append(node("p", "A calculation is running. Follow it in Results."));
+      return;
+    }
+  }
   const box = node("div");
   $("body").append(box);
   if (demo) {
@@ -982,8 +1023,8 @@ $("config").onsubmit = async (e) => {
   }
   box.textContent = "Checking structure and settings…";
   try {
-    const plan = await api("review", { key: active.key, cid, settings: s, geometry: geometry.sha256 });
-    if (seq !== viewSequence) return;
+    const plan = await api(action, payload);
+    if (!box.isConnected || !$("modal").open) return;
     box.replaceChildren(fold("Python request", plan.code));
     if (!cid)
       box.append(
@@ -1005,7 +1046,9 @@ $("config").onsubmit = async (e) => {
       );
     }
     if (plan.input)
-      box.append(fold(s.kind === "point" ? "Engine input" : "Initial gradient input", plan.input));
+      box.append(
+        fold(s.kind === "point" ? "Engine input" : "Initial gradient input", plan.input),
+      );
     if (plan.reason) {
       box.append(node("p", plan.reason, "error"));
       return;
@@ -1019,7 +1062,8 @@ $("config").onsubmit = async (e) => {
             ...(cid ? { cid } : { geometry: plan.geometry.sha256 }),
             ticket: plan.ticket,
           });
-          const job = { id: reply.id, cid, title: active.title, settings: s };
+          const job = { id: reply.id, settings: s, cid, title };
+          ++syncNumber;
           jobs.unshift(job);
           busy = true;
           updateRun();
@@ -1042,7 +1086,7 @@ $("config").onsubmit = async (e) => {
   } catch (err) {
     box.replaceChildren(failure(err));
   }
-};
+}
 function countJobs() {
   $("runs").textContent = jobs.length;
   $("runs").classList.toggle("active", jobs.length > 0);
@@ -1156,7 +1200,11 @@ function infraredChart(result, select) {
   for (let i = 0; i <= 4; i++) {
     const y = 138 - i * 31;
     add("path", { d: "M70 " + y + "H512", stroke: "#dbe4eb" });
-    add("text", { x: 62, y: y + 4, "text-anchor": "end" }, Number(((top * i) / 4).toPrecision(4)));
+    add(
+      "text",
+      { x: 62, y: y + 4, "text-anchor": "end" },
+      Number(((top * i) / 4).toPrecision(4)),
+    );
     add("text", { x: 70 + i * 110.5, y: 156, "text-anchor": "middle" }, (left * (4 - i)) / 4);
   }
   add("text", { x: 291, y: 182, "text-anchor": "middle" }, "Wavenumber (cm⁻¹)");
@@ -1224,7 +1272,11 @@ function exploreModes(job) {
         true,
       );
   box.append(
-    node("h3", ir ? "Integrated IR intensity · km/mol" : "Harmonic wavenumbers · cm⁻¹", "forceLabel"),
+    node(
+      "h3",
+      ir ? "Integrated IR intensity · km/mol" : "Harmonic wavenumbers · cm⁻¹",
+      "forceLabel",
+    ),
     ...r.warnings.map((x) => node("p", x, "error")),
     graph,
   );
@@ -1378,9 +1430,22 @@ function showResult(job) {
   if (!r) {
     box.append(
       node("h2", "Running locally…"),
-      node("p", "Leave the terminal open. You can close this dialog and return through Results."),
+      node(
+        "p",
+        "Leave the terminal open. You can close this dialog and return through Results.",
+      ),
     );
     return;
+  }
+  if (!demo) {
+    box.append(
+      node(
+        "small",
+        job.completed_at
+          ? "Completed " + new Date(job.completed_at).toLocaleString()
+          : "Older result · No saved file checksums. Inspect the original evidence before reuse.",
+      ),
+    );
   }
   if (r.series) {
     box.append(
@@ -1397,10 +1462,14 @@ function showResult(job) {
     const graph = node("div");
     box.append(metric, graph);
     for (const title of Object.keys(r.series)) metric.add(new Option(title, title));
-    metric.onchange = () => graph.replaceChildren(chart(r.times, r.series[metric.value], false));
+    metric.onchange = () =>
+      graph.replaceChildren(chart(r.times, r.series[metric.value], false));
     metric.onchange();
     box.append(
-      node("p", "Includes startup. These short traces cannot establish equilibration or solubility."),
+      node(
+        "p",
+        "Includes startup. These short traces cannot establish equilibration or solubility.",
+      ),
     );
   } else {
     const fields = [
@@ -1412,6 +1481,29 @@ function showResult(job) {
     if (r.optimized)
       fields.push(["Initial energy", fmt(r.initial) + " kJ/mol"], ["Iterations", r.iterations]);
     box.append(facts(fields));
+    if (job.request.identity?.origin === "Classroom water") {
+      const expected = Classroom.waterBands[s.basis];
+      if (expected && r.wavenumbers?.length === expected.length) {
+        box.append(
+          node("h3", "Classroom comparison · cm⁻¹"),
+          node(
+            "p",
+            "Computed minus the rounded exercise value, ordered by wavenumber. Ranking alone cannot confirm mode identity.",
+          ),
+          facts(
+            expected.map((value, i) => [
+              "Rank " + (i + 1),
+              fmt(r.wavenumbers[i]) +
+                " − " +
+                value.toFixed(3) +
+                " = " +
+                fmt(r.wavenumbers[i] - value),
+            ]),
+          ),
+          btn("Back to Classroom", ClassroomUI.open),
+        );
+      }
+    }
     if (r.mode_vectors) box.append(exploreModes(job));
     else if (r.wavenumbers) {
       box.append(
@@ -1462,34 +1554,128 @@ function showResult(job) {
     btn("Result + provenance", () => download("kidepolku-" + job.id + ".json", job)),
   );
   actions.append(btn("AI disclosure", () => Learning.forResult(job)));
+  if (!demo) actions.append(btn("Back to results", historyList));
   box.append(actions, fold("Calculation settings", JSON.stringify(s, null, 2)));
 }
-function historyList() {
-  $("alert").hidden = true;
-  modal(demo ? "Recorded examples" : "Session results");
-  visibleJob = "history";
-  if (!jobs.length)
-    $("body").append(node("p", "No runs in this tab yet. Select a compound and review a calculation."));
-  for (const job of jobs) {
-    const row = btn("", () => showResult(job), "result-row");
-    row.append(
-      node("span", job.title + " · " + names[job.settings.engine]),
-      node(
-        "small",
-        kinds[job.settings.kind] +
-          " · " +
-          (job.error ? "Failed" : job.results ? "Complete" : "Running"),
-      ),
-    );
-    $("body").append(row);
+let historyIssue = "",
+  historyQuery = "",
+  syncNumber = 0;
+async function syncHistory() {
+  const request = ++syncNumber;
+  try {
+    const { rows, skipped } = await api("history");
+    if (request !== syncNumber) return;
+    historyIssue = skipped
+      ? skipped + " incomplete or unreadable run folders omitted. Check the original files."
+      : "";
+    const previous = jobs;
+    jobs = rows.map((row) => {
+      if (row.state !== "running") return row;
+      const current = previous.find((item) => item.id === row.id);
+      if (current) return current;
+      const job = { id: row.id, settings: row.settings, cid: row.cid, title: row.title };
+      busy = true;
+      updateRun();
+      poll(job);
+      return job;
+    });
+    countJobs();
+  } catch (e) {
+    historyIssue = "Could not refresh the output folder. " + e.message;
   }
-  if (!demo)
+}
+async function openSaved(item, row) {
+  if (demo || (!item.state && !item.results)) return showResult(item);
+  row.disabled = true;
+  try {
+    const data = await api(item.state === "failed" ? "result" : "reopen", { id: item.id });
+    if (row.isConnected && $("modal").open) showResult(data);
+  } catch (e) {
+    if (row.isConnected && $("modal").open) {
+      modal("Run " + item.id, failure(e), btn("Back to results", historyList));
+    }
+  } finally {
+    row.disabled = false;
+  }
+}
+async function historyList() {
+  $("alert").hidden = true;
+  modal(demo ? "Recorded examples" : "Local results");
+  visibleJob = "history";
+  const list = node("div");
+  if (!demo) {
+    const loading = node("p", "Reading your run folder…");
+    $("body").append(loading);
+    await syncHistory();
+    if (!loading.isConnected || !$("modal").open) return;
+    loading.remove();
+    const tools = node("div", "", "archive-tools");
+    const search = node("input");
+    search.type = "search";
+    search.placeholder = "Compound, engine, method or run ID";
+    search.autocomplete = "off";
+    search.setAttribute("aria-label", "Find a result");
+    search.value = historyQuery;
+    search.oninput = () => {
+      historyQuery = search.value;
+      draw();
+    };
+    tools.append(search, btn("Refresh", historyList));
     $("body").append(
-      node(
-        "small",
-        "Keep the run folder printed in the terminal. Refreshing this tab clears the list.",
-      ),
+      tools,
+      node("small", "From your output folder. Opening a result never starts a calculation."),
     );
+    if (historyIssue) $("body").append(node("p", historyIssue, "error"));
+  }
+  $("body").append(list);
+  function draw() {
+    list.replaceChildren();
+    for (const job of jobs) {
+      const s = job.settings;
+      const label = job.title + " · " + names[s.engine];
+      const details = [kinds[s.kind], s.method, s.basis].filter(Boolean).join(" · ");
+      const state =
+        job.error || job.state === "failed"
+          ? "Failed"
+          : job.state === "legacy"
+            ? "Older · no checksum"
+            : job.results || job.state === "saved"
+              ? "Complete"
+              : "Running";
+      if (
+        !demo &&
+        ![label, details, job.id, job.cid, state]
+          .join(" ")
+          .toLowerCase()
+          .includes(historyQuery.trim().toLowerCase())
+      )
+        continue;
+      const row = btn("", () => openSaved(job, row), "result-row");
+      const title = node("span", label);
+      if (!demo) {
+        const date = job.date || job.completed_at;
+        title.append(
+          node(
+            "small",
+            (date ? new Date(date).toLocaleString() + " · " : "") + job.id,
+            "run-id",
+          ),
+        );
+      }
+      row.append(title, node("small", (demo ? kinds[s.kind] : details) + " · " + state));
+      list.append(row);
+    }
+    if (!list.childElementCount)
+      list.append(
+        node(
+          "p",
+          jobs.length
+            ? "No matching results."
+            : "No runs here yet. Select a compound and review a calculation.",
+        ),
+      );
+  }
+  draw();
 }
 $("history").onclick = historyList;
 async function init() {
@@ -1521,6 +1707,7 @@ async function init() {
     $("local").textContent = "Install Studio to run locally";
     $("query").placeholder = "Search six examples";
   }
+  if (!demo) await syncHistory();
   setEngines();
   examples();
   await choose(rows[0]);

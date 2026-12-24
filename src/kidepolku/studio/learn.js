@@ -192,7 +192,8 @@ const Learning = (() => {
   }
 
   // Keep the result and all native receipts byte-for-byte unchanged.
-  const statements = new WeakMap();
+  // A fresh disk read creates a new object for the same run. Keep choices in this tab only.
+  const statements = new Map();
   async function resultReport(job, values, preview) {
     const ai = disclosure(stages, values, true);
     const bytes = new TextEncoder().encode(JSON.stringify(job, null, 2));
@@ -207,8 +208,9 @@ const Learning = (() => {
   }
 
   function forResult(job) {
-    if (!statements.has(job)) statements.set(job, []);
-    const values = statements.get(job);
+    const key = job.id + ":" + (job.completed_at || "legacy");
+    if (!statements.has(key)) statements.set(key, []);
+    const values = statements.get(key);
     const status = node("div");
     const save = btn(
       "Export disclosure JSON",

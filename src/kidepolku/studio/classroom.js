@@ -136,7 +136,7 @@ const Classroom = (() => {
         if (
           Math.abs(d - limit) > 0.015 &&
           Math.abs(d - limit) < 0.35 &&
-          (d < limit) === (slot % 2 === 1)
+          d < limit === (slot % 2 === 1)
         )
           candidates.push({ i, j, d });
       }
@@ -187,13 +187,13 @@ const Classroom = (() => {
     };
   }
 
+  // Named water frequencies from docs/VIBRATIONS.md, ordered by wavenumber.
+  const waterBands = {
+    "STO-3G": [2170.046, 4140.006, 4391.069],
+    "6-31G": [1737.007, 3988.5, 4145.432],
+  };
   function spectrum(slot, setting) {
-    // Named water frequencies from docs/VIBRATIONS.md, ordered by wavenumber.
-    const bands = [
-      [2170.046, 4140.006, 4391.069],
-      [1737.007, 3988.5, 4145.432],
-    ];
-    const [first, second] = setting.startsWith("STO") ? bands : bands.slice().reverse();
+    const [first, second] = setting.split(" → ").map((name) => waterBands[name]);
     const rank = (slot - 1) % 3,
       count = 1 + Math.floor((slot - 1) / 3);
     return {
@@ -386,14 +386,24 @@ const Classroom = (() => {
     return q;
   }
   function response(a, slot, numbers, choice, reason, roles) {
-    return { format: submissionType, assignment: a, variant: slot, numbers, choice, reason, roles };
+    return {
+      format: submissionType,
+      assignment: a,
+      variant: slot,
+      numbers,
+      choice,
+      reason,
+      roles,
+    };
   }
   function check(a, r) {
     validate(a);
     shape(r, ["format", "assignment", "variant", "numbers", "choice", "reason", "roles"]);
     validate(r.assignment);
     if (r.format !== submissionType || Object.keys(a).some((k) => r.assignment[k] !== a[k]))
-      throw Error("Response does not match this assignment. Load the original class file first.");
+      throw Error(
+        "Response does not match this assignment. Load the original class file first.",
+      );
     const q = exercise(a, r.variant);
     if (
       !Array.isArray(r.numbers) ||
@@ -428,7 +438,99 @@ const Classroom = (() => {
     }
     return next;
   }
-  return { topics, labels, alpha, create, validate, exercise, response, check, collect };
+  // Private handoffs use distinct formats so drafts cannot count as submissions.
+  function draftFile(work) {
+    const saved = {
+      format: "kidepolku-draft-v1",
+      assignment: work.a,
+      variant: work.slot,
+      numbers: work.numbers,
+      choice: work.choice,
+      reason: work.reason,
+      roles: labels.map((_, i) => work.roles[i] ?? "Undeclared"),
+    };
+    readDraft(saved);
+    return saved;
+  }
+  function noteText(s) {
+    return typeof s === "string" && s.length <= 1200 && (!s.trim() || textField(s, 1200));
+  }
+  function readDraft(file) {
+    shape(file, ["format", "assignment", "variant", "numbers", "choice", "reason", "roles"]);
+    const { assignment: a, variant: slot, numbers, choice, reason, roles } = file;
+    const q = exercise(a, slot);
+    const input = (s) =>
+      typeof s === "string" &&
+      s.length <= 64 &&
+      (s === "" ||
+        (/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s) && Number.isFinite(Number(s))));
+    if (
+      file.format !== "kidepolku-draft-v1" ||
+      !Array.isArray(numbers) ||
+      numbers.length !== 2 ||
+      !numbers.every(input) ||
+      (choice !== "" && !q.options.some((_, i) => choice === String(i))) ||
+      !noteText(reason) ||
+      !Array.isArray(roles) ||
+      roles.length !== labels.length ||
+      !roles.every((role) => typeof role === "string")
+    )
+      throw Error("Invalid draft. Check the original file and number formats.");
+    Learning.disclosure(labels, roles, false);
+    return { a, slot, numbers, choice, reason, roles };
+  }
+
+  function reviewFile(a, responses, notes, selected) {
+    const saved = {
+      format: "kidepolku-review-v1",
+      assignment: a,
+      selected,
+      entries: Array.from(responses.values(), (response) => ({
+        response,
+        note: notes.get(response.variant) ?? "",
+      })),
+    };
+    readReview(saved);
+    return saved;
+  }
+  function readReview(file) {
+    shape(file, ["format", "assignment", "selected", "entries"]);
+    const { assignment: a, selected, entries } = file;
+    validate(a);
+    if (
+      file.format !== "kidepolku-review-v1" ||
+      !Array.isArray(entries) ||
+      entries.length < 1 ||
+      entries.length > a.size
+    )
+      throw Error("Invalid instructor review file.");
+    const notes = new Map();
+    const files = entries.map((item) => {
+      shape(item, ["response", "note"]);
+      if (!noteText(item.note) || !item.response) throw Error("Invalid review entry.");
+      notes.set(item.response.variant, item.note);
+      return item.response;
+    });
+    const responses = collect(a, new Map(), files);
+    if (!responses.has(selected)) throw Error("Missing selected response.");
+    return { a, selected, responses, notes };
+  }
+  return {
+    draftFile,
+    readDraft,
+    reviewFile,
+    readReview,
+    topics,
+    labels,
+    alpha,
+    waterBands,
+    create,
+    validate,
+    exercise,
+    response,
+    check,
+    collect,
+  };
 })();
 
 if (typeof module !== "undefined") module.exports = Classroom;

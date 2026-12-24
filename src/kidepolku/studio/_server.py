@@ -6,15 +6,18 @@ import json
 import secrets
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 from typing import Any, cast
 
+from .._geometries import template
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
+from ._history import history, reopen
 from ._science import (
     Candidate,
     Data,
@@ -51,6 +54,7 @@ class Session:
         self.lock = Lock()
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.runs: dict[str, Future[Data]] = {}
+        self.started: dict[str, Data] = {}
         self.pending: dict[str, Plan] = {}
         for page in _sample_pages():
             item = page.matches[0]
@@ -94,8 +98,26 @@ class Session:
                 raise ValueError("Another local run is active. Wait for it to finish.")
             del self.pending[ticket]
             run_id = secrets.token_hex(8)
+            candidate = plan.candidate
+            self.started[run_id] = dict(
+                id=run_id,
+                settings=plan.settings,
+                title=candidate.title
+                if isinstance(candidate, LocalGeometry)
+                else candidate.hit.title,
+                cid=None if isinstance(candidate, LocalGeometry) else candidate.hit.cid,
+                date=datetime.now(UTC).isoformat(),
+            )
             self.runs[run_id] = self.pool.submit(plan.execute, self.root, run_id)
         return dict(id=run_id)
+
+    def _review(self, plan: Plan) -> Data:
+        ticket = secrets.token_hex(16)
+        with self.lock:
+            if len(self.pending) >= 8:
+                self.pending.pop(next(iter(self.pending)))
+            self.pending[ticket] = plan
+        return dict(ticket=ticket, **plan.preview)
 
     def dispatch(self, action: str, data: Data) -> Data:
         """Route small JSON requests. Only an explicit run may launch a provider."""
@@ -145,15 +167,38 @@ class Session:
                 if action == "edit":
                     return self._keep(move_atom(view, data))
                 return view
-            plan = prepare_plan(item, data, self.cache)
-            ticket = secrets.token_hex(16)
-            with self.lock:
-                if len(self.pending) >= 8:
-                    self.pending.pop(next(iter(self.pending)))
-                self.pending[ticket] = plan
-            return dict(ticket=ticket, **plan.preview)
+            return self._review(prepare_plan(item, data, self.cache))
+        if action == "review-water":
+            if set(data) != {"basis"} or data["basis"] not in ("STO-3G", "6-31G"):
+                raise ValueError("Choose STO-3G or 6-31G for the Classroom water exercise.")
+            # Never include assignment content, responses or learner identifiers.
+            water = LocalGeometry(
+                template("water"), dict(origin="Classroom water", unit="nm", edits=[])
+            )
+            request = dict(
+                settings=dict(
+                    kind="frequencies", engine="PySCF", method="RHF", basis=data["basis"]
+                ),
+                geometry=geometry(water.molecule)["sha256"],
+            )
+            return self._review(prepare_plan(water, request, self.cache))
         if action == "run":
             return self._launch(data)
+        if action == "history":
+            if data:
+                raise ValueError("History uses only the configured output folder.")
+            with self.lock:
+                active = []
+                for key, task in self.runs.items():
+                    if not task.done():
+                        active.append(dict(**self.started[key], state="running"))
+                    elif task.exception() is not None:
+                        active.append(dict(**self.started[key], state="failed"))
+            return history(self.root, active)
+        if action == "reopen":
+            if set(data) != {"id"}:
+                raise ValueError("Choose only a saved run ID.")
+            return reopen(self.root, data["id"])
         if action == "result":
             key = data.get("id")
             with self.lock:

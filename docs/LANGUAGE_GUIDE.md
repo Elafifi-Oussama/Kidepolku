@@ -30,6 +30,14 @@ In **Review**, import the responses and export individual feedback. A teacher
 reviews the written reasoning. The [Classroom guide](CLASSROOM.md) also
 covers quantum chemistry, molecular dynamics and liquid physics.
 
+Use **Save draft → Open draft** to pause a learner response. Instructors
+can use **Save review → Open review** to continue reviewing several
+responses. Keep the review file private. In **Quantum chemistry**, choose
+**Review STO-3G** or **Review 6-31G** in installed Studio for an optional
+[PySCF water lab](CLASSROOM.md#optional-live-water-lab). A separate
+**Run calculation** is required for each basis. Return to the same output
+folder and search **Results** to reopen a finished study after a restart.
+
 ## Practice the science before writing code
 
 Open **Learn**, select atoms in order, and use **Check answer** for feedback.

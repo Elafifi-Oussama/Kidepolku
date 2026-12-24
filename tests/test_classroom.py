@@ -168,3 +168,45 @@ def test_duplicate_variants_cannot_overwrite_or_partially_import() -> None:
         console.log(true);
     """
     )
+
+
+def test_private_draft_keeps_partial_answers_but_cannot_be_submitted() -> None:
+    assert _run(
+        _SETUP
+        + """
+        const w = {a,slot:2,numbers:["-1.2e-2",""],choice:"0",reason:"نص مؤقت",roles:["AI · Checking"]};
+        const file = JSON.parse(JSON.stringify(lab.draftFile(w)));
+        assert.deepEqual(lab.readDraft(file),{...w,roles:[w.roles[0],...Array(3).fill("Undeclared")]});
+        assert.throws(()=>lab.check(a,file));
+        for (const patch of [{choice:0},{numbers:["nan",""]},{numbers:["2e900",""]},
+            {roles:[null,null,null,null]},{reason:"x".repeat(1201)},{variant:31},{correct:3}])
+          assert.throws(()=>lab.readDraft({...file,...patch}));
+        console.log(true);
+    """
+    )
+
+
+def test_private_review_rechecks_edited_answers_and_preserves_notes() -> None:
+    assert _run(
+        _SETUP
+        + """
+        const second={...r,variant:2};
+        const notes=new Map([[2,"Discuss this assumption."]]);
+        const original=lab.collect(a,new Map(),[r,second]);
+        const file=JSON.parse(JSON.stringify(lab.reviewFile(a,original,notes,2)));
+        const read=lab.readReview(file);
+        assert.equal(read.selected,2);
+        assert.equal(read.notes.get(2),notes.get(2));
+        assert.deepEqual([...read.responses.values()],[r,second]);
+        assert(!JSON.stringify(file).includes('"correct"'));
+        assert.throws(()=>lab.check(a,file));
+        assert.throws(()=>lab.readReview({...file,selected:3}));
+        assert.throws(()=>lab.readReview({...file,entries:[file.entries[0],file.entries[0]]}));
+        file.entries[0].response.numbers[0]=77;
+        assert.equal(lab.check(a,lab.readReview(file).responses.get(1)).correct,2);
+        file.entries[0].response.assignment.prompt="Other class";
+        assert.throws(()=>lab.readReview(file));
+        assert.equal(lab.check(a,original.get(1)).correct,3);
+        console.log(true);
+    """
+    )

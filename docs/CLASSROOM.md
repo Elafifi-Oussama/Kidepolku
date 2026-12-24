@@ -2,9 +2,10 @@
 
 Use **Classroom** in [Studio](STUDIO.md) for a small lab where each learner
 works through a different numerical case and explains the science. A teacher
-can try both roles on the same computer. The exercises run in the browser
-without a simulation engine or a connection to a database. They use a fixed
-structure, previously calculated spectra and two mathematical examples.
+can try both roles on the same computer. The four core exercises run in the browser
+without an engine or database connection. They use a fixed structure,
+previously calculated spectra and two mathematical examples. An optional
+extension lets learners repeat the water calculations in installed Studio.
 
 ## Run a first lab
 
@@ -33,6 +34,25 @@ structure, previously calculated spectra and two mathematical examples.
 Save files before reloading or leaving the page. Unexported work and notes
 live in this tab only. To reconsider a revised response, export current
 feedback, reload and import the desired set of files with the original class.
+
+## Pause and return
+
+- **Solve → Save draft** downloads a private `draft-….json` with the
+  assignment, variant, partial answers, interpretation, explanation and
+  optional declarations. **Solve → Open draft** restores these fields.
+  Use **Download response** to submit completed work. The draft itself
+  cannot count as a submission.
+- After importing responses, use **Review → Save review** to download a
+  `private-review-….json`. Keep it in approved private storage. This
+  unencrypted file contains all received responses, declarations, instructor
+  comments, the assignment and the selected variant. **Review → Open review**
+  validates the entire file before replacing a class. It recomputes all
+  objective checks. Keep the original responses too. A review file can
+  be edited by its holder and has no authentication.
+- Save again after changes. There is no autosave or online synchronization.
+  The private review file allows up to 1 MiB. Drafts and individual
+  submissions allow 16 KiB each. Share the assignment with the group and
+  only the individual feedback file with each learner.
 
 ## What the learner investigates
 
@@ -79,6 +99,46 @@ this comparison. Rank alone cannot establish mode identity. For the
 assigned 1–10 geometries, count two displaced gradients per Cartesian
 coordinate per atom. This excludes optimization and other checks.
 
+### Optional live water lab
+
+On a supported Linux installation with Python 3.11 or 3.12, run these
+commands from the project checkout in a virtual environment.
+
+```bash
+python -m pip install ".[rdkit,pyscf,vibrations]"
+kidepolku studio --offline --output studies
+```
+
+1. **Classroom → Create → Quantum chemistry → Create assignment → Try as student**.
+   A learner with an assignment can instead open it via **Solve**.
+2. Select **Review STO-3G** or **Review 6-31G**. Inspect the fixed
+   [water template](../src/kidepolku/_geometries.py), Python request and
+   gradient input. Only the basis name goes to the local review endpoint.
+   No answers, variant numbers, prompts or declarations accompany the run.
+3. **Run calculation** explicitly starts one neutral singlet PySCF RHF
+   optimization followed by 18 displaced gradients, even when the exercise
+   asks for a hypothetical workload of several geometries. Use **Back to
+   Classroom** and review the other basis separately. Missing dependencies
+   block the run. No other provider is substituted.
+4. Compare the three unscaled harmonic wavenumbers in each result to the
+   printed values. The difference is computed minus printed, in cm⁻¹.
+   Use the printed values for the three objective checks so the exercise
+   still works offline. Any live result and its evidence remain in Studio
+   [Results](STUDIO.md#reopen-local-results). The portable HTML has no
+   engine connection. A saved class file cannot start a job.
+
+| PySCF RHF basis | Local check on the fixed template, cm⁻¹ |
+| --- | --- |
+| STO-3G | 2170.045721, 4140.006203, 4391.069494 |
+| 6-31G | 1737.006824, 3988.500309, 4145.431534 |
+
+These Linux checks used the idealized starting coordinates of
+`Substance("water")`, with each geometry optimized independently. The
+largest absolute difference from the rounded teaching values was below
+0.0005 cm⁻¹. Regression tests allow 0.005 cm⁻¹ for numerical variation.
+Agreement with the recorded calculation does not establish agreement with
+experiment. The PubChem example has a different starting conformer.
+
 ### Molecular dynamics
 
 Follow a constructed five-sample x path through a fixed 4 nm box. Toggle
@@ -101,8 +161,8 @@ no bulk pressure or viscosity.
 - The original assignment fixes the ID, subject, setting, class size and
   written question. Import checks those fields and the file version, then
   recomputes all three checks locally. A repeated variant or invalid file
-  rejects the entire incoming batch and preserves earlier responses. Use
-  UTF-8 JSON, at most 30 files per batch and 16,384 bytes per file.
+  rejects the entire incoming batch and preserves earlier responses. For response imports use UTF-8 JSON,
+  at most 30 files per batch and 16,384 bytes per file.
 - Counts must match exactly. Other answers allow an absolute error of
   0.0005 in the displayed unit, with a small floating-point allowance.
   Round at the end. The interpretation supplies the third check. The

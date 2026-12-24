@@ -1476,3 +1476,35 @@ dd {
   .brand span { display: none; }
   .cr-line > .cr-field { flex: auto; width: 100%; }
 }
+
+.archive-tools { display: flex; gap: 8px; margin-bottom: 10px; }
+.archive-tools input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #afc1ce;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 14px;
+}
+#body .result-row .run-id {
+  display: block;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  margin-top: 3px;
+  color: var(--dim);
+}
+#body .result-row span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 550px) {
+  #body .result-row { flex-direction: column; gap: 4px; }
+  #body .result-row small { text-align: left; }
+}
+.cr-lab {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 9px;
+  background: #edf8f6;
+  color: #19493f;
+}
+.cr-lab .cr-line { margin-bottom: 0; }

@@ -50,6 +50,7 @@ from ..bio.search import (
 from ..engine_choice import BACKENDS as _BACKENDS
 from ..engine_choice import MODELS as _MODELS
 from ._geometry import LocalGeometry, geometry
+from ._history import save_result
 
 Data = dict[str, Any]
 _EXAMPLES = Path(__file__).with_name("examples.json")
@@ -326,9 +327,7 @@ class Plan:
             request=self.preview,
             csv=csv,
         )
-        (output / "result.json").write_text(
-            json.dumps(response, indent=2, allow_nan=False), encoding="utf-8"
-        )
+        save_result(output, response)
         return response
 
 
