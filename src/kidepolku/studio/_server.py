@@ -27,6 +27,7 @@ from ._analysis import analyze
 from ._conformer import build_conformer, conformer_options
 from ._databases import discover, inspect_record
 from ._docking import complex_dynamics, docking, remember
+from ._engines import argon_check, argon_inputs, engine_inventory
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._ligand import ligand_preparation
@@ -56,6 +57,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/engines.js": ("engines.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
@@ -96,6 +98,7 @@ class Session:
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
         self.dock_lock = Lock()
+        self.check_lock = Lock()
         self.water_reviews = WaterReviews()
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
@@ -142,7 +145,9 @@ class Session:
                 raise ValueError("Confirm the reviewed CID.")
             if plan.preview["reason"]:
                 raise ValueError(plan.preview["reason"])
-            if any(not task.done() for task in self.runs.values()):
+            if self.check_lock.locked() or any(
+                not task.done() for task in self.runs.values()
+            ):
                 raise ValueError("Another local run is active. Wait for it to finish.")
             del self.pending[ticket]
             run_id = secrets.token_hex(8)
@@ -222,6 +227,21 @@ class Session:
                 if action == "complex":
                     return complex_dynamics(data, self.root, self.docked, self.complex_runs)
                 return docking(data, self.root, cache, self.docked)
+            finally:
+                self.dock_lock.release()
+        if action == "engine-inventory" and not data:
+            return engine_inventory()
+        if action == "argon-inputs":
+            return argon_inputs(data)
+        if action == "argon-check":
+            if not self.dock_lock.acquire(blocking=False):
+                raise ValueError("Wait for the current local calculation to finish.")
+            try:
+                with self.check_lock:
+                    with self.lock:
+                        if any(not task.done() for task in self.runs.values()):
+                            raise ValueError("Wait for the current calculation to finish.")
+                    return argon_check(self.root, data)
             finally:
                 self.dock_lock.release()
         if action == "water-protocol":

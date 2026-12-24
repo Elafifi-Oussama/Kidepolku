@@ -79,7 +79,7 @@ function fold(title, content) {
 }
 function download(name, data) {
   const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
-    type: name.endsWith(".html")
+    type: /\.(gro|mdp|top|lammps|data)$/.test(name) ? "text/plain;charset=utf-8" : name.endsWith(".html")
       ? "text/html;charset=utf-8"
       : name.endsWith(".sdf")
         ? "chemical/x-mdl-sdfile"
@@ -1284,15 +1284,7 @@ function setEngines() {
   $("water").hidden = !water;
   for (const field of $("water").querySelectorAll("input,select")) field.disabled = !water;
   $("pressure").disabled = !water || $("ensemble").value === "NVT";
-  const labels = {};
-  for (const key of keys)
-    labels[key] = names[key] + (!demo && catalog.providers[key].reason ? " · unavailable" : "");
-  setOptions(
-    "engine",
-    keys,
-    labels,
-    keys.find((k) => !catalog.providers[k].reason),
-  );
+  setOptions("engine", keys, names, keys.find((k) => !catalog.providers[k].reason));
   setMethods();
 }
 function setMethods() {
@@ -1300,11 +1292,18 @@ function setMethods() {
   const relax = ["optimize", "frequencies", "infrared"].includes($("kind").value);
   const profiles = $("kind").value === "infrared" ? info.infrared : info.relaxation;
   setOptions("method", relax && profiles.length ? profiles : Object.keys(info.models));
+  refreshEngineLabels();
+  setBasis();
+}
+function refreshEngineLabels() {
+  const info = catalog.providers[$("engine").value];
+  if (!info) return;
+  for (const opt of $("engine").options)
+    opt.textContent = names[opt.value] + (!demo && catalog.providers[opt.value].reason ? " · unavailable" : "");
   $("availability").textContent = demo ? "" : largeModel() ?
     "65–96 atoms · xTB energy or optimization. " + (info.reason ?
       info.reason + " Local MMFF94 is available in Prepare 3D." : "xTB detected.") : info.reason;
   $("availability").classList.toggle("detected", !!largeModel() && !info.reason);
-  setBasis();
 }
 function setBasis() {
   const info = catalog.providers[$("engine").value];
@@ -2172,6 +2171,11 @@ async function historyList() {
 $("history").onclick = historyList;
 async function init() {
   catalog = await api("init");
+  $("open-engines").hidden = !!demo;
+  $("engine-help").hidden = !!demo;
+  $("open-engines").disabled = !!demo;
+  $("open-engines").onclick = () => StudioEngines.open();
+  $("engine-help").onclick = () => StudioEngines.open($("engine").value);
   for (const [value, name] of Object.entries(catalog.solvents || {}))
     $("implicitSolvents").append(new Option(name + " · ALPB", value));
   $("open-water-protocol").hidden = !!demo;

@@ -5,6 +5,76 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Find a tool by engine
+
+Open **Engines** in the header of your local Studio session, in any mode.
+Search by engine name, select a provider and use **Setup** for its
+requirements. The workspace **Engine** list follows the current study.
+For example, the default single-point calculation lists electronic
+structure engines. **Dynamics in water** lists OpenMM and GROMACS.
+**Engine tools** beside the study controls opens the matching library entry.
+
+**Detected** means that the running process can locate the provider.
+A particular workflow can need extra libraries, parameters or a licence.
+**Check again** refreshes discovery without starting a calculation. Restart
+Studio after changing PATH or Python environments. Use **Python packages
+in this session** to check versions. The static website preview cannot
+inspect the local computer.
+
+| Choose | Studio tools and limits |
+| --- | --- |
+| OpenMM | Inspect state CSVs, prepare a chain, review protein or solute water setups, test argon |
+| GROMACS | Inspect supported labelled energy XVG, review a solute water setup, preview argon files or run the check with `gmx` |
+| LAMMPS | Inspect thermo logs, custom dumps or diffusion replicas, preview argon files or run the check with `lmp` |
+| AutoDock Vina | Review the BRD4 example and prepare a ligand. Execution requires the docking environment |
+| xTB, tblite, PySCF, Psi4, NWChem, CP2K, DFTB+, Quantum ESPRESSO, MOPAC, ORCA 6 | Open the supported study for the current compound. Only selected providers have optimization, harmonic or IR profiles. ORCA is experimental |
+
+You can inspect supported energy files without their generating engine.
+A PDB + DCD analysis also needs MDAnalysis and a trusted atom map.
+Opening a preparation form does not install software or submit a job.
+The available tools cover selected Kidepolku profiles. Native engines
+provide additional commands outside Studio.
+
+### Check the local dynamics engine
+
+Choose **Run argon check** for a separate, fixed NVE startup calculation
+using the setup in `examples/compare_engines.py`. It uses 216 Ar atoms
+on a 6 × 6 × 6 grid in a 2.2 nm cube, shifted Lennard-Jones, seed 42,
+shared initial velocities at 85 K and 100 steps of 1 fs. No thermostat
+holds the temperature fixed. Compare the total energy change across
+engines only for this identical protocol. A completed check establishes
+neither equilibration nor support for another model.
+
+**View input files** for GROMACS or LAMMPS generates text in a temporary
+folder and allows individual downloads without starting a provider.
+OpenMM builds its system at runtime. Completed checks live separately
+from compound results in `engine-checks/<id>` inside the output folder.
+**Save series CSV** exports all 101 samples with time in ps, temperature
+in K, pressure in MPa and whole-cell energies in kJ/mol. **Save check
+JSON** includes the CSV, engine version and native provenance hash.
+
+### Windows portable OpenMM add-on
+
+1. Extract the complete Windows x64 archive into a fresh writable folder.
+   Open `Start Studio.cmd`. The engine library is available immediately.
+2. To enable the OpenMM argon check, close Studio and run
+   `Install OpenMM.cmd` in that folder. Confirm with **Y** to download
+   the 13.2 MB [official OpenMM wheel](https://pypi.org/project/OpenMM/8.6.1/#files).
+   For offline use put `openmm-8.6.1-cp314-cp314-win_amd64.whl` next to
+   the installer before starting it. The installer checks the byte count
+   and SHA-256 `291e40e9977e4c02c116d91d6dae586a8668135f3dece50a682c47b129b2cc8c`
+   before extracting the package to `runtime/optional-openmm`. It refuses
+   to overwrite an existing add-on and makes no changes to system Python.
+3. Reopen Studio and select **Engines → OpenMM → Run argon check**.
+   This optional package supplies OpenMM only. Protein preparation needs
+   PDBFixer. For [small molecules in water](SOLUTION.md) launch Studio
+   from the pinned scientific environment with OpenFF. GROMACS water runs
+   also need `gmx` and MDAnalysis. If GROMACS is installed inside WSL,
+   run Studio inside that same environment.
+4. To remove the add-on, close Studio and move only the
+   `runtime/optional-openmm` directory out of the installation. Keep
+   `kidepolku-runs` when upgrading or replacing Studio.
+
 ## Choose a Studio mode
 
 Open **Mode · General** beside the logo. Each specialty shows the relevant

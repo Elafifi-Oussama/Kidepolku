@@ -8,6 +8,7 @@ import json
 import math
 import shutil
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,7 @@ from .. import (
     ps,
 )
 from .._relaxation import IR_PROFILES, PROFILES, check_profile
+from ..bio._assignment import PINS
 from ..bio._cache import Asset
 from ..bio._compound_view import _structure
 from ..bio._pubchem import prepare
@@ -93,9 +95,26 @@ def example(cid: int) -> Ligand:
     raise ValueError("Unknown example CID.")
 
 
+def _water_requirements() -> list[str]:
+    missing = []
+    for package, pin in {
+        **PINS,
+        "openff-interchange": "0.5.5.post1",
+        "openmm": "8.6.1",
+    }.items():
+        try:
+            if version(package) == pin:
+                continue
+        except PackageNotFoundError:
+            pass
+        missing.append(f"{package} {pin}")
+    return missing
+
+
 def providers() -> Data:
     """Check optional dependencies before offering a local route."""
     info = {}
+    water = _water_requirements()
     for item in engines():
         if item.name not in (*_BACKENDS, "OpenMM", "GROMACS"):
             continue
@@ -106,10 +125,13 @@ def providers() -> Data:
             except FileNotFoundError as exc:
                 reason = str(exc)
         if item.name in ("OpenMM", "GROMACS"):
-            if not all(find_spec(p) for p in ("openmm", "openff")):
-                reason = "Requires the OpenFF extra, including OpenMM."
-            elif item.name == "GROMACS" and not find_spec("MDAnalysis"):
-                reason = "Requires MDAnalysis as well as GROMACS and OpenFF."
+            missing = water.copy()
+            if item.name == "GROMACS" and not find_spec("MDAnalysis"):
+                missing.append("MDAnalysis")
+            if missing:
+                reason = (
+                    reason + " Water setup requires " + ", ".join(missing) + "."
+                ).strip()
         info[item.name] = dict(
             reason=reason,
             models=_MODELS.get(item.name, {}),

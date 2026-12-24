@@ -468,7 +468,7 @@ const StudioAnalysis = (() => {
       reader.readAsDataURL(file);
     });
   }
-  async function open(initialLigand, profile) {
+  async function open(initialLigand, profile, initialSource) {
     const root = node("div", "", "analysis-layout");
     const form = node("form", "", "analysis-form");
     const panel = node("section", "", "analysis-panel");
@@ -1164,6 +1164,8 @@ const StudioAnalysis = (() => {
       if (profile)
         form.querySelectorAll("[data-tool]").forEach((b) => (b.disabled = false));
       if (!profile && typeof initialLigand === "string") source.value = "ligand";
+      if (!profile && initialSource && Array.from(source.options).some(o => o.value === initialSource))
+        source.value = initialSource;
       source.onchange = configure;
       configure();
     } catch (err) {

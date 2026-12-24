@@ -33,6 +33,7 @@
 <script src="projects.js" defer></script>
 <script src="modes.js" defer></script>
 <script src="databases.js" defer></script>
+<script src="engines.js" defer></script>
 <script src="studio.js" defer></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
  </button>
  <button type="button" class="link" id="all-tools" hidden>All tools</button>
  <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="projects"><i data-i="folder"></i>Projects</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button><button id="analyze"><i data-i="pulse"></i>Analyze</button><button id="learn"><i data-i="book"></i>Learn</button><button id="classroom"><i data-i="school"></i>Classroom</button></nav>
+ <button type="button" class="light" id="open-engines" aria-haspopup="dialog" disabled><i data-i="sliders"></i>Engines</button>
  <div class="tools"><span class="status" id="status">Connecting</span><button class="icon" title="Quick guide" aria-label="Quick guide" id="help"><i data-i="help"></i></button></div>
 </header>
 <div id="alert" role="alert" hidden></div>
@@ -129,7 +131,7 @@
     </select></label>
     <div id="environment" class="setup-environment" role="status" hidden></div>
     <label>Engine<select id="engine"></select></label>
-    <button type="button" class="link" id="advice">Compare engines</button>
+    <div class="engine-links"><button type="button" class="link" id="advice">Compare engines</button><button type="button" class="link" id="engine-help" aria-haspopup="dialog" hidden>Engine tools</button></div>
     <small id="availability"></small>
     <div id="quantum">
      <label>Method<select id="method"></select></label>

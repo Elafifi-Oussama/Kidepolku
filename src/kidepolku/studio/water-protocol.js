@@ -25,7 +25,7 @@ const WaterSetup = (() => {
     );
   }
 
-  function open() {
+  function open(preferredEngine) {
     const parent = active?.cid && !active.local ? active : null;
     const root = node("div", "", "water-setup");
     const edit = node("form", "", "wp-edit");
@@ -103,7 +103,7 @@ const WaterSetup = (() => {
     const summary = node("div","","wp-detail");
     const engine = select(["OpenMM","GROMACS"].map((k) =>
       [k,k + (catalog.providers[k].reason ? " · unavailable" : "")]),
-      $("kind").value === "water" ? $("engine").value : "OpenMM");
+      preferredEngine || ($("kind").value === "water" ? $("engine").value : "OpenMM"));
     const temp = number($("temp").value || 300,273,330);
     const duration = number($("duration").value || 0.1,0.05,10,0.05);
     const ensemble = select([["NVT","NVT"],["NPT","NPT"]], $("ensemble").value);
