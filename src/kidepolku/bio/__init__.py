@@ -3,6 +3,7 @@
 from ._cache import Asset
 from ._common import BioError
 from .altloc import AltlocSelection, PDBSite, PDBStructure, restore_atom_records
+from .complex import ProteinComplex
 from .ligand import Ligand
 from .protein import Protein, ProteinInspection
 from .search import CompoundMatch, CompoundSearch
@@ -18,6 +19,7 @@ __all__ = [
     "PDBSite",
     "PDBStructure",
     "Protein",
+    "ProteinComplex",
     "ProteinInspection",
     "UniProt",
     "restore_atom_records",

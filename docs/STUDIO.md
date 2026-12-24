@@ -52,6 +52,22 @@ enlarged representations. If unavailable, the local canvas viewer shows
 the molecule or a Cα guide trace. The public website's educational model
 is separate from these saved simulation frames.
 
+### Inspect a binding site
+
+In **Analyze**, choose **BRD4 + JQ1 · 3MXF example** and **Expand**.
+Choose **Surface** for a close-up and **Protein** for the whole complex.
+Switch to **Pocket** and select a residue. Change the cutoff to see which
+contacts remain. Open **Contact map** to pick the nearest atom pair for
+a residue and ligand atom. Use **Restore** to change the source.
+[Read the PDB requirements, checks and limits](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb).
+
+**Surface** also works in **Explore 3D** and the **3D protein explorer**.
+For a trajectory, select a frame before switching to the surface. Playback
+pauses while that snapshot is displayed. The mesh follows the visible
+atoms, including the hydrogen toggle, and requires WebGL. Use structures
+with at most 4,000 visible atoms and at most 12 nm span along each axis.
+For measured solvent-accessible area use the separate SASA analysis.
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment

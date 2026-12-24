@@ -23,3 +23,18 @@ original ligand fixture. Ethanol was drawn with RDKit 2025.9.6 from neutral
 CCO, adding all hydrogens, assigning maps in atom order from 1, and computing
 2D coordinates. Neither file includes force-field parameters. The name
 catalogue and the optional PubChem metadata lookup are independent.
+
+## Protein–ligand example · PDB 3MXF
+
+P. Filippakopoulos et al. and the Structural Genomics Consortium,
+[Crystal structure of the first bromodomain of human BRD4 in complex
+with the inhibitor JQ1](https://doi.org/10.2210/pdb3MXF/pdb).
+[Original publication](https://doi.org/10.1038/nature09504).
+[wwPDB data use policy, CC0 1.0](https://www.wwpdb.org/about/usage-policies).
+
+The bundled file is a gzip copy of the unchanged
+[legacy PDB download](https://files.rcsb.org/download/3MXF.pdb) retrieved
+on 2026-12-24, revision 4 dated 2023-09-06. SHA-256 of the decompressed bytes
+is `534dcb8ea9fa29956249b5133b22187c3867363b16a6b98dd8219c18c5d3250f`.
+Kidepolku selects JQ1 A:1 and altloc A in the example. The contact lists,
+atom distances and rendered views are computed locally.

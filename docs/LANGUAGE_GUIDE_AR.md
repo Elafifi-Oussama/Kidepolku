@@ -92,6 +92,28 @@ kidepolku studio
 من مجلد المشروع. تحتاج إلى سلسلة بروتينية واحدة متصلة وخريطة الروابط الموثوقة.
 راجع [الشروط والنتائج](STUDIO_ANALYSIS.md#protein-tools).
 
+### شاهد المركّب داخل البروتين
+
+في **Analyze** اختر **BRD4 + JQ1 · 3MXF example**. اضغط **Surface** لترى
+موضع المركّب على سطح البروتين، ثم **Pocket** لفحص الأحماض الأمينية القريبة.
+اختر مسافة من **Contact map** لتحديد الذرتين. لتجربة المثال نفسه دون اتصال استخدم
+
+```python
+from kidepolku import ProteinComplex, nm
+
+complex_model = ProteinComplex.example()
+pocket = complex_model.binding_pocket(within=0.40 * nm)
+print(len(pocket.residues), len(pocket.contacts))
+nearest = pocket.contacts[0]
+print(nearest.protein.name, nearest.ligand.name, nearest.distance)
+```
+
+عند حدّ 0.40 نانومتر يظهر 47 زوجًا من الذرات الثقيلة موزّعة على 10 أحماض أمينية.
+أقرب زوج هو ND2 في Asn140 وNAP في JQ1 بمسافة 0.31485 نانومتر.
+في النسخة المثبتة اختر **Protein + ligand · PDB** وحدّد المركّب وأي موضع
+بديل صراحة. تعتمد [الخريطة](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
+على موضع المركّب الموجود في الملف. المسافة وحدها لا تثبت نوع الرابطة أو قوة الارتباط.
+
 ### افحص البنية والانتشار
 
 1. في **Analyze** اختر **RDF** لرؤية توزّع المسافات بين ذرات العنصر نفسه.

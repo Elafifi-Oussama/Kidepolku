@@ -14,12 +14,14 @@ from threading import Lock
 from typing import Any, cast
 
 from .._geometries import template
+from ..bio import ProteinComplex
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
 from ._analysis import analyze
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
+from ._pocket import pocket_report
 from ._projects import Projects, restore, snapshot
 from ._science import (
     Candidate,
@@ -41,6 +43,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/pocket.js": ("pocket.js", "text/javascript"),
     "/explorer.js": ("explorer.js", "text/javascript"),
     "/protein.js": ("protein.js", "text/javascript"),
     "/structure.js": ("structure.js", "text/javascript"),
@@ -151,6 +154,8 @@ class Session:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
+        if action == "analysis-pocket" and not data:
+            return pocket_report(ProteinComplex.example())
         if action == "analyze":
             return analyze(data)
         if action == "init":

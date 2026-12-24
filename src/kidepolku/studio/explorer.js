@@ -13,6 +13,36 @@ const Explorer = (() => {
     S: 0xffce44,
   };
 
+  // Use the bundled synchronous generator. Offline pages disallow worker URLs.
+  function surface(viewer, selection, style, note) {
+    const library = window.$3Dmol || window["3Dmol"];
+    const sites = viewer.selectedAtoms(selection);
+    if (
+      !sites.length ||
+      sites.length > 4000 ||
+      ["x", "y", "z"].some((axis) => {
+        const values = sites.map((a) => a[axis]);
+        return Math.max(...values) - Math.min(...values) > 120;
+      })
+    ) {
+      note.textContent =
+        "Surface unavailable. Use up to 4,000 visible atoms within 12 nm on each axis.";
+      return;
+    }
+    const previous = library.syncSurface;
+    const failed = () => {
+      note.textContent =
+        "Could not draw the solvent-excluded surface here. Try another view.";
+    };
+    try {
+      library.setSyncSurface(true);
+      viewer.addSurface("SES", style, selection, selection).catch(failed);
+    } catch {
+      failed();
+    } finally {
+      library.setSyncSurface(previous);
+    }
+  }
   function show(panel, r, protein = true) {
     const root = node("div", "", "model-explorer");
     const toolbar = node("div", "", "explorer-controls");
@@ -40,7 +70,9 @@ const Explorer = (() => {
       observer.disconnect();
       viewer?.destroy();
       viewer = null;
-      root.replaceChildren(node("small", "WebGL unavailable. Showing the local 3D fallback."));
+      root.replaceChildren(
+        node("small", "WebGL unavailable. Showing the local 3D fallback."),
+      );
       if (protein) {
         const ids = r.names.flatMap((name, i) => (name === "CA" ? [i] : []));
         const keep = (a) => ids.map((i) => a[i]);
@@ -135,6 +167,7 @@ const Explorer = (() => {
     function paint() {
       const points = protein ? r.positions_nm[frame] : r.points;
       const ribbon = style === "Ribbon";
+      viewer.removeAllSurfaces();
       viewer.removeAllModels();
       const model = viewer.addModel();
       const atoms = points.map(([x, y, z], i) => {
@@ -164,7 +197,10 @@ const Explorer = (() => {
       model.setStyle({}, {});
       if (ribbon)
         model.setStyle({}, { cartoon: { arrows: true, style: "oval", thickness: 0.46 } });
-      else if (style === "Space fill") model.setStyle(visible, { sphere: { scale: 1 } });
+      else if (style === "Surface") {
+        model.setStyle(visible, { sphere: { scale: 0.23 } });
+        surface(viewer, visible, { opacity: 0.86 }, note);
+      } else if (style === "Space fill") model.setStyle(visible, { sphere: { scale: 1 } });
       else
         model.setStyle(visible, {
           stick: { radius: protein ? 0.16 : 0.19 },
@@ -176,7 +212,13 @@ const Explorer = (() => {
       });
       if (protein) {
         clock.textContent =
-          "Frame " + frame + " / " + (r.frames - 1) + " · " + fmt(r.times_ps[frame]) + " ps";
+          "Frame " +
+          frame +
+          " / " +
+          (r.frames - 1) +
+          " · " +
+          fmt(r.times_ps[frame]) +
+          " ps";
         slider.setAttribute("aria-valuetext", clock.textContent);
       }
       readout();
@@ -192,17 +234,23 @@ const Explorer = (() => {
       viewer.render();
     }
     function choose(next) {
+      if (next === "Surface") stop();
+      play.disabled = slider.disabled = next === "Surface";
       style = next;
       selected = null;
-      for (const b of mode.children) b.setAttribute("aria-pressed", b.textContent === style);
+      for (const b of mode.children)
+        b.setAttribute("aria-pressed", b.textContent === style);
       hydrogen.hidden = style === "Ribbon" || !r.symbols.includes("H");
       hydrogen.setAttribute("aria-pressed", hydrogens);
       note.textContent =
         (style === "Ribbon"
           ? "Ribbon follows the backbone. Colors use this frame’s DSSP assignments."
-          : style === "Space fill"
-            ? "Overlapping van der Waals spheres show atomic volume."
-            : "Sticks indicate connectivity. Bond orders are not shown.") +
+          : style === "Surface"
+            ? "Solvent-excluded surface of visible atoms. Visual mesh only." +
+              (protein ? " Return to another view for playback." : "")
+            : style === "Space fill"
+              ? "Overlapping van der Waals spheres show atomic volume."
+              : "Sticks indicate connectivity. Bond orders are not shown.") +
         (protein && style !== "Ribbon" && !hydrogens ? " Hydrogens hidden." : "") +
         " Local rendering by 3Dmol.js.";
       badges();
@@ -214,8 +262,8 @@ const Explorer = (() => {
     });
     hydrogen.setAttribute("aria-label", "Show hydrogen sites");
     for (const name of protein
-      ? ["Ribbon", "Ball & stick", "Space fill"]
-      : ["Space fill", "Ball & stick"]) {
+      ? ["Ribbon", "Ball & stick", "Space fill", "Surface"]
+      : ["Space fill", "Ball & stick", "Surface"]) {
       mode.append(btn(name, () => choose(name)));
     }
     const plus = btn("+", () => viewer.zoom(1.18));
@@ -284,5 +332,5 @@ const Explorer = (() => {
     modal(name + " · 3D explorer", panel);
     show(panel, geometry, false);
   }
-  return { show, molecule };
+  return { show, molecule, surface };
 })();

@@ -55,7 +55,8 @@ const StudioAnalysis = (() => {
   }
   function csv(r) {
     if (r.metric in StudioProtein.options) return StudioProtein.csv(r);
-    if (["viewer", "contact_map", "hbonds"].includes(r.metric)) return StudioStructure.csv(r);
+    if (["viewer", "contact_map", "hbonds"].includes(r.metric))
+      return StudioStructure.csv(r);
     if (r.centers_nm) {
       return (
         [
@@ -76,12 +77,15 @@ const StudioAnalysis = (() => {
     }
     if (r.lag_ps) {
       const header =
-        "lag_frames,lag_ps,origins_per_path,msd_nm2" + (r.estimate ? ",fitted_msd_nm2" : "");
+        "lag_frames,lag_ps,origins_per_path,msd_nm2" +
+        (r.estimate ? ",fitted_msd_nm2" : "");
       return (
         [
           header,
           ...r.values.map((v, i) =>
-            [i, r.lag_ps[i], r.origins[i], v, ...(r.estimate ? [fitted(r, i)] : [])].join(","),
+            [i, r.lag_ps[i], r.origins[i], v, ...(r.estimate ? [fitted(r, i)] : [])].join(
+              ",",
+            ),
           ),
         ].join("\r\n") + "\r\n"
       );
@@ -91,7 +95,9 @@ const StudioAnalysis = (() => {
     const rows = [profile ? "atom_id," + column : "frame,step,time_ps," + column];
     r.values.forEach((value, i) =>
       rows.push(
-        (profile ? [r.atom_ids[i], value] : [i, r.steps[i], r.times_ps[i], value]).join(","),
+        (profile ? [r.atom_ids[i], value] : [i, r.steps[i], r.times_ps[i], value]).join(
+          ",",
+        ),
       ),
     );
     return rows.join("\r\n") + "\r\n";
@@ -248,7 +254,11 @@ const StudioAnalysis = (() => {
       );
       panel.append(
         stats,
-        node("p", "Nearest Cα distance < " + number(r.cutoff_nm) + " nm", "analysis-method"),
+        node(
+          "p",
+          "Nearest Cα distance < " + number(r.cutoff_nm) + " nm",
+          "analysis-method",
+        ),
       );
       StudioStructure.contacts(panel, r);
     } else if (r.metric === "hbonds") {
@@ -436,6 +446,8 @@ const StudioAnalysis = (() => {
     const source = choice({
       example: "Argon · recorded example",
       protein: "Ubiquitin · OpenMM example",
+      brd4: "BRD4 + JQ1 · 3MXF example",
+      pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
       replicas: "LAMMPS · diffusion replicas",
       log: "LAMMPS · thermo log",
@@ -588,7 +600,9 @@ const StudioAnalysis = (() => {
         dcd = source.value === "dcd";
       const sites = input("text", pair ? "" : "all");
       sites.placeholder = pair ? "e.g. 1,2" : "all or 1,3-6";
-      fields.append(field((pair ? "Two " : "") + (dcd ? "PDB serials" : "Atom IDs"), sites));
+      fields.append(
+        field((pair ? "Two " : "") + (dcd ? "PDB serials" : "Atom IDs"), sites),
+      );
       if (m === "viewer") {
         const mode = choice({
           "": "Choose coordinates",
@@ -634,7 +648,8 @@ const StudioAnalysis = (() => {
             "Use at most half the shortest cell edge. Select at least two atoms of one element.",
           ),
         );
-        if (!dcd) fields.append(check("All selected IDs belong to one element.", confirmed));
+        if (!dcd)
+          fields.append(check("All selected IDs belong to one element.", confirmed));
         request = () => ({
           sites: sites.value.trim(),
           radius_nm: radius.valueAsNumber,
@@ -750,9 +765,84 @@ const StudioAnalysis = (() => {
         });
       }
     }
+    async function complexSource(kind) {
+      clear();
+      const active = revision;
+      const current = () => active === revision && root.isConnected && $("modal").open;
+      fields.replaceChildren();
+      submit.hidden = true;
+      note.textContent =
+        "One deposited protein chain and one selected ligand. Heavy atoms only. No assembly expansion, docking or binding score.";
+      if (kind === "brd4") {
+        panel.textContent = "Reading BRD4 and JQ1…";
+        try {
+          const report = demo ? demo.pocket : await api("analysis-pocket");
+          if (current()) StudioPocket.show(panel, report, true);
+        } catch (e) {
+          if (current()) panel.replaceChildren(failure(e));
+        }
+        return;
+      }
+      if (demo) {
+        panel.textContent =
+          "Install Studio to inspect your own PDB. Choose BRD4 + JQ1 for a recorded example.";
+        return;
+      }
+      panel.textContent =
+        "Open a single-model PDB with ATOM and HETATM records to list ligand candidates.";
+      const file = input("file");
+      files = [file];
+      inputs.append(field("Complex PDB", file));
+      file.onchange = async () => {
+        clear();
+        fields.replaceChildren();
+        submit.hidden = true;
+        const id = revision;
+        const raw = file.files[0];
+        if (!raw) return;
+        try {
+          if (raw.size > 4 * 1024 * 1024) throw Error("Select a PDB up to 4 MiB.");
+          panel.textContent = "Checking structure…";
+          const options = await api("analyze", {
+            source: "pdb",
+            metric: "ligands",
+            files: [await encoded(raw)],
+          });
+          if (id !== revision || !root.isConnected || !$("modal").open) return;
+          const ligand = choice({ "": "Choose a residue" });
+          for (const [key, name] of Object.entries(options.candidates))
+            ligand.add(new Option(name + " · " + key, key));
+          ligand.required = true;
+          fields.append(
+            field("Ligand residue", ligand),
+            node(
+              "small",
+              "Candidates include buffers and additives. Confirm the ligand identity.",
+            ),
+          );
+          const label = choice({ "": "Choose a label" });
+          if (options.labels.length) {
+            for (const l of options.labels) label.add(new Option(l, l));
+            label.required = true;
+            fields.append(field("Altloc across this model", label));
+          }
+          request = () => ({ ligand: ligand.value, altloc: label.value || null });
+          submit.hidden = false;
+          panel.textContent =
+            "Confirm the ligand and any alternate locations, then select Analyze files.";
+        } catch (err) {
+          if (id === revision) panel.replaceChildren(failure(err));
+        }
+      };
+    }
     function configure() {
       inputs.replaceChildren();
       const kind = source.value;
+      if (["brd4", "pdb"].includes(kind)) {
+        metric = { value: "pocket" };
+        complexSource(kind);
+        return;
+      }
       metric = choice(
         kind === "example"
           ? { ...traces, ...transport, ...thermal }
@@ -799,7 +889,9 @@ const StudioAnalysis = (() => {
           );
         } else if (kind === "dcd") {
           trusted = input("checkbox");
-          inputs.append(check("These files and the original writer map are trusted.", trusted));
+          inputs.append(
+            check("These files and the original writer map are trusted.", trusted),
+          );
         } else
           inputs.append(
             node(
@@ -815,7 +907,7 @@ const StudioAnalysis = (() => {
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (demo || ["example", "protein"].includes(source.value)) return;
+      if (demo || ["example", "protein", "brd4"].includes(source.value)) return;
       clear();
       const active = revision;
       const selected = files.flatMap((el) => Array.from(el.files));
@@ -837,7 +929,8 @@ const StudioAnalysis = (() => {
         if (active !== revision || !root.isConnected || !$("modal").open) return;
         const report = await api("analyze", payload);
         if (active !== revision || !root.isConnected || !$("modal").open) return;
-        show(panel, report);
+        if (source.value === "pdb") StudioPocket.show(panel, report, false);
+        else show(panel, report);
         panel.scrollIntoView({ block: "nearest" });
       } catch (err) {
         if (active === revision) {

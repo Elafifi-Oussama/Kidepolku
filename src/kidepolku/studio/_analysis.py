@@ -20,6 +20,7 @@ from ..lammps.parse import parse_dump, parse_thermo
 from ..system import Box
 from ..trajectory import AtomIdentity, Trajectory, TrajectoryFrame
 from ..units import MPa, Quantity, fs, nm, ps
+from ._pocket import inspect_pdb
 from ._protein import SETTINGS, protein_report
 from ._science import Data, _integer, _number
 from ._structure import alpha_carbons, contact_map, hydrogen_bond, movie
@@ -27,6 +28,7 @@ from ._structure import alpha_carbons, contact_map, hydrogen_bond, movie
 _MAX_BYTES = 4 * 1024**2
 _MAX_STEP = 2**53 - 1
 _FILES = {
+    "pdb": ("complex.pdb",),
     "dump": ("trajectory.dump",),
     "replicas": (),
     "log": ("log.lammps",),
@@ -513,6 +515,11 @@ def analyze(data: Data) -> Data:
             ("sites", "seeds", "independent", "first_lag", "last_lag", "justification")
         )
         names = tuple(f"path-{i + 1}.dump" for i in range(len(files)))
+    elif source == "pdb":
+        if metric == "pocket":
+            fields.update(("ligand", "altloc"))
+        elif metric != "ligands":
+            raise ValueError("Choose ligand options or a binding pocket.")
     elif source == "dcd" and metric in SETTINGS:
         fields.update(("whole", *SETTINGS[metric]))
     elif source == "dcd" and metric in ("contact_map", "gyration", "hbonds"):
@@ -556,6 +563,8 @@ def analyze(data: Data) -> Data:
             if not raw or size > _MAX_BYTES:
                 raise ValueError("Select nonempty files up to 4 MiB combined.")
             (root / filename).write_bytes(raw)
+        if source == "pdb":
+            return inspect_pdb((root / "complex.pdb").read_bytes(), data)
         result: Data = {
             "format": "kidepolku.analysis.v1",
             "source": source,

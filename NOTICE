@@ -55,3 +55,10 @@ of Pittsburgh and contributors, distributed under BSD-3-Clause with its
 own dependency notices. The upstream copyright and licence texts are in
 src/kidepolku/studio/THIRD_PARTY.txt (kidepolku/studio/THIRD_PARTY.txt
 in an installation). The build is gzip compressed for storage.
+
+Studio protein–ligand example
+
+The bundled 3MXF structure is from P. Filippakopoulos et al. and the
+Structural Genomics Consortium, https://doi.org/10.2210/pdb3MXF/pdb.
+The wwPDB archive makes the deposited data available under CC0 1.0.
+See kidepolku/data/ATTRIBUTION.md for the source hash and publication.

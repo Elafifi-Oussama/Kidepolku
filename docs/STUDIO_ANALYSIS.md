@@ -413,3 +413,89 @@ uses zero-based indices for links and residue membership.
 
 These are checks of numerical implementation on a short startup trajectory.
 The model, sampling limits and minimization warning above still apply.
+
+## Protein and ligand in one PDB
+
+Open **Analyze → Data source → BRD4 + JQ1 · 3MXF example**. This is a
+static X-ray structure at 0.16 nm resolution. The bundled
+[3MXF coordinates and attribution](../src/kidepolku/data/ATTRIBUTION.md#proteinligand-example--pdb-3mxf)
+are also available in Python without optional packages or network access.
+
+```python
+from kidepolku import ProteinComplex, nm
+
+model = ProteinComplex.example()
+pocket = model.binding_pocket(within=0.40 * nm)
+print(len(pocket.residues), len(pocket.contacts))
+for pair in pocket.contacts[:3]:
+    print(pair.protein.residue, pair.protein.name, pair.ligand.name, pair.distance)
+print(pocket.provenance)
+```
+
+For another file, inspect `ProteinComplex.options(path.read_bytes())` with
+a local `pathlib.Path`. It returns candidate residue keys and the shared
+alternate labels. For this file use
+`ProteinComplex.open(path, ligand="A:1", altloc="A")`. Omit `altloc` on
+unlabelled structures. Installed Studio lists the same choices under
+**Protein + ligand · PDB**. Solvents and additives can appear in the list.
+Check the chemical name and residue key before choosing. A shared label
+is an explicit selection convention, not evidence that separate
+disordered sites are correlated. The example uses A at residues 51, 72,
+103 and 127 and includes partial occupancies without weighting.
+
+- **Pocket** shows the selected ligand and residues with at least one
+  heavy-atom pair at or below the cutoff. The blue sticks are visual
+  guides within one residue (above 0.09 nm through 0.175 nm or 0.195 nm
+  for sulfur). Ligand sticks use only intra-residue CONECT records,
+  ignoring multiplicity. Missing links remain missing. Sticks do not
+  enter the distance calculation.
+- **Surface** focuses on the ligand with the protein's translucent
+  solvent-excluded surface. **Protein** fits the complex in the frame.
+  These 3Dmol.js meshes are visual approximations. They exclude the ligand
+  when drawing the protein. Do not read electrostatic potentials, measured
+  areas or cavity volumes from their colors or outlines.
+- **Contact map** lists the closest distance for each residue and ligand
+  atom in nm. A dot means no pair in range. Select a cell or residue to
+  highlight the pair and use **Inspect atom pair** for other pairs.
+  The list and CSV contain distances even without WebGL. CSV lists
+  every accepted pair. JSON also includes all selected heavy coordinates,
+  site identities, occupancies, ligand links, settings and the input SHA-256.
+
+### Limits and checks
+
+Use a single legacy PDB model (up to 4 MiB), one protein chain of standard
+amino acids with N, CA, C and O in each residue, and one carbon-containing
+HETATM residue. Use unique positive serials and explicit elements. Protein
+and ligand limits are 4,000 and 2–100 heavy sites respectively. The
+supported heavy elements are C, N, O, S, P, F, Cl, Br, I, B and Se.
+Unresolved alternate labels, zero-occupancy selected atoms and coincident
+selected sites are refused. No symmetry mates or assembly expansion,
+periodic images, water bridges, extra ligands, missing atom repair or
+hydrogen placement. A single chain can miss contacts from other subunits.
+
+Distances use the deposited Cartesian coordinates at 0.0001 nm precision.
+For each protein–ligand pair compute the Euclidean distance and include
+equality at the cutoff. Sort by distance then protein and ligand serial.
+Python accepts a positive cutoff through 1 nm. Studio computes up to 0.60 nm
+and filters those pairs from 0.20 to 0.60 nm in 0.01 nm steps. A report
+with over 50,000 pairs is refused. Repeated decimal places help compare
+calculations on the same input and do not imply experimental accuracy.
+
+| Cutoff (nm) | Residues | Atom pairs in 3MXF, altloc A |
+| ---: | ---: | ---: |
+| 0.30 | 0 | 0 |
+| 0.35 | 2 | 3 |
+| 0.40 | 10 | 47 |
+| 0.45 | 14 | 126 |
+| 0.60 | 19 | 508 |
+
+The selected protein has 1,059 heavy sites and JQ1 has 31. The closest
+pair is Asn140 ND2 (#854) to JQ1 NAP (#1091), 0.314852378108 nm.
+[Regression checks](../tests/test_binding_pocket.py) include an exact
+3–4–5 Å boundary, an empty neighbourhood, a second copy of the ligand and
+both alternate selections. MDAnalysis 2.11.0 read the same PDB independently.
+At 0.35, 0.40, 0.45 and 0.60 nm the pair IDs agreed for both labels. The
+maximum absolute distance difference was below 0.000000224 nm.
+
+The ligand defines the region examined. This cannot find unoccupied
+pockets, predict poses or establish bond types, affinity or drug efficacy.

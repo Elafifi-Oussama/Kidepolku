@@ -58,6 +58,15 @@ structure, φ/ψ angles and automatically detected backbone hydrogen bonds.
 The optional `mdtraj` extra is required for these new analyses on your
 own [mapped protein trajectory](docs/STUDIO_ANALYSIS.md#protein-tools).
 
+## Inspect a protein–ligand complex
+
+Select **Analyze → BRD4 + JQ1 · 3MXF example** or open a single-chain
+**Protein + ligand · PDB**. Inspect the surface, select a nearby residue
+and export all heavy-atom pairs within your distance cutoff.
+[Try the same example in Python](docs/STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb).
+The region is defined by the ligand already present in the coordinates.
+No docking or binding score is computed.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

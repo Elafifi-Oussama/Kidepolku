@@ -83,6 +83,28 @@ whole single chain and the `mdanalysis` and `mdtraj` extras, use
 See [inputs, definitions and checks](STUDIO_ANALYSIS.md#protein-tools).
 DSSP implementations can disagree. A φ/ψ point alone cannot grade a model.
 
+### Explore a protein and ligand
+
+Open **Analyze → BRD4 + JQ1 · 3MXF example**. Select **Surface** to see
+where JQ1 sits, then **Pocket** to inspect nearby residues. Try the same
+deposited structure offline in Python.
+
+```python
+from kidepolku import ProteinComplex, nm
+
+complex_model = ProteinComplex.example()
+pocket = complex_model.binding_pocket(within=0.40 * nm)
+print(len(pocket.residues), len(pocket.contacts))
+nearest = pocket.contacts[0]
+print(nearest.protein.name, nearest.ligand.name, nearest.distance)
+```
+
+At 0.40 nm the example has 10 residues and 47 heavy-atom pairs. The
+closest pair is Asn140 ND2 and JQ1 NAP at 0.31485 nm. Use **Protein +
+ligand · PDB** in installed Studio to choose a ligand and alternate label
+from your own file. This [geometric contact map](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
+uses the deposited pose. It cannot determine binding strength.
+
 ### Inspect structure and diffusion
 
 In **Analyze**, select **RDF**. The highest shell of the recorded 216-site

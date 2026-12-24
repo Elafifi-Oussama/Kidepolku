@@ -1900,3 +1900,38 @@ dd {
  .explorer-play output { width:100%; }
  #explore { font-size:12px; padding:6px; }
 }
+
+/* A contact always refers to the same PDB serials in the view, map and exports. */
+#modal:has(.pocket-work) { width:min(1350px,97vw); }
+.analysis-layout:has(.pocket-work) { grid-template-columns:minmax(0,240px) minmax(0,1fr); gap:18px; }
+.pocket-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,25%); gap:18px; margin:16px 0 12px; }
+.pocket-work { margin-top:0; container-type:inline-size; }
+.pocket-work .explorer-webgl { height:clamp(355px,50vh,610px); }
+.pocket-work.expanded .explorer-webgl { height:clamp(360px,calc(93dvh - 345px),760px); }
+.pocket-aside { padding:12px; background:var(--mist); border:1px solid var(--rule); border-radius:12px; display:flex; flex-direction:column; gap:9px; }
+.pocket-aside .protein-pick { margin-top:0; flex-wrap:nowrap; font-size:13px; font-variant-numeric:tabular-nums; }
+.pocket-aside .protein-pick input { min-width:30px; width:45px; }
+.pocket-aside .analysis-field { margin:0; }
+.pocket-aside select { font-variant-numeric:tabular-nums; min-width:0; font-size:12px; }
+.pocket-rows { overflow:auto; flex:auto; height:220px; scrollbar-width:thin; }
+.pocket-row { width:100%; display:flex; justify-content:space-between; border:1px solid transparent; border-bottom-color:var(--rule); border-radius:6px; padding:9px; font-size:13px; font-variant-numeric:tabular-nums; }
+.pocket-row:is(:hover,[aria-pressed=true]) { color:#005f55; border-color:#42b8a7; background:var(--aqua); }
+.pocket-work .analysis-actions { margin:14px 0 8px; }
+.pocket-details { color:var(--teal); font-weight:650; }
+.pocket-details summary { cursor:pointer; padding:8px 0; }
+.pocket-details small { font-weight:400; }
+.pocket-scroll { max-height:330px; overflow:auto; border:1px solid var(--rule); margin-top:8px; border-radius:10px; }
+.pocket-scroll table { border-spacing:2px; min-width:100%; font-size:12px; color:var(--ink); text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pocket-scroll th { padding:5px; background:white; position:sticky; top:0; }
+.pocket-scroll tr:not(:first-child) th { left:0; top:auto; }
+.pocket-scroll td { background:var(--mist); padding:0; border-radius:5px; }
+.pocket-scroll button { width:100%; padding:6px; border-radius:5px; }
+.pocket-scroll button:is(:hover,:focus-visible,[aria-pressed=true]) { outline:2px solid var(--deep); outline-offset:-2px; }
+@container (max-width:760px) {
+  .pocket-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .pocket-work .explorer-webgl { height:clamp(285px,48vh,465px); }
+  .pocket-rows { height:142px; }
+}
+@media (max-width:900px) {
+  .analysis-layout:has(.pocket-work) { grid-template-columns:minmax(0,1fr); }
+}

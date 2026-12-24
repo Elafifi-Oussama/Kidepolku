@@ -7,7 +7,7 @@ from ._optimization import Optimization
 from ._rmsd import RMSDSeries
 from .academic import Citation, Claim, Hypothesis, Question, Result
 from .backends import Backend, DryRun, Local, Slurm
-from .bio import CompoundMatch, CompoundSearch, Ligand
+from .bio import CompoundMatch, CompoundSearch, Ligand, ProteinComplex
 from .capabilities import Capability, capability
 from .cp2k import CP2K
 from .dftbplus import DFTBPlus
@@ -114,6 +114,7 @@ __all__ = [
     "IsotropicCRescale",
     "Amber14",
     "TIP3P",
+    "ProteinComplex",
     "ProteinSimulation",
     "ProteinRun",
     "OpenMM",
