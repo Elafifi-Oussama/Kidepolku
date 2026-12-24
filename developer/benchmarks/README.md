@@ -2,6 +2,7 @@
 
 | Method | Question | Command from the repository root |
 | --- | --- | --- |
+| [M26 · Argon NVE](M26.md) | How do signed energy drift and fluctuations change at equal duration when the timestep is halved? | `python developer/benchmarks/m26.py argon-nve` |
 | [M38 · Argon energy and forces](M38.md) | Do three local engines agree with the signed analytic pair force and shifted energy? | `python developer/benchmarks/m38.py argon-evidence` |
 | [M47 · RMSD](#m47--offline-rmsd-benchmark) | Do raw and fitted RMSDs match known transformations and an independent calculation? | `python developer/benchmarks/m47.py m47.json` |
 
