@@ -249,6 +249,35 @@ from the variation between runs. Equal fractions give no usable
 interval. See [the comparison rules](COMPLEX_MD.md#interaction-replicas)
 for the limits of these short simulations.
 
+### Follow a ligand in its pocket
+
+Open **Protein–ligand → Ligand stability**. Choose a seed and drag the
+timeline. Compare the mint starting pose with the current ligand.
+**Centroid shift** follows its centre. **Shape RMSD** measures internal
+change after removing rigid motion. The distance unit is nm and the
+rotation unit is degrees.
+
+```python
+from kidepolku import compare_ligand_stability
+
+
+def inspect_ligand(starts, conditioned):
+    motion = conditioned[0].ligand_stability()
+    print(motion["units"], motion["stages"][-1]["frames"][-1]["values"])
+    result = compare_ligand_stability(*conditioned, startups=starts)
+    for stage in result["comparisons"]:
+        pose = stage["metrics"]["pose_rmsd"]
+        print(stage["ensemble"], pose["mean"], pose["sem"], pose["unit"])
+    return result
+```
+
+Pass the saved startups and their conditioning runs in matching order.
+For one run, use `md.ligand_stability()` alone. Each comparison fits
+the protein to that run's step zero, including through the switch to NPT.
+The [three-run example](COMPLEX_MD.md#ligand-stability) gives an NPT
+pose RMSD of 0.0635 ± 0.0050 nm (between-run SEM). This measures early
+motion and cannot establish binding stability.
+
 ### Check the startup before interpreting motion
 
 In Studio choose **Mode · General** to switch to **Molecular dynamics**

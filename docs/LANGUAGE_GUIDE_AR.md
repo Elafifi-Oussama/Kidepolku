@@ -265,6 +265,36 @@ def compare_contacts(starts, conditioned):
 ثقة مفيد. راجع [حدود المقارنة](COMPLEX_MD.md#interaction-replicas)
 قبل تفسير هذه العينات القصيرة.
 
+### تابع حركة الجزيء داخل جيب البروتين
+
+افتح **Protein–ligand → Ligand stability**. اختر تشغيلًا وحرّك شريط الزمن.
+قارن وضعية البداية باللون الفيروزي مع الجزيء في اللحظة التي اخترتها.
+يعرض **Centroid shift** مقدار انتقال مركز الذرات الثقيلة، ويقيس
+**Shape RMSD** تغيّر الشكل بعد إزالة أثر الانتقال والدوران.
+المسافات بالنانومتر والزوايا بالدرجات.
+
+```python
+from kidepolku import compare_ligand_stability
+
+
+def inspect_ligand(starts, conditioned):
+    motion = conditioned[0].ligand_stability()
+    print(motion["units"], motion["stages"][-1]["frames"][-1]["values"])
+    result = compare_ligand_stability(*conditioned, startups=starts)
+    for stage in result["comparisons"]:
+        pose = stage["metrics"]["pose_rmsd"]
+        print(stage["ensemble"], pose["mean"], pose["sem"], pose["unit"])
+    return result
+```
+
+مرّر تشغيلات البداية وتشغيلات التهيئة بالترتيب نفسه. لتشغيل واحد يكفي
+`md.ligand_stability()`. نطابق البروتين مع الخطوة صفر من كل تشغيل
+ونحتفظ بالمرجع نفسه عند الانتقال إلى NPT. في
+[مثال التشغيلات الثلاثة](COMPLEX_MD.md#ligand-stability) بلغ متوسط
+**Pose RMSD** في NPT مقدار ‎0.0635 ± 0.0050 نانومتر. يمثّل الرقم بعد
+علامة ± الخطأ المعياري بين التشغيلات. تصف هذه النتيجة الحركة المبكرة
+ولا تثبت استقرار الارتباط.
+
 ### افحص الاتزان قبل تفسير الحركة
 
 اضغط **Mode · General** قرب الشعار واختر التخصص. يركّز **Proteins** على

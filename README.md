@@ -119,6 +119,12 @@ relative to BRD4 in explicit water and salt. The [startup example](docs/COMPLEX_
 records 21 frames over 0.2 ps. This checks preparation and initial motion.
 It cannot establish binding, stability or equilibration.
 
+Open **Protein–ligand → Ligand stability** to overlay the starting pose on
+the moving molecule. Select a frame, switch seeds and compare motion of
+the whole ligand with changes in its shape. Try the recorded example
+offline or call [`md.ligand_stability()`](docs/COMPLEX_MD.md#ligand-stability)
+on a saved OpenMM complex.
+
 In **Protein–ligand → Interaction map**, select a residue and follow a
 pair of sites in 3D. The [OpenMM map](docs/COMPLEX_MD.md#interaction-map)
 shows heavy contacts, hydrophobic candidates, hydrogen geometry, salt

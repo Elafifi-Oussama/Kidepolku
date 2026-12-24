@@ -251,12 +251,10 @@ def _phase(phases: tuple[Data, ...]) -> Data:
     return dict(classes=classes, **{k: first[k] for k in keys})
 
 
-def compare_interactions(*runs: ComplexRun, startups: Sequence[ComplexRun] = ()) -> Data:
-    """Compare direct and water-mediated geometry by phase with one vote per run.
-
-    Supply two or more independent startup runs, or conditioning runs plus the
-    corresponding original startups in the same order. No simulation is launched.
-    """
+def _verified_replicas(
+    runs: Sequence[ComplexRun], startups: Sequence[ComplexRun]
+) -> tuple[Data, list[Data]]:
+    """Verify the same OpenMM protocol and independent startup lineage for each run."""
     if len(runs) < 2 or any(not isinstance(r, ComplexRun) for r in (*runs, *startups)):
         raise ValueError("Select at least two verified, independently seeded complex runs.")
     if startups and len(startups) != len(runs):
@@ -266,11 +264,20 @@ def compare_interactions(*runs: ComplexRun, startups: Sequence[ComplexRun] = ())
         for i, r in enumerate(runs)
     ]
     _check_members(members)
-    entries = [item for _, item in members]
+    return members[0][0], [item for _, item in members]
+
+
+def compare_interactions(*runs: ComplexRun, startups: Sequence[ComplexRun] = ()) -> Data:
+    """Compare direct and water-mediated geometry by phase with one vote per run.
+
+    Supply two or more independent startup runs, or conditioning runs plus the
+    corresponding original startups in the same order. No simulation is launched.
+    """
+    common, entries = _verified_replicas(runs, startups)
     reports = [_events(r, e) for r, e in zip(runs, entries, strict=True)]
     rules = reports[0]["rules"]
     protocol = dict(
-        **members[0][0], rules=rules, mdtraj=reports[0]["mdtraj"], rdkit=reports[0]["rdkit"]
+        **common, rules=rules, mdtraj=reports[0]["mdtraj"], rdkit=reports[0]["rdkit"]
     )
     return dict(
         protocol=protocol,

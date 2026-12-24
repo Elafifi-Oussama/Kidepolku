@@ -223,6 +223,10 @@ def test_complex_startup(tmp_path: Path) -> None:
                 )
 
         assert [x["ensemble"] for x in eq.interactions()["stages"]] == ["NVT", "NPT"]
+        motion = eq.ligand_stability()
+        assert motion["max_saved_rmsd_difference_nm"] < 2e-5
+        assert [x["ensemble"] for x in motion["stages"]] == ["NVT", "NPT"]
+        assert motion["stages"][0]["frames"][0]["values"]["pose_rmsd"] == 0
         joined = first.npt_window(second)
         assert joined["frames"] == 4 and joined["discarded_samples"] == 0
         assert joined["metrics"]["pressure"]["sem"] is None

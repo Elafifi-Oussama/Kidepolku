@@ -725,3 +725,97 @@ arithmetic only.
 The bundled example's common protocol SHA-256 is
 `197950df2f4814f75751ebbfe3af1774d776896868fe9333145ae6eec52bc0ce`.
 The JSON export contains individual source and file digests.
+
+## Ligand stability
+
+Open [Ligand stability in Studio](STUDIO.md#inspect-ligand-motion) to
+inspect a recorded example. For a saved OpenMM startup or its first
+conditioning run, use the same local files and dependencies as the
+[interaction map](#interaction-map). The following example reads
+the folders from the [three-start control](#three-start-brd4jq1-control).
+
+```python
+from kidepolku import ComplexRun, compare_ligand_stability
+
+seeds = (42, 142, 242)
+starts = [ComplexRun.open(f"start{s}") for s in seeds]
+runs = [ComplexRun.open(f"eq{s}") for s in seeds]
+one = runs[0].ligand_stability()
+print(one["reference"], one["units"])
+print(one["stages"][-1]["frames"][-1]["values"])
+report = compare_ligand_stability(*runs, startups=starts)
+for stage in report["comparisons"]:
+    print(stage["ensemble"], stage["metrics"]["pose_rmsd"])
+```
+
+### What moves relative to what?
+
+The reader verifies the saved files, placed ligand graph, atom identities,
+periodic images and frame clock. Restore continuous coordinates before
+fitting. For each run, fit all protein Cα sites to the same sites at
+step zero using an unweighted proper Kabsch rotation and translation.
+Apply this transform to the whole frame. Startup step zero follows
+minimization. Conditioning step zero is the end of that run's startup.
+NPT keeps the conditioning reference. Each replica therefore measures
+movement relative to its own origin, without comparing absolute poses
+between runs. Later NPT blocks lack a step-zero frame and are rejected.
+
+| Measure | Definition after the protein fit |
+| --- | --- |
+| `pose_rmsd` (nm) | Square root of the mean squared displacement of corresponding ligand heavy atoms. Includes translation, rotation and deformation. |
+| `centroid_shift` (nm) | Distance between the two geometric centres of the ligand heavy atoms. No mass weighting. |
+| `rotation` (degrees) | Centre both ligand copies. Compute the best proper rotation between them. Report the principal angle in [0, 180] from the trace and antisymmetric part, without accumulating turns. |
+| `shape_rmsd` (nm) | Residual heavy-atom RMSD after this second fit. |
+
+Keep atom order fixed, including symmetry-related atoms. Flexibility can
+change the fitted angle. Both fits require at least three non-collinear
+sites and a unique rotation. The pose RMSD must agree with the saved
+OpenMM measurement within 0.00002 nm to allow for DCD precision. The
+3D view shows the ligand and up to six residues closest at step zero by
+minimum heavy-atom distance. Keep these residues fixed across the run.
+Only display coordinates are rounded to 0.00001 nm. Links omit bond order.
+
+For startups alone use `compare_ligand_stability(*starts)`. For conditioning
+runs retain their original parents in matching order. Apply the same
+[protocol and independence checks](#which-runs-can-be-compared) as the
+interaction comparison, including the native files, random streams and
+phase clocks. Average all saved frames within each phase, including
+step zero where present. Give every run mean equal weight. Report the
+sample standard deviation of run means divided by the square root of
+the run count and a two-sided 95% Student t interval with one fewer
+degree of freedom than runs. A single run has no between-run estimate.
+Zero observed spread leaves the interval unresolved.
+
+### BRD4–JQ1 motion check
+
+OpenMM 8.6.1 CPU, pose 1, 20,775 sites, 127 Cα sites, 31 ligand heavy
+atoms. We reused the saved seed-42 startup, prepared the other two
+again and recorded three fresh conditioning trajectories using the
+short protocol above. Their DCD digests differ from the interaction
+replica example. Do not join the two examples frame by frame.
+
+| Phase | Frames per run | Pose RMSD (nm) | Centroid shift (nm) | Rotation (°) | Shape RMSD (nm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NVT | 11 | 0.02922 ± 0.00077 | 0.01589 ± 0.00134 | 2.26 ± 0.37 | 0.02053 ± 0.00154 |
+| NPT | 40 | 0.06348 ± 0.00496 | 0.03128 ± 0.00579 | 5.67 ± 0.78 | 0.04267 ± 0.00849 |
+
+Values are phase means ± between-run SEM. The three NPT pose means were
+0.07229, 0.05511 and 0.06304 nm. The approximate 95% interval was
+0.04213 to 0.08484 nm. Three runs give fragile uncertainty. Each startup
+had a minimization pass at the iteration cap. These short correlated
+windows cannot establish equilibration, affinity or residence time.
+
+A separate MDAnalysis 2.11.0 read used the same saved image counters
+and box lengths. SciPy vector alignment independently fitted the protein
+and ligand across 63 startup frames and 153 conditioning frames. Maximum
+differences were 6.17 × 10⁻⁸ nm for pose, 9.20 × 10⁻⁸ nm for the centroid,
+9.83 × 10⁻⁶ degrees for rotation and 7.50 × 10⁻⁸ nm for shape (upper bounds).
+The largest pose difference from the native sample record was below
+9.53 × 10⁻⁸ nm. NumPy and SciPy checks of 48 summary values agreed within
+1.78 × 10⁻¹⁵ in the corresponding units. Synthetic controls include a
+0.05 nm translation, 0°, 30°, 90° and 180° rotations, a separate rigid
+transform of the entire complex, a deformation and a mirrored ligand.
+
+The recorded conditioning protocol SHA-256 is
+`47aa11596d655d8a2727a819deaaf58ba1e871ad6c409308f50f4c3832e33baa`.
+The JSON export preserves per-run file digests and atom serials.

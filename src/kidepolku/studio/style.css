@@ -2332,3 +2332,43 @@ dd {
   .replica-report .stability-stats { grid-template-columns:1fr 1fr; }
   .replica-report .stability-stats > div:last-child { grid-column:1/-1; }
 }
+
+/* Ligand pose and comparison traces share the phase-local frame selector. */
+.ligand-grid {
+  display:grid; grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);
+  gap:20px; font-size:13px; font-variant-numeric:tabular-nums;
+}
+.ligand-grid > div { min-width:0; }
+.ligand-grid .explorer-webgl { height:clamp(345px,45cqw,475px); }
+.ligand-grid .explorer-play { gap:8px; }
+.ligand-grid .explorer-play button { padding:6px 10px; font-size:13px; }
+.ligand-grid .explorer-play output { width:auto; }
+.ligand-grid .explorer-key [hidden] { display:none; }
+.ligand-layers,.ligand-seeds { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.ligand-layers small { margin-left:auto; }
+.ligand-grid .ligand-layers button,.ligand-grid .ligand-seeds button {
+  min-height:32px; font-size:12px; padding:6px 10px;
+}
+.ligand-grid button[aria-pressed=true] {
+  background:var(--aqua); border-color:var(--teal); color:var(--deep);
+}
+.ligand-seeds i { width:9px; height:9px; border-radius:50%; }
+.ligand-cards { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ligand-stat {
+  display:flex; align-items:start; flex-direction:column; gap:3px; padding:11px 12px;
+  font-size:13px; background:#f6f9fb; color:#40566c; border:1px solid var(--rule);
+  border-radius:11px; white-space:normal; text-align:left; font-weight:500;
+}
+.ligand-stat strong { font-size:clamp(16px,2.1cqw,20px); letter-spacing:-.3px; }
+.ligand-grid .map-rule { min-height:36px; margin:9px 0 0; }
+.ligand-plot svg { width:100%; cursor:crosshair; font-size:10px; fill:#496176; display:block; margin:5px 0 12px; }
+.ligand-average { display:grid; gap:4px; background:#f2f6fa; padding:12px; border-radius:10px; margin-top:12px; }
+@container (max-width:780px) {
+  .ligand-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .ligand-grid .explorer-webgl { height:clamp(235px,71cqw,385px); }
+  .ligand-grid .explorer-key { font-size:11px; gap:6px; left:5px; }
+  .ligand-grid .ligand-stat { padding:9px; font-size:12px; }
+  .ligand-grid .explorer-play input { order:3; flex-basis:100%; }
+  .ligand-grid .explorer-play output { flex:1; text-align:center; font-size:12px; }
+  .ligand-grid .ligand-layers small { margin-left:0; }
+}

@@ -214,6 +214,12 @@ class ComplexRun:
 
         return analyze(self)
 
+    def ligand_stability(self) -> Data:
+        """Track heavy-atom pose, centroid, rotation and shape relative to step zero."""
+        from .ligand_stability import analyze
+
+        return analyze(self)
+
     def npt_window(self, *following: ComplexRun, discard: int = 0) -> Data:
         """Screen a continuous NPT series. Count an explicit discard in saved samples."""
         from ._complex_stability import window

@@ -98,6 +98,14 @@ digests for three separate solvent preparations. The [replica protocol](../../..
 specifies the seeds and distinguishes these samples from the longer
 water-bridge recording.
 
+`studio/ligand-stability.json.gz` contains Kidepolku measurements and
+selected heavy-atom coordinates from three new OpenMM conditioning
+trajectories of that same [3MXF](https://doi.org/10.2210/pdb3MXF/pdb)
+and [JQ1](https://files.rcsb.org/ligands/download/JQ1.cif) control
+([wwPDB CC0](https://www.wwpdb.org/about/usage-policies)). See the
+[ligand motion protocol](../../../docs/COMPLEX_MD.md#ligand-stability)
+for the reference frames and data checks. The pocket subset is for display.
+
 ### Isolated BRD4 measurements
 
 `studio/protein-water.json.gz` contains measurements calculated with

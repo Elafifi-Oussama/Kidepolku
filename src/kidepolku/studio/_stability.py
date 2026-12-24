@@ -12,6 +12,7 @@ from typing import Any
 from .._complex_extension import plan as npt_plan
 from ..complex_md import ComplexRun
 from ..interaction_replicas import compare_interactions
+from ..ligand_stability import compare_ligand_stability
 from ..units import bar
 from ._science import Data
 
@@ -25,20 +26,26 @@ def keep_complex(runs: dict[str, ComplexRun], run: ComplexRun) -> str:
     return token
 
 
-def _compare(keys: object, runs: dict[str, ComplexRun]) -> Data:
+def _compare(keys: object, runs: dict[str, ComplexRun], *, ligand: bool = False) -> Data:
+    minimum = 1 if ligand else 2
     if (
         not isinstance(keys, list)
-        or not 2 <= len(keys) <= 8
+        or not minimum <= len(keys) <= 8
         or any(not isinstance(key, str) or key not in runs for key in keys)
         or len(set(keys)) != len(keys)
     ):
-        raise ValueError("Select 2–8 different complex runs from this session.")
+        raise ValueError(f"Select {minimum}–8 different complex runs from this session.")
     selected = [runs[key] for key in keys]
     if any("extension" in r.provenance for r in selected):
-        raise ValueError("NPT extensions are parts of one trajectory.")
+        raise ValueError(
+            "Select startups or their first conditioning runs. NPT extensions are parts of one trajectory."
+        )
+    if len(selected) == 1:
+        return dict(runs=[selected[0].ligand_stability()], comparisons=[])
+    compare = compare_ligand_stability if ligand else compare_interactions
     stages = [r.provenance.get("equilibration") for r in selected]
     if not any(stages):
-        return compare_interactions(*selected)
+        return compare(*selected)
     if not all(stages):
         raise ValueError("Select only startups or only NVT + NPT runs.")
     parents = {
@@ -51,17 +58,25 @@ def _compare(keys: object, runs: dict[str, ComplexRun]) -> Data:
         raise ValueError(
             "Parent startup missing or changed. Open the original runs in Python."
         )
-    return compare_interactions(*selected, startups=[parents[k] for k in ids])
+    return compare(*selected, startups=[parents[k] for k in ids])
 
 
 def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
     """Inspect one run or approve a continuation bound to the reviewed parent."""
-    if data == {"action": "replica-example"}:
-        with gzip.open(Path(__file__).with_name("interaction-replicas.json.gz")) as stream:
+    if data in ({"action": "replica-example"}, {"action": "ligand-example"}):
+        name = (
+            "ligand-stability.json.gz"
+            if data["action"] == "ligand-example"
+            else "interaction-replicas.json.gz"
+        )
+        with gzip.open(Path(__file__).with_name(name)) as stream:
             comparison: Data = json.load(stream)
             return comparison
-    if data.get("action") == "compare-interactions" and set(data) == {"action", "keys"}:
-        return _compare(data["keys"], runs)
+    if data.get("action") in ("compare-interactions", "ligand-stability") and set(data) == {
+        "action",
+        "keys",
+    }:
+        return _compare(data["keys"], runs, ligand=data["action"] == "ligand-stability")
     if data == {"action": "water-example"} or data == {"action": "water-startup"}:
         name = (
             "water-example.json.gz"

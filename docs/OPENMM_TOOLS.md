@@ -26,6 +26,12 @@ For [interaction replicas](COMPLEX_MD.md#interaction-replicas), use
 It keeps the two phases separate and estimates variation across
 independently seeded starts. Restart blocks cannot serve as new replicas.
 
+For [ligand motion](COMPLEX_MD.md#ligand-stability), call
+`run.ligand_stability()` on a saved startup or its first conditioning run.
+Compare pose RMSD, centre displacement, rotation and internal shape with
+`compare_ligand_stability(*runs, startups=starts)`. Keep the DCD, writer
+mapping, original placed SDF and native files with each record.
+
 ## Run one prepared chain
 
 Use Python 3.12 and the optional OpenMM and PDBFixer dependencies. From a

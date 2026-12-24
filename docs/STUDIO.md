@@ -153,6 +153,32 @@ To compare your own trajectories in installed Studio, follow these steps.
    can extend outside the physical range. No observed spread leaves the
    interval unresolved. A short series cannot establish equilibrium.
 
+## Inspect ligand motion
+
+Open **Protein–ligand → Ligand stability** or **General → Analyze →
+Ligand stability**. The first entry opens a recorded BRD4–JQ1 comparison.
+The three curves follow separate OpenMM runs. Each starts from its own
+reference. For the [recorded protocol](COMPLEX_MD.md#ligand-stability),
+the NPT clock starts after NVT. Switching phases keeps the same origin.
+
+1. Select **Pose RMSD**, **Centroid shift**, **Rotation** or **Shape RMSD**.
+   The four readings follow the current frame. The summary below the
+   graph averages over the selected phase. Select a seed to follow its curve.
+2. Press **Play**, scrub the timeline or click the graph. The current
+   ligand has gold carbons. Toggle **Step zero** for the mint reference
+   and **Pocket** for nearby residues in blue. Drag or use arrow keys to
+   rotate and click a current atom to read its identity. The graph and
+   measurements also work without WebGL.
+3. In installed Studio choose **My session runs**. Pick one startup or
+   one NVT + NPT run and press **Analyze ligand motion**. To compare
+   independent runs, follow [the replica setup](#compare-interaction-replicas).
+   Keep the parents available and select only the same stage from each run.
+   This reads saved files. A single run has no between-run uncertainty.
+4. Save the selected phase for every seed with **NPT ligand CSV** or
+   **NVT ligand CSV**. **Ligand JSON** includes all phases, geometry,
+   settings and file digests. The short example cannot establish affinity,
+   residence time or equilibration.
+
 ## Inspect equilibration and stability
 
 In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &

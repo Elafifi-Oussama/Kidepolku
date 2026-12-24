@@ -235,14 +235,22 @@ const StudioInteractionReplicas = (() => {
     };
     phase.onchange();
   }
-  async function open(panel, current) {
+  async function open(panel, current, ligand = false) {
+    const minimum = ligand ? 1 : 2;
+    const display = ligand ? StudioLigandStability.render : render;
+    function clearMotion() {
+      if (ligand) {
+        disposeMotion?.();
+        disposeMotion = null;
+      }
+    }
     const root = node("div", "", "stability interaction-map replica-report");
     const heading = node("div", "", "stability-row");
-    const source = chooser("Replica source", [
+    const source = chooser(ligand ? "Ligand motion source" : "Replica source", [
       ["example", "BRD4 · JQ1 · recorded replicas"],
       ...(!demo ? [["session", "My session runs"]] : []),
     ]);
-    heading.append(node("h2", "Compare replicas"), source);
+    heading.append(node("h2", ligand ? "Ligand stability" : "Compare replicas"), source);
     const controls = node("div");
     const body = node("div");
     root.append(heading, controls, body);
@@ -251,14 +259,19 @@ const StudioInteractionReplicas = (() => {
     const valid = (id) => current() && root.isConnected && revision === id;
     async function load() {
       const id = ++revision;
-      body.textContent = "Reading recorded interactions…";
+      clearMotion();
+      body.textContent = "Reading recorded measurements…";
       controls.replaceChildren();
       try {
         if (source.value === "example") {
           const sample = demo
-            ? demo.interactionReplicas
-            : await api("stability", { action: "replica-example" });
-          if (valid(id)) render(body, sample);
+            ? ligand
+              ? demo.ligandStability
+              : demo.interactionReplicas
+            : await api("stability", {
+                action: ligand ? "ligand-example" : "replica-example",
+              });
+          if (valid(id)) display(body, sample);
           return;
         }
         body.textContent = "Checking available runs…";
@@ -268,15 +281,19 @@ const StudioInteractionReplicas = (() => {
         body.replaceChildren();
         const choices = node("div", "", "replica-choices");
         const submit = btn(
-          "Compare selected runs",
+          ligand ? "Analyze ligand motion" : "Compare selected runs",
           async () => {
+            clearMotion();
             submit.disabled = true;
             for (const box of choices.querySelectorAll("input")) box.disabled = true;
             const keys = Array.from(choices.querySelectorAll(":checked"), (b) => b.value);
             body.textContent = "Checking protocols and reading saved trajectories…";
             try {
-              const data = await api("stability", { action: "compare-interactions", keys });
-              if (valid(id)) render(body, data);
+              const data = await api("stability", {
+                action: ligand ? "ligand-stability" : "compare-interactions",
+                keys,
+              });
+              if (valid(id)) display(body, data);
             } catch (e) {
               if (valid(id)) body.replaceChildren(failure(e));
             } finally {
@@ -290,7 +307,9 @@ const StudioInteractionReplicas = (() => {
         controls.append(
           node(
             "p",
-            "Select at least two startups on the same pose, or their NVT + NPT runs. Use distinct seeds. Keep parent startups in this session. Extensions belong to the same trajectory.",
+            ligand
+              ? "Choose a startup or its NVT + NPT run. Select several matching runs to compare independent seeds. Keep the parent startups for a comparison."
+              : "Select at least two startups on the same pose, or their NVT + NPT runs. Use distinct seeds. Keep parent startups in this session. Extensions belong to the same trajectory.",
             "map-rule",
           ),
           choices,
@@ -301,8 +320,9 @@ const StudioInteractionReplicas = (() => {
           input.type = "checkbox";
           input.value = item.key;
           input.onchange = () => {
+            clearMotion();
             body.replaceChildren();
-            submit.disabled = choices.querySelectorAll(":checked").length < 2;
+            submit.disabled = choices.querySelectorAll(":checked").length < minimum;
           };
           label.append(
             input,
@@ -319,7 +339,7 @@ const StudioInteractionReplicas = (() => {
           );
           choices.append(label);
         }
-        if (eligible.length >= 2) controls.append(submit);
+        if (eligible.length >= minimum) controls.append(submit);
         else
           body.append(
             node(

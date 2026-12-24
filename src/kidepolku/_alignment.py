@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from importlib import import_module
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .units import Quantity, nm
 
@@ -95,6 +95,21 @@ def check_reference(trace: Trajectory, selection: Selection, reference: int) -> 
         raise ValueError("Call unwrap() before alignment or RMSD with image flags.")
 
 
+def _proper_rotation(np: Any, covariance: Any, *, unique: bool = False) -> Any:
+    """Return a row-vector Kabsch rotation, or None for a degenerate fit."""
+    u, singular, vt = np.linalg.svd(covariance)
+    tolerance = singular[0] * 1e-12
+    # Three non-collinear sites span a plane. Rank two already suffices.
+    if singular[1] <= tolerance:
+        return None
+    if np.linalg.det(u @ vt) < 0:
+        # If both smaller singular values coincide there is no unique axis to flip.
+        if unique and singular[1] - singular[2] <= tolerance:
+            return None
+        u[:, -1] *= -1
+    return u @ vt
+
+
 def kabsch(trace: Trajectory, selection: Selection, reference: int) -> Trajectory:
     """Fit selected sites with equal weights and move all sites together."""
     check_reference(trace, selection, reference)
@@ -116,17 +131,12 @@ def kabsch(trace: Trajectory, selection: Selection, reference: int) -> Trajector
         mobile = positions[indices]
         center = mobile.mean(axis=0)
         covariance = (mobile - center).T @ target
-        u, singular, vt = np.linalg.svd(covariance)
-        # Three non-collinear sites span a plane. Rank two already suffices.
-        if singular[1] <= singular[0] * 1e-12:
+        rotation = _proper_rotation(np, covariance)
+        if rotation is None:
             raise ValueError(
                 f"Frame {frame.index} and reference {reference} have a degenerate fit. "
                 "Select non-collinear sites in both frames."
             )
-        # Correct the least-constrained direction to forbid a reflection.
-        if np.linalg.det(u @ vt) < 0:
-            u[:, -1] *= -1
-        rotation = u @ vt
         translation = target_center - center @ rotation
         tx, ty, tz = translation.tolist()
         transforms.append(

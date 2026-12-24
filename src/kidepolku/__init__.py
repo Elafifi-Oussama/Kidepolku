@@ -27,6 +27,7 @@ from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lammps.stress import PressureTensor, StressSample
 from .ligand_preparation import LigandPreparation
+from .ligand_stability import compare_ligand_stability
 from .lj import LennardJones
 from .manifest import ArgonManifest
 from .molecule import Atom, Bond, Molecule
@@ -116,6 +117,7 @@ __all__ = [
     "ReplicaResult",
     "combine_replicas",
     "compare_interactions",
+    "compare_ligand_stability",
     "Diagnostics",
     "diagnose",
     "GROMACS",
