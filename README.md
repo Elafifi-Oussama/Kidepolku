@@ -33,6 +33,12 @@ an orientation-sensitive xTB force check.
 
 ## Continue a study
 
+Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular
+structures, completed calculations and research notes together. Select a
+molecule, open **Projects**, name the study and click **Create project**.
+Choose **Add current molecule**. In a completed result, choose **Add to
+project**, select the study and confirm with **Link run**.
+
 Start Studio in the same folder or point `--output` to your previous run
 directory. **Results** lets you find a run by name, engine, method or ID
 and reopen its plots and exports. Refreshing during a calculation reconnects

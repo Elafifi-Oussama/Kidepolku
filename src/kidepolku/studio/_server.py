@@ -18,6 +18,7 @@ from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
+from ._projects import Projects, restore, snapshot
 from ._science import (
     Candidate,
     Data,
@@ -36,6 +37,7 @@ _ASSETS = {
     "/classroom.js": ("classroom.js", "text/javascript"),
     "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
+    "/projects.js": ("projects.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/viewer.js": ("viewer.js", "text/javascript"),
 }
@@ -46,6 +48,7 @@ class Session:
 
     def __init__(self, root: Path, cache: Path | None, offline: bool) -> None:
         self.root = root
+        self.projects = Projects(root)
         self.cache = cache
         self.offline = offline
         self.samples: dict[str, Candidate] = {}
@@ -137,7 +140,23 @@ class Session:
             )
         if action == "import":
             return self._keep(import_file(data))
-        if action in ("view", "review", "edit", "options"):
+        if action == "project-view":
+            saved = self.projects.dispatch(action, data)
+            restored = restore(saved, self.samples, self.cache)
+            if isinstance(restored, LocalGeometry):
+                return self._keep(restored)
+            if restored.sample:
+                return card(str(restored.hit.cid), restored.hit)
+            return next(
+                row
+                for row in self._remember(restored.page)
+                if row["cid"] == restored.hit.cid
+            )
+        if action == "projects" or (
+            action.startswith("project-") and action != "project-add"
+        ):
+            return self.projects.dispatch(action, data)
+        if action in ("view", "review", "edit", "options", "project-add"):
             key = data.get("key")
             with self.lock:
                 item = (
@@ -147,6 +166,12 @@ class Session:
                 )
             if not item:
                 raise ValueError("Selection expired. Search for this compound again.")
+            if action == "project-add":
+                return self.projects.dispatch(
+                    action,
+                    dict(id=data.get("id"), revision=data.get("revision")),
+                    snapshot(item, data),
+                )
             if action == "options":
                 if isinstance(item, LocalGeometry):
                     molecule = item.molecule
@@ -270,7 +295,9 @@ class _Handler(BaseHTTPRequestHandler):
             or not length.isascii()
             or not length.isdecimal()
             or len(length) > 5
-            or not 1 <= int(length) <= (24576 if self.path == "/api/import" else 8192)
+            or not 1
+            <= int(length)
+            <= (24576 if self.path in ("/api/import", "/api/project-edit") else 8192)
         ):
             self._reply(400, b'{"error":"Expected a small JSON request."}')
             return

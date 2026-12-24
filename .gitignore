@@ -18,3 +18,4 @@ SESSION_DATA*.csv
 kidepolku-openmm-*/
 kidepolku-gromacs-*/
 kidepolku-runs/
+studio-projects.sqlite3*

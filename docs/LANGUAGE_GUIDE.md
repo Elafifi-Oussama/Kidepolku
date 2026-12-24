@@ -38,6 +38,18 @@ responses. Keep the review file private. In **Quantum chemistry**, choose
 **Run calculation** is required for each basis. Return to the same output
 folder and search **Results** to reopen a finished study after a restart.
 
+## Keep a research project
+
+Select a molecule, open **Projects**, name your study and click **Create
+project**. **Add current molecule** saves this geometry in nm. Record your
+question under **Research notes** and click **Save changes**. From a
+completed result, choose **Add to project**, select the study and click
+**Link run**. Use **Open result** to inspect the checked original without
+running the calculation again. Restart installed Studio with the same
+`--output` folder. Keep the original result folders and any PubChem cache.
+**Export record** includes private notes and links. The HTML preview
+forgets projects on reload. [Storage and limits](STUDIO.md#organize-a-project).
+
 ## Practice the science before writing code
 
 Open **Learn**, select atoms in order, and use **Check answer** for feedback.

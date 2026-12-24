@@ -245,6 +245,7 @@ def test_studio_local_session(tmp_path: Path) -> None:
                 "/learn.js",
                 "/classroom.js",
                 "/classroom-ui.js",
+                "/projects.js",
             ]:
                 status, body = request(path)
                 assert status == 200 and server.token.encode() not in body

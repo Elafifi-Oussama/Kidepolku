@@ -80,6 +80,46 @@ environment. The interface does not manage accounts or submit cluster jobs.
    Closing the dialog does not stop the job. Use **Results** to check
    progress or download CSV and JSON. Keep the output directory.
 
+## Organize a project
+
+Launch `kidepolku studio --offline --output studies` from the directory
+containing your studies folder. For example, compare two calculations of
+the water spectrum in a project called *Water vibrations*.
+
+1. Select **Water** in the workspace. Open **Projects**, enter a name under
+   **New project** and click **Create project**. Give each project a distinct
+   name (up to 80 characters).
+2. Click **Add current molecule**. The project saves this specific geometry
+   in nm with its source and edit history. A generated conformer also
+   records its CID and seed. You can save different conformers of one CID.
+3. Enter **Research notes** (up to 4,000 characters) and click **Save
+   changes**. Unsaved drafts disappear on reload. If another window saved
+   a newer revision, copy your draft before discarding it and reopening.
+4. Choose a completed calculation and click **Link run**. Alternatively,
+   open the result first and click **Add to project**, then select a project
+   and confirm with **Link run**. A link identifies a result, not a match
+   between that calculation and every molecule in the project. Compare
+   the input geometry and settings in each result.
+5. **Open molecule** loads the structure in the workspace. **Open result**
+   reads the original records and checks the linked result's SHA-256 digest.
+   Neither action starts an engine. **Remove** detaches one item and leaves
+   the original files alone. Each project holds up to 100 structures and
+   100 run links.
+
+Studio rechecks generated coordinates and source evidence offline. For
+PubChem searches, keep the same cache and use the original `--cache-dir`.
+If the evidence is missing or the geometry changes, **Save XYZ** still
+exports the saved coordinates. Import that file explicitly in **nm** to
+work on a local copy without a verified database identity.
+
+Installed Studio creates `studio-projects.sqlite3` on first save in
+the output folder. Keep the folder private. It is not encrypted. Close
+Studio before backing up the whole folder, including the original run
+directories. **Export record** downloads readable JSON with notes, molecular
+snapshots, provenance and run links. It omits the underlying results and
+cannot be imported as a backup. Review it before sharing. The standalone
+HTML preview uses sample results and keeps projects in memory until reload.
+
 ## Reopen local results
 
 Launch `kidepolku studio --offline --output studies` again from the same

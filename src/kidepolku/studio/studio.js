@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  folder: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18",
   school: "M2 9l10-5 10 5-10 5-10-5Zm4 2v6q6 5 12 0v-6m4-2v7",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   cube: "M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10",
@@ -174,6 +175,7 @@ $("modal").onclose = () => {
   disposeMotion = null;
   visibleJob = null;
 };
+$("projects").onclick = () => ProjectsUI.open();
 $("learn").onclick = Learning.open;
 $("classroom").onclick = ClassroomUI.open;
 $("work").onclick = () => pane("view");
@@ -205,7 +207,7 @@ $("help").onclick = () =>
     ),
     node(
       "p",
-      "Results reopens saved calculations from the same output folder. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
+      "Projects groups molecules, notes and results in your output folder. Results reopens saved calculations. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
     ),
   );
 function renderRows() {
@@ -1554,6 +1556,7 @@ function showResult(job) {
     btn("Result + provenance", () => download("kidepolku-" + job.id + ".json", job)),
   );
   actions.append(btn("AI disclosure", () => Learning.forResult(job)));
+  actions.append(btn("Add to project", () => ProjectsUI.open(job.id)));
   if (!demo) actions.append(btn("Back to results", historyList));
   box.append(actions, fold("Calculation settings", JSON.stringify(s, null, 2)));
 }

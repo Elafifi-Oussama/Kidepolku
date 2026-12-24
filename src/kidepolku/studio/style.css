@@ -1508,3 +1508,113 @@ dd {
   color: #19493f;
 }
 .cr-lab .cr-line { margin-bottom: 0; }
+
+#modal:has(.projects) { width: min(980px, 96vw); }
+.project-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 238px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 16px;
+}
+.project-side {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--mist);
+  max-height: 60dvh;
+  overflow: auto;
+}
+.project-field {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+  min-width: 0;
+}
+.project-field + .project-field { margin-top: 12px; }
+.project-field :is(textarea, input), .project-line select {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #afc1ce;
+  color: var(--ink);
+  background: white;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 400;
+}
+.project-field textarea { resize: vertical; }
+#body .project-side .primary { margin-top: 10px; width: 100%; }
+.project-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  margin: 5px 0;
+  text-align: start;
+  white-space: normal;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+.project-choice:hover { background: white; }
+.project-choice[aria-pressed=true] {
+  color: var(--deep);
+  background: var(--aqua);
+  border-color: #57aa9d;
+}
+.projects small { display: block; font-size: 13px; font-weight: 400; color: var(--dim); }
+.project-pane h2 {
+  font-size: 17px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  margin: 20px 0 8px;
+}
+.project-pane h2:first-child { margin-top: 0; border-top: 0; }
+.project-line, .project-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.project-line { margin-top: 10px; }
+.project-line :is(small, span, select) { flex: 1 1 12em; }
+.project-entry {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--mist);
+  border-radius: 8px;
+}
+.project-text { flex: 1 1 170px; }
+.project-text small { margin-top: 3px; }
+.project-entry .project-line { margin: 0; }
+.project-entry .light { background: white; }
+.project-status:not(:empty) {
+  color: var(--deep);
+  background: var(--aqua);
+  padding: 9px 12px;
+  border-radius: 7px;
+  margin-top: 12px;
+  scroll-margin-block: 74px;
+}
+.projects [role=alert] { scroll-margin-block: 74px; }
+@media (min-width: 951px) and (max-width: 1180px) {
+  nav { gap: 4px; }
+  nav button { padding: 0 8px; }
+}
+@media (max-width: 1050px) {
+  nav i { display: none; }
+}
+@media (max-width: 740px) {
+  .project-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .project-side { max-height: 240px; padding: 12px; }
+  .brand b { display: none; }
+}
+@media (max-width: 500px) {
+  .brand span { display: none; }
+  #body:has(.projects) { padding: 15px; }
+}
+@media (max-width: 365px) {
+  header { padding: 0 6px; }
+  nav button { font-size: 12px; padding: 0 3px; }
+  #runs { display: none; }
+}
