@@ -54,7 +54,12 @@ def display(run: DockingResult) -> Data:
     )
 
 
-def docking(data: Data, root: Path, cache: dict[str, PreparedLigand]) -> Data:
+def docking(
+    data: Data,
+    root: Path,
+    cache: dict[str, PreparedLigand],
+    completed: dict[str, DockingResult] | None = None,
+) -> Data:
     action = data.get("action")
     fields = {"action", "ligand", "seed", "exhaustiveness"}
     if action == "run":
@@ -79,11 +84,46 @@ def docking(data: Data, root: Path, cache: dict[str, PreparedLigand]) -> Data:
         return dict(review_id=digest, **review)
     if data["review_id"] != digest or data["reviewed"] is not True:
         raise ValueError("Recheck this exact docking plan before running.")
-    return display(
-        plan.run(
-            seed=seed,
-            exhaustiveness=effort,
-            reviewed=True,
-            directory=root / ("docking-" + secrets.token_hex(8)),
-        )
+    run = plan.run(
+        seed=seed,
+        exhaustiveness=effort,
+        reviewed=True,
+        directory=root / ("docking-" + secrets.token_hex(8)),
+    )
+    result = display(run)
+    if completed is not None:
+        token = secrets.token_hex(16)
+        if len(completed) >= 4:
+            del completed[next(iter(completed))]
+        completed[token] = run
+        result["key"] = token
+    return result
+
+
+def complex_dynamics(data: Data, root: Path, completed: dict[str, DockingResult]) -> Data:
+    """Allow only an explicitly reviewed pose from this session, never a client path."""
+    action = data.get("action")
+    fields = {"action", "key", "pose"}
+    if action == "run":
+        fields.update(("reviewed", "review_id"))
+    if set(data) != fields or action not in ("review", "run"):
+        raise ValueError("Supply the required complex settings only.")
+    key = data["key"]
+    if not isinstance(key, str) or key not in completed:
+        raise ValueError("Dock this ligand in the current Studio session first.")
+    plan = completed[key].dynamics(pose=data["pose"])
+    settings = dict(steps=200, every=10, seed=42)
+    review = dict(plan=plan.review, **settings)
+    digest = sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
+    if action == "review":
+        return dict(review_id=digest, **review)
+    if data["reviewed"] is not True or data["review_id"] != digest:
+        raise ValueError("Recheck this exact pose and simulation before running.")
+    run = plan.run(
+        reviewed=True, directory=root / ("complex-" + secrets.token_hex(8)), **settings
+    )
+    return dict(
+        record=run.provenance,
+        folder=run.directory.name,
+        motion=json.loads((run.directory / "motion.json").read_bytes()),
     )

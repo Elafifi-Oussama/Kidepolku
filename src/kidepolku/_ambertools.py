@@ -1,4 +1,4 @@
-"""Checked AmberTools AM1-BCC charge assignment for one neutral molecular graph."""
+"""Checked AmberTools AM1-BCC charge assignment for one explicitly charged molecular graph."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def require() -> Path:
     return Path(binary).absolute()
 
 
-def _mulliken(text: str, elements: list[str]) -> tuple[str, float]:
+def _mulliken(text: str, elements: list[str], formal_charge: int = 0) -> tuple[str, float]:
     version = re.search(r"AMBER SQM VERSION\s+(\S+)", text)
     header = re.search(r"Atom\s+Element\s+Mulliken Charge\s*\n", text)
     if (
@@ -68,8 +68,8 @@ def _mulliken(text: str, elements: list[str]) -> tuple[str, float]:
         raise ValueError("Missing or unconverged AmberTools SQM AM1 calculation.")
     rows, _, tail = text[header.end() :].partition("Total Mulliken Charge")
     total = re.match(r"\s*=\s*(\S+)", tail)
-    if not total or float(total[1]) != 0:
-        raise ValueError("SQM did not report a neutral molecule.")
+    if not total or float(total[1]) != formal_charge:
+        raise ValueError("SQM did not report the expected formal charge.")
     partial = []
     for i, (row, symbol) in enumerate(
         zip(rows.strip().splitlines(), elements, strict=True), 1
@@ -81,10 +81,12 @@ def _mulliken(text: str, elements: list[str]) -> tuple[str, float]:
     return version[1], math.fsum(partial)
 
 
-def _charges(sqm: str, mol2: str, molecule: Molecule) -> tuple[list[float], dict[str, Any]]:
+def _charges(
+    sqm: str, mol2: str, molecule: Molecule, *, formal_charge: int = 0
+) -> tuple[list[float], dict[str, Any]]:
     elements = [a.symbol for a in molecule.atoms]
     n = len(elements)
-    version, total = _mulliken(sqm, elements)
+    version, total = _mulliken(sqm, elements, formal_charge)
     header, _, body = mol2.partition("@<TRIPOS>ATOM")
     rows, _, tail = body.partition("@<TRIPOS>BOND")
     bonds = tail.partition("@<TRIPOS>SUBSTRUCTURE")[0]
@@ -124,9 +126,12 @@ def _charges(sqm: str, mol2: str, molecule: Molecule) -> tuple[list[float], dict
     # SQM prints 3 decimal charges. Bond corrections conserve the total,
     # subject to printing the final equivalent-site averages to 6 decimals.
     residual = math.fsum(raw)
-    if abs(total) > n * 0.0005 + 1e-12 or abs(residual - total) > n * 0.0000005 + 1e-12:
+    if (
+        abs(total - formal_charge) > n * 0.0005 + 1e-12
+        or abs(residual - total) > n * 0.0000005 + 1e-12
+    ):
         raise ValueError("AM1-BCC net charge exceeds the SQM/MOL2 rounding bounds.")
-    offset = -residual / n
+    offset = (formal_charge - residual) / n
     corrected = [q + offset for q in raw]
     return corrected, dict(
         sqm_version=version,
@@ -162,11 +167,20 @@ def _check_orders(graph: Any, mol2: str) -> None:
         raise ValueError("Changed AmberTools bond orders.")
 
 
-def assign(graph: Any, molecule: Molecule, directory: Path) -> list[float]:
+def assign(
+    graph: Any, molecule: Molecule, directory: Path, *, preserve_orders: bool = False
+) -> list[float]:
     """Run Antechamber locally, retain native files and transfer charges only."""
     binary = require()
     directory.mkdir()
     chem = chemistry()
+    charge = chem.GetFormalCharge(graph)
+    if charge not in {-1, 0, 1} or (charge and not preserve_orders):
+        raise ValueError("Unexpected AmberTools formal charge.")
+    args = list(_ARGS)
+    if preserve_orders:
+        args[args.index("-nc") + 1] = str(charge)
+        args.extend(("-j", "5"))
     mol = chem.Mol(graph)
     mol.RemoveAllConformers()
     frame = chem.Conformer(len(molecule.atoms))
@@ -179,7 +193,7 @@ def assign(graph: Any, molecule: Molecule, directory: Path) -> list[float]:
     log = directory / "antechamber.log"
     with log.open("x") as stream:
         process = subprocess.run(
-            [str(binary), *_ARGS],
+            [str(binary), *args],
             cwd=directory,
             stdout=stream,
             stderr=subprocess.STDOUT,
@@ -194,7 +208,9 @@ def assign(graph: Any, molecule: Molecule, directory: Path) -> list[float]:
     if not all((directory / f).is_file() for f in ("sqm.out", "charged.mol2")):
         raise RuntimeError(f"Incomplete AmberTools AM1-BCC output. Inspect {log}.")
     mol2 = (directory / "charged.mol2").read_text()
-    charges, details = _charges((directory / "sqm.out").read_text(), mol2, molecule)
+    charges, details = _charges(
+        (directory / "sqm.out").read_text(), mol2, molecule, formal_charge=charge
+    )
     _check_orders(graph, mol2)
     with (directory / "charges.csv").open("x", newline="") as stream:
         writer = csv.writer(stream)
@@ -220,7 +236,7 @@ def assign(graph: Any, molecule: Molecule, directory: Path) -> list[float]:
         dict(
             details,
             method="AM1-BCC",
-            command=["antechamber", *_ARGS],
+            command=["antechamber", *args],
             equalization="atomic paths",
             normalization="uniform offset to formal charge, OpenFF convention",
             provider_sha256={

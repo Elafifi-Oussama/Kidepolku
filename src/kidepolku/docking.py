@@ -12,7 +12,10 @@ from hashlib import sha256
 from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .complex_md import ComplexDynamics
 
 from . import _pdbqt
 from ._engine import fresh
@@ -145,6 +148,16 @@ class DockingResult:
     poses: tuple[DockedPose, ...]
     directory: Path
     provenance: Data = field(repr=False)
+
+    def dynamics(self, *, pose: int) -> ComplexDynamics:
+        """Check the selected pose and review its solvated OpenMM setup."""
+        from .complex_md import ComplexDynamics
+
+        if json.loads((self.directory / "docking.json").read_bytes()) != json.loads(
+            json.dumps(self.provenance)
+        ):
+            raise ValueError("Docking record changed after the search.")
+        return ComplexDynamics.open(self.directory, pose=pose)
 
 
 def _structure(

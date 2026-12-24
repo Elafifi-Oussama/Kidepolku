@@ -93,6 +93,14 @@ compound start in **Prepare ligand · 3D** and choose **Dock in BRD4**.
 symmetry-aware RMSD, inputs, runtime and why these scores cannot establish
 binding affinity.
 
+## Inspect the first motion of a docked complex
+
+With the docking and pinned OpenFF extras, select **Simulate pose 1**,
+review the charge model and choose **Run OpenMM**. See the ligand move
+relative to BRD4 in explicit water and salt. The [startup example](docs/COMPLEX_MD.md)
+records 21 frames over 0.2 ps. This checks preparation and initial motion.
+It cannot establish binding, stability or equilibration.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

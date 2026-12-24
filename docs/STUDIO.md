@@ -14,6 +14,25 @@ To use the SDF just prepared in this session choose **Dock in BRD4**
 in the ligand preparation view. The [docking guide](DOCKING.md) covers
 the known-site assumption, saved evidence and custom-ligand limits.
 
+## Simulate a selected pose
+
+Install the [complex environment](COMPLEX_MD.md). In a completed Vina
+search select a pose, then **Simulate pose 1** (the number follows your
+selection). Check the ligand form, charge method, mobile receptor and
+settings. Tick the confirmation and select **Run OpenMM**. Keep the
+panel open for the local calculation. **Back to poses** restores the
+selected prediction. Studio retains the last four searches in this
+session. Reopen older directories using Python.
+
+**Play** advances the measured frames. Drag the time slider to inspect
+the temperature, closest heavy pair, contact count and two RMSD traces.
+Pick an atom for its system serial. **Samples CSV**, **Motion JSON** and
+**Run details** export the table, fitted pocket and protocol. Keep the
+full **complex-** directory beside the original **docking-** directory.
+The DCD contains the solvent hidden in the view. These directories are
+separate from Results. A recorded preview can replay one saved pose only.
+Short startup motion cannot determine binding stability.
+
 ## Analyze a trajectory or log
 
 Open **Analyze** and change **Observable** to explore the recorded argon

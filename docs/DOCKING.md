@@ -7,6 +7,9 @@ setting up the search. Its crystal coordinates are held out of ligand
 preparation and used later for comparison. This is a known-site control.
 The receptor already has the conformation of the bound crystal structure.
 
+For a mobile receptor after the search, [simulate one selected pose](COMPLEX_MD.md).
+That step requires a separate protocol review and an MD charge assignment.
+
 ## Studio
 
 From the source directory use a fresh Python 3.12 environment. The

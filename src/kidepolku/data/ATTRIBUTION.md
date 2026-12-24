@@ -57,3 +57,12 @@ Retrieved on 2026-12-24. The source CIF SHA-256 is
 The name map follows a heavy-graph match of the CACTVS SMILES against
 the CCD atom and bond tables. The [docking example](../../../docs/DOCKING.md)
 uses this graph independently of the coordinates in 3MXF.
+
+### AM1-BCC reference for the JQ1 control
+
+Kidepolku calculated the 57 charges in `JQ1-bcc.json` on 2026-12-24
+from the independent seed-42 conformer of that CCD graph. The file
+records the input, output and provider hashes, raw values, uniform
+rounding correction and command (AmberTools 26.0, SQM 19). It includes
+no AmberTools program or parameter files. The [complex dynamics
+guide](../../../docs/COMPLEX_MD.md) explains the exact-input restriction.

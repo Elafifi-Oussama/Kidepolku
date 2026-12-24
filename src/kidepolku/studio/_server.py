@@ -18,9 +18,10 @@ from ..bio import ProteinComplex
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
+from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
 from ._analysis import analyze
-from ._docking import docking, remember
+from ._docking import complex_dynamics, docking, remember
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._ligand import ligand_preparation
@@ -47,6 +48,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/complex.js": ("complex.js", "text/javascript"),
     "/docking.js": ("docking.js", "text/javascript"),
     "/ligand.js": ("ligand.js", "text/javascript"),
     "/preparation.js": ("preparation.js", "text/javascript"),
@@ -75,6 +77,7 @@ class Session:
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
         self.dock_lock = Lock()
+        self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.runs: dict[str, Future[Data]] = {}
@@ -163,13 +166,21 @@ class Session:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
-        if action == "docking":
+        # A settings edit can supersede an in-flight read-only Vina review.
+        # Neither review mutates the session or starts a provider.
+        if action == "docking" and data.get("action") == "review":
+            with self.lock:
+                ligand_cache = self.dock_ligands.copy()
+            return docking(data, self.root, ligand_cache)
+        if action in ("docking", "complex"):
             if not self.dock_lock.acquire(blocking=False):
-                raise ValueError("A local docking calculation is active.")
+                raise ValueError("A local docking or complex calculation is active.")
             try:
                 with self.lock:
                     cache = self.dock_ligands.copy()
-                return docking(data, self.root, cache)
+                if action == "complex":
+                    return complex_dynamics(data, self.root, self.docked)
+                return docking(data, self.root, cache, self.docked)
             finally:
                 self.dock_lock.release()
         if action == "prepare-ligand":

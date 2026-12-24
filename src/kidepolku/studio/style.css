@@ -2033,3 +2033,38 @@ dd {
 .interaction-filters .dock-overlay { display:flex; align-items:center; justify-content:center; gap:7px; padding:6px 12px; min-height:34px; font-size:13px; white-space:normal; }
 .dock-overlay::before { content:""; border-radius:50%; width:10px; height:10px; background:#ff77c7; border:1px solid #b63a82; flex:none; }
 .pocket-work:has(.dock-strip).expanded .explorer-webgl { height:clamp(355px,calc(93dvh - 436px),680px); }
+
+/* The complex trajectory keeps measured values next to the fitted pocket. */
+.simulate-pose { padding:7px 15px; min-height:36px; font-size:13px; }
+.complex-work { container-type:inline-size; margin:0; }
+.complex-review { max-width:790px; margin:0 auto; overflow-wrap:anywhere; }
+.complex-review > * { margin-bottom:14px; }
+.complex-review h2 { margin-top:10px; }
+.complex-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:7px; }
+.complex-bar h2 { margin:0 auto 0 0; font-size:21px; }
+.complex-bar span { font-size:13px; font-weight:650; color:var(--deep); background:var(--aqua); padding:6px 12px; border-radius:20px; }
+.complex-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(255px,26%); gap:18px; margin:16px 0; }
+.complex-grid > * { min-width:0; }
+.complex-grid .explorer-webgl { height:clamp(390px,calc(93dvh - 350px),690px); }
+.complex-grid aside { border:1px solid var(--rule); border-radius:14px; background:var(--mist); padding:16px; }
+.complex-grid h3 { margin:0 0 8px; font-size:15px; }
+.complex-grid h3:not(:first-child) { margin-top:20px; }
+.complex-grid svg { display:block; font-size:11px; fill:var(--dim); margin-bottom:6px; width:100%; }
+.complex-grid aside div { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-variant-numeric:tabular-nums; align-items:baseline; margin:6px 0; }
+.complex-grid aside strong { font-size:17px; }
+.complex-grid .ligand-rms { color:#985000; }
+.complex-grid .protein-rms { color:var(--deep); }
+.complex-grid .explorer-play { gap:8px; }
+.complex-grid .explorer-play output { min-width:116px; text-align:center; }
+.complex-limit { color:#824108; background:#fff3e5; border-radius:9px; padding:10px 14px; font-size:13px; }
+.complex-work .analysis-actions { margin:12px 0; }
+@container (max-width:760px) {
+  .complex-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .complex-grid .explorer-webgl { height:clamp(280px,48vh,450px); }
+  .complex-grid aside svg { max-width:410px; margin:auto; }
+  .complex-grid .explorer-play { gap:5px; justify-content:space-between; }
+  .complex-grid .explorer-play output { min-width:0; font-size:12px; }
+  .complex-grid .explorer-play .light { padding:5px 7px; }
+  .complex-grid .explorer-play input { order:-1; flex-basis:100%; margin:0; }
+  .complex-grid .explorer-key { font-size:11px; gap:6px; left:4px; padding:4px; }
+}

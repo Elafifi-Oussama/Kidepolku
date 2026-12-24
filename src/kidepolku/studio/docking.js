@@ -2,7 +2,7 @@
 
 // Present a single local run. A saved preview never submits a search.
 const StudioDocking = (() => {
-  function show(panel, result, expanded = false) {
+  function show(panel, result, current, expanded = false) {
     const { record, reference } = result;
     const search = record.search;
     const control = !!reference;
@@ -46,6 +46,26 @@ const StudioDocking = (() => {
       Array.from(strip.children).forEach((el, i) =>
         el.setAttribute("aria-pressed", i === index),
       );
+      const pose = index + 1;
+      const saved = demo?.complex;
+      if ((!demo && result.key) || saved?.record.review.pose === pose) {
+        state.simulate = btn(
+          demo ? "View recorded dynamics" : "Simulate pose " + pose,
+          () => {
+            disposeMotion?.();
+            disposeMotion = null;
+            StudioComplex.open(
+              panel,
+              result.key,
+              pose,
+              current,
+              () => choose(index),
+              saved,
+            );
+          },
+          "primary simulate-pose",
+        );
+      } else state.simulate = null;
       StudioPocket.show(panel, result.frames[index], false, state);
     }
     for (const [i, p] of record.poses.entries()) {
@@ -108,7 +128,7 @@ const StudioDocking = (() => {
     if (demo) {
       controls.forEach((el) => (el.disabled = true));
       review.hidden = true;
-      if (demo.docking) show(panel, demo.docking, true);
+      if (demo.docking) show(panel, demo.docking, current, true);
       else panel.textContent = "This preview has no recorded Vina run.";
       return;
     }
@@ -174,7 +194,7 @@ const StudioDocking = (() => {
               });
               if (!valid(id)) return;
               status.textContent = "Saved in the Studio output folder · " + result.folder;
-              show(panel, result);
+              show(panel, result, () => valid(id));
               review.hidden = false;
             } catch (e) {
               if (!valid(id)) return;

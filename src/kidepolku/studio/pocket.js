@@ -402,6 +402,7 @@ const StudioPocket = (() => {
     sourceLabel.append(layer);
     sourceLabel.hidden = !r.recorded;
     options.append(filters, sourceLabel);
+    if (dock?.simulate) options.append(dock.simulate);
     const evidence = node("small", "", "interaction-status");
     evidence.setAttribute("role", "status");
     const measurements = node("div", "", "interaction-measurements");

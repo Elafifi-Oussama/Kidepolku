@@ -155,6 +155,30 @@ use **Crystal overlay** to compare poses. For other compounds, use
 **Dock in BRD4** after [ligand preparation](LIGAND_PREPARATION.md).
 Only the [JQ1 control](DOCKING.md) has a reference RMSD.
 
+### Follow the selected pose in water
+
+Use the [OpenFF and docking environment](COMPLEX_MD.md). With the
+preceding search result, select the rank you want to inspect.
+
+```text
+>>> startup = result.dynamics(pose=1)
+>>> print(startup.review)
+```
+
+Check the ligand charge, receptor and temperature target before proceeding.
+
+```text
+>>> md = startup.run(seed=42, steps=200, every=10, reviewed=True)
+>>> end = md.samples[-1]
+>>> print(end.time, end.ligand_rmsd, end.protein_rmsd, end.contacts)
+```
+
+In one BRD4–JQ1 startup the final values were 0.2 ps, 0.04268 nm,
+0.02673 nm and 42 heavy atom pairs within 0.40 nm. The ligand and
+protein use one protein Cα fit to the minimized first frame. The final
+temperature was 191.8 K at a target of 300 K. This short transient
+cannot establish equilibration or binding stability.
+
 ### Review protein preparation
 
 Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before

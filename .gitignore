@@ -21,3 +21,6 @@ kidepolku-docking-*/
 studies/docking-*/
 kidepolku-runs/
 studio-projects.sqlite3*
+
+kidepolku-complex-*/
+studies/complex-*/
