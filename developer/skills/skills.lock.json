@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "skills": {
+    "check-skills": {
+      "kind": "verbatim",
+      "upstream": "https://github.com/openai/codex-security/blob/5535211f92ac039342e19e320798dbb1333ca27a/plugins/codex-security/skills/check-skills/SKILL.md",
+      "licence": "Apache-2.0",
+      "upstream_sha256": "790204df7e162d44b4ea509bb67aaa1b61ffb1f602f6f01cad0ae89e085c16fb",
+      "files": {
+        "LICENSE": "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc",
+        "SKILL.md": "790204df7e162d44b4ea509bb67aaa1b61ffb1f602f6f01cad0ae89e085c16fb",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-engine-development": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "8ee30b59a913d9c930173ac14ff4d15d816b35e6a0bc7fb5e13bba2867977624",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-hpc-benchmarking": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "7e4945c8cdd5c200433953610c0d364d4a7bef0608e9c9bc807b9d8c3841a80f",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-numerical-accuracy": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "44ad8396bcc10eb2f58b40f848c3fb03df3f2031385ea530afb3d5ed608a6cb7",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-performance-optimization": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "2f6ff01c3efd2e8477c6fa6fadc6e568749621df3df4fdbd481fbee3b701bc14",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-quantum-chemistry": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "9b318942562712db392b164ea09f7fc2a4acecf871b947cb418a9f0d3e82ed2a",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-release-audit": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "540c690f5f201e20238e106a4872ebc4bac8ba2792eea46d02f822f2e472a316",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-reproducibility": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "6e8f5afe9a2710ef3d7de5cc0e02677bfd62d58cd09d9353f064f8dfe9b3af02",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-scientific-validation": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "9a3a838f50350a545a3105e4072ed2a05c219bf8ee12a96b67f4024e0118b030",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-studio-development": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "099399a8fc3c3ba2fd2662b3aa9a0364dde1589320ce338fe41684a1ab176254",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kidepolku-trajectory-analysis": {
+      "kind": "project",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "files": {
+        "SKILL.md": "6adef8fe993727759cbc70b833333360551d45578475c0dbc84d5910527528c4",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kp-evidence-check": {
+      "kind": "adapted",
+      "upstream": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/verification-before-completion/SKILL.md",
+      "licence": "MIT",
+      "upstream_sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3",
+      "files": {
+        "LICENSE": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400",
+        "SKILL.md": "c58d169a60ed6c15fff0e8429366c7c5bd442d445ebb7275885fa1843d3966c9",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kp-lammps-review": {
+      "kind": "adapted",
+      "upstream": "https://github.com/SciMate-AI/HPC-Skills/blob/4ea8069188d931875121cdd418d7a26e60f47152/skills/hpc-lammps/SKILL.md",
+      "licence": "MIT",
+      "upstream_sha256": "2307f0052bfb206d9575bdd1d03123bc3afd98ecee7c70d92de8d7b175e5b7e6",
+      "files": {
+        "LICENSE": "d074c9d9f5301162580ecf9ec2cbeec1c83e05efd84a5a8c6e2ce0e1775eb4d4",
+        "SKILL.md": "66f94eb464abd5d60cf664135e0e5fc8ff209d52093fbebe6ec2ebb9425126f5",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    },
+    "kp-md-review": {
+      "kind": "adapted",
+      "upstream": "https://github.com/K-Dense-AI/scientific-agent-skills/blob/e4e38c16181e688f379e7fbe287a9fae882b447d/skills/molecular-dynamics/SKILL.md",
+      "licence": "MIT",
+      "upstream_sha256": "1efb31165ec1477b37c31394ba04b5fb280d44db8907afdf2a956e48487f1136",
+      "files": {
+        "LICENSE": "09b02a3c9df3053c55531d503357a9c7cde275970e6c3ceaa1ddf5f0e90b40c1",
+        "SKILL.md": "f54cb8d6d811dcbb64aed7981b25f64279eaa81c908614da384e3d683d2f8f0f",
+        "agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      }
+    }
+  }
+}
