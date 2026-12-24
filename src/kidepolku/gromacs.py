@@ -247,6 +247,7 @@ class GROMACS:
             directory,
             dict(
                 state.metadata,
+                steps=state.steps,
                 engine="GROMACS",
                 commands=_COMMANDS,
                 energy_stdin=_SELECTION,

@@ -107,6 +107,26 @@ def test_grompp_failure_keeps_logs(tmp_path: Path) -> None:
     assert not (tmp_path / "provenance.json").exists()
 
 
+def test_static_force_record_matches_zero_step_deck(tmp_path: Path) -> None:
+    def static_output(*args: object) -> None:
+        (tmp_path / "energy.xvg").write_text(XVG.rsplit("0.002000", 1)[0])
+
+    with (
+        patch("kidepolku.gromacs._call", side_effect=static_output),
+        patch("importlib.metadata.version", return_value="mock"),
+        patch("importlib.import_module") as reader,
+    ):
+        trr = reader.return_value.TRRReader.return_value.__enter__.return_value
+        trr.__len__.return_value = 1
+        frame = trr.__getitem__.return_value
+        frame.time, frame.data, frame.has_forces = 0, {"step": 0}, True
+        frame.positions.tolist.return_value = [[0.25, 1, 1], [0.65, 1, 1]]
+        frame.forces.tolist.return_value = [[1, 0, 0], [-1, 0, 0]]
+        GROMACS(directory=tmp_path).energy_forces(pair())
+    assert "nsteps = 0" in (tmp_path / "run.mdp").read_text().splitlines()
+    assert json.loads((tmp_path / "provenance.json").read_bytes())["steps"] == 0
+
+
 def test_mocked_local_run(tmp_path: Path) -> None:
     def engine(
         cmd: list[str], *, cwd: Path, input: str, **kwargs: object
