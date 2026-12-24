@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from .backends import Backend, DryRun
     from .gromacs import GROMACS
     from .lammps.runner import LAMMPS, LAMMPSRun
-    from .openmm_backend import OpenMM
+    from .openmm_backend import OpenMM, OpenMMLangevin
 
 
 def _steps_for(duration: Quantity, timestep: Quantity) -> int:
@@ -74,7 +74,9 @@ class Simulation:
             raise ValueError("Stress sampling needs a positive integer number of steps.")
         return replace(self, stress_every=every)
 
-    def check(self, backend: LAMMPS | OpenMM | GROMACS | None = None) -> Report:
+    def check(
+        self, backend: LAMMPS | OpenMM | OpenMMLangevin | GROMACS | None = None
+    ) -> Report:
         """Collect all independent scientific checks without invoking a potential."""
         report = Report()
         if isinstance(self.ensemble, (NVE, NVT, NPT)):
@@ -142,9 +144,11 @@ class Simulation:
                 )
         from .gromacs import GROMACS, clock_error
         from .lammps.runner import LAMMPS
-        from .openmm_backend import OpenMM
+        from .openmm_backend import OpenMM, OpenMMLangevin
 
-        if backend is not None and not isinstance(backend, (GROMACS, LAMMPS, OpenMM)):
+        if backend is not None and not isinstance(
+            backend, (GROMACS, LAMMPS, OpenMM, OpenMMLangevin)
+        ):
             report.error(
                 "engine.dynamics",
                 "This engine does not support Simulation dynamics.",
@@ -253,7 +257,7 @@ class Simulation:
         ) or (backend is not None and not isinstance(backend, LAMMPS)):
             from ._portable import validate
 
-            validate(self, report)
+            validate(self, report, langevin=isinstance(backend, OpenMMLangevin))
         elif isinstance(backend, LAMMPS) and isinstance(self.ensemble, NPT):
             report.error(
                 "lammps.ensemble", "LAMMPS NPT is unsupported.", "Select NVE or NVT."
@@ -265,13 +269,15 @@ class Simulation:
         return _steps_for(duration, self.timestep)
 
     @overload
-    def run(self, *, duration: Quantity, backend: GROMACS | OpenMM) -> Dynamics: ...
+    def run(
+        self, *, duration: Quantity, backend: GROMACS | OpenMM | OpenMMLangevin
+    ) -> Dynamics: ...
     @overload
     def run(self, *, duration: Quantity, backend: LAMMPS) -> LAMMPSRun: ...
     @overload
     def run(self, *, duration: Quantity, backend: Backend | None = None) -> DryRun: ...
     @overload
-    def run(self, steps: int, backend: GROMACS | OpenMM) -> Dynamics: ...
+    def run(self, steps: int, backend: GROMACS | OpenMM | OpenMMLangevin) -> Dynamics: ...
     @overload
     def run(self, steps: int, backend: LAMMPS) -> LAMMPSRun: ...
     @overload
@@ -280,7 +286,7 @@ class Simulation:
     def run(
         self,
         steps: int | None = None,
-        backend: Backend | LAMMPS | GROMACS | OpenMM | None = None,
+        backend: Backend | LAMMPS | GROMACS | OpenMM | OpenMMLangevin | None = None,
         *,
         duration: Quantity | None = None,
     ) -> DryRun | LAMMPSRun | Dynamics:
@@ -288,7 +294,7 @@ class Simulation:
         from .backends import DryRun, Local
         from .gromacs import GROMACS
         from .lammps.runner import LAMMPS
-        from .openmm_backend import OpenMM
+        from .openmm_backend import OpenMM, OpenMMLangevin
 
         if duration is not None:
             if steps is not None:
@@ -296,7 +302,7 @@ class Simulation:
             steps = self.steps_for(duration)
         if steps is None:
             raise ValueError("Specify steps or duration.")
-        if isinstance(backend, (LAMMPS, GROMACS, OpenMM)):
+        if isinstance(backend, (LAMMPS, GROMACS, OpenMM, OpenMMLangevin)):
             return backend.execute(self, steps)
 
         if type(steps) is not int or steps <= 0:

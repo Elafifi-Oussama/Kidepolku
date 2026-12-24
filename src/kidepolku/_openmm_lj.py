@@ -1,4 +1,4 @@
-"""Portable shifted Lennard-Jones NVE on OpenMM's Reference platform."""
+"""Shifted Lennard-Jones with synchronized NVE or explicit Langevin-middle NVT."""
 
 from __future__ import annotations
 
@@ -6,26 +6,48 @@ import math
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .openmm_backend import OpenMMLangevin
 
 from ._dcd import finish_map, write_frame, write_labels
 from ._engine import Dynamics, fresh
 from ._portable import finish, initial_state
+from .ensembles import NVT
 from .lammps.parse import Thermo
 from .lammps.real import per_cell
 from .simulation import Simulation
-from .units import K, Pa, kJ_per_mol, nm
+from .units import K, Pa, kJ_per_mol, nm, ps
 
 
-def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynamics:
-    """Integrate the shared initial condition with synchronized velocity Verlet."""
-    state = initial_state(sim, steps)
+def _internal_energy(v: Any, mass: float) -> float:
+    """Project out translation on a copy for the 3N-3 kinetic observable only."""
+    np = import_module("numpy")
+    if not np.isfinite(v).all():
+        raise ValueError("Nonfinite OpenMM velocities.")
+    return float(0.5 * mass * np.sum((v - v.mean(axis=0)) ** 2))
+
+
+def execute(
+    sim: Simulation,
+    steps: int,
+    directory: str | Path | None,
+    *,
+    bath: OpenMMLangevin | None = None,
+) -> Dynamics:
+    """Integrate a common shifted pair potential with the explicitly selected clock."""
+    state = initial_state(sim, steps, bath=bath)
+    every = bath.every if bath is not None else 1
+    if steps % every:
+        raise ValueError("Choose steps divisible by the sampling stride.")
     try:
         mm = import_module("openmm")
         app = import_module("openmm.app")
     except ImportError as exc:
         raise RuntimeError("Install the optional 'kidepolku[openmm]' extra.") from exc
 
+    platform = mm.Platform.getPlatformByName("CPU" if bath is not None else "Reference")
     output = fresh(directory, "openmm")
     u = mm.unit
     system = mm.System()
@@ -60,12 +82,44 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
         topology.addAtom(atom.symbol, None, topology.addResidue(atom.symbol, chain))
 
     dt = state.dt * u.picosecond
-    integrator = mm.CustomIntegrator(dt)
-    integrator.addComputePerDof("v", "v+0.5*dt*f/m")
-    integrator.addComputePerDof("x", "x+dt*v")
-    integrator.addComputePerDof("v", "v+0.5*dt*f/m")
-    platform = mm.Platform.getPlatformByName("Reference")
-    context = mm.Context(system, integrator, platform)
+    metadata: dict[str, Any] = {}
+    velocities = None
+    if bath is None:
+        integrator = mm.CustomIntegrator(dt)
+        integrator.addComputePerDof("v", "v+0.5*dt*f/m")
+        integrator.addComputePerDof("x", "x+dt*v")
+        integrator.addComputePerDof("v", "v+0.5*dt*f/m")
+        context = mm.Context(system, integrator, platform)
+        metadata["integrator"] = "velocity Verlet, synchronized velocities"
+    else:
+        ensemble = sim.ensemble
+        assert isinstance(ensemble, NVT) and ensemble.temperature is not None
+        assert ensemble.thermostat and ensemble.thermostat.coupling_time and sim.seed
+        friction = 1 / ensemble.thermostat.coupling_time.to(ps).value
+        integrator = mm.LangevinMiddleIntegrator(
+            ensemble.temperature.to(K).value * u.kelvin, friction / u.picosecond, dt
+        )
+        integrator.setRandomNumberSeed(sim.seed + 10_000)
+        options = {"Threads": "1", "DeterministicForces": "true"}
+        context = mm.Context(system, integrator, platform, options)
+        np = import_module("numpy")
+        velocities = np.lib.format.open_memmap(
+            output / "velocities_nm_ps.npy",
+            mode="w+",
+            dtype="<f8",
+            shape=(steps // every + 1, len(state.positions), 3),
+        )
+        metadata.update(
+            integrator="LangevinMiddleIntegrator",
+            platform_properties={
+                key: platform.getPropertyValue(context, key) for key in options
+            },
+            friction_per_ps=friction,
+            noise_seed=integrator.getRandomNumberSeed(),
+            velocities="velocities_nm_ps.npy, unprojected nm/ps, initialized at step zero, half-step thereafter",
+            kinetic_method="Subtract equal-mass COM velocity for measurement only, 3N-3 degrees of freedom",
+            limits="Staggered KE and position terms. Pressure and total energy are not synchronized.",
+        )
     context.setPositions(state.positions * u.nanometer)
     context.setVelocities(state.velocities * u.nanometer / u.picosecond)
 
@@ -80,21 +134,33 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
     rows = []
     trajectory = output / "trajectory.dcd"
     with (output / "trajectory.dcd.atoms.json").open("x", encoding="ascii") as mapping:
-        write_labels(output, next(iter(sim.system.atoms())).symbol, state, mapping)
+        write_labels(
+            output, next(iter(sim.system.atoms())).symbol, state, mapping, stride=every
+        )
         with trajectory.open("xb") as stream:
-            dcd = app.DCDFile(stream, topology, dt)
-            for step in range(steps + 1):
+            dcd = app.DCDFile(stream, topology, dt, interval=every)
+            for step in range(0, steps + 1, every):
                 if step:
-                    integrator.step(1)
+                    integrator.step(every)
                 endpoint = step in (0, steps)
                 obs = context.getState(
                     getPositions=True,
-                    getVelocities=endpoint,
+                    getVelocities=endpoint or bath is not None,
                     getForces=endpoint,
                     getEnergy=True,
                     getParameterDerivatives=True,
                     enforcePeriodicBox=False,
                 )
+                if bath is not None and (
+                    obs.getStepCount() != step
+                    or not math.isclose(
+                        obs.getTime().value_in_unit(u.picosecond),
+                        step * state.dt,
+                        rel_tol=1e-9,
+                        abs_tol=1e-9,
+                    )
+                ):
+                    raise ValueError("OpenMM reporting clock mismatch.")
                 if endpoint:
                     save("initial.xml" if step == 0 else "final.xml", obs)
                 write_frame(
@@ -104,7 +170,14 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
                     obs.getPositions(asNumpy=True).value_in_unit(u.nanometer),
                     state.box,
                 )
-                ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
+                if velocities is None:
+                    ke = obs.getKineticEnergy().value_in_unit(u.kilojoules_per_mole)
+                else:
+                    v = obs.getVelocities(asNumpy=True).value_in_unit(
+                        u.nanometer / u.picosecond
+                    )
+                    ke = _internal_energy(v, state.mass)
+                    velocities[step // every] = v
                 pe = obs.getPotentialEnergy().value_in_unit(u.kilojoules_per_mole)
                 virial = -obs.getEnergyParameterDerivatives()["scale"]
                 pressure = per_cell((2 * ke + virial) * kJ_per_mol) / (3 * volume)
@@ -119,6 +192,9 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
                     )
                 )
         finish_map(trajectory, mapping)
+    if velocities is not None:
+        velocities.flush()
+        del velocities
     return finish(
         state,
         output,
@@ -129,11 +205,12 @@ def execute(sim: Simulation, steps: int, directory: str | Path | None) -> Dynami
             version=version("openmm"),
             build=mm.version.full_version,
             platform=platform.getName(),
-            integrator="velocity Verlet, synchronized velocities",
+            **metadata,
             degrees_of_freedom=dof,
             trajectory_unit="angstrom",
             trajectory_mapping="trajectory.dcd.atoms.json",
             trajectory_images="absolute from continuous OpenMM positions",
             pressure_method="(2 KE - dU(scale*r)/dscale at scale=1) / (3 V)",
         ),
+        every=every,
     )

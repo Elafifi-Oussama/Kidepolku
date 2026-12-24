@@ -7,6 +7,7 @@ not automatically imply a tested Kidepolku workflow.
 | System | Entry point | Tested boundary |
 | --- | --- | --- |
 | [Argon](OPENMM_HANDOFF.md) | `Simulation.run(backend=OpenMM(), ...)` | Shifted Lennard-Jones NVE, matched initial velocities, fixed box and mapped trajectory |
+| [Argon at fixed temperature](OPENMM_HANDOFF.md#argon-at-fixed-temperature) | `Simulation.run(backend=OpenMM.langevin_middle(every=25), ...)` | Neutral classical Ar with a fixed box and explicit coupling time. Half-step velocities and projected temperature on CPU. |
 | [Classical small molecules](NAMED_STUDIES.md) | `Substance(...).single_point(...)` | Energy and forces at the supplied geometry under the selected model |
 | [A solute in water](SOLUTION.md) | `compound.dissolve(...)` followed by `solution.simulate(...)` | One solute, optional salt, NVT or isotropic NPT with the documented charge providers |
 | [Ubiquitin control](OPENMM.md) | `ProteinSimulation(...)` | Reviewed 1UBQ chain A with its fixed preparation choices |

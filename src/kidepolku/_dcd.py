@@ -14,7 +14,9 @@ from .trajectory import AtomIdentity
 from .units import fs, ps
 
 
-def write_labels(directory: Path, symbol: str, state: State, mapping: TextIO) -> None:
+def write_labels(
+    directory: Path, symbol: str, state: State, mapping: TextIO, *, stride: int = 1
+) -> None:
     """Bind the engine's particle order to decimal PDB serials and writer labels."""
     labels = []
     with (directory / "system.pdb").open("x", encoding="ascii") as pdb:
@@ -32,7 +34,7 @@ def write_labels(directory: Path, symbol: str, state: State, mapping: TextIO) ->
                 f"{chain}{site.resid:4d}    {xyz}  1.00  0.00          {symbol:>2}\n"
             )
         pdb.write("END\n")
-    start_map(mapping, labels, (state.dt * ps).to(fs).value, 1)
+    start_map(mapping, labels, (state.dt * ps).to(fs).value, stride)
 
 
 def start_map(

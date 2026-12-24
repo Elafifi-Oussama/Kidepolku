@@ -1,4 +1,4 @@
-"""A shared classical NVE state, with explicit velocities in nm/ps."""
+"""A shared classical starting state, with explicit velocities in nm/ps."""
 
 from __future__ import annotations
 
@@ -7,10 +7,13 @@ import math
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .openmm_backend import OpenMMLangevin
 
 from ._engine import Dynamics, record
-from .ensembles import NVE
+from .ensembles import NVE, NVT, Thermostat
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .lammps.analysis import summarize
 from .lammps.parse import Thermo
@@ -40,7 +43,7 @@ class State:
     metadata: dict[str, Any]
 
 
-def validate(sim: Simulation, report: Report) -> None:
+def validate(sim: Simulation, report: Report, *, langevin: bool = False) -> None:
     """Always fail closed outside the verified cross-engine protocol."""
     if sim.stress_every is not None:
         report.error(
@@ -64,7 +67,26 @@ def validate(sim: Simulation, report: Report) -> None:
         )
         return
     ensemble = sim.ensemble
-    if (
+    if langevin:
+        if (
+            not isinstance(ensemble, NVT)
+            or not isinstance(ensemble.thermostat, Thermostat)
+            or ensemble.thermostat.coupling_time is None
+        ):
+            report.error(
+                "langevin.ensemble",
+                "Langevin middle requires NVT and an explicit thermostat coupling time.",
+                "Use NVT(85*K, Thermostat(100*fs)).",
+            )
+        if any(
+            a.symbol != "Ar" or a.mass != 39.948 * g_per_mol for a in sim.system.atoms()
+        ):
+            report.error(
+                "langevin.argon",
+                "This Langevin protocol requires argon of mass 39.948 g/mol.",
+                "Use neutral Ar atoms with the specified mass.",
+            )
+    elif (
         not isinstance(ensemble, NVE)
         or ensemble.shared_velocities is not True
         or ensemble.initial_temperature is None
@@ -109,30 +131,45 @@ def validate(sim: Simulation, report: Report) -> None:
             "A common velocity seed is required.",
             "Use an integer in [1, 900000000].",
         )
-    if report.ok:
+    if report.ok and langevin:
+        report.passed(
+            "langevin",
+            "Shifted LJ argon, Langevin middle on CPU, no long-range correction.",
+        )
+    elif report.ok:
         report.passed(
             "portable",
             "Shifted LJ, identical starting velocities, no baths or long-range correction.",
         )
 
 
-def initial_state(sim: Simulation, steps: int) -> State:
+def initial_state(
+    sim: Simulation, steps: int, *, bath: OpenMMLangevin | None = None
+) -> State:
     """Normalise one isotropic draw to zero COM momentum and 3N−3 kinetic DOFs."""
     from .provenance import _inputs
 
     if type(steps) is not int or steps <= 0:
         raise ValueError("Choose a positive integer number of steps.")
-    report = sim.check()
-    if not isinstance(sim.ensemble, NVE) or not sim.ensemble.shared_velocities:
+    report = sim.check(bath)
+    if bath is None and (
+        not isinstance(sim.ensemble, NVE) or not sim.ensemble.shared_velocities
+    ):
         validate(sim, report)
     if not report.ok:
         raise ValueError(str(report))
     atoms = list(sim.system.atoms())
     lj = sim.potential
     assert isinstance(lj, LennardJones) and atoms[0].mass is not None
-    assert isinstance(sim.ensemble, NVE) and sim.ensemble.initial_temperature is not None
+    assert isinstance(sim.ensemble, (NVT, NVE))
+    target = (
+        sim.ensemble.temperature
+        if isinstance(sim.ensemble, NVT)
+        else sim.ensemble.initial_temperature
+    )
+    assert target is not None
     mass = atoms[0].mass.to(g_per_mol).value
-    temp = sim.ensemble.initial_temperature.to(K).value
+    temp = target.to(K).value
     rng = random.Random(sim.seed)
     n = len(atoms)
     axes = []
@@ -174,10 +211,20 @@ def finish(
     trajectory: Path,
     rows: list[Thermo],
     metadata: dict[str, Any],
+    *,
+    every: int = 1,
 ) -> Dynamics:
     """Check all step labels and preserve the common time series with units."""
-    if len(rows) != state.steps + 1 or any(r.step != i for i, r in enumerate(rows)):
-        raise ValueError("Expected one thermo sample per step, including step zero.")
+    if (
+        type(every) is not int
+        or every <= 0
+        or state.steps % every
+        or len(rows) != state.steps // every + 1
+        or any(r.step != i * every for i, r in enumerate(rows))
+    ):
+        raise ValueError(
+            "Expected a complete regular thermo series including step zero and the final step."
+        )
     if not trajectory.is_file() or not trajectory.stat().st_size:
         raise ValueError("Missing or empty trajectory.")
     with (directory / "thermo.csv").open("x", newline="") as out:
@@ -200,7 +247,7 @@ def finish(
                 (r.step, r.temperature.to(K).value, r.pressure.to(Pa).value, *energies)
             )
     _, results = summarize(
-        tuple(rows), thermo_every=1, equilibration_fraction=0.2, block_size=10
+        tuple(rows), thermo_every=every, equilibration_fraction=0.2, block_size=10
     )
     run = Dynamics(
         directory, trajectory, *results, thermo=tuple(rows), timestep=state.dt * ps
@@ -210,7 +257,7 @@ def finish(
         {
             **state.metadata,
             **metadata,
-            "sample_every": 1,
+            "sample_every": every,
             "discard_fraction": 0.2,
             "block_size": 10,
         },

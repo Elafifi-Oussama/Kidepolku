@@ -72,7 +72,7 @@ release decision or method count.
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M26 · NVE propagation | — | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | P | P | — | — | P | P | — |
-| M27 · NVT propagation | — | [W·nvt](#ev-nvt) | [W·V14a](#ev-v14a) [W·V14b](#ev-v14b) | [W·ub](#ev-ub) | P | P | — | — | P | P | — |
+| M27 · NVT propagation | — | [W·nvt](#ev-nvt) | [W·V14a](#ev-v14a) [W·V14b](#ev-v14b) | [W·ub](#ev-ub) [W·ArL](#ev-arl) | P | P | — | — | P | P | — |
 | M28 · Isotropic NPT | — | U | [W·V15a](#ev-v15a) [W·V15b](#ev-v15b) | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
 | M29 · Restart continuity | P | P | [W·V16a](#ev-v16a) [W·V16b](#ev-v16b) | [W·restart](#ev-restart) | U | — | — | — | U | U | — |
 | M30 · Independent replicas | [W·rep](#ev-rep) | [W·rep](#ev-rep) | P | P | U | U | — | — | U | U | — |
@@ -82,7 +82,7 @@ release decision or method count.
 | Method | Core | LMP | GMX | OMM | AmberTools | ASE | MDAnalysis | RD/FF | NAMD | HOOMD-blue | MDT |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M31 · Nosé–Hoover | — | [W·nvt](#ev-nvt) | P | U | U | U | — | — | U | U | — |
-| M32 · Langevin middle | — | U | U | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
+| M32 · Langevin middle | — | U | U | [W·ub](#ev-ub) [W·ArL](#ev-arl) | U | U | — | — | U | U | — |
 | M33 · Stochastic rescaling | — | U | [W·V14a](#ev-v14a) [W·V14b](#ev-v14b) | U | U | U | — | — | U | U | — |
 | M34 · Volume controller | — | U | U | [W·ub](#ev-ub) | P | U | — | — | U | U | — |
 
@@ -231,6 +231,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-m1"></a>**m1** | [`test_pinned_input`](../tests/test_neon.py#L16), [`test_grid_and_raw_derivative`](../tests/test_neon.py#L35), [`test_real_pair`](../tests/test_neon_lammps.py#L123), [`test_halt_when_pair_crosses_guard`](../tests/test_neon_lammps.py#L150) | Owner table, real pair and guard. |
 | <a id="ev-m3"></a>**m3** | [`test_reference_and_symmetry`](../tests/test_neon_m3.py#L199), [`test_trimer_derivative`](../tests/test_neon_m3.py#L228), [`test_switches`](../tests/test_neon_m3.py#L266), [`test_overlay_preserves_halt`](../tests/test_neon_m3.py#L300) | Real local trimer using the owner binary. No engine distribution or MPI claim. |
 | <a id="ev-vel"></a>**vel** | [`test_velocity_units_and_momentum`](../tests/test_shared_state.py#L44) | Same field and COM removal, with engine-unit conversion. |
+| <a id="ev-arl"></a>**ArL** | [CPU controls](../tests/test_openmm_nvt.py) · [M27 extension](../developer/benchmarks/M27.md#openmm-langevin-middle-extension) | Explicit argon NVT with half-step velocities and a mapped DCD. The original seed 42 window still flags drift. Only the kinetic marginal was screened. |
 | <a id="ev-nvt"></a>**nvt** | [`test_integrators`](../tests/test_lammps_inputs.py#L56), [`test_real_evidence`](../tests/test_lammps_run.py#L134) | Native integration choice and short LJ NVT execution. |
 | <a id="ev-pair"></a>**pair** | [`test_real_pair`](../tests/test_lammps_run.py#L105), [`test_openmm_lj_real_periodic_pair`](../tests/test_openmm_lj.py#L63) | LAMMPS dump or initial OpenMM XML for the LJ pair. The latter is not a general force reader. |
 | <a id="ev-tensor"></a>**tensor** | [`test_free_neon`](../tests/test_neon_stress.py#L227), [`test_pair_virial`](../tests/test_neon_stress.py#L240), [`test_same_frame_difference`](../tests/test_neon_stress.py#L245), [`test_atomic_stress_sign`](../tests/test_neon_stress.py#L271), [`test_ne3_sector_dilation`](../tests/test_neon_stress.py#L301) | Local M1/M3 tensor arithmetic, sign and volume derivatives. |

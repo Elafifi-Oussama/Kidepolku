@@ -1755,6 +1755,33 @@ def p10_pressure():
 >>> run.directory / "thermo.csv"
 ```
 
+## ضبط حرارة الأرجون باستخدام OpenMM
+
+بعد تثبيت إضافة OpenMM شغّل `python examples/openmm_argon_nvt.py` من مجلد المشروع
+أو استخدم المثال التالي. يبدأ الصندوق بـ216 ذرة أرجون متعادلة عند 85 كلفن.
+الخطوة 2 فيمتوثانية وزمن الاقتران 100 فيمتوثانية، أي أن معامل الاحتكاك 10 لكل
+بيكوثانية. يبقى `OpenMM()` العادي لمسار NVE عند استخدام هذا النموذج.
+
+```pycon
+>>> from examples.openmm_argon_nvt import argon_bath
+>>> from kidepolku import OpenMM, ps
+>>> study = argon_bath()
+>>> backend = OpenMM.langevin_middle(every=25)
+>>> print(study.check(backend))
+>>> run = study.run(duration=64 * ps, backend=backend)
+>>> review = run.diagnose("temperature", discard=161)
+>>> print(review.mean, review.uncertainty, review.warnings)
+```
+
+نسجّل كل 25 خطوة، أي كل 50 فيمتوثانية. نستبعد صراحةً أول 161 قراءة من الصفر
+حتى 8 بيكوثوانٍ. يحفظ [المسار](OPENMM_HANDOFF.md#argon-at-fixed-temperature)
+المواضع عند وقت التسجيل. تُحسب الحرارة من سرعات نصف الخطوة بعد طرح حركة مركز
+الكتلة للقياس فقط. يجمع الضغط ومجموع الطاقة بين قيم من زمنين متقاربين.
+ظهر تحذير انجراف للبذرة 42 في أول 32 بيكوثانية. عند تمديد المسار إلى 64
+بيكوثانية أعطى الفحص ‎85.064 ± 0.177‎ كلفن على OpenMM 8.6.1 باستخدام المعالج.
+أعطت [خمس بدايات جديدة](../developer/benchmarks/M27.md#openmm-langevin-middle-extension)
+‎85.108 ± 0.083‎ كلفن، والخطأ المعياري هنا بين التكرارات. لا يثبت الفحص الاتزان.
+
 ## V15a · فحص مقترح ضبط الضغط
 
 نستخدم صندوق الأرجون نفسه مع تحكم حراري وضغط مستهدف 1 بار. نختار C-rescale لجميع المحاور كل خمس خطوات وزمن اقتران 2 بيكوثانية. الانضغاطية 0.0001 لكل بار قيمة اختبار بلا ادعاء أنها خاصية مقاسة للأرجون. الأمر يفحص إعدادات المحرك فقط.

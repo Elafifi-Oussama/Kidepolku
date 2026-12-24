@@ -1711,6 +1711,34 @@ Use bath from V14a. The local CPU run stores all 21 records in thermo.csv and ke
 >>> run.directory / "thermo.csv"
 ```
 
+## Argon NVT with OpenMM
+
+From the checkout, install the OpenMM extra and run
+`python examples/openmm_argon_nvt.py` or use the following from the root.
+The 216 neutral Ar sites start at 85 K with a 2 fs step. An explicit
+100 fs thermostat time gives 10/ps friction. Plain `OpenMM()` keeps
+the NVE route for monatomic LJ.
+
+```pycon
+>>> from examples.openmm_argon_nvt import argon_bath
+>>> from kidepolku import OpenMM, ps
+>>> study = argon_bath()
+>>> backend = OpenMM.langevin_middle(every=25)
+>>> print(study.check(backend))
+>>> run = study.run(duration=64 * ps, backend=backend)
+>>> review = run.diagnose("temperature", discard=161)
+>>> print(review.mean, review.uncertainty, review.warnings)
+```
+
+Every 25 steps gives 50 fs between samples. Discarding 161 measurements
+excludes step zero through 8 ps. The [mapped trajectory](OPENMM_HANDOFF.md#argon-at-fixed-temperature)
+stores positions at the reporting clock. The temperature removes translation
+from half-step velocities for measurement only. Pressure and total energy mix
+different time levels. Seed 42 flagged possible drift in the original 32 ps
+window. The 64 ps diagnostic gave 85.064 ± 0.177 K on OpenMM 8.6.1 CPU.
+The [five new starts](../developer/benchmarks/M27.md#openmm-langevin-middle-extension)
+gave 85.108 ± 0.083 K (SEM across replicas). Neither check proves equilibration.
+
 ## V15a · Inspect an isotropic pressure proposal
 
 Use the same argon cell with a v-rescale bath. This synthetic control sets a 2 ps barostat time, 1 bar target and isotropic C-rescale every five steps. The test compressibility 0.0001 per bar is an illustrative input without a materials claim. This call verifies the processed MDP only.

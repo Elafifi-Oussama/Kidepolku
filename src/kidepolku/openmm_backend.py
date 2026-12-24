@@ -186,10 +186,35 @@ class ProteinSimulation:
 
 
 @dataclass(frozen=True)
+class OpenMMLangevin:
+    """Explicit CPU Langevin-middle protocol for neutral, monatomic argon."""
+
+    every: int
+    directory: str | Path | None
+
+    def __post_init__(self) -> None:
+        if type(self.every) is not int or self.every <= 0:
+            raise ValueError("Choose a positive integer sampling stride in steps.")
+
+    def execute(self, simulation: Simulation, steps: int) -> Dynamics:
+        """Save temperature, trajectory and half-step velocities on the same clock."""
+        from ._openmm_lj import execute
+
+        return execute(simulation, steps, self.directory, bath=self)
+
+
+@dataclass(frozen=True)
 class OpenMM:
     """Run on OpenMM's CPU platform in a fresh local directory."""
 
     directory: str | Path | None = None
+
+    @staticmethod
+    def langevin_middle(
+        *, every: int = 1, directory: str | Path | None = None
+    ) -> OpenMMLangevin:
+        """Select NVT with friction equal to the inverse thermostat coupling time."""
+        return OpenMMLangevin(every, directory)
 
     def execute(self, simulation: Simulation, steps: int) -> Dynamics:
         """Run the shared NVE Lennard-Jones protocol."""
