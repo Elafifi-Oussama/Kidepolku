@@ -425,6 +425,59 @@ expose the service publicly. Browser requests cannot provide provider
 executables, commands, input scripts or server paths. Use a trusted local
 environment. The interface does not manage accounts or submit cluster jobs.
 
+## Search online across databases
+
+Open **Search online** in General, Proteins, Peptides or Protein–ligand.
+The installed app needs internet access for discovery. The offline session
+and the standalone preview omit this button. Opening the dialog starts
+with a blank query. It never imports text from your local files or history.
+
+**Use only public names in this dialog.** After a short pause while you
+type, Studio sends names to the selected services. **All** uses PubChem,
+UniProtKB and PDBe. Protein, peptide and structure lookups start at two
+characters. PubChem offers live suggestions for simple names starting at
+three characters alongside local spelling hints. Press Enter or click
+**Search** to request the actual PubChem records even if a suggestion is
+missing. In **Compounds**, formula and SMILES are submitted only on
+Search or Enter. Each results panel has its own pages and errors.
+
+| Choose | Try | What you can inspect |
+| --- | --- | --- |
+| All | `insulin` | Separate chemical, protein, annotated peptide and PDB hits. A shared word does not establish identity. |
+| Compounds | `methane`, or Formula `C2H6O` | Select a PubChem CID to open it in the molecule workspace. Opening a compound from a specialist workspace switches to General and closes that analysis. Export unsaved analysis first. |
+| Proteins | `insulin` or `P01308` | Inspect the organism, accession, canonical sequence and linked PDB IDs. Keyword matches can include related proteins. |
+| Peptides | `oxytocin` or `P01178` | Inspect parent entries carrying UniProt Peptide annotations. **Save FASTA** on the desired fragment uses the annotated positions only. |
+| PDB structures | `ubiquitin` or `1UBQ` | Search PDBe and open a supported four-character entry from RCSB PDB. Use **Ribbon**, **Sticks**, **Fit** or **Save PDB**. |
+
+UniProt positions start at 1 and include both endpoints. For human
+oxytocin the annotation on P01178 spans 20–28, giving nine residues
+from the 125-residue precursor. The count shown in Peptides is the
+number of matching parent entries. A parent can have several annotations.
+The FASTA fragment is an unmodified subsequence. It cannot represent
+disulfides, terminal chemistry or other processing. Uncertain intervals
+have no fragment export. Some synthetic peptides and small molecules
+are only discoverable by chemical name in PubChem.
+
+**Try AlphaFold model** requests a prediction for the parent accession.
+Mean Cα pLDDT is a confidence score. Linked experimental structures may
+cover only part of the parent or include other molecules. Review chain
+coverage before interpreting a hit. The local 3D viewer requires WebGL,
+uses the first model and limits previews to 50,000 coordinate records.
+The original PDB file remains available when rendering fails. Legacy PDB
+format and the existing AlphaFold monomer checks apply. For mmCIF-only
+records, follow the source link. No structure is automatically prepared
+for simulation, and molecular engines are unnecessary for searching.
+
+Discovery pages are transient. Selected UniProt, PDB and AlphaFold data
+use the existing verified file cache. Expand **Source, retrieval time
+and SHA-256** for the selected files. Reopening an ID can reuse an earlier
+download. Counts and available records can change at the source.
+See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
+[UniProt](https://www.uniprot.org/help/api_queries),
+[PDBe](https://www.ebi.ac.uk/pdbe/search/),
+[RCSB PDB](https://www.rcsb.org/) and
+[AlphaFold DB](https://alphafold.ebi.ac.uk/).
+
 ## From search to review
 
 1. Studio opens with caffeine labelled as a saved example. Six examples

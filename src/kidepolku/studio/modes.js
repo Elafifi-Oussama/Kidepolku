@@ -220,6 +220,12 @@ const StudioModes = (() => {
     }
     source.value = Object.keys(profile.tools)[0];
     form.append(node("h1", profile.label), node("p", profile.summary), menu);
+    if (!demo && !catalog.offline && [profiles.proteins, profiles.peptides, profiles.binding].includes(profile)) {
+      const scope = profile === profiles.peptides ? "peptides" : profile === profiles.proteins ? "proteins" : "all";
+      const online = btn("Search online", () => StudioDatabases.open(scope), "db-launch");
+      online.prepend(glyph("db"));
+      menu.prepend(online);
+    }
     if (profile === profiles.dynamics) {
       const water = btn("Simulate in water", () => activate("water"), "light start-water");
       water.disabled = !!active?.local;
@@ -272,5 +278,5 @@ const StudioModes = (() => {
       ? Object.fromEntries(keys.filter((k) => k in options).map((k) => [k, options[k]]))
       : options;
   }
-  return { init, sidebar, highlight, metrics };
+  return { init, sidebar, highlight, metrics, activate };
 })();

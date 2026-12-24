@@ -29,12 +29,23 @@ SEARCH_PROPERTIES = (
     "Title,IUPACName,MolecularFormula,Charge,ConformerCount3D,SMILES,InChIKey"
 )
 SEARCH_LIMIT = 25
+UNIPROT_FIELDS = "accession,id,protein_name,organism_name,length,reviewed,ft_peptide"
+PDB_FIELDS = "pdb_id,title,experimental_method,resolution"
 _ROUTES = {
     "files.rcsb.org": r"/download/[1-9][A-Z0-9]{3}\.pdb",
     "alphafold.ebi.ac.uk": (
         rf"/api/prediction/{ACCESSION}|/files/AF-{ACCESSION}-F1-model_v[1-9][0-9]{{0,3}}\.pdb"
     ),
-    "rest.uniprot.org": rf"/uniprotkb/{ACCESSION}\.json",
+    "rest.uniprot.org": (
+        rf"/uniprotkb/{ACCESSION}\.json"
+        r"|/uniprotkb/search\?query=(?:[a-zA-Z0-9._-]|%20|%2A|%22|%3A){1,145}"
+        rf"&format=json&size=8&fields={UNIPROT_FIELDS}(?:&cursor=[a-zA-Z0-9_-]{{1,256}})?"
+    ),
+    "www.ebi.ac.uk": (
+        r"/pdbe/search/pdb/select\?q=(?:[a-zA-Z0-9._-]|%20|%22|%3A){1,145}"
+        rf"&fl={PDB_FIELDS}&rows=8&wt=json&group=true&group.field=pdb_id"
+        r"&group.ngroups=true&start=[0-9]{1,8}"
+    ),
     "pubchem.ncbi.nlm.nih.gov": (
         r"/rest/autocomplete/compound/[a-z][a-z0-9-]{2,39}/json\?limit=10"
         r"|"
@@ -50,7 +61,7 @@ _ROUTES = {
 _LIMIT = 12 * 1024 * 1024
 _TIMEOUT = 15
 _AGENT = f"Kidepolku/{version('kidepolku')} (public scientific record inspection)"
-_GATE = threading.Lock()
+_GATES = {host: threading.Lock() for host in _ROUTES}
 _NEXT: dict[str, float] = {}
 
 
@@ -128,11 +139,13 @@ def _no_identifiers(url: str, exc: HTTPError) -> bool:
     )
 
 
-def _download(url: str) -> tuple[bytes, str | None]:
+def _download(
+    url: str, *, pagination: dict[str, str] | None = None
+) -> tuple[bytes, str | None]:
     host = _host(url)
     request = Request(url, headers={"User-Agent": _AGENT, "Accept-Encoding": "identity"})
-    # Serialize misses in this process. Do not retry failed requests automatically.
-    with _GATE:
+    # One request at a time per provider. A busy host must not block other hosts.
+    with _GATES[host]:
         wait = _NEXT.get(host, 0) - time.monotonic()
         # A successful CID lookup can signal Yellow. Honour its short delay
         # before the first property request, keeping the CID response cached.
@@ -169,6 +182,9 @@ def _download(url: str) -> tuple[bytes, str | None]:
                     if host == "rest.uniprot.org"
                     else None
                 )
+                if pagination is not None and host == "rest.uniprot.org":
+                    for field_name in ("Link", "X-Total-Results"):
+                        pagination[field_name] = response.getheader(field_name) or ""
                 return data, release
         except HTTPError as exc:
             with exc:

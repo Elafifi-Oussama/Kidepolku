@@ -83,11 +83,13 @@ function download(name, data) {
       ? "text/html;charset=utf-8"
       : name.endsWith(".sdf")
         ? "chemical/x-mdl-sdfile"
-        : name.endsWith(".xyz")
+        : name.endsWith(".xyz") || name.endsWith(".fasta")
           ? "text/plain"
-          : name.endsWith(".json")
-            ? "application/json"
-            : "text/csv",
+          : name.endsWith(".pdb")
+            ? "chemical/x-pdb"
+            : name.endsWith(".json")
+              ? "application/json"
+              : "text/csv",
   });
   const link = node("a");
   link.href = URL.createObjectURL(blob);
@@ -405,6 +407,18 @@ for (const b of document.querySelectorAll("#modes button"))
     closeSuggestions();
     $("query").focus();
   };
+function showSearchResults(req, reply) {
+  lastQuery = req;
+  rows = reply.rows;
+  $("listing").textContent =
+    (demo ? "" : "PubChem · ") + fmt(reply.total) + (reply.total === 1 ? " record" : " records");
+  $("pages").hidden = reply.pages <= 1;
+  $("page").textContent = reply.page + " / " + reply.pages;
+  $("prev").disabled = reply.page <= 1;
+  $("next").disabled = reply.page >= reply.pages;
+  renderRows();
+  $("list").scrollTop = 0;
+}
 async function search(req, continuations = 0) {
   closeSuggestions();
   const seq = ++searchSequence;
@@ -442,16 +456,7 @@ async function search(req, continuations = 0) {
       status.textContent = "You can try the same search again now.";
       return;
     }
-    lastQuery = req;
-    rows = reply.rows;
-    $("listing").textContent =
-      (demo ? "" : "PubChem · ") + fmt(reply.total) + (reply.total === 1 ? " record" : " records");
-    $("pages").hidden = reply.pages <= 1;
-    $("page").textContent = reply.page + " / " + reply.pages;
-    $("prev").disabled = reply.page <= 1;
-    $("next").disabled = reply.page >= reply.pages;
-    renderRows();
-    $("list").scrollTop = 0;
+    showSearchResults(req, reply);
   } catch (e) {
     if (seq === searchSequence) {
       $("listing").textContent = "Search incomplete";
@@ -1882,6 +1887,8 @@ async function historyList() {
 $("history").onclick = historyList;
 async function init() {
   catalog = await api("init");
+  $("online-search").hidden = !!demo || catalog.offline;
+  $("online-search").onclick = () => StudioDatabases.open("all");
   $("exact").checked = !demo;
   $("liveNames").checked = false;
   $("liveRow").hidden = !!demo || catalog.offline;

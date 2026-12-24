@@ -23,6 +23,7 @@ from ..complex_md import ComplexRun
 from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
 from ._analysis import analyze
+from ._databases import discover, inspect_record
 from ._docking import complex_dynamics, docking, remember
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
@@ -59,6 +60,7 @@ _ASSETS = {
     "/pocket-dynamics.js": ("pocket-dynamics.js", "text/javascript"),
     "/stability.js": ("stability.js", "text/javascript"),
     "/modes.js": ("modes.js", "text/javascript"),
+    "/databases.js": ("databases.js", "text/javascript"),
     "/complex.js": ("complex.js", "text/javascript"),
     "/docking.js": ("docking.js", "text/javascript"),
     "/ligand.js": ("ligand.js", "text/javascript"),
@@ -246,6 +248,10 @@ class Session:
                 hints=json.loads(Path(__file__).with_name("suggestions.json").read_bytes()),
                 samples=[card(k, v.hit) for k, v in self.samples.items()],
             )
+        if action == "discover":
+            return discover(data, self.offline)
+        if action == "database-record":
+            return inspect_record(data, self.cache, self.offline)
         if action == "suggest":
             if self.offline:
                 raise ValueError("Offline sessions cannot request live suggestions.")

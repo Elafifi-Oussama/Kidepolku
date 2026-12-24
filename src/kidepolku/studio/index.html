@@ -31,6 +31,7 @@
 <script src="comparison.js" defer></script>
 <script src="projects.js" defer></script>
 <script src="modes.js" defer></script>
+<script src="databases.js" defer></script>
 <script src="studio.js" defer></script>
 </head>
 <body>
@@ -57,6 +58,7 @@
 <main data-pane="view">
  <aside id="library">
   <div class="padded">
+   <button id="online-search" class="db-launch" type="button" aria-haspopup="dialog" hidden><i data-i="db"></i><span>Search online<small>Compounds · Proteins · Peptides · PDB</small></span></button>
    <div class="line"><h2><i data-i="hex"></i>Compounds</h2><button class="link" id="import">Import file</button></div>
    <form id="lookup">
     <div class="segments" id="modes">
