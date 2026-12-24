@@ -16,6 +16,7 @@ from .._geometries import template
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
+from ._analysis import analyze
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._projects import Projects, restore, snapshot
@@ -37,6 +38,7 @@ _ASSETS = {
     "/classroom.js": ("classroom.js", "text/javascript"),
     "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
+    "/analysis.js": ("analysis.js", "text/javascript"),
     "/comparison.js": ("comparison.js", "text/javascript"),
     "/projects.js": ("projects.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
@@ -125,6 +127,13 @@ class Session:
 
     def dispatch(self, action: str, data: Data) -> Data:
         """Route small JSON requests. Only an explicit run may launch a provider."""
+        if action == "analysis-example" and not data:
+            example: Data = json.loads(
+                Path(__file__).with_name("argon-analysis.json").read_bytes()
+            )
+            return example
+        if action == "analyze":
+            return analyze(data)
         if action == "init":
             return dict(
                 providers=providers(),
@@ -289,16 +298,19 @@ class _Handler(BaseHTTPRequestHandler):
                 403, b'{"error":"Open the full Studio link printed by the local command."}'
             )
             return
+        limit = 8192
+        if self.path in ("/api/import", "/api/project-edit"):
+            limit = 24576
+        elif self.path == "/api/analyze":
+            limit = 6 * 1024**2
         length = self.headers.get("Content-Length", "")
         if (
             self.headers.get_content_type() != "application/json"
             or "Transfer-Encoding" in self.headers
             or not length.isascii()
             or not length.isdecimal()
-            or len(length) > 5
-            or not 1
-            <= int(length)
-            <= (24576 if self.path in ("/api/import", "/api/project-edit") else 8192)
+            or len(length) > len(str(limit))
+            or not 1 <= int(length) <= limit
         ):
             self._reply(400, b'{"error":"Expected a small JSON request."}')
             return

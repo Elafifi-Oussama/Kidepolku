@@ -110,6 +110,7 @@ class LAMMPS:
     block_size: int = 100
     neon_plugin: Path | str | None = None
     monitor_minimum: bool = False
+    image_flags: bool = False
 
     def __post_init__(self) -> None:
         if not 0 <= self.equilibration_fraction < 1:
@@ -133,6 +134,7 @@ class LAMMPS:
             velocities=self.velocities,
             forces=self.forces,
             monitor_minimum=self.monitor_minimum,
+            image_flags=self.image_flags,
         )
         if self.directory is None:
             directory = Path(tempfile.mkdtemp(prefix="kidepolku-lammps-", dir=Path.cwd()))
@@ -231,6 +233,7 @@ def _read_completed(plan: LAMMPSPlan, finished: datetime) -> LAMMPSRun:
             len(frame.positions) != count
             or (frame.velocities is not None) != config.velocities
             or (frame.forces is not None) != config.forces
+            or (frame.image_flags is not None) != config.image_flags
         ):
             raise ValueError("Trajectory does not match the requested atoms or fields.")
     with (directory / "log.lammps").open(encoding="utf-8") as log:

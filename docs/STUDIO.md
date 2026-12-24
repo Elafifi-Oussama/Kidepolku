@@ -5,6 +5,16 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Analyze a trajectory or log
+
+Open **Analyze** and change **Observable** to explore the recorded argon
+example without running an engine. Choose a local file format in **Data
+source** for your own data. **Analyze files** reads those bytes in a temporary
+directory on this computer. Download the CSV and JSON before changing the
+inputs or closing the dialog. The analysis does not create a project or a
+run record. See [trajectory analysis](STUDIO_ANALYSIS.md) for selections,
+image flags, time conventions, diagnostics and the input size limits.
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment

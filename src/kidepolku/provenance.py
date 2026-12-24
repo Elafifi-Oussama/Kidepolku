@@ -238,6 +238,7 @@ class Provenance:
                 "dump_every": backend.dump_every,
                 "velocities": backend.velocities,
                 "forces": backend.forces,
+                **({"image_flags": True} if backend.image_flags else {}),
                 "equilibration_fraction": backend.equilibration_fraction,
                 "block_size": backend.block_size,
                 "arguments": ARGUMENTS,

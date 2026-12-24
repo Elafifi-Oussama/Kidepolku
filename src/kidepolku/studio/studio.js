@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  pulse: "M2 12h4l3-8 5 16 3-8h5",
   folder: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18",
   school: "M2 9l10-5 10 5-10 5-10-5Zm4 2v6q6 5 12 0v-6m4-2v7",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
@@ -175,6 +176,7 @@ $("modal").onclose = () => {
   disposeMotion = null;
   visibleJob = null;
 };
+$("analyze").onclick = StudioAnalysis.open;
 $("projects").onclick = () => ProjectsUI.open();
 $("learn").onclick = Learning.open;
 $("classroom").onclick = ClassroomUI.open;
@@ -1121,7 +1123,7 @@ async function poll(job) {
     $("alert").hidden = false;
   }
 }
-function chart(xs, ys, bar, modes = false) {
+function chart(xs, ys, bar, modes = false, ticks = 9) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "chart");
   svg.setAttribute("viewBox", "0 0 530 222");
@@ -1174,7 +1176,7 @@ function chart(xs, ys, bar, modes = false) {
     const title = document.createElementNS(svg.namespaceURI, "title");
     title.textContent = xs[i] + " · " + fmt(v);
     el.append(title);
-    if (i % Math.ceil(xs.length / 9) === 0)
+    if (i % Math.ceil(xs.length / ticks) === 0)
       add("text", { x: x(i), y: 202, "text-anchor": "middle" }, bar ? xs[i] : fmt(xs[i]));
   });
   add(

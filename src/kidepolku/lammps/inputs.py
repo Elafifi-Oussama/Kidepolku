@@ -150,6 +150,7 @@ def render_inputs(
     velocities: bool = False,
     forces: bool = False,
     monitor_minimum: bool = False,
+    image_flags: bool = False,
 ) -> InputFiles:
     """Validate the setup and render both files without a LAMMPS installation."""
     for name, value in (
@@ -167,7 +168,11 @@ def render_inputs(
         raise ValueError(f"Fix the setup before LAMMPS execution.\n{report}")
     temp, integrator = _controls(sim)
     model = sim.potential
+    if type(image_flags) is not bool:
+        raise ValueError("Use a boolean for image_flags.")
     columns = "id x y z"
+    if image_flags:
+        columns += " ix iy iz"
     if velocities:
         columns += " vx vy vz"
     if forces:

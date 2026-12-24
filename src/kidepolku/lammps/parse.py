@@ -37,6 +37,7 @@ class Frame:
     positions: Vectors
     velocities: Vectors | None
     forces: Vectors | None
+    image_flags: tuple[tuple[int, int, int], ...] | None = None
 
 
 def parse_thermo(path: Path | str, *, three_body: bool = False) -> tuple[Thermo, ...]:
@@ -133,8 +134,13 @@ def _frame(lines: Iterator[str]) -> Frame:
         raise ValueError("Use custom dump columns id x y z with unscaled positions.")
     v = ["vx", "vy", "vz"]
     f = ["fx", "fy", "fz"]
-    if columns[6:] not in ([], v, f, v + f):
-        raise ValueError("Expected complete vx vy vz and/or fx fy fz columns.")
+    images = columns[6:9] == ["ix", "iy", "iz"]
+    extra = 3 if images else 0
+    if columns[6 + extra :] not in ([], v, f, v + f):
+        raise ValueError(
+            "After id x y z use optional ix iy iz, then complete vx vy vz and/or fx fy fz."
+        )
+    flags: dict[int, tuple[int, int, int]] = {}
     positions: dict[int, Vector] = {}
     velocities: dict[int, Vector] = {}
     forces: dict[int, Vector] = {}
@@ -146,8 +152,13 @@ def _frame(lines: Iterator[str]) -> Frame:
         if idx in positions or not 1 <= idx <= count:
             raise ValueError("Require each atom ID from 1 to N exactly once per frame.")
         positions[idx] = _vector(fields, 1, real.position)
+        if images:
+            try:
+                flags[idx] = (int(fields[4]), int(fields[5]), int(fields[6]))
+            except ValueError as exc:
+                raise ValueError("Image flags ix iy iz must be integers.") from exc
         if "vx" in columns:
-            velocities[idx] = _vector(fields, 4, real.velocity)
+            velocities[idx] = _vector(fields, 4 + extra, real.velocity)
         if "fx" in columns:
             forces[idx] = _vector(fields, len(fields) - 3, real.force)
     ids = range(1, count + 1)
@@ -157,6 +168,7 @@ def _frame(lines: Iterator[str]) -> Frame:
         tuple(positions[i] for i in ids),
         tuple(velocities[i] for i in ids) if velocities else None,
         tuple(forces[i] for i in ids) if forces else None,
+        tuple(flags[i] for i in ids) if images else None,
     )
 
 
@@ -182,6 +194,8 @@ def parse_dump(path: Path | str, *, units: Literal["real"]) -> tuple[Frame, ...]
                 or frame.bounds != frames[0].bounds
             ):
                 raise ValueError("Expected a fixed atom count and cell in NVE or NVT.")
+            if frames and (frame.image_flags is None) != (frames[0].image_flags is None):
+                raise ValueError("Use the same image flag columns in every frame.")
             frames.append(frame)
     if not frames:
         raise ValueError("Empty trajectory. Check the dump interval and run status.")

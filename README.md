@@ -31,6 +31,16 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Analyze a trajectory
+
+Open **Analyze** for a recorded 4 ps argon run. Move the cursor to inspect a
+frame or an atom. Installed Studio also reads small LAMMPS dumps, thermo logs
+and trusted mapped DCDs. Check RMSD, RMSF, pair distances, contact occupancy,
+temperature, pressure and cell energies. Export the series as CSV and the
+settings, file hashes and warnings as JSON. Read the
+[input requirements and example](docs/STUDIO_ANALYSIS.md) before interpreting
+a short or drifting series.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

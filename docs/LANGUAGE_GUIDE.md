@@ -20,6 +20,23 @@ is the vertex. Review the engine, method and settings under **Calculation**.
 **Results** shows plots, CSV exports and provenance. Use `--offline`
 to stay within the local examples and cache. Treat short runs as tests.
 
+## Inspect motion and stability
+
+1. Choose **Analyze → Argon · recorded example**. Under **Observable**, select
+   **RMSD** and move the slider to 4 ps. The fitted displacement from frame 0
+   reaches 0.261081 nm. The half-window check flags possible drift. A withheld
+   standard error means the uncertainty is unresolved.
+2. Select **RMSF** to inspect fluctuations by atom, or **Pair distance and
+   contacts** to see how often atoms 1 and 2 were closer than 0.4 nm. Switch
+   to **Pressure** for the full series in MPa. All samples include startup.
+3. For a new LAMMPS trajectory, use `LAMMPS(image_flags=True, dump_every=10)`
+   in your Python run. In installed Studio choose **LAMMPS · custom dump**,
+   select the dump, enter the integration timestep in fs and confirm the
+   unit style and IDs. For RMSD, choose a fit explicitly. Use **Analyze files**,
+   **Export CSV** and **Analysis JSON**. [File requirements](STUDIO_ANALYSIS.md)
+   include a trusted writer map for DCD and a whole starting selection for
+   displacement analysis. Diagnostics cannot prove equilibration.
+
 ## Assign a lab by subject
 
 Open **Classroom → Create**. Try **Protein structure**, choose a contact

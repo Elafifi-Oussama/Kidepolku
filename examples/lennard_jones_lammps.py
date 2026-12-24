@@ -95,6 +95,14 @@ def main() -> None:
         action="store_true",
         help="dump velocities and forces as well as positions",
     )
+    parser.add_argument(
+        "--images",
+        action="store_true",
+        help="save ix iy iz for no-jump trajectory analysis",
+    )
+    parser.add_argument(
+        "--dump-every", type=int, default=500, help="steps between saved frames"
+    )
     args = parser.parse_args()
     sim = argon_simulation(args.ensemble)
     backend = LAMMPS(
@@ -102,6 +110,8 @@ def main() -> None:
         directory=args.output,
         velocities=args.vectors,
         forces=args.vectors,
+        image_flags=args.images,
+        dump_every=args.dump_every,
     )
     print(sim.check())
     try:
