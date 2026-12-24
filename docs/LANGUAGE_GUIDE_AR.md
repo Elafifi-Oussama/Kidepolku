@@ -223,6 +223,30 @@ stability** لقراءة المثال المسجل. قارن نصفي كل مر�
 287.24 كلفن. الحرارة ما زالت تتغير، لذلك حجب البرنامج تقدير عدم اليقين
 واحتفظ بكل العينات. هذه المدة القصيرة لا تثبت الاتزان أو استقرار الارتباط.
 
+### استأنف المحاكاة عند ضغط وحرارة مضبوطين
+
+بعد مراجعة مرحلة التهيئة السابقة افتح **Equilibration & stability**.
+اختر **Review NPT extension** لبدء أول مقطع من الحالة المحفوظة ببذرة جديدة.
+في المقطع التالي اختر **Review checkpoint restart** على الجهاز نفسه.
+يحافظ البرنامج على فاصل القياس ويتابع من ملف الحفظ دون طلب بذرة أخرى.
+
+```text
+>>> from kidepolku import ComplexRun
+>>> a = run.extend_npt(steps=1000, every=10, seed=114, reviewed=True, directory="npt1")
+>>> b = ComplexRun.open("npt1").extend_npt(steps=1000, every=10, reviewed=True, directory="npt2")
+>>> window = a.npt_window(b, discard=0)
+>>> print(window["metrics"]["pressure"]["warnings"])
+```
+
+اختر **Box volume** لمتابعة حجم الصندوق. [المقطعان المسجلان](COMPLEX_MD.md#resume-npt-in-separate-blocks)
+جزءان من مسار واحد. لم تكفِ العينات المستقلة لتقدير عدم اليقين في الضغط.
+
+لقراءة ملفاتك افتح **Molecular dynamics** واختر **OpenMM state CSV** أو
+**GROMACS energy** أو **LAMMPS log**. أدخل عدد الذرات والخطوة الزمنية لملف
+GROMACS المدعوم. اترك **Leading samples to discard** على صفر للاحتفاظ بكل
+العينات. قارن [الفترة الزمنية نفسها](STUDIO_ANALYSIS.md#compare-engine-reports)
+في كل ملف. مسجّل الحالة في OpenMM لا يعطي قياسًا للضغط.
+
 ### راجع تحضير البروتين
 
 في **Analyze** اختر **Prepare protein · PDB**. يعرض البرنامج الذرات الناقصة

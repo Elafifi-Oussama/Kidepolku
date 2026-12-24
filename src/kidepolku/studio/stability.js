@@ -5,6 +5,7 @@ const StudioStability = (() => {
   const names = {
     temperature: "Temperature",
     pressure: "Pressure",
+    volume: "Box volume",
     potential_energy: "Potential energy",
     protein_rmsd: "Protein Cα RMSD",
     ligand_rmsd: "Ligand RMSD",
@@ -71,6 +72,20 @@ const StudioStability = (() => {
         record.timestep_fs +
         " fs step",
     );
+    if (record.extension) {
+      const ext = record.extension;
+      caption.textContent +=
+        " · Block " +
+        ext.block +
+        " · " +
+        (ext.mode === "checkpoint"
+          ? "Native checkpoint"
+          : "Saved state · new random streams") +
+        " · steps " +
+        ext.start_step +
+        " → " +
+        ext.end_step;
+    }
     const details = fold(
       "Methods and file hashes",
       JSON.stringify({ ...report, stages: undefined, record }, null, 2),
@@ -87,6 +102,11 @@ const StudioStability = (() => {
         ["contacts", "Contact persistence"],
         ["hydrogen", "Hydrogen bond geometry"],
       ]);
+      if (
+        !(selectedMetric in s.metrics) &&
+        !["rmsf", "contacts", "hydrogen"].includes(selectedMetric)
+      )
+        selectedMetric = "temperature";
       picker.value = selectedMetric;
       const ctl = node("div", "", "stability-row");
       ctl.append(
@@ -259,17 +279,72 @@ const StudioStability = (() => {
       const source = select("Complex run", [
         ["example", "BRD4 · recorded NVT + NPT"],
         ["startup", "BRD4 · recorded startup"],
+        ["block1", "BRD4 · NPT block 1 · 3–4 ps"],
+        ["block2", "BRD4 · NPT block 2 · 4–5 ps"],
         ...history.map((r) => [r.key, "Pose " + r.pose + " · " + r.folder]),
       ]);
       if (selected) source.value = selected;
       const prepare = btn("Review equilibration", review, "primary");
-      sources.append(source, prepare);
+      const settings = node("div", "", "stability-settings");
+      const controls = node("div", "", "stability-row");
+      sources.append(source);
+      root.insertBefore(settings, message);
       let revision = 0;
+      let readPlan = () => ({});
+      function configure(record) {
+        settings.replaceChildren();
+        prepare.disabled = false;
+        controls.replaceChildren();
+        if (!record.equilibration) {
+          prepare.textContent = "Review equilibration";
+          settings.append(prepare);
+          readPlan = () => ({});
+          return;
+        }
+        const native = !!record.extension;
+        const number = (title, value, max) => {
+          const label = node("label", title, "analysis-field");
+          const field = node("input");
+          field.type = "number";
+          field.min = "1";
+          field.max = String(max);
+          field.value = String(value);
+          field.oninput = () => {
+            revision++;
+            message.replaceChildren();
+            prepare.disabled = false;
+          };
+          label.append(field);
+          controls.append(label);
+          return field;
+        };
+        const steps = number("Additional steps", native ? record.steps : 1000, 20000);
+        const stride = number("Sample every (steps)", native ? record.every : 10, 10000);
+        stride.readOnly = native;
+        const seed = native ? null : number("Random seed", 114, 2147483646);
+        readPlan = () => ({
+          steps: steps.valueAsNumber,
+          every: stride.valueAsNumber,
+          seed: seed ? seed.valueAsNumber : null,
+        });
+        prepare.textContent = native ? "Review checkpoint restart" : "Review NPT extension";
+        controls.append(prepare);
+        settings.append(
+          node(
+            "small",
+            (native
+              ? "Resume the saved random state and sampling interval."
+              : "Use the final NPT positions and velocities with new random streams.") +
+              " Save 2–200 samples in a new folder. Up to 20,000 steps.",
+          ),
+          controls,
+        );
+      }
       async function display() {
         const id = ++revision,
           key = source.value;
-        const recorded = key === "example" || key === "startup";
-        prepare.hidden = true;
+        const recorded = ["example", "startup", "block1", "block2"].includes(key);
+        settings.replaceChildren();
         report.replaceChildren();
         message.textContent = "Reading the trajectory and checking file hashes…";
         try {
@@ -279,7 +354,7 @@ const StudioStability = (() => {
           if (!live() || id !== revision) return;
           message.textContent = "";
           render(report, data, recorded);
-          prepare.hidden = recorded || !!data.record.equilibration;
+          if (!recorded) configure(data.record);
         } catch (e) {
           if (live() && id === revision) message.replaceChildren(failure(e));
         }
@@ -289,7 +364,12 @@ const StudioStability = (() => {
           id = ++revision;
         prepare.disabled = true;
         try {
-          const { plan, review_id } = await api("stability", { action: "review", key });
+          const parameters = readPlan();
+          const { plan, review_id } = await api("stability", {
+            action: "review",
+            key,
+            ...parameters,
+          });
           if (!live() || id !== revision) return;
           const ok = node("input");
           ok.type = "checkbox";
@@ -299,16 +379,18 @@ const StudioStability = (() => {
             node("span", "I approve the additional simulation from this saved state."),
           );
           const launch = btn(
-            "Run NVT + NPT",
+            plan.mode ? "Run NPT block" : "Run NVT + NPT",
             async () => {
               if (!ok.checked || launch.disabled || !live() || id !== revision) return;
               prepare.disabled = source.disabled = ok.disabled = launch.disabled = true;
+              for (const field of settings.querySelectorAll("input")) field.disabled = true;
               message.textContent =
                 "Running locally on CPU. Keep this view open. This can take several minutes.";
               try {
                 const next = await api("stability", {
                   action: "run",
                   key,
+                  ...parameters,
                   reviewed: true,
                   review_id,
                 });
@@ -320,6 +402,8 @@ const StudioStability = (() => {
                 if (live()) message.replaceChildren(failure(e));
               } finally {
                 source.disabled = prepare.disabled = false;
+                for (const field of settings.querySelectorAll("input"))
+                  field.disabled = false;
               }
             },
             "primary",
@@ -329,19 +413,43 @@ const StudioStability = (() => {
           message.replaceChildren(
             node(
               "p",
-              "Keep the final positions and velocities. Run " +
-                plan.nvt_steps +
-                " NVT steps then " +
-                plan.npt_steps +
-                " NPT steps at " +
-                plan.temperature_K +
-                " K with a " +
-                plan.pressure_bar +
-                " bar target. Sample every " +
-                plan.every +
-                " fs. Seed " +
-                plan.seed +
-                ". This does not certify equilibrium.",
+              plan.mode
+                ? "Block " +
+                    plan.block +
+                    " · steps " +
+                    plan.start_step +
+                    " → " +
+                    plan.end_step +
+                    " at " +
+                    plan.temperature_K +
+                    " K and " +
+                    plan.pressure_bar +
+                    " bar. " +
+                    (plan.mode === "checkpoint"
+                      ? "Load native checkpoint. "
+                      : "Set thermostat and barostat seeds to " +
+                        plan.seed +
+                        " and " +
+                        (plan.seed + 1) +
+                        ". ") +
+                    "Record " +
+                    plan.steps / plan.every +
+                    " new samples every " +
+                    plan.every +
+                    " fs. This continues one trajectory."
+                : "Keep the final positions and velocities. Run " +
+                    plan.nvt_steps +
+                    " NVT steps then " +
+                    plan.npt_steps +
+                    " NPT steps at " +
+                    plan.temperature_K +
+                    " K with a " +
+                    plan.pressure_bar +
+                    " bar target. Sample every " +
+                    plan.every +
+                    " fs. Seed " +
+                    plan.seed +
+                    ". This does not certify equilibrium.",
             ),
             label,
             launch,

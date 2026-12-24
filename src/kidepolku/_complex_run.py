@@ -117,6 +117,9 @@ def collect(
     steps, every, dof = details["steps"], details["every"], details["dof"]
     integrator = ctx.getIntegrator()
     stage = details.get("equilibration")
+    extension = details.get("extension")
+    start = extension["start_step"] if extension else 0
+    first = start + every if extension else 0
     pressures = []
     cells = []
     labels = _labels(app, out / "system.pdb", box.topology, initial.getPositions())
@@ -133,19 +136,19 @@ def collect(
         (out / "trajectory.dcd.atoms.json").open("x", encoding="ascii") as mapping,
     ):
         dcd = app.DCDFile(
-            binary, box.topology, 0.001 * u.picosecond, firstStep=0, interval=every
+            binary, box.topology, 0.001 * u.picosecond, firstStep=first, interval=every
         )
-        start_map(mapping, labels, 1.0, every)
-        for step in range(0, steps + 1, every):
+        start_map(mapping, labels, 1.0, every, origin=first)
+        for step in range(first, start + steps + 1, every):
             if step:
-                if stage and step - every == stage["nvt_steps"]:
+                if not extension and stage and step - every == stage["nvt_steps"]:
                     monitor.setFrequency(stage["frequency"])
                     save_xml(out, "system-npt", box.system)
                 integrator.step(every)
             state = ctx.getState(
                 getPositions=True,
                 getEnergy=True,
-                getVelocities=step == steps,
+                getVelocities=step == start + steps,
                 enforcePeriodicBox=False,
             )
             xyz = state.getPositions(asNumpy=True).value_in_unit(u.nanometer)
@@ -153,7 +156,8 @@ def collect(
             temp = 2 * state.getKineticEnergy().value_in_unit(energy) / (dof * gas)
             stamp = state.getTime().value_in_unit(u.picosecond)
             if (
-                not math.isclose(stamp, step * 0.001, abs_tol=1e-12)
+                state.getStepCount() != step
+                or not math.isclose(stamp, step * 0.001, abs_tol=1e-12)
                 or not math.isfinite(temp + pe)
                 or temp <= 0
             ):
@@ -172,17 +176,32 @@ def collect(
                     raise ValueError("Invalid instantaneous pressure.")
                 pressures.append(p)
                 cells.append(sides.tolist())
-            write_frame(dcd, mapping, step, xyz, tuple(sides.tolist()))
+            write_frame(dcd, mapping, step - first, xyz, tuple(sides.tolist()))
             frames.append((step, temp, pe, xyz[heavy]))
         binary.flush()
         finish_map(path, mapping)
     save_xml(out, "final", state)
+    if extension:
+        (out / "restart.chk").write_bytes(ctx.createCheckpoint())
+        reference = mm.XmlSerializer.deserialize(
+            gzip.decompress((out / "reference.xml.gz").read_bytes()).decode()
+        )
+        points = reference.getPositions(asNumpy=True).value_in_unit(u.nanometer)
+        frames.insert(0, (0, 0.0, 0.0, points[heavy]))
     samples, motion = _measure(box, heavy, labels, frames)
+    if extension:
+        samples.pop(0)
+        motion["frames"].pop(0)
     if stage:
         motion["analysis"]["reference"] = "Continuation step 0, after the parent startup"
         for i, sample in enumerate(samples):
             phase = "NVT" if sample.step <= stage["nvt_steps"] else "NPT"
-            samples[i] = replace(sample, pressure=pressures[i] * bar, ensemble=phase)
+            samples[i] = replace(
+                sample,
+                pressure=pressures[i] * bar,
+                ensemble=phase,
+                volume=math.prod(cells[i]) * nm**3,
+            )
             motion["frames"][i].update(
                 pressure_bar=pressures[i], ensemble=phase, volume_nm3=math.prod(cells[i])
             )
@@ -204,7 +223,8 @@ def collect(
             if p.is_file()
         },
     )
-    _save(out / "complex.json", details)
+    _save(out / "complex.json.tmp", details)
+    (out / "complex.json.tmp").replace(out / "complex.json")
     return ComplexRun(out, tuple(samples), details)
 
 

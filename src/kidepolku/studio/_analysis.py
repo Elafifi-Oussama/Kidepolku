@@ -24,6 +24,7 @@ from ._pocket import inspect_pdb
 from ._protein import SETTINGS, protein_report
 from ._science import Data, _integer, _number
 from ._structure import alpha_carbons, contact_map, hydrogen_bond, movie
+from ._thermo import energy_xvg, state_data
 
 _MAX_BYTES = 4 * 1024**2
 _MAX_STEP = 2**53 - 1
@@ -32,6 +33,8 @@ _FILES = {
     "dump": ("trajectory.dump",),
     "replicas": (),
     "log": ("log.lammps",),
+    "xvg": ("energy.xvg",),
+    "state": ("state.csv",),
     "dcd": ("sites.pdb", "trajectory.dcd", "trajectory.dcd.atoms.json"),
 }
 _THERMO = {
@@ -169,23 +172,26 @@ def _series(
     times: Sequence[Quantity],
     steps: Sequence[int],
     *,
+    discard: int = 0,
     diagnostic: tuple[Diagnostics | None, tuple[str, ...]] | None = None,
 ) -> Data:
     messages: Sequence[str]
+    if discard < 0 or len(values) - discard < 2:
+        raise ValueError("Keep at least two measurements after discarding leading samples.")
     if diagnostic is not None:
         report, messages = diagnostic
     else:
         try:
-            report = diagnose(values, times=times)
+            report = diagnose(values, times=times, discard=discard)
             messages = report.warnings
         except _UnresolvedWindow as exc:
             report = None
             messages = (str(exc),)
-    numbers = [v.value for v in values]
+    numbers = [v.value for v in values[discard:]]
     return dict(
         values=numbers,
-        times_ps=[t.to(ps).value for t in times],
-        steps=steps,
+        times_ps=[t.to(ps).value for t in times[discard:]],
+        steps=steps[discard:],
         mean=statistics.fmean(numbers),
         warnings=messages,
         diagnostics=report.provenance if report else None,
@@ -193,7 +199,7 @@ def _series(
     )
 
 
-def _log(path: Path, metric: str) -> Data:
+def _log(path: Path, metric: str, discard: int) -> Data:
     if metric not in _THERMO:
         raise ValueError("Choose temperature, pressure or a cell energy.")
     raw = path.read_bytes()
@@ -234,7 +240,33 @@ def _log(path: Path, metric: str) -> Data:
         timestep_fs=dt,
         files_sha256={path.name: hashlib.sha256(raw).hexdigest()},
         method="LAMMPS units real · thermo_modify norm no · extensive cell energies",
-        **_series(values, [(s * dt * fs).to(ps) for s in steps], steps),
+        **_series(values, [(s * dt * fs).to(ps) for s in steps], steps, discard=discard),
+    )
+
+
+def _engine_report(path: Path, metric: str, data: Data, discard: int) -> Data:
+    if data["source"] == "xvg":
+        if metric not in _THERMO:
+            raise ValueError("Choose temperature, pressure or a cell energy.")
+        steps, times, values = energy_xvg(path, metric, data)
+        method = "GROMACS energy.xvg · unconstrained cell, linear COM removed · pressure converted from bar to MPa"
+        settings = dict(atoms=data["atoms"], timestep_fs=data["timestep_fs"])
+    else:
+        steps, times, values = state_data(path, metric)
+        method = "OpenMM StateDataReporter · labelled columns and recorded times in ps"
+        settings = {}
+    _clock(steps)
+    if steps[1] <= steps[0]:
+        raise ValueError("Require increasing integration steps.")
+    labels = dict(_THERMO, volume=("Box volume", "nm³"), density=("Density", "g/cm³"))
+    title, unit = labels[metric]
+    return dict(
+        title=title,
+        unit=unit,
+        method=method,
+        **settings,
+        files_sha256={path.name: hashlib.sha256(path.read_bytes()).hexdigest()},
+        **_series(values, times, steps, discard=discard),
     )
 
 
@@ -530,7 +562,9 @@ def analyze(data: Data) -> Data:
                 "hbonds": ("sites", "angle_deg", "cutoff_nm"),
             }[metric]
         )
-    elif source != "log":
+    elif source == "xvg":
+        fields.update(("timestep_fs", "atoms"))
+    elif source not in ("log", "state"):
         fields.add("sites")
         if metric == "viewer":
             fields.add("coordinates")
@@ -550,6 +584,9 @@ def analyze(data: Data) -> Data:
         fields.update(("units", "timestep_fs"))
         if data.get("units") != "real":
             raise ValueError("Confirm LAMMPS units real. Dumps carry no unit style.")
+    thermal = source in ("log", "xvg", "state")
+    if thermal and "discard" in data:
+        fields.add("discard")
     if set(data) != fields or not isinstance(files, list) or len(files) != len(names):
         raise ValueError("Supply the required files and explicit analysis settings.")
     with tempfile.TemporaryDirectory(prefix="kidepolku-analysis-") as directory:
@@ -570,8 +607,17 @@ def analyze(data: Data) -> Data:
             "source": source,
             "metric": metric,
         }
-        if source == "log":
-            result.update(_log(root / "log.lammps", metric))
+        if thermal:
+            discard = _integer(
+                data.get("discard", 0), 0, 1998, "Leading samples to discard"
+            )
+            if source == "log":
+                result.update(_log(root / names[0], metric, discard))
+            else:
+                result.update(_engine_report(root / names[0], metric, data, discard))
+            result.update(
+                discarded_samples=discard, input_samples=len(result["values"]) + discard
+            )
         else:
             if source in ("dump", "replicas"):
                 dt = _number(data["timestep_fs"], 1e-9, 1e6, "Timestep in fs")

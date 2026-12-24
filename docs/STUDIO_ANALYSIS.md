@@ -83,13 +83,61 @@ Use LAMMPS IDs or original PDB serials. Reference frames start at zero.
   Contact occupancy is the fraction of frames strictly below the cutoff.
   It does not measure a bond lifetime. All three distance outputs use nm.
 
-Time-series means include every saved sample. Studio uses `diagnose()`
+By default, time-series means include every saved sample. Studio uses `diagnose()`
 without automatic discard. It compares half means with twice the combined
 correlation-corrected standard error. Drift, unresolved correlations,
 constant values, fewer than 100 samples or fewer than 20 effective samples
 in the full window or either half can prevent an uncertainty estimate.
 **Withheld** means no reliable SEM is reported. The diagnostic cannot prove
 physical equilibration. Diffusion can increase RMSD even in a stationary fluid.
+
+## Compare engine reports
+
+Choose one local file in **Molecular dynamics**. Studio reads the supplied
+bytes without launching a simulation. It checks the entire file before
+applying **Leading samples to discard**. Retain at least two samples.
+The displayed time and step numbers retain their original origins. The
+CSV contains the retained rows. The JSON also includes the source SHA-256,
+input count and discarded count. A count of zero keeps everything.
+
+- **OpenMM state CSV** accepts numeric comma-separated
+  [StateDataReporter](https://docs.openmm.org/latest/api-python/generated/openmm.app.statedatareporter.StateDataReporter.html)
+  output beginning with Step and Time (ps). Request a subset of temperature
+  (K), potential, kinetic and total energies (kJ/mole), box volume (nm³)
+  and density (g/mL, equal to g/cm³). Select only a recorded quantity.
+  Use regular increasing steps and times. Exclude progress, speed and
+  timing columns. Studio checks the energy sum if all three are present.
+  This reporter does not supply pressure. The complex NPT tool measures
+  it separately. The reporter uses its own degrees of freedom for temperature.
+- **GROMACS energy** accepts the unconstrained Kidepolku cell's
+  `energy.xvg` from `gmx energy -dp -xvg xmgrace`. Keep the axis labels and
+  legends in the order Potential, Kinetic En., Total Energy, Temperature,
+  Pressure. Supply the original atom count and timestep in fs. Include
+  every step starting at zero. The reader checks the ps clock, energy
+  sum and kinetic temperature using 3N − 3 degrees of freedom for linear
+  center-of-mass removal. Pressure is converted from bar to MPa. Other
+  strides, constraints and arbitrary energy selections are unsupported.
+- **LAMMPS log** uses the units real contract above. Check the first and
+  last times before comparing providers. A matching clock alone cannot
+  establish that force fields, degrees of freedom or ensembles match.
+
+A local check used the 216-site NVE argon cell in
+[compare_engines.py](../examples/compare_engines.py), 1 fs, 100 steps,
+seed 42. A native OpenMM reporter sampled steps 1–100 from the same
+saved initial state, system and integrator. Dropping just step zero
+from the other two logs gave the same 0.001–0.100 ps window.
+
+| Provider | Retained rows | Mean total energy (kJ/mol) | Mean pressure (MPa) |
+| --- | ---: | ---: | ---: |
+| LAMMPS | 100 | −806.50843191 | 35.870377 |
+| GROMACS | 100 | −806.50843628 | 35.870152 |
+| OpenMM | 100 | −806.50843193 | Unavailable |
+
+The maximum absolute per-step total energy differences from LAMMPS
+were 0.000532 kJ/mol for GROMACS and 1.50 × 10⁻⁸ kJ/mol for OpenMM,
+rounded up. The OpenMM potential energy column agreed exactly with
+the direct OpenMM readings in this check. These brief, correlated
+measurements have no supported equilibrium SEM.
 
 ## Recorded example and independent checks
 

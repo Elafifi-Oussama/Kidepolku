@@ -201,6 +201,30 @@ was still changing. The diagnostic withheld uncertainty and kept every
 sample. Inspect RMSF and contact fractions as descriptions of the saved
 frames. The short run cannot certify equilibrium or binding stability.
 
+### Continue a checked NPT calculation
+
+From the reviewed conditioning result above, use a fresh seed once. Then
+reopen a completed block in the same CPU environment and omit the seed.
+
+```text
+>>> from kidepolku import ComplexRun
+>>> a = run.extend_npt(steps=1000, every=10, seed=114, reviewed=True, directory="npt1")
+>>> b = ComplexRun.open("npt1").extend_npt(steps=1000, every=10, reviewed=True, directory="npt2")
+>>> window = a.npt_window(b, discard=0)
+>>> print(window["metrics"]["pressure"]["warnings"])
+```
+
+In Studio open **Equilibration & stability**. Use **Review NPT extension**
+and then **Review checkpoint restart**. The recorded [two blocks](COMPLEX_MD.md#resume-npt-in-separate-blocks)
+form one trajectory. Both lacked enough effective pressure samples for a
+reliable uncertainty.
+
+For independent files, open **Molecular dynamics** and choose **OpenMM
+state CSV**, **GROMACS energy** or **LAMMPS log**. Enter the atom count
+and timestep for a supported GROMACS cell. **Leading samples to discard**
+defaults to zero. [Match the time windows](STUDIO_ANALYSIS.md#compare-engine-reports)
+before comparing energies. OpenMM's state reporter has no pressure column.
+
 ### Review protein preparation
 
 Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before

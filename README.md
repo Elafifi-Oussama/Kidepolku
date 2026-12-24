@@ -112,6 +112,13 @@ the local complex environment you can review a separate NVT → NPT run
 from your saved startup. The [3 ps control](docs/COMPLEX_MD.md#check-equilibration-and-stability)
 still showed drift in temperature, pressure and potential energy.
 
+You can now [continue NPT](docs/COMPLEX_MD.md#resume-npt-in-separate-blocks)
+in reviewed blocks and inspect box volume. The first extension starts new
+random streams. Later blocks resume a compatible OpenMM checkpoint.
+**Molecular dynamics** also [reads local measurements](docs/STUDIO_ANALYSIS.md#compare-engine-reports)
+from labelled OpenMM state CSV, Kidepolku GROMACS cell XVG and LAMMPS
+thermo logs. Check sample clocks before comparing results.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

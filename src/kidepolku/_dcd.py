@@ -36,13 +36,18 @@ def write_labels(directory: Path, symbol: str, state: State, mapping: TextIO) ->
 
 
 def start_map(
-    mapping: TextIO, labels: list[dict[str, Any]], timestep_fs: float, stride: int
+    mapping: TextIO,
+    labels: list[dict[str, Any]],
+    timestep_fs: float,
+    stride: int,
+    *,
+    origin: int = 0,
 ) -> None:
-    """Start an absolute image ledger for a trajectory beginning at step zero."""
+    """Start an absolute image ledger for a trajectory beginning at the given step."""
     header = dict(
         atoms=labels,
         length_unit="angstrom",
-        time_origin_step=0,
+        time_origin_step=origin,
         stride_steps=stride,
         timestep_fs=timestep_fs,
     )

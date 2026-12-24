@@ -166,7 +166,7 @@ def _inputs(folder: Path, pose: int) -> tuple[Data, bytes, bytes, list[_pdbqt.Po
 
 @dataclass(frozen=True)
 class ComplexSample:
-    """One sample after a protein-only fit to this segment’s first frame."""
+    """One sample with a protein-only fit to the recorded reference."""
 
     step: int
     time: Quantity
@@ -178,6 +178,7 @@ class ComplexSample:
     contacts: int
     pressure: Quantity | None = None
     ensemble: str = "NVT"
+    volume: Quantity | None = None
 
 
 @dataclass(frozen=True)
@@ -200,6 +201,26 @@ class ComplexRun:
         from ._complex_stability import analyze
 
         return analyze(self)
+
+    def npt_window(self, *following: ComplexRun, discard: int = 0) -> Data:
+        """Screen a continuous NPT series. Count an explicit discard in saved samples."""
+        from ._complex_stability import window
+
+        return window((self, *following), discard)
+
+    def extend_npt(
+        self,
+        *,
+        steps: int,
+        every: int,
+        seed: int | None = None,
+        reviewed: bool = False,
+        directory: str | Path | None = None,
+    ) -> ComplexRun:
+        """Continue NPT in a new block. Seed the first block only, then resume natively."""
+        from ._complex_extension import extend
+
+        return extend(self, steps, every, seed, reviewed, directory)
 
     def equilibrate(
         self,

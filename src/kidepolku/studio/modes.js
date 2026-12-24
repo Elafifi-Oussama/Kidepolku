@@ -27,7 +27,9 @@ const StudioModes = (() => {
       tools: {
         example: "Explore argon",
         stability: "Equilibration & stability",
-        log: "Thermodynamic log",
+        log: "LAMMPS log",
+        state: "OpenMM state CSV",
+        xvg: "GROMACS energy",
         dump: "LAMMPS trajectory",
         replicas: "Diffusion replicas",
         dcd: "PDB + DCD trajectory",
@@ -197,6 +199,8 @@ const StudioModes = (() => {
             stability: "chart",
             replicas: "chart",
             log: "list",
+            state: "list",
+            xvg: "list",
           }[id] || "folder",
         ),
       );

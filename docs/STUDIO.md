@@ -88,6 +88,15 @@ then select **Run NVT + NPT** and keep the view open. The new directory is
 separate. Keep both directories. This action is unavailable on the recorded
 examples. Reopen older trusted directories from Python.
 
+For a completed local NPT stage, enter the additional steps, sampling
+stride and seed, choose **Review NPT extension** and check the clock and
+targets. Approve only after review, then choose **Run NPT block**. Next
+time use **Review checkpoint restart**. The seed disappears and the
+stride is locked. Editing a setting invalidates the approval. Keep the
+same CPU environment. See [the restart contract](COMPLEX_MD.md#resume-npt-in-separate-blocks).
+To explore without computing, select either recorded BRD4 NPT block
+and **Box volume**. Only new observations appear after each restart.
+
 ## Analyze a trajectory or log
 
 Open **Analyze** and change **Observable** to explore the recorded argon
@@ -99,6 +108,14 @@ directory on this computer. Download the CSV and JSON before changing the
 inputs or closing the dialog. The analysis does not create a project or a
 run record. See [trajectory analysis](STUDIO_ANALYSIS.md) for selections,
 image flags, time conventions, diagnostics and the input size limits.
+
+Under **Molecular dynamics**, choose **LAMMPS log**, **OpenMM state CSV**
+or **GROMACS energy**. Select a quantity present in the file. For GROMACS
+also enter the atom count and timestep from the run. Leave **Leading
+samples to discard** at zero to include startup or enter a count after
+checking the original clock. The chart and CSV use the retained times.
+**Analysis JSON** records the source hash, counts, units and diagnostics.
+See [supported reports and a matched example](STUDIO_ANALYSIS.md#compare-engine-reports).
 
 For a protein, select **Ubiquitin · OpenMM example** under **Data source**.
 Use **Play** or step through the 76 Cα positions, then choose a contact,

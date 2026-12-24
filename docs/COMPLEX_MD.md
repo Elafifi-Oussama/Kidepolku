@@ -293,3 +293,68 @@ their respective systems and recomputing the two pressures gave absolute
 differences of 0.0603 and 0.0615 bar from the integration log in this
 check. This same-provider check is not an independent pressure reference
 or a guarantee of bitwise repeatability.
+
+## Resume NPT in separate blocks
+
+Use a trusted, complete conditioning directory from `equilibrate()`. Review
+its settings, warnings and cost before approving more computation. Keep
+each block in a fresh directory. For example, with the control above
+
+```python
+from kidepolku import ComplexRun
+
+conditioned = ComplexRun.open("eq")
+first = conditioned.extend_npt(
+    steps=1000, every=10, seed=114, reviewed=True, directory="npt1"
+)
+second = ComplexRun.open("npt1").extend_npt(
+    steps=1000, every=10, reviewed=True, directory="npt2"
+)
+window = first.npt_window(second, discard=0)
+print(window["times_ps"][0], window["times_ps"][-1])
+print(window["metrics"]["pressure"])
+```
+
+1. The first block loads the final XML State, NPT System and integrator.
+   It preserves positions, velocities, box, clock and targets, and starts
+   **new** thermostat and barostat streams with seed and seed + 1.
+   The 1 fs step, 300 K target and pressure target stay fixed.
+2. Further blocks use OpenMM's [native Context checkpoint](https://docs.openmm.org/latest/api-python/generated/openmm.openmm.Context.html).
+   Omit the seed and keep the sample stride. Use the same OpenMM 8.6.1
+   build, CPU platform and compatible hardware. The runtime record checks
+   build, architecture, OS and CPU settings. It cannot certify hardware
+   compatibility. A load failure stops the run without an XML fallback.
+   Identical future trajectories across machines are not guaranteed.
+3. Each block saves only new frames. Specify a dividing stride and 2–200
+   samples, up to 1,000,000 steps in Python or 20,000 in Studio. The first
+   saved step is the previous end plus one stride. The original conditioning
+   reference is retained for RMSD. RMSF uses each block's own fit.
+4. Save the whole directory. A completed block includes `restart.chk`,
+   `reference.xml.gz`, the native state files, DCD, writer map, CSV, motion
+   and a final `complex.json` with hashes. Only load trusted local native
+   files. A hash checks integrity against the record, not its authorship.
+   An interruption mid-block leaves the preceding completed block intact.
+   Restart from that block using a fresh destination.
+5. Call `stability()` for per-block geometry or `npt_window()` for the
+   six scalar series across consecutive extension blocks. The latter
+   checks parent record, checkpoint, reference, settings and clock. Pass
+   a nonnegative count of saved samples to `discard` only after deciding
+   on a window. Leave at least two. The default retains every sample.
+   These blocks form one correlated trajectory, not separate replicas.
+
+### Two recorded blocks on the same BRD4 control
+
+Each block covers 1 ps and contains 100 new observations. The recorded
+values include transients. Durations are local single-thread CPU times.
+
+| Saved time (ps) | Input | Runtime (s) | Mean K | Mean bar | Mean volume (nm³) | Final ligand RMSD (nm) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 3.01–4.00 | XML State | 185.45 | 294.764 | −24.025 | 208.435 | 0.05990 |
+| 4.01–5.00 | Native checkpoint | 182.55 | 297.582 | 48.701 | 207.604 | 0.07428 |
+
+At both boundaries the reloaded positions, velocities and cell matched
+the prior final state exactly in this run. MDAnalysis read the saved DCD
+clocks with a maximum absolute difference below 1.50 × 10⁻⁸ ps. Both
+blocks had too few effective pressure samples. The second showed drift
+in temperature, potential energy and both RMSDs. These checks do not
+establish equilibrium, binding or a reliable pressure uncertainty.

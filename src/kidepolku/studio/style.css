@@ -2171,6 +2171,11 @@ dd {
   display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;
 }
 .stability-row { justify-content:space-between; }
+.stability-settings:not(:empty) { margin:0 0 16px; }
+.stability-settings .stability-row { margin:10px 0; align-items:end; }
+.stability-settings .analysis-field { margin:0; flex:1 1 124px; min-width:0; }
+.stability-settings input:read-only { background:#f1f6f9; }
+.stability-settings .primary { white-space:normal; }
 .stability select {
   max-width:100%; min-width:0; border:1px solid #becdd8; color:var(--ink);
   padding:10px 12px; background:white; border-radius:9px; font-size:14px;

@@ -24,6 +24,14 @@ const StudioAnalysis = (() => {
     potential_energy: "Potential energy",
     kinetic_energy: "Kinetic energy",
   };
+  const reporter = {
+    temperature: thermal.temperature,
+    total_energy: thermal.total_energy,
+    potential_energy: thermal.potential_energy,
+    kinetic_energy: thermal.kinetic_energy,
+    volume: "Box volume",
+    density: "Density",
+  };
   const field = (label, control) => {
     const box = node("label", label, "analysis-field");
     control.setAttribute("aria-label", label);
@@ -390,7 +398,13 @@ const StudioAnalysis = (() => {
           ". " +
           (profile || !r.values || r.present || r.lag_ps || r.centers_nm
             ? ""
-            : "All samples included. Diagnostics cannot prove equilibration."),
+            : (r.discarded_samples
+                ? "Skipped " +
+                  r.discarded_samples +
+                  " of " +
+                  r.input_samples +
+                  " samples at your request. "
+                : "All samples included. ") + "Diagnostics cannot prove equilibration."),
       ),
     );
     const controls = node("div", "", "analysis-actions");
@@ -455,6 +469,8 @@ const StudioAnalysis = (() => {
       dump: "LAMMPS · custom dump",
       replicas: "LAMMPS · diffusion replicas",
       log: "LAMMPS · thermo log",
+      state: "OpenMM · state CSV",
+      xvg: "GROMACS · energy XVG",
       dcd: "PDB + DCD + atom map",
     });
     const inputs = node("div");
@@ -478,6 +494,7 @@ const StudioAnalysis = (() => {
       clock,
       units,
       trusted,
+      discard,
       request,
       examples,
       revision = 0;
@@ -540,7 +557,27 @@ const StudioAnalysis = (() => {
       note.textContent =
         "4 MiB total · 2–2,000 regular samples · up to 4,000 atoms and 50,000 positions. Use trusted files only.";
       request = () => ({});
-      if (m in thermal) return;
+      if (["log", "state", "xvg"].includes(source.value))
+        note.textContent =
+          "4 MiB · 2–2,000 regular samples. Keep at least two. The time axis retains the original clock.";
+      if (source.value === "xvg") {
+        const atoms = input("number");
+        atoms.step = "1";
+        atoms.min = "2";
+        atoms.max = "4000";
+        const dt = input("number");
+        fields.append(
+          field("Atom count", atoms),
+          field("Timestep (fs)", dt),
+          node(
+            "small",
+            "Use Kidepolku’s unconstrained GROMACS cell. Include every step from zero, with linear center-of-mass motion removed.",
+          ),
+        );
+        request = () => ({ atoms: atoms.valueAsNumber, timestep_fs: dt.valueAsNumber });
+        return;
+      }
+      if (source.value === "state" || m in thermal) return;
       if (m in StudioProtein.options) {
         const whole = input("checkbox");
         const probe = input("number", "0.14");
@@ -914,11 +951,13 @@ const StudioAnalysis = (() => {
             ? structure
             : kind === "dcd"
               ? { ...traces, ...structure }
-              : kind === "log"
-                ? thermal
-                : kind === "replicas"
-                  ? transport
-                  : { ...traces, viewer: structure.viewer };
+              : kind === "state"
+                ? reporter
+                : ["log", "xvg"].includes(kind)
+                  ? thermal
+                  : kind === "replicas"
+                    ? transport
+                    : { ...traces, viewer: structure.viewer };
       metric = choice(StudioModes.metrics(options, profile, kind));
       metric.onchange = controls;
       inputs.append(field("Observable", metric));
@@ -928,11 +967,15 @@ const StudioAnalysis = (() => {
           kind === "dcd"
             ? ["PDB topology", "DCD trajectory", "Writer map (.atoms.json)"]
             : [
-                kind === "log"
-                  ? "Log file"
-                  : kind === "replicas"
-                    ? "Replica dumps"
-                    : "Dump file",
+                kind === "state"
+                  ? "StateDataReporter CSV"
+                  : kind === "xvg"
+                    ? "energy.xvg"
+                    : kind === "log"
+                      ? "Log file"
+                      : kind === "replicas"
+                        ? "Replica dumps"
+                        : "Dump file",
               ];
         for (const label of labels) {
           const file = input("file");
@@ -942,6 +985,13 @@ const StudioAnalysis = (() => {
           }
           inputs.append(field(label, file));
           files.push(file);
+        }
+        if (["log", "state", "xvg"].includes(kind)) {
+          discard = input("number", "0");
+          discard.min = "0";
+          discard.step = "1";
+          discard.max = "1998";
+          inputs.append(field("Leading samples to discard", discard));
         }
         if (kind === "dump" || kind === "replicas") {
           clock = input("number");
@@ -956,7 +1006,14 @@ const StudioAnalysis = (() => {
           inputs.append(
             check("These files and the original writer map are trusted.", trusted),
           );
-        } else
+        } else if (kind === "state")
+          inputs.append(
+            node(
+              "small",
+              "Select a recorded quantity. Use a numeric, comma-separated report with Step, Time (ps) and labelled units. No pressure is inferred.",
+            ),
+          );
+        else if (kind === "log")
           inputs.append(
             node(
               "small",
@@ -998,6 +1055,8 @@ const StudioAnalysis = (() => {
           units: units.checked ? "real" : "",
           timestep_fs: clock.valueAsNumber,
         });
+      if (["log", "state", "xvg"].includes(source.value))
+        payload.discard = discard.valueAsNumber;
       if (source.value === "dcd") payload.trusted = trusted.checked;
       try {
         if (source.value === "replicas" && (selected.length < 2 || selected.length > 32))

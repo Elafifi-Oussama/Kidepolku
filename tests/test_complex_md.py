@@ -168,6 +168,50 @@ def test_complex_startup(tmp_path: Path) -> None:
         assert report["stages"][0]["metrics"]["pressure"]["target"] is None
         with pytest.raises(ValueError, match="startup"):
             eq.equilibrate(seed=90, reviewed=True)
+        assert eq.samples[-1].volume is not None
+        assert eq.samples[-1].volume.to(nm**3).value == pytest.approx(
+            math.prod(eq.provenance["equilibration"]["cells_nm"][-1])
+        )
+        with pytest.raises(ValueError, match="extension blocks"):
+            eq.npt_window()
+        first = eq.extend_npt(
+            steps=10, every=5, seed=114, reviewed=True, directory=tmp_path / "first"
+        )
+        assert [x.step for x in first.samples] == [45, 50]
+        assert first.provenance["extension"]["mode"] == "state"
+        assert (
+            first.provenance["sha256"]["reference.xml.gz"]
+            == eq.provenance["sha256"]["initial.xml.gz"]
+        )
+        with patch("kidepolku._complex_extension._runtime", return_value={}):
+            with pytest.raises(ValueError, match="Incompatible checkpoint"):
+                first.extend_npt(steps=10, every=5, reviewed=True)
+        second = ComplexRun.open(first.directory).extend_npt(
+            steps=10, every=5, reviewed=True, directory=tmp_path / "second"
+        )
+        assert [x.step for x in second.samples] == [55, 60]
+        header = json.loads((second.directory / "trajectory.dcd.atoms.json").read_bytes())
+        assert header["time_origin_step"] == 55
+        assert second.provenance["extension"]["mode"] == "checkpoint"
+        assert (
+            second.provenance["extension"]["parent_checkpoint_sha256"]
+            == sha256((first.directory / "restart.chk").read_bytes()).hexdigest()
+        )
+        assert second.stability()["stages"][0]["times_ps"] == pytest.approx([0.055, 0.06])
+        joined = first.npt_window(second)
+        assert joined["frames"] == 4 and joined["discarded_samples"] == 0
+        assert joined["metrics"]["pressure"]["sem"] is None
+        assert first.npt_window(second, discard=1)["times_ps"] == pytest.approx(
+            [0.05, 0.055, 0.06]
+        )
+        for incorrect in (first, second):
+            with pytest.raises(ValueError, match="consecutive"):
+                second.npt_window(incorrect)
+        with pytest.raises(ValueError, match="retain"):
+            first.npt_window(second, discard=3)
+        (second.directory / "restart.chk").write_bytes(b"damaged")
+        with pytest.raises(ValueError, match="hash mismatch for restart"):
+            second.extend_npt(steps=10, every=5, reviewed=True)
         (eq.directory / "trajectory.dcd.atoms.json").write_text("{}")
         with pytest.raises(ValueError, match="hash mismatch"):
             eq.stability()

@@ -37,7 +37,28 @@ def reopen(root: Path) -> ComplexRun:
         raise ValueError("Missing or linked complex record.")
     info = json.loads(manifest.read_bytes())
     stage = info.get("equilibration")
-    required = _REQUIRED + (("system-npt.xml.gz",) if stage else ("packed.xml.gz",))
+    required: tuple[str, ...] = _REQUIRED + (
+        ("system-npt.xml.gz",) if stage else ("packed.xml.gz",)
+    )
+    ext = info.get("extension")
+    if ext:
+        required = _REQUIRED + ("restart.chk", "reference.xml.gz")
+        if (
+            not stage
+            or stage["nvt_steps"] != 0
+            or stage["npt_steps"] != info["steps"]
+            or info["steps"] != ext["steps"]
+            or info["every"] != ext["every"]
+            or ext["temperature_K"] != stage["target_K"]
+            or ext["pressure_bar"] != stage["target_bar"]
+            or ext["parent_sha256"] != stage["parent_sha256"]
+            or ext["parent_state_sha256"] != stage["parent_state_sha256"]
+            or ext["block"] < 1
+            or ext["mode"] != ("state" if ext["block"] == 1 else "checkpoint")
+            or ext["start_step"] < 1
+            or ext["end_step"] != ext["start_step"] + info["steps"]
+        ):
+            raise ValueError("Unexpected NPT extension contract.")
     for name in required:
         path = root / name
         if not path.is_file() or path.is_symlink():
@@ -53,12 +74,12 @@ def reopen(root: Path) -> ComplexRun:
         info["timestep_fs"] != 1
         or info["every"] <= 0
         or not 2 <= len(rows) <= 201
-        or (len(rows) - 1) * info["every"] != info["steps"]
+        or (len(rows) - (0 if ext else 1)) * info["every"] != info["steps"]
     ):
         raise ValueError("Unexpected complex sampling contract.")
     samples = []
     for i, row in enumerate(rows):
-        step = i * info["every"]
+        step = ext["start_step"] + (i + 1) * info["every"] if ext else i * info["every"]
         label = "NPT" if stage and step > stage["nvt_steps"] else "NVT"
         if (
             int(row["step"]) != step
@@ -66,6 +87,17 @@ def reopen(root: Path) -> ComplexRun:
             or row.get("ensemble", "NVT") != label
             or float(row["temperature_K"]) <= 0
             or int(row["contacts"]) < 0
+            or (
+                stage
+                and (
+                    len(stage["cells_nm"]) != len(rows)
+                    or not math.isclose(
+                        float(row["volume_nm3"]),
+                        math.prod(stage["cells_nm"][i]),
+                        rel_tol=1e-12,
+                    )
+                )
+            )
         ):
             raise ValueError("Inconsistent sample clock, ensemble or measurement.")
         samples.append(
@@ -80,6 +112,7 @@ def reopen(root: Path) -> ComplexRun:
                 int(row["contacts"]),
                 float(row["pressure_bar"]) * bar if stage else None,
                 label,
+                float(row["volume_nm3"]) * nm**3 if stage else None,
             )
         )
     return ComplexRun(root, tuple(samples), info)
@@ -135,6 +168,77 @@ def _screen(values: list[Quantity], dt: Quantity, target: float | None = None) -
         warnings=issues,
     )
     return summary
+
+
+def _metrics(samples: list[ComplexSample], target: float | None) -> Data:
+    dt = samples[1].time - samples[0].time
+    metrics = dict(
+        temperature=_screen([s.temperature for s in samples], dt, 300.0),
+        potential_energy=_screen([s.potential_energy for s in samples], dt),
+        protein_rmsd=_screen([s.protein_rmsd for s in samples], dt),
+        ligand_rmsd=_screen([s.ligand_rmsd for s in samples], dt),
+    )
+    pressures = [s.pressure for s in samples if s.pressure is not None]
+    if pressures:
+        metrics["volume"] = _screen([s.volume for s in samples if s.volume is not None], dt)
+        metrics["pressure"] = _screen(
+            pressures,
+            dt,
+            target,
+        )
+    return metrics
+
+
+def window(blocks: tuple[ComplexRun, ...], discard: int) -> Data:
+    """Check ancestry before measuring one explicitly selected NPT window."""
+    samples: list[ComplexSample] = []
+    sources: list[str] = []
+    previous: ComplexRun | None = None
+    for incoming in blocks:
+        run = checked(incoming)
+        spec = run.provenance.get("extension")
+        if not spec:
+            raise ValueError(
+                "Select NPT extension blocks only. Keep the conditioning stages separate."
+            )
+        if previous is not None:
+            parent = previous.provenance
+            last = parent["extension"]
+            if (
+                spec["parent_sha256"] != sources[-1]
+                or spec["block"] != last["block"] + 1
+                or spec["parent_checkpoint_sha256"] != parent["sha256"]["restart.chk"]
+                or spec["parent_state_sha256"] != parent["sha256"]["final.xml.gz"]
+                or spec["start_step"] != samples[-1].step
+                or spec["mode"] != "checkpoint"
+                or any(
+                    spec[k] != last[k]
+                    for k in ("every", "temperature_K", "pressure_bar", "runtime")
+                )
+                or run.provenance["sha256"]["reference.xml.gz"]
+                != parent["sha256"]["reference.xml.gz"]
+            ):
+                raise ValueError(
+                    "Select consecutive blocks from one NPT trajectory in time order."
+                )
+        sources.append(
+            hashlib.sha256((run.directory / "complex.json").read_bytes()).hexdigest()
+        )
+        previous = run
+        samples.extend(run.samples)
+    if type(discard) is not int or discard < 0 or len(samples) - discard < 2:
+        raise ValueError(
+            "Discard a nonnegative sample count and retain at least two observations."
+        )
+    retained = samples[discard:]
+    return dict(
+        block_sha256=sources,
+        discarded_samples=discard,
+        frames=len(retained),
+        times_ps=[x.time.value for x in retained],
+        metrics=_metrics(retained, blocks[0].provenance["extension"]["pressure_bar"]),
+        limits="Consecutive blocks form one correlated trajectory. A quiet window cannot certify equilibration.",
+    )
 
 
 def _occupancy(
@@ -200,7 +304,7 @@ def _read(run: ComplexRun) -> tuple[Any, list[AtomIdentity], list[tuple[int, int
     if (
         mapping["dcd_sha256"] != info["sha256"]["trajectory.dcd"]
         or mapping["length_unit"] != "angstrom"
-        or mapping["time_origin_step"] != 0
+        or mapping["time_origin_step"] != run.samples[0].step
         or mapping["stride_steps"] != info["every"]
         or mapping["timestep_fs"] != info["timestep_fs"]
     ):
@@ -284,20 +388,9 @@ def analyze(run: ComplexRun) -> Data:
         if len(indices) < 2:
             raise ValueError("At least two frames are required in each ensemble.")
         samples = [run.samples[i] for i in indices]
-        dt = samples[1].time - samples[0].time
-        metrics = dict(
-            temperature=_screen([s.temperature for s in samples], dt, 300.0),
-            potential_energy=_screen([s.potential_energy for s in samples], dt),
-            protein_rmsd=_screen([s.protein_rmsd for s in samples], dt),
-            ligand_rmsd=_screen([s.ligand_rmsd for s in samples], dt),
+        metrics = _metrics(
+            samples, info["equilibration"]["target_bar"] if phase == "NPT" else None
         )
-        pressures = [s.pressure for s in samples if s.pressure is not None]
-        if pressures:
-            metrics["pressure"] = _screen(
-                pressures,
-                dt,
-                info["equilibration"]["target_bar"] if phase == "NPT" else None,
-            )
         contacts: dict[tuple[int, ...], list[int]] = defaultdict(list)
         geometries: dict[tuple[int, ...], list[int]] = defaultdict(list)
         ca_labels = tuple(labels[i] for i in ca)
@@ -341,7 +434,7 @@ def analyze(run: ComplexRun) -> Data:
                 frames=len(samples),
                 times_ps=[s.time.value for s in samples],
                 metrics=metrics,
-                pressure_available=bool(pressures),
+                pressure_available="pressure" in metrics,
                 rmsf=[
                     dict(site=names[i], serial=labels[i].serial, nm=q.value)
                     for i, q in zip(ca, profile.values, strict=True)
@@ -356,7 +449,7 @@ def analyze(run: ComplexRun) -> Data:
             (run.directory / "complex.json").read_bytes()
         ).hexdigest(),
         mdtraj=version,
-        fit="Uniform protein Cα fit. RMSD uses segment frame 0. RMSF uses each ensemble’s first frame and temporal centroid.",
+        fit="Uniform protein Cα fit. RMSD uses time zero of the recorded clock. RMSF uses each ensemble’s first frame and temporal centroid.",
         sites="System PDB identifiers. Heavy pairs ≤0.40 nm on continuous copies. Frame indices start at zero per phase.",
         geometry="Explicit N/O–H to N/O, 0.20 ≤ D–A < 0.35 nm and D–H–A > 150°. Geometry candidates only. Acceptor chemistry unverified.",
         limits="All samples retained. Short transients cannot establish equilibrium, binding stability, affinity or lifetimes.",
