@@ -79,6 +79,13 @@ print(run.directory, run.minimization.status)
 print(run.diagnose("temperature"))
 ```
 
+The default starting solute uses seeded ETKDGv3 coordinates. Optionally add
+`pre_optimize="MMFF94"` to `dissolve` to relax the solute in vacuum before
+packing. Use either this option or a supplied `geometry`. The packed system
+undergoes its own minimization in both cases. Check `run.minimization.status`.
+The value `constrained_cap_observed` means a constrained pass reached the
+iteration limit and convergence is unconfirmed.
+
 `solution.run(...)` accepts the same arguments. Set `charges="AM1-BCC"`
 in `dissolve` to request AmberTools. Import `GROMACS` from `kidepolku`
 and pass `backend=GROMACS()` for native GROMACS dynamics. Other engines

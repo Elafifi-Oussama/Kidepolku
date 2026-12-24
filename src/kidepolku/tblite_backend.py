@@ -28,6 +28,8 @@ class TBLite:
 
     def translate(self, study: QuantumStudy) -> str:
         """Expose calculator inputs in atomic units including electronic temperature."""
+        if study.solvent:
+            raise ValueError("Implicit ALPB solvent requires the native XTB backend.")
         if study.method not in ("GFN1-xTB", "GFN2-xTB"):
             raise ValueError("TBLite requires GFN1-xTB or GFN2-xTB.")
         request = dict(

@@ -114,7 +114,25 @@ def _check_shapes(record: Data) -> None:
     ):
         raise ValueError("Inconsistent geometry or export.")
     result = record["results"]
+    if not isinstance(result, dict):
+        raise ValueError("Invalid saved calculation results.")
     kind = record["settings"]["kind"]
+    solvent = record["settings"].get("solvent")
+    if solvent is not None or result.get("energy_kind") == "alpb_total_energy":
+        from ..xtb import ALPB_SOLVENTS
+
+        model = record["provenance"].get("parameters")
+        if not (
+            isinstance(solvent, str)
+            and solvent in ALPB_SOLVENTS
+            and record["settings"]["engine"] == "XTB"
+            and kind in ("point", "optimize")
+            and result.get("energy_kind") == "alpb_total_energy"
+            and isinstance(model, dict)
+            and model.get("solvent_model") == "ALPB"
+            and model.get("solvent") == solvent
+        ):
+            raise ValueError("Inconsistent solvent evidence in saved result.")
     if kind == "water":
         times = result["times"]
         if not (

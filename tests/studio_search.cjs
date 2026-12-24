@@ -133,6 +133,8 @@ const { createInterface } = require("node:readline");
     await p.click("#prepare3d");
     await p.waitForSelector(".stereo-choice");
     assert.equal(await p.locator(".stereo-choice").count(), 1);
+    assert.equal(await p.inputValue(".prepare-panel select"), "embed");
+    await p.selectOption(".prepare-panel select", "minimize");
     await p.click(".prepare-panel .primary");
     await p.waitForSelector('#scope:text("MMFF94 minimized")');
     await p.click("#prepare3d");

@@ -244,7 +244,7 @@ class Projects:
 
 def snapshot(item: Candidate | LocalGeometry, data: Data) -> Data:
     """Only save coordinates reconstructed by Studio from its own session objects."""
-    if set(data) != {"id", "revision", "key", "geometry", "seed"}:
+    if set(data) - {"pre_optimize"} != {"id", "revision", "key", "geometry", "seed"}:
         raise ValueError("Use the displayed structure and seed.")
     if isinstance(item, LocalGeometry):
         if data["seed"] is not None:
@@ -255,7 +255,9 @@ def snapshot(item: Candidate | LocalGeometry, data: Data) -> Data:
         formula = item.card("")["formula"]
         source = "local"
     else:
-        view = item.preview(_integer(data["seed"], 1, 2147483645, "Seed"))
+        view = item.preview(
+            _integer(data["seed"], 1, 2147483645, "Seed"), data.get("pre_optimize")
+        )
         title = item.hit.title or item.hit.iupac_name or f"CID {item.hit.cid}"
         cid = item.hit.cid
         formula = item.hit.formula
@@ -313,7 +315,7 @@ def restore(
             (Candidate(page, hit) for hit in page.matches if hit.cid == entry["cid"]), None
         )
     if candidate is not None:
-        fresh = candidate.preview(entry["seed"])
+        fresh = candidate.preview(entry["seed"], view.get("pre_optimize"))
         if fresh["sha256"] == view["sha256"] and fresh["receipt"] == receipt:
             return candidate
     raise ValueError(

@@ -34,6 +34,10 @@ GTOL = 1e-6  # Euclidean norm in hartree/bohr
 
 def check_profile(study: QuantumStudy, engine: str, *, infrared: bool = False) -> None:
     """Check the shared subset before starting any electronic calculation."""
+    if study.solvent:
+        raise ValueError(
+            "ALPB supports native XTB optimization only. No harmonic or IR profile."
+        )
     if study.method not in PROFILES.get(engine, ()):
         raise ValueError(
             "Choose RHF with PySCF or Psi4, GFN1/2-xTB with TBLite, or SCC-DFTB with DFTBPlus."

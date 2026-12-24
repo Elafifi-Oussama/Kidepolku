@@ -22,6 +22,7 @@ from ..bio.search import CompoundSearch, _suggest_names
 from ..complex_md import ComplexRun
 from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
+from ..xtb import ALPB_SOLVENTS
 from ._analysis import analyze
 from ._conformer import build_conformer, conformer_options
 from ._databases import discover, inspect_record
@@ -245,6 +246,7 @@ class Session:
         if action == "init":
             return dict(
                 providers=providers(),
+                solvents=ALPB_SOLVENTS,
                 offline=self.offline,
                 hints=json.loads(Path(__file__).with_name("suggestions.json").read_bytes()),
                 samples=[card(k, v.hit) for k, v in self.samples.items()],
@@ -306,6 +308,10 @@ class Session:
                 )
             if not item:
                 raise ValueError("Selection expired. Search for this compound again.")
+            if isinstance(item, LocalGeometry) and data.get("pre_optimize") is not None:
+                raise ValueError(
+                    "Use the existing local coordinates or prepare a new model."
+                )
             if action in ("conformers", "build-3d"):
                 if not isinstance(item, Candidate):
                     raise ValueError("Choose a PubChem record to prepare a new conformer.")
@@ -323,11 +329,29 @@ class Session:
                     molecule = item.molecule
                 else:
                     seed = _integer(data.get("seed"), 1, 2147483645, "Seed")
-                    molecule, _ = prepare(item.ligand(), item.hit.cid, 0, seed)
+                    molecule, _ = prepare(
+                        item.ligand(),
+                        item.hit.cid,
+                        0,
+                        seed,
+                        pre_optimize=data.get("pre_optimize"),
+                    )
                 if data.get("geometry") != geometry(molecule)["sha256"]:
                     raise ValueError("Geometry changed. Reload the selected structure.")
                 task = data.get("task", "")
-                choices = molecule.engines_for(task)
+                if "solvent" in data:
+                    if task not in ("point", "optimize"):
+                        raise ValueError(
+                            "Implicit ALPB solvent requires energy or optimization."
+                        )
+                    solvated = molecule.quantum(
+                        method="GFN2-xTB", charge=0, multiplicity=1
+                    ).in_solvent(data["solvent"])
+                    choices = tuple(
+                        x for x in solvated.engines_for(task) if x.engine == "XTB"
+                    )
+                else:
+                    choices = molecule.engines_for(task)
                 if len(molecule.atoms) > 64:
                     choices = tuple(
                         x
@@ -339,7 +363,10 @@ class Session:
                 view = (
                     item.preview()
                     if isinstance(item, LocalGeometry)
-                    else item.preview(_integer(data.get("seed"), 1, 2147483645, "Seed"))
+                    else item.preview(
+                        _integer(data.get("seed"), 1, 2147483645, "Seed"),
+                        data.get("pre_optimize"),
+                    )
                 )
                 if action == "edit":
                     return self._keep(move_atom(view, data))

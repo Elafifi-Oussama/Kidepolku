@@ -190,6 +190,8 @@ def move_atom(view: Data, data: Data) -> LocalGeometry:
         receipt = dict(
             origin="PubChem conformer", seed=view["seed"], parent=receipt, edits=[]
         )
+        if view.get("pre_optimize"):
+            receipt["pre_optimize"] = view["pre_optimize"]
     if len(receipt["edits"]) >= 32:
         raise ValueError("Export XYZ and start a new editing session after 32 changes.")
     change = dict(

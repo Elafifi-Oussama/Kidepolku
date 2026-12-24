@@ -101,6 +101,7 @@ class Solution:
     geometry: Optimization | None = field(default=None, repr=False)
     nacl_pairs: int = 0
     counterion: str | None = None
+    pre_optimize: str | None = None
     molecule: Molecule = field(init=False, repr=False)
     origin: PubChemPreparation = field(init=False, repr=False)
 
@@ -123,7 +124,17 @@ class Solution:
         charge = int(self.counterion == "Cl-") - int(self.counterion == "Na+")
         if charge and self.charges != "Gasteiger":
             raise ValueError("AM1-BCC currently requires a neutral solute. No fallback.")
-        molecule, origin = prepare(self.compound, self.confirm_cid, charge, self.seed)
+        if self.geometry is not None and self.pre_optimize is not None:
+            raise ValueError(
+                "Choose either an optimized geometry or MMFF94 pre-optimization."
+            )
+        molecule, origin = prepare(
+            self.compound,
+            self.confirm_cid,
+            charge,
+            self.seed,
+            pre_optimize=self.pre_optimize,
+        )
         graph = _graph(origin)
         if (
             not 2 <= len(molecule.atoms) <= 64
@@ -188,7 +199,11 @@ class Solution:
         """Describe model assumptions and the requested cell before engine execution."""
         return dict(
             pubchem=asdict(self.origin),
-            geometry="RDKit ETKDGv3" if self.geometry is None else "GFN2-xTB optimised",
+            geometry="RDKit ETKDGv3 + MMFF94"
+            if self.pre_optimize
+            else "RDKit ETKDGv3"
+            if self.geometry is None
+            else "GFN2-xTB optimised",
             xtb_final_study_sha256=None
             if self.geometry is None
             else self.geometry.final_study.fingerprint,

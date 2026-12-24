@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from importlib import import_module
 from importlib.metadata import version
 from typing import TYPE_CHECKING, Any
@@ -180,12 +181,58 @@ def embed_graph(graph: Any, seed: int) -> Any:
     return full
 
 
+def mmff94(full: Any, *, minimize: bool) -> dict[str, Any]:
+    """RDKit MMFF94 returns kcal/mol. Never substitute a different force field."""
+    ff = import_module("rdkit.Chem.rdForceFieldHelpers")
+    # MMFF typing can change aromaticity flags. Keep the export graph untouched.
+    working = chemistry().Mol(full)
+    props = ff.MMFFGetMoleculeProperties(working, mmffVariant="MMFF94")
+    if props is None:
+        raise ValueError("No complete MMFF94 parameters. Choose 3D coordinates only.")
+    field = ff.MMFFGetMoleculeForceField(working, props)
+    if field is None:
+        raise ValueError("Cannot initialize MMFF94 for this structure.")
+    initial = float(field.CalcEnergy()) * 4.184
+    if minimize:
+        if field.Minimize(maxIts=1000) != 0:
+            raise ValueError(
+                "MMFF94 did not converge in 1000 iterations. Try another seed."
+            )
+        full.RemoveAllConformers()
+        full.AddConformer(working.GetConformer(), assignId=True)
+    final = float(field.CalcEnergy()) * 4.184
+    if not all(map(math.isfinite, (initial, final))) or final > initial + 1e-6:
+        raise ValueError("Invalid MMFF94 energy. Check the starting geometry.")
+    return dict(
+        method="MMFF94",
+        minimized=minimize,
+        initial_kj_mol=initial,
+        final_kj_mol=final,
+    )
+
+
 def prepare(
-    ligand: Ligand, confirm_cid: int, charge: int, seed: int
+    ligand: Ligand,
+    confirm_cid: int,
+    charge: int,
+    seed: int,
+    *,
+    pre_optimize: str | None = None,
 ) -> tuple[Molecule, PubChemPreparation]:
     """Bind the submitted identity to the exact response bytes before embedding."""
     origin = verified_origin(ligand, confirm_cid, charge, seed)
+    if pre_optimize not in (None, "MMFF94"):
+        raise ValueError("Choose MMFF94 or omit pre_optimize.")
     full = embed_graph(_graph(origin), seed)
+    if pre_optimize:
+        if charge != 0 or not 2 <= full.GetNumAtoms() <= 64:
+            raise ValueError(
+                "Direct MMFF94 pre-optimization needs a neutral molecule of 2–64 atoms."
+            )
+        mmff94(full, minimize=True)
+        origin = replace(
+            origin, embedding=origin.embedding + ", MMFF94 pre-optimization in vacuum"
+        )
     asset = ligand.assets[0]
     conformer = full.GetConformer()
     sites = [

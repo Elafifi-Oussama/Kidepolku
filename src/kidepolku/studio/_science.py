@@ -49,6 +49,7 @@ from ..bio.search import (
 )
 from ..engine_choice import BACKENDS as _BACKENDS
 from ..engine_choice import MODELS as _MODELS
+from ..xtb import ALPB_CONTROL, ALPB_SOLVENTS
 from ._geometry import LocalGeometry, atom_limit, extended_study, geometry
 from ._history import save_result
 
@@ -189,15 +190,16 @@ class Candidate:
             )
         return item
 
-    def preview(self, seed: int) -> Data:
+    def preview(self, seed: int, pre_optimize: str | None = None) -> Data:
         """Generate the same seeded conformation used in both calculation routes."""
         item = self.ligand()
-        molecule, source = prepare(item, item.cid, 0, seed)
+        molecule, source = prepare(item, item.cid, 0, seed, pre_optimize=pre_optimize)
         if not 2 <= len(molecule.atoms) <= 64:
             raise ValueError("Studio accepts 2 to 64 atoms including hydrogens.")
         return dict(
             **geometry(molecule),
             seed=seed,
+            **({"pre_optimize": pre_optimize} if pre_optimize else {}),
             source=source.embedding,
             receipt=_receipt(self.page, self.hit),
         )
@@ -362,7 +364,14 @@ def prepare_plan(
     fields = {"engine", "kind"}
     item: Ligand | None = None
     seed = 0
+    pre_optimize = settings.get("pre_optimize")
+    recipe = ""
     if isinstance(candidate, Candidate):
+        if "pre_optimize" in settings:
+            if pre_optimize != "MMFF94":
+                raise ValueError("Select MMFF94 or omit pre_optimize.")
+            fields.add("pre_optimize")
+            recipe = ", pre_optimize='MMFF94'"
         item = candidate.ligand()
         if type(data.get("cid")) is not int or data["cid"] != item.cid:
             raise ValueError("Confirm the displayed PubChem CID.")
@@ -373,7 +382,7 @@ def prepare_plan(
     else:
         if data.get("cid") is not None or kind == "water":
             raise ValueError(
-                "Local coordinates have no verified CID. Choose an isolated study."
+                "Local coordinates have no verified CID. Choose a molecular calculation or use an eligible original record for explicit water."
             )
         request = candidate.code() + "\n"
         identity = candidate.receipt
@@ -420,18 +429,30 @@ def prepare_plan(
             charges=charges,
             seed=seed,
             nacl_pairs=salt,
+            pre_optimize=pre_optimize,
         )
         request += (
             f"from kidepolku import {engine}, K, bar, fs, ps, g_per_cm3, mol_per_liter\n"
             f"solution = compound.dissolve(confirm_cid={item.cid}, solvent='water',\n"
             f"    concentration={molarity} * mol_per_liter, density=1 * g_per_cm3,\n"
-            f"    charges={charges!r}, seed={seed}, nacl_pairs={salt})\n"
+            f"    charges={charges!r}, seed={seed}, nacl_pairs={salt}{recipe})\n"
             f"result = solution.simulate(temperature={temp} * K, duration={duration} * ps,\n"
             f"    pressure={str(pressure) + ' * bar' if pressure is not None else 'None'}, "
             f"sample_every=50 * fs, backend={engine}())"
         )
         deck = None
     else:
+        if "solvent" in settings:
+            if (
+                engine != "XTB"
+                or kind not in ("point", "optimize")
+                or not isinstance(settings["solvent"], str)
+                or settings["solvent"] not in ALPB_SOLVENTS
+            ):
+                raise ValueError(
+                    "Choose a supported ALPB solvent with xTB energy or optimization."
+                )
+            fields.add("solvent")
         if (
             kind not in ("point", "optimize", "frequencies", "infrared")
             or engine not in _MODELS
@@ -451,18 +472,24 @@ def prepare_plan(
             study = item.quantum(
                 confirm_cid=item.cid,
                 seed=seed,
+                pre_optimize=pre_optimize,
                 charge=0,
                 multiplicity=1,
                 method=method,
                 basis=basis,
             )
-            call = f"study = compound.quantum(confirm_cid={item.cid}, seed={seed},"
+            call = f"study = compound.quantum(confirm_cid={item.cid}, seed={seed}{recipe},"
+        environment = ""
+        if "solvent" in settings:
+            study = study.in_solvent(settings["solvent"])
+            environment = f"study = study.in_solvent({study.solvent!r})\n"
         if kind in ("frequencies", "infrared") or (kind == "optimize" and engine != "XTB"):
             check_profile(study, engine, infrared=kind == "infrared")
         deck = study.translate(backend=_BACKENDS[engine]())
         request += (
             f"from kidepolku import {engine}\n{call}\n"
             f"    charge=0, multiplicity=1, method={method!r}, basis={basis!r})\n"
+            f"{environment}"
             f"result = study.{'optimize' if kind != 'point' else 'run'}(backend={engine}())\n"
             + (
                 "print(result.energy_kind, result.energy)"
@@ -505,4 +532,14 @@ def prepare_plan(
         reason=reason,
         identity=identity,
     )
+    if isinstance(study, QuantumStudy) and study.solvent:
+        preview["solvation"] = dict(
+            solvent=study.solvent,
+            model="ALPB",
+            control=ALPB_CONTROL,
+            gradient=XTB().command(study),
+            optimization=XTB().command(study, max_steps=200)
+            if kind == "optimize"
+            else None,
+        )
     return Plan(candidate, study, settings, preview)

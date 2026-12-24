@@ -674,6 +674,19 @@ hr {
   scrollbar-width: thin;
   padding: 19px 22px 12px;
 }
+.setup-note:empty { display:none; }
+.setup-note:not(:empty) { display:block; line-height:1.45; margin:-8px 0 15px; }
+.setup-environment {
+  margin:-7px 0 16px;
+  padding:10px 12px;
+  border-radius:8px;
+  background:#e9f8f4;
+  color:#22504f;
+  font-size:12px;
+  line-height:1.5;
+}
+.setup-environment strong { color:var(--deep); display:block; margin-bottom:2px; }
+#settings .setup-environment .link { display:block; margin-top:5px; font-size:12px; }
 .options label,
 .pair > div {
   display: block;

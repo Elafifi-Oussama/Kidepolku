@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 from typing import TYPE_CHECKING
 
@@ -54,7 +54,7 @@ class ElectronicOutput:
 
 @dataclass(frozen=True)
 class QuantumStudy:
-    """Isolated closed-shell calculation with explicit integer charge number and spin."""
+    """Closed-shell molecular calculation with explicit charge, spin and environment."""
 
     molecule: Molecule
     method: str
@@ -63,6 +63,7 @@ class QuantumStudy:
     multiplicity: int
     source: str = "User Cartesian geometry"
     pubchem: PubChemPreparation | None = None
+    solvent: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.molecule, Molecule):
@@ -108,6 +109,19 @@ class QuantumStudy:
             object.__setattr__(self, "basis", self.basis.upper())
         if type(self.charge) is not int:
             raise ValueError("Use an integer charge number in units of e.")
+        if self.solvent is not None:
+            from .xtb import ALPB_SOLVENTS
+
+            if self.method != "GFN2-xTB" or self.charge != 0:
+                raise ValueError("Implicit ALPB solvent requires a neutral GFN2-xTB study.")
+            if (
+                not isinstance(self.solvent, str)
+                or self.solvent.lower() not in ALPB_SOLVENTS
+            ):
+                raise ValueError(
+                    "Choose an ALPB solvent from " + ", ".join(ALPB_SOLVENTS) + "."
+                )
+            object.__setattr__(self, "solvent", self.solvent.lower())
         if type(self.multiplicity) is not int or self.multiplicity != 1:
             raise ValueError("Only multiplicity=1 (closed-shell singlet) is supported.")
         atoms = self.molecule.atoms
@@ -142,6 +156,12 @@ class QuantumStudy:
         points = [a.coordinates_nm() for a in atoms]
         if any(math.dist(a, b) < 0.01 for a, b in combinations(points, 2)):
             raise ValueError("Nuclei closer than 0.01 nm. Check coordinates and units.")
+
+    def in_solvent(self, name: str) -> QuantumStudy:
+        """Return a new study in an ALPB continuum. The nuclei are unchanged."""
+        if not isinstance(name, str):
+            raise ValueError("Provide a named ALPB solvent.")
+        return replace(self, solvent=name)
 
     @property
     def electrons(self) -> int:
@@ -194,6 +214,17 @@ class QuantumStudy:
                 active_electrons=self.active_electrons,
                 electronic_temperature_K=300,
                 scope=f"isolated semiempirical {self.method} total energy and gradient at fixed nuclei",
+            )
+        if self.solvent:
+            from .xtb import ALPB_GRID
+
+            params.update(
+                solvent=self.solvent,
+                solvent_model="ALPB",
+                solvent_reference="gsolv [1 M gas/solution]",
+                solvent_temperature_K=298.15,
+                solvent_grid_per_atom=ALPB_GRID,
+                scope="GFN2-xTB total energy and gradient with implicit solvent at fixed nuclei",
             )
         if self.method == "SCC-DFTB":
             from .dftbplus import assets
@@ -249,6 +280,8 @@ class QuantumStudy:
         from .tblite_backend import TBLite
         from .xtb import XTB
 
+        if self.solvent and type(backend) is not XTB:
+            raise ValueError("Implicit ALPB solvent requires the native XTB backend.")
         if self.pubchem is not None:
             self.pubchem.check_geometry(self.molecule)
         if self.method == "SCC-DFTB":
@@ -322,6 +355,8 @@ class QuantumStudy:
         ):
             raise ValueError("Incomplete gradient. Expected one Cartesian vector per atom.")
         kind = "heat_of_formation" if self.method == "PM7" else "total_energy"
+        if self.solvent:
+            kind = "alpb_total_energy"
         energy = (raw.energy * HARTREE_KJ_MOL) * kJ_per_mol
         scale = -(HARTREE_KJ_MOL / BOHR_NM) * (kJ_per_mol / nm)
         forces = tuple((x * scale, y * scale, z * scale) for x, y, z in raw.gradient)

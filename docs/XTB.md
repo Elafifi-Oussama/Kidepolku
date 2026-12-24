@@ -13,6 +13,55 @@ For a neutral PubChem compound, pass `geometry=result` to
 explicit water. This transfers the verified geometry only. The charge
 model and potential change when switching from xTB to classical dynamics.
 
+## Optional preparation and implicit solvent
+
+Try a saved example with RDKit and the native xTB executable installed.
+Omit `pre_optimize` to keep the seeded ETKDGv3 geometry. If requested,
+MMFF94 relaxes the solute in vacuum before either calculation.
+
+```python
+from kidepolku import XTB
+from kidepolku.studio import example
+
+gas = example(cid=702).quantum(
+    confirm_cid=702,
+    charge=0,
+    multiplicity=1,
+    seed=42,
+    method="GFN2-xTB",
+    pre_optimize="MMFF94",
+)
+wet = gas.in_solvent("water")
+print(gas.run(backend=XTB()).energy)
+print(wet.run(backend=XTB()).energy)
+```
+
+`in_solvent` returns a new study with identical coordinates. Use
+`wet.optimize(backend=XTB())` to relax them in the continuum instead.
+This route accepts neutral GFN2-xTB singlets and one of `water`, `methanol`,
+`ethanol`, `acetone`, `acetonitrile`, `dmso`, `thf`, `dioxane`, `chcl3`,
+`hexane`, `benzene` or `toluene`. The [xTB solvation model](https://xtb-docs.readthedocs.io/en/latest/gbsa.html)
+represents a continuous medium. It adds no solvent atoms. The reported
+`alpb_total_energy` is the model total at the chosen geometry. These
+single points alone cannot determine solubility or a solvation free energy.
+
+Kidepolku passes `--alpb <name> --input solvation.inp` and sets the
+`$gbsa` grid to 5,810 points per atom. The default 230-point grid left
+excessive residual torque in some local tests. The torque threshold stays
+at 0.0001 hartree. Native output must confirm ALPB, the solvent, internal
+GFN2-xTB parameters, grid, 298.15 K solvent temperature and the
+`gsolv [1 M gas/solution]` reference. This check also applies to the
+optimizer and its endpoint evaluations. Other engines and spectra reject
+this option. No automatic gas-phase fallback occurs.
+
+With xTB 6.7.1 on Linux the ethanol example gave −29913.240 kJ/mol in
+vacuum and −29930.601 kJ/mol in implicit water. With no MMFF94 step the
+corresponding energies were −29886.369 and −29905.722 kJ/mol. For acetone
+(CID 180, seed 42, no pre-optimization) the first atom's x force agreed
+with central energy differences within 0.006 kJ/mol/nm across all 12
+solvents at step sizes 0.00001 and 0.000002 nm. This checks one force
+component for internal consistency. It cannot establish experimental accuracy.
+
 ## Try it locally
 
 Install xTB with its matching data files following the
@@ -135,8 +184,8 @@ explicit seed.
   `$eht` record. Hydroxide and ammonium were checked as explicit ions.
   XYZ does not encode this state. Use `result.quantum(...)` to retain it
   or specify it explicitly if importing an XYZ again.
-  Do not pass an external basis. There is no solvent, frequency
-  calculation, molecular dynamics or statistical error estimate.
+  Do not pass an external basis. Solvent is off by default. This provider
+  has no frequency calculation, molecular dynamics or statistical error estimate.
 - Native `coord` files use bohr. Kidepolku checks the log, JSON and
   gradient, including method, state, energy, nuclear order and coordinates.
   [Conversion constants](QUANTUM.md) give kJ/mol and negative derivatives

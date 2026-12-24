@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import math
 from importlib import import_module
 from typing import Any
 
@@ -12,6 +11,7 @@ from ..bio._pubchem import (
     PubChemPreparation,
     checked_graph,
     embed_graph,
+    mmff94,
     parent_graph,
     verified_origin,
 )
@@ -86,38 +86,6 @@ def conformer_options(candidate: Candidate, data: Data) -> Data:
     )
 
 
-def _mechanics(full: Any, action: str) -> Data:
-    """RDKit MMFF94 returns kcal/mol. Never substitute a different force field."""
-    if action == "embed":
-        return {}
-    ff = import_module("rdkit.Chem.rdForceFieldHelpers")
-    # MMFF typing can change aromaticity flags. Keep the export graph untouched.
-    working = chemistry().Mol(full)
-    props = ff.MMFFGetMoleculeProperties(working, mmffVariant="MMFF94")
-    if props is None:
-        raise ValueError("No complete MMFF94 parameters. Choose 3D coordinates only.")
-    field = ff.MMFFGetMoleculeForceField(working, props)
-    if field is None:
-        raise ValueError("Cannot initialize MMFF94 for this structure.")
-    initial = float(field.CalcEnergy()) * 4.184
-    if action == "minimize":
-        if field.Minimize(maxIts=1000) != 0:
-            raise ValueError(
-                "MMFF94 did not converge in 1000 iterations. Try another seed."
-            )
-        full.RemoveAllConformers()
-        full.AddConformer(working.GetConformer(), assignId=True)
-    final = float(field.CalcEnergy()) * 4.184
-    if not all(map(math.isfinite, (initial, final))) or final > initial + 1e-6:
-        raise ValueError("Invalid MMFF94 energy. Check the starting geometry.")
-    return dict(
-        method="MMFF94",
-        minimized=action == "minimize",
-        initial_kj_mol=initial,
-        final_kj_mol=final,
-    )
-
-
 def build_conformer(candidate: Candidate, data: Data) -> LocalGeometry:
     """Rebuild choices server-side. Never attach a parent CID as a local isomer ID."""
     if set(data) != {"key", "cid", "seed", "smiles", "action"} or data.get(
@@ -131,7 +99,11 @@ def build_conformer(candidate: Candidate, data: Data) -> LocalGeometry:
     graph = checked_graph(smiles)
     label = _label(graph)
     full = embed_graph(graph, origin.seed)
-    mechanics = _mechanics(full, data["action"])
+    mechanics = (
+        {}
+        if data["action"] == "embed"
+        else mmff94(full, minimize=data["action"] == "minimize")
+    )
     sdf = _verified_sdf(full, graph)
     digest = hashlib.sha256(sdf).hexdigest()
     conformer = full.GetConformer()

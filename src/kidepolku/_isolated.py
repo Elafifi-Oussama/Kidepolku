@@ -33,9 +33,7 @@ class IsolatedPoint:
             writer.writerow(("observable", "atom_id", "axis", "value", "unit"))
             writer.writerow(
                 (
-                    "heat_of_formation"
-                    if self.energy_kind == "heat_of_formation"
-                    else "energy",
+                    "energy" if self.energy_kind == "total_energy" else self.energy_kind,
                     "",
                     "",
                     self.energy.to(kJ_per_mol).value,

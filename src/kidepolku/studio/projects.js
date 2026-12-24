@@ -103,11 +103,15 @@ const ProjectsUI = (() => {
     return label;
   }
 
-  function runLabel(row) {
+  function runDetails(row) {
     const s = row.settings;
-    return [row.title, names[s.engine], kinds[s.kind], s.method, s.basis, row.id]
+    return [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize, row.id]
       .filter(Boolean)
       .join(" · ");
+  }
+
+  function runLabel(row) {
+    return [row.title, names[row.settings.engine], runDetails(row)].join(" · ");
   }
 
   function table(title, rows, unit) {
@@ -490,6 +494,7 @@ const ProjectsUI = (() => {
           key: active.key,
           geometry: geometry.sha256,
           seed: active.local ? null : geometry.seed,
+          pre_optimize: geometry.pre_optimize,
         });
         await saved(doc, "Molecule saved with its coordinates in nm.");
       });
@@ -513,12 +518,13 @@ const ProjectsUI = (() => {
           if (!root.isConnected || !$("modal").open) return;
           if (row.cid) $("seed").value = row.seed;
           $("modal").close();
-          await choose(hit);
+          await choose(hit, true, row.view.pre_optimize);
         });
         const xyz = action("Save XYZ", () =>
           download("project-" + row.id.slice(0, 10) + "-nm.xyz", asXYZ(row.view)),
         );
-        const source = row.cid ? "CID " + row.cid + " · seed " + row.seed : "Local coordinates";
+        const source = row.cid ? "CID " + row.cid + " · seed " + row.seed +
+          (row.view.pre_optimize ? " · " + row.view.pre_optimize : "") : "Local coordinates";
         pane.append(
           item(
             row.title + " · " + formula(row.formula),
@@ -607,7 +613,7 @@ const ProjectsUI = (() => {
         pane.append(
           item(
             row.title + " · " + names[s.engine],
-            [kinds[s.kind], s.method, s.basis, row.id].filter(Boolean).join(" · "),
+            runDetails(row),
             [view, remove(p, "runs", row)],
           ),
         );

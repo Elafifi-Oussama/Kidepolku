@@ -824,6 +824,7 @@ $("edit").onclick = () => {
             key: parent.key,
             geometry: base.sha256,
             seed: base.seed,
+            pre_optimize: base.pre_optimize,
             atom: id,
             point_nm: position,
           });
@@ -857,7 +858,7 @@ $("edit").onclick = () => {
       "p",
       demo
         ? "Preview only. The original drawing lines stay in place. Save the copy as XYZ."
-        : "The copy has no verified CID. Check geometry, spin and stereochemistry before running an isolated study.",
+        : "The copy has no verified CID. Check geometry, spin and stereochemistry before choosing a molecular calculation.",
     ),
     message,
     actions,
@@ -922,9 +923,9 @@ function preparedDetails(hit, g) {
     node("p", "One starting conformation. A local assignment has no verified isomer CID. Check protonation and spin before use."),
     ...(mm.method ? [node("p", "MMFF94 is a molecular mechanics estimate for this geometry. It cannot rank stereoisomers or establish binding affinity.")] : []),
     node("h3", "Next calculations"),
-    node("p", large ? "65–96 atoms · isolated xTB energy and geometry optimization only. " +
+    node("p", large ? "65–96 atoms · xTB energy or optimization in vacuum or implicit solvent. " +
       (catalog.providers.XTB.reason || "xTB detected.") :
-      "Choose an isolated study and Compare engines to check installed models. Dynamics in water requires an eligible original record."),
+      "Use Simulation setup to choose an environment. Explicit water dynamics requires an eligible original record."),
     node("p", "Add this model to a project to reopen it in Studio. SDF coordinates use Å. JSON coordinates use nm."),
     actions, fold("Coordinates and source history", JSON.stringify(g, null, 2)),
   );
@@ -940,12 +941,12 @@ async function prepare3D(hit, seed) {
     const multi = variants.length > 1;
     const grid = node("div", "", "stereo-choices");
     const action = node("select");
-    const field = node("label", "Local calculation");
+    const field = node("label", "Starting geometry");
     field.append(action);
     action.append(
-      new Option("Minimize geometry · MMFF94", "minimize"),
-      new Option("Calculate energy · MMFF94", "energy"),
-      new Option("3D coordinates only · ETKDGv3", "embed"),
+      new Option("3D only · no pre-optimization", "embed"),
+      new Option("MMFF94 energy only · fixed atoms", "energy"),
+      new Option("Pre-optimize · MMFF94 in vacuum", "minimize"),
     );
     let choice = multi ? null : variants[0];
     const message = node("div");
@@ -990,7 +991,7 @@ async function prepare3D(hit, seed) {
       node("p", multi ? "This record leaves stereochemistry open. Choose one model explicitly. Numbers refer to sites in the new 3D model." :
         "Check the structure before preparing a local copy."),
       grid, field,
-      node("small", "Runs locally with RDKit. Adds explicit H without changing protonation. One starting geometry per seed. No xTB required."),
+      node("small", "RDKit adds H without changing protonation. MMFF94 here uses no solvent. Choose the study solvent separately in Simulation setup. Local copies cannot start explicit water dynamics."),
       message, build,
     );
   } catch (e) {
@@ -1004,10 +1005,13 @@ $("prepare3d").onclick = () => {
 function largeModel() {
   return geometry && geometry.symbols.length > 64;
 }
-async function choose(hit, move = true) {
+async function choose(hit, move = true, preopt = hit.pre_optimize) {
   const seq = ++viewSequence;
   const previousLarge = largeModel();
-  active = hit;
+  active = preopt === hit.pre_optimize ? hit : { ...hit, pre_optimize: preopt };
+  $("preoptRow").hidden = !!demo || !!hit.local;
+  $("preopt").value = hit.local ? "" : preopt || "";
+  $("preoptNote").textContent = "";
   rememberCompound(hit);
   $("prepare3d").hidden = !!demo || !!hit.local;
   $("prepare3d").textContent = "Prepare 3D";
@@ -1027,6 +1031,7 @@ async function choose(hit, move = true) {
     : "Measurements use the displayed conformer. Runs use the whole molecule.";
   geometry = null;
   if (previousLarge) setEngines();
+  else setupEnvironment($("kind").value);
   view.load(null);
   if (move) pane("view");
   renderRows();
@@ -1055,9 +1060,15 @@ async function choose(hit, move = true) {
       (await api("view", {
         key: hit.key,
         seed: hit.local ? undefined : $("seed").valueAsNumber,
+        pre_optimize: active.pre_optimize,
       }));
     if (seq !== viewSequence) return;
     geometry = g;
+    if (!demo) $("preoptNote").textContent = hit.local ?
+      (g.receipt?.mechanics?.minimized && hit.prepared ?
+        "Local geometry · pre-optimized with MMFF94 in vacuum." : "Local geometry · use coordinates as shown.") :
+      g.pre_optimize ? "Showing the MMFF94 starting geometry. Select None to restore the seed geometry." :
+        "Showing the seeded 3D model. No minimization applied.";
     if (largeModel()) setEngines();
     if (hit.prepared) {
       const mm = g.receipt.mechanics;
@@ -1084,6 +1095,10 @@ async function choose(hit, move = true) {
     $("message").hidden = !!hit.image;
     $("message").textContent = e.message;
     const stereo = e.message.includes("Unresolved or unsupported stereochemistry");
+    if (stereo || e.message.includes("2 to 64 atoms")) {
+      $("preoptRow").hidden = true;
+      $("preoptNote").textContent = "Choose the starting geometry in Prepare 3D.";
+    }
     $("elements").textContent = stereo ? "Choose a stereoisomer to build 3D." : e.message;
     $("prepare3d").classList.add("needed");
     format(!hit.image);
@@ -1135,7 +1150,7 @@ $("advice").onclick = async () => {
     panel = node("div", "Checking the selected geometry…");
   modal(
     "Compare engines",
-    node("p", active.title + " · " + kinds[task] + " · " + snapshot.points.length + " atoms"),
+    node("p", active.title + " · " + kinds[task] + " · " + environmentName(settings()) + " · " + snapshot.points.length + " atoms"),
     panel,
   );
   try {
@@ -1149,6 +1164,8 @@ $("advice").onclick = async () => {
         key: active.key,
         geometry: snapshot.sha256,
         seed: active.local ? undefined : $("seed").valueAsNumber,
+        pre_optimize: snapshot.pre_optimize,
+        solvent: implicitSolvent() || undefined,
       });
       choices = response.options;
     }
@@ -1201,15 +1218,47 @@ $("advice").onclick = async () => {
   }
 };
 
+function implicitSolvent() {
+  return ["point", "optimize"].includes($("kind").value) ? $("solvent").value : "";
+}
+function environmentName(s) {
+  if (s.kind === "water") return "Explicit water · TIP3P";
+  return s.solvent ? (catalog.solvents?.[s.solvent] || s.solvent) + " · implicit ALPB" : "No solvent · gas phase";
+}
+function preparationName(s, identity) {
+  if (s.pre_optimize === "MMFF94" || (identity?.mechanics?.minimized && !identity.edits?.length))
+    return "MMFF94 in vacuum";
+  if (identity?.edits?.length) return "Edited coordinates as shown";
+  return s.seed ? "None · seeded 3D geometry" : "Local coordinates as shown";
+}
+function setupEnvironment(kind) {
+  const electronic = ["point", "optimize"].includes(kind);
+  $("solventRow").hidden = !!demo || !electronic;
+  $("solvent").disabled = !!demo || !electronic;
+  const panel = $("environment");
+  panel.hidden = !!demo;
+  const solvent = implicitSolvent();
+  const detail = kind === "water" ?
+    "The engine adds water molecules and minimizes the packed box even if you skip pre-optimization." :
+    solvent ? "xTB models the surrounding liquid at 298.15 K. No solvent atoms or trajectories. Select None for other engines or spectra." :
+    electronic ? "Select an implicit solvent for xTB. For a water box, choose Dynamics in water." :
+      "Spectra require a separate geometry optimization in vacuum.";
+  panel.replaceChildren(node("strong", environmentName({ kind, solvent })), node("span", detail));
+  if (!solvent && electronic && (active?.local || document.body.dataset.profile === "quantum"))
+    panel.lastChild.textContent = "Select an implicit solvent for xTB. Explicit water requires an eligible database record in General.";
+}
+
 function setEngines() {
   for (const opt of $("kind").options) {
     opt.disabled = (opt.value === "water" && !!active?.local) ||
+      (!!$("solvent").value && ["frequencies", "infrared"].includes(opt.value)) ||
       (!!largeModel() && !["point", "optimize"].includes(opt.value));
   }
   if ($("kind").selectedOptions[0]?.disabled) $("kind").value = "point";
   const kind = $("kind").value,
     water = kind === "water";
-  const keys = largeModel() ? ["XTB"] : water
+  setupEnvironment(kind);
+  const keys = largeModel() || implicitSolvent() ? ["XTB"] : water
     ? ["OpenMM", "GROMACS"]
     : kind === "point"
       ? [
@@ -1300,7 +1349,7 @@ function setBasis() {
             ? "Harmonic vibrations"
             : opt
               ? "Geometry optimization"
-              : "Isolated molecule",
+              : implicitSolvent() ? "Energy in implicit solvent" : "Isolated molecule",
     ),
     text,
   );
@@ -1320,6 +1369,12 @@ function updateRun() {
   $("advice").disabled = !!reason || !!(demo && active?.local);
 }
 $("kind").onchange = setEngines;
+$("solvent").onchange = setEngines;
+$("preopt").onchange = () => {
+  if (!active || active.local || demo) return;
+  const hit = { ...active, pre_optimize: $("preopt").value || undefined };
+  choose(hit, false);
+};
 $("engine").onchange = setMethods;
 $("method").onchange = setBasis;
 $("ensemble").onchange = () => {
@@ -1334,6 +1389,8 @@ function settings() {
     engine: $("engine").value,
     kind: $("kind").value,
     ...(!active.local ? { seed: $("seed").valueAsNumber } : {}),
+    ...(geometry?.pre_optimize ? { pre_optimize: geometry.pre_optimize } : {}),
+    ...(implicitSolvent() ? { solvent: implicitSolvent() } : {}),
   };
   if (s.kind === "water")
     Object.assign(s, {
@@ -1347,10 +1404,12 @@ function settings() {
   else Object.assign(s, { method: $("method").value, basis: $("basis").value || null });
   return s;
 }
-function summary(s, who, cid) {
+function summary(s, who, cid, identity) {
   const rows = [
     ["Compound", who + (cid ? " · CID " + cid : " · local")],
     ["Study", kinds[s.kind]],
+    ["Starting geometry", preparationName(s, identity)],
+    ["Environment", environmentName(s)],
     ["Engine", names[s.engine]],
     ...(cid ? [["Seed", s.seed]] : [["Coordinates", "Local copy · nm"]]),
   ];
@@ -1391,7 +1450,7 @@ function reviewWater(basis) {
   reviewRun("Water · Classroom", null, s, "review-water", { basis });
 }
 async function reviewRun(title, cid, s, action, payload) {
-  modal("Review calculation", summary(s, title, cid));
+  modal("Review calculation", summary(s, title, cid, action === "review" ? geometry?.receipt : null));
   if (action === "review-water") {
     $("body").append(btn("Back to Classroom", ClassroomUI.open));
     if (busy) {
@@ -1417,6 +1476,13 @@ async function reviewRun(title, cid, s, action, payload) {
     const plan = await api(action, payload);
     if (!box.isConnected || !$("modal").open) return;
     box.replaceChildren(fold("Python request", plan.code));
+    if (plan.solvation)
+      box.append(
+        node("p", "ALPB adds a continuum solvent term to the model energy. This calculation does not measure solubility or a solvation free energy."),
+        fold("xTB arguments and solvent grid", JSON.stringify(plan.solvation, null, 2)),
+      );
+    if (s.kind === "water")
+      box.append(node("p", "Packed-box minimization remains part of the dynamics protocol. Inspect its status in Results."));
     if (!cid)
       box.append(
         fold(
@@ -1860,6 +1926,10 @@ function showResult(job) {
       ),
     );
   }
+  box.append(facts([
+    ["Starting geometry", preparationName(s, job.request?.identity)],
+    ["Environment", environmentName(s)],
+  ]));
   if (r.series) {
     box.append(
       facts([
@@ -1869,6 +1939,8 @@ function showResult(job) {
         ["Samples", r.times.length],
       ]),
     );
+    if (r.minimization === "constrained_cap_observed")
+      box.append(node("p", "A constrained minimization pass reached the iteration cap. Convergence of the packed box is unverified.", "error"));
     const metric = node("select");
     metric.id = "metric";
     metric.setAttribute("aria-label", "Plotted observable");
@@ -1887,7 +1959,8 @@ function showResult(job) {
   } else {
     const fields = [
       [
-        r.energy_kind === "heat_of_formation" ? "Heat of formation" : "Energy",
+        r.energy_kind === "heat_of_formation" ? "Heat of formation" :
+          r.energy_kind === "alpb_total_energy" ? "ALPB total energy" : "Energy",
         fmt(r.energy) + " kJ/mol",
       ],
     ];
@@ -2047,7 +2120,7 @@ async function historyList() {
     for (const job of jobs) {
       const s = job.settings;
       const label = job.title + " · " + names[s.engine];
-      const details = [kinds[s.kind], s.method, s.basis].filter(Boolean).join(" · ");
+      const details = [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize].filter(Boolean).join(" · ");
       const state =
         job.error || job.state === "failed"
           ? "Failed"
@@ -2094,6 +2167,9 @@ async function historyList() {
 $("history").onclick = historyList;
 async function init() {
   catalog = await api("init");
+  for (const [value, name] of Object.entries(catalog.solvents || {}))
+    $("implicitSolvents").append(new Option(name + " · ALPB", value));
+  $("solvent").value = "";
   $("online-search").hidden = !!demo || catalog.offline;
   $("online-search").onclick = () => StudioDatabases.open("all");
   $("exact").checked = !demo;

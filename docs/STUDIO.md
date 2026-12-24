@@ -539,6 +539,32 @@ See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
    Closing the dialog does not stop the job. Use **Results** to check
    progress or download CSV and JSON. Keep the output directory.
 
+## Choose the starting geometry and the environment
+
+Open **Ethanol** in the **General** workspace. The two choices in
+**Simulation setup** answer different questions.
+
+1. **Pre-optimization** controls the starting coordinates. **None** keeps
+   the seeded 3D conformer. **MMFF94 · in vacuum** relaxes the solute
+   locally before the study. Switch back to **None** with the same seed
+   to recover the original coordinates. For a local copy, Studio uses the
+   displayed coordinates. Choose its preparation when building the copy.
+2. Select the study and its environment.
+
+| Research question | Studio settings | What happens |
+| --- | --- | --- |
+| Energy at the displayed geometry | **Single-point energy**, **Solvent → None** | Gas-phase calculation at fixed nuclei |
+| Energy or relaxation in an implicit liquid | **Single-point energy** or **Geometry optimization**, **Solvent → Water · ALPB** or another listed liquid | Native [xTB](XTB.md) models the solvent at 298.15 K. No solvent atoms are added. |
+| Motion of individual water molecules around the solute | **Dynamics in water**, **OpenMM** or **GROMACS** | [Explicit TIP3P water](SOLUTION.md) with a separate minimization of the packed box, even when solute pre-optimization is off |
+
+**Geometry optimization** changes coordinates during the study, independently
+of pre-optimization. To compare solvent models at identical coordinates,
+keep the same starting geometry and use single points. Clear the implicit
+solvent before choosing a different electronic engine or a spectrum.
+Review the preparation, environment and engine input before running.
+Results retain the study settings. If a box minimization pass hits its
+iteration cap, check the warning before interpreting the trajectory.
+
 ## Prepare a local 3D model
 
 1. In installed Studio search **Name** for `terfenadine` and select
@@ -548,8 +574,9 @@ See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
    Site numbers follow the new local model. Neither option identifies the
    stereochemistry of a physical sample. Retain the parent record to try
    another choice. For a fully specified example try ethanol.
-2. Select **3D coordinates only**, **Calculate energy** or **Minimize
-   geometry** and click **Build 3D model**. RDKit builds one ETKDGv3
+2. Select **3D only · no pre-optimization** (default), **MMFF94 energy
+   only · fixed atoms** or **Pre-optimize · MMFF94 in vacuum** and click
+   **Build 3D model**. RDKit builds one ETKDGv3
    conformer with explicit H using the displayed seed. Optional MMFF94
    molecular mechanics runs locally without xTB. Energies convert from
    kcal/mol to kJ/mol by multiplying by 4.184. Missing parameters and
@@ -567,15 +594,17 @@ See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
 4. Review the electronic calculation separately. The local geometry carries
    a parent reference, with no verified CID of its own. Water dynamics still
    requires a suitable original record. For 65–96 atoms including H the
-   external options are isolated GFN2-xTB energy and optimization with
-   `xtb` on PATH. The other provider limits below remain in force.
+   external options are GFN2-xTB energy and optimization in vacuum or
+   implicit solvent with `xtb` on PATH. The other provider limits below
+   remain in force.
 
 This route accepts one neutral connected H/C/N/O/F structure, 2–96 atoms
 including H, and at most three unspecified tetrahedral or double-bond
 sites (up to eight assignments). Specified sites stay fixed. Candidates
 are computational possibilities. Embedding and export can fail. The
 procedure preserves the input protonation and assumes a singlet. Check
-both for the intended conditions. No pH model or solvent is applied.
+both for the intended conditions. This preparation applies no pH model
+or solvent. Select any implicit solvent in the subsequent study.
 
 ## Organize a project
 
@@ -775,12 +804,12 @@ alone never establishes a suitable model.
 | Single point | [DFTB+](NATIVE_SINGLE_POINTS.md) | SCC-DFTB with mio-1-1, requires `dftb+` and `KIDEPOLKU_DFTB_SK` |
 | Single point | [Quantum ESPRESSO](NATIVE_SINGLE_POINTS.md) | Molecular PBE/PAW, requires `pw.x` and `KIDEPOLKU_QE_PSEUDO`, centred within ±4.5 bohr per axis |
 | Experimental single point | [ORCA 6](MOLECULAR_ENGINES.md) | RHF, STO-3G or 6-31G, licensed executable required, native run unverified |
-| Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces |
+| Single point | [xTB](XTB.md) | GFN2-xTB energy and ordered forces in vacuum or implicit ALPB solvent |
 | Single point | [PySCF or NWChem](QUANTUM.md) | RHF or PBE0 with STO-3G or 6-31G |
 | Single point | [CP2K](CP2K.md) | PBE/GTH, DZVP-MOLOPT-GTH, isolated molecule within the documented cell limits |
 | [Geometry optimization or Optimize + frequencies](VIBRATIONS.md) | PySCF or Psi4 (RHF), tblite (GFN1 or GFN2), DFTB+ (SCC-DFTB) | Shared Cartesian BFGS, neutral singlets, 2–12 atoms, optional `vibrations` extra |
 | [Optimize + IR spectrum](INFRARED.md) | PySCF or Psi4 (RHF), tblite (GFN2), DFTB+ (SCC-DFTB) | Same size and spin limits, positive harmonic modes, checked total dipoles |
-| Geometry optimization | xTB | Tight GFN2-xTB with separate endpoint evaluations and an initial/final 3D viewer |
+| Geometry optimization | xTB | Tight GFN2-xTB in vacuum or implicit ALPB solvent, separate endpoint evaluations and an initial/final 3D viewer |
 | [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
 
 Install engines separately. For PySCF use the `pyscf` extra. Water-box

@@ -14,6 +14,24 @@ from typing import ClassVar
 
 from .quantum import ElectronicOutput, QuantumStudy, Vector
 
+ALPB_SOLVENTS = {
+    "water": "Water",
+    "methanol": "Methanol",
+    "ethanol": "Ethanol",
+    "acetone": "Acetone",
+    "acetonitrile": "Acetonitrile",
+    "dmso": "Dimethyl sulfoxide (DMSO)",
+    "thf": "Tetrahydrofuran (THF)",
+    "dioxane": "Dioxane",
+    "chcl3": "Chloroform",
+    "hexane": "Hexane",
+    "benzene": "Benzene",
+    "toluene": "Toluene",
+}
+# The default 230-point cavity grid can leave excessive residual torque.
+ALPB_GRID = 5810
+ALPB_CONTROL = f"$gbsa\n  grid={ALPB_GRID}\n$end\n"
+
 
 @dataclass(frozen=True)
 class XTB:
@@ -68,6 +86,11 @@ class XTB:
             "1",
             "--etemp",
             "300",
+            *(
+                ("--alpb", study.solvent, "--input", "solvation.inp")
+                if study.solvent
+                else ()
+            ),
         )
 
     def _invoke(
@@ -75,6 +98,8 @@ class XTB:
     ) -> tuple[str, str, float]:
         binary = self.require()
         args = self.command(study, max_steps=max_steps)
+        if study.solvent:
+            (out / "solvation.inp").write_bytes(ALPB_CONTROL.encode("ascii"))
         with Path(binary).open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         (out / "command.json").write_text(
@@ -114,7 +139,7 @@ class XTB:
 
 
 def _check_torque(study: QuantumStudy, gradient: tuple[Vector, ...]) -> None:
-    """An isolated molecule cannot exert a large net torque on itself."""
+    """Check rotational invariance in vacuum or an isotropic continuum."""
     centers = study.centers
     origin = centers[0][1]
     terms = [[], [], []]  # type: list[list[float]]
@@ -125,8 +150,39 @@ def _check_torque(study: QuantumStudy, gradient: tuple[Vector, ...]) -> None:
         terms[2].append(x * g[1] - y * g[0])
     torque = math.hypot(*(math.fsum(t) for t in terms))
     if torque > 1e-4:
+        advice = (
+            "Inspect the solvent grid and gradient before using forces."
+            if study.solvent
+            else "Inspect the native files and cross-check with TBLite before using forces."
+        )
         raise ValueError(
-            f"xTB gradient has excessive net torque ({torque:.4g} hartree). Inspect the native files and cross-check with TBLite before using forces."
+            f"xTB gradient has excessive net torque ({torque:.4g} hartree). {advice}"
+        )
+
+
+def _check_environment(study: QuantumStudy, text: str) -> None:
+    """Check native model output independently of the echoed command line."""
+    models = re.findall(r"^\s*\*\s*Solvation model:\s*(\S+)", text, re.M)
+    active = re.search(r"GBSA solvation\s+true\b", text)
+    if study.solvent is None:
+        if models or active:
+            raise ValueError("Unexpected solvent in an isolated xTB calculation.")
+        return
+    names = re.findall(r"^[ \t]*Solvent[ \t]+(\S+)[ \t]*$", text, re.M)
+    states = re.findall(r"^[ \t]*Reference state[ \t]+(.+)$", text, re.M)
+    grids = re.findall(r"Grid points\s+(\d+) per atom", text)
+    if (
+        models != ["ALPB"]
+        or names != [study.solvent]
+        or [s.strip() for s in states] != ["gsolv [1 M gas/solution]"]
+        or grids != [str(ALPB_GRID)]
+        or not active
+        or "internal GFN2-xTB/ALPB" not in text
+        or not re.search(r"Temperature\s+2\.9815E\+02 K", text)
+        or "[WARNING]" in text
+    ):
+        raise ValueError(
+            "Unconfirmed xTB ALPB solvent, reference state, grid or parameters. Inspect xtb.log."
         )
 
 
@@ -139,6 +195,7 @@ def _summary(study: QuantumStudy, text: str, raw: str) -> tuple[str, float]:
         )
     ):
         raise ValueError("Incomplete or unconverged xTB calculation. Inspect xtb.log.")
+    _check_environment(study, text)
     metadata = json.loads(raw)
     versions = re.findall(r"\* xtb version (\d+\.\d+\.\d+)\b", text)
     energies = re.findall(r"\|\s*TOTAL ENERGY\s+(\S+)\s+Eh\s*\|", text)

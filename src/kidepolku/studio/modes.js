@@ -66,7 +66,7 @@ const StudioModes = (() => {
     },
   };
   const key = "kidepolku.studio.mode";
-  const calculations = ["kind", "engine", "method", "basis"];
+  const calculations = ["kind", "engine", "method", "basis", "solvent"];
   const choices = new Map();
   let selected = "general";
   function glyph(name) {
@@ -95,8 +95,9 @@ const StudioModes = (() => {
     const fallback = water ? "water" : "point";
     const kind = saved?.kind || fallback;
     $("kind").value = kind === "water" && active?.local ? "point" : kind;
+    $("solvent").value = saved?.solvent || "";
     setEngines();
-    for (const field of calculations.slice(1)) {
+    for (const field of ["engine", "method", "basis"]) {
       if (saved && Array.from($(field).options).some((o) => o.value === saved[field])) {
         $(field).value = saved[field];
         $(field).onchange?.();

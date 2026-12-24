@@ -73,6 +73,7 @@ class Ligand:
         geometry: Optimization | None = None,
         nacl_pairs: int = 0,
         counterion: str | None = None,
+        pre_optimize: str | None = None,
     ) -> Solution:
         """Plan one confirmed solute with explicit water and optional ions."""
         from ..solution import Solution
@@ -88,6 +89,7 @@ class Ligand:
             geometry,
             nacl_pairs,
             counterion,
+            pre_optimize,
         )
 
     def quantum(
@@ -99,19 +101,23 @@ class Ligand:
         charge: int,
         multiplicity: int,
         basis: str | None = None,
+        pre_optimize: str | None = None,
     ) -> QuantumStudy:
         """Prepare one confirmed PubChem species locally and request a quantum study."""
         from ..quantum import QuantumStudy
         from ._pubchem import prepare
 
-        molecule, origin = prepare(self, confirm_cid, charge, seed)
+        molecule, origin = prepare(
+            self, confirm_cid, charge, seed, pre_optimize=pre_optimize
+        )
         return QuantumStudy(
             molecule,
             method,
             basis,
             charge,
             multiplicity,
-            f"PubChem CID {self.cid}, local RDKit ETKDGv3 conformer",
+            f"PubChem CID {self.cid}, local RDKit ETKDGv3 conformer"
+            + (", MMFF94 pre-optimized" if pre_optimize else ""),
             pubchem=origin,
         )
 
