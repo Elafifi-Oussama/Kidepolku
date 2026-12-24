@@ -194,3 +194,35 @@ def test_studio_review_binding(plan: ProteinPreparation, prepared: PreparedProte
     assert result["pdb"].encode() == prepared.pdb
     assert len(result["groups"]["A:141:LYS"]) == 22
     assert sum(a["deposited"] for a in result["groups"]["A:141:LYS"]) == 6
+
+
+def test_interaction_overlay_requires_matching_model(prepared: PreparedProtein) -> None:
+    from kidepolku import ProteinComplex, nm
+
+    model = ProteinComplex.example()
+    report = model.interactions(within=0.4 * nm, hydrogens=prepared)
+    assert (
+        report.provenance["hydrogens"]["protein_sha256"]
+        == prepared.provenance["output_sha256"]
+    )
+    assert report.provenance["hydrogens"]["usable_hydrogens"] == 228
+    if (
+        prepared.provenance["output_sha256"]
+        == model.interactions(within=0.4 * nm, hydrogens="recorded").provenance[
+            "hydrogens"
+        ]["protein_sha256"]
+    ):
+        assert (
+            report.contacts
+            == model.interactions(within=0.4 * nm, hydrogens="recorded").contacts
+        )
+    for bad in (
+        replace(prepared, pdb=prepared.pdb + b" "),
+        replace(prepared, bonds=prepared.bonds[:-1]),
+    ):
+        with pytest.raises(ValueError, match="differs"):
+            model.interactions(within=0.4 * nm, hydrogens=bad)
+    with pytest.raises(ValueError, match="differs"):
+        ProteinComplex.from_bytes(RAW, ligand="A:1", altloc="B").interactions(
+            within=0.4 * nm, hydrogens=prepared
+        )

@@ -67,6 +67,11 @@ and export all heavy-atom pairs within your distance cutoff.
 The region is defined by the ligand already present in the coordinates.
 No docking or binding score is computed.
 
+Use **Focus pair** for a close-up. The original 3MXF file has no hydrogen
+coordinates. To [inspect hydrogen-bond geometry](docs/INTERACTIONS.md),
+choose **Modelled H · pH 7** explicitly. Compare passing and failing angles
+and export the measurements. The protein model was prepared without JQ1.
+
 For a separate **protein-only** model, choose **Analyze → Prepare protein ·
 PDB**. Review all exclusions and missing atoms before adding hydrogens.
 [Preparation guide](docs/PROTEIN_PREPARATION.md) covers the optional

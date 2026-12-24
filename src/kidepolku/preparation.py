@@ -333,4 +333,5 @@ def _build(
     bonds = tuple(
         (serials[_identity(i)], serials[_identity(j)]) for i, j in topology.bonds()
     )
+    report["bonds_sha256"] = sha256(json.dumps(bonds).encode()).hexdigest()
     return PreparedProtein(pdb, round(charge) * e, bonds, report)

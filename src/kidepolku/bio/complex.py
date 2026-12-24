@@ -6,15 +6,20 @@ import gzip
 import math
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .._protein import _STANDARD
 from ..molecule import magnitude
 from ..units import Quantity, nm
 from ._common import BioError
 from .altloc import PDBSite, PDBStructure
+
+if TYPE_CHECKING:
+    from ..preparation import PreparedProtein
+    from .interactions import InteractionReport
 
 _BRD4 = "534dcb8ea9fa29956249b5133b22187c3867363b16a6b98dd8219c18c5d3250f"
 _ELEMENTS = {"C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "B", "Se"}
@@ -33,7 +38,7 @@ def brd4_source() -> bytes:
 
 @dataclass(frozen=True)
 class ComplexAtom:
-    """A positive-occupancy heavy site. Serial numbers refer to the original PDB."""
+    """A positive-occupancy site. Serial numbers refer to its source PDB."""
 
     serial: int
     residue: str
@@ -96,10 +101,10 @@ def _candidate_sites(pdb: PDBStructure) -> dict[str, str]:
     }
 
 
-def _atom(site: PDBSite) -> ComplexAtom:
+def _atom(site: PDBSite, *, hydrogen: bool = False) -> ComplexAtom:
     raw = site._record
     elem = _element(site)
-    if elem not in _ELEMENTS:
+    if elem not in ({"H"} if hydrogen else _ELEMENTS):
         raise BioError("Missing or unsupported PDB element in columns 77–78.")
     if not site.occupancy:
         raise BioError("A selected site has zero occupancy. Resolve the structure first.")
@@ -125,8 +130,7 @@ def _atom(site: PDBSite) -> ComplexAtom:
     )
 
 
-def _links(raw: bytes, ligand: tuple[ComplexAtom, ...]) -> tuple[tuple[int, int], ...]:
-    ids = {a.serial for a in ligand}
+def _links(raw: bytes, ids: set[int]) -> tuple[tuple[int, int], ...]:
     edges = set()
     for row in raw.splitlines():
         if not row.startswith(b"CONECT"):
@@ -137,7 +141,7 @@ def _links(raw: bytes, ligand: tuple[ComplexAtom, ...]) -> tuple[tuple[int, int]
                 for i in range(11, 31, 5):
                     if row[i : i + 5].strip():
                         dst = int(row[i : i + 5])
-                        if dst in ids and dst != src:
+                        if dst != src:
                             edges.add((min(src, dst), max(src, dst)))
         except ValueError as exc:
             raise BioError("Invalid PDB CONECT serial.") from exc
@@ -159,6 +163,8 @@ class ProteinComplex:
     source_sha256: str
     alternates: tuple[tuple[str, str], ...]
     excluded_sites: int
+    _hydrogens: tuple[PDBSite, ...] = field(default=(), repr=False)
+    _connections: tuple[tuple[int, int], ...] = field(default=(), repr=False)
 
     @classmethod
     def example(cls) -> ProteinComplex:
@@ -217,11 +223,14 @@ class ProteinComplex:
             raise BioError("Require unique positive PDB atom serials.")
         protein = []
         bound = []
+        hydrogens = []
         residues: dict[str, set[str]] = defaultdict(set)
         for site in sites:
             if not _is_protein(site) and site.residue != ligand:
                 continue
             if _element(site) in {"H", "D"}:
+                if _element(site) == "H":
+                    hydrogens.append(site)
                 continue
             atom = _atom(site)
             if _is_protein(site):
@@ -249,14 +258,31 @@ class ProteinComplex:
             raise BioError(
                 "Coincident selected heavy atoms. Check the original coordinates."
             )
+        ids = {a.serial for a in bound}
+        links = _links(data, {int(s) for s in serials})
         return cls(
             tuple(protein),
             tuple(bound),
-            _links(data, tuple(bound)),
+            tuple((i, j) for i, j in links if i in ids and j in ids),
             pdb.source_sha256,
             choices,
             len(pdb.sites) - len(protein) - len(bound),
+            tuple(hydrogens),
+            links,
         )
+
+    @property
+    def has_recorded_hydrogens(self) -> bool:
+        """The saved protein hydrogen model only matches the exact example."""
+        return self.source_sha256 == _BRD4 and self == ProteinComplex.example()
+
+    def interactions(
+        self, *, within: Quantity, hydrogens: str | PreparedProtein = "pdb"
+    ) -> InteractionReport:
+        """Inspect N/O and carbon contacts and screen explicit D–H···A geometry."""
+        from .interactions import inspect_contacts
+
+        return inspect_contacts(self, within, hydrogens)
 
     def binding_pocket(self, *, within: Quantity) -> BindingPocket:
         """Find all deposited protein–ligand heavy-atom pairs at or below a radius."""

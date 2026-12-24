@@ -105,6 +105,30 @@ ligand · PDB** in installed Studio to choose a ligand and alternate label
 from your own file. This [geometric contact map](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
 uses the deposited pose. It cannot determine binding strength.
 
+### Inspect hydrogen geometry
+
+The deposited 3MXF coordinates give 47 contacts and no H positions. Request
+the saved protein model explicitly to inspect a possible hydrogen bond.
+
+```text
+>>> from kidepolku import ProteinComplex, nm
+>>> model = ProteinComplex.example()
+>>> raw = model.interactions(within=0.40 * nm)
+>>> print(len(raw.contacts), raw.provenance["hydrogens"]["hydrogen_count"])
+47 0
+>>> screen = model.interactions(within=0.40 * nm, hydrogens="recorded")
+>>> hit, = screen.hydrogen_bond_candidates
+>>> print(hit.hydrogen.name, round(hit.hydrogen_acceptor.value, 5), round(hit.angle_degrees, 2))
+HD21 0.21794 162.58
+```
+
+In Studio choose **Hydrogen source → Modelled H · pH 7** and **H-bond
+candidates**, then **Focus pair**. For Asn140 ND2 and JQ1 NAP, the
+HD21–NAP distance is 0.21794 nm. HD22 gives an angle of only 46.06°.
+The [geometric screen](INTERACTIONS.md) uses H positions from the isolated
+protein. Check the chemistry before interpreting the result. For your own
+PDB the default screen requires an explicit, unique CONECT partner for H.
+
 ### Review protein preparation
 
 Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before

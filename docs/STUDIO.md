@@ -61,6 +61,13 @@ contacts remain. Open **Contact map** to pick the nearest atom pair for
 a residue and ligand atom. Use **Restore** to change the source.
 [Read the PDB requirements, checks and limits](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb).
 
+Filter by **N/O pairs** or **C–C pairs**. Select **Focus pair** to orient
+the view along the selected contact in the image plane. The original 3MXF
+file has no H positions. For a separate model, choose **Hydrogen source →
+Modelled H · pH 7**, then **H-bond candidates**. Select HD21 and HD22 in
+turn. **Geometry CSV** includes all tested hydrogens for visible pairs,
+including those that fail. [How to interpret these angles](INTERACTIONS.md).
+
 **Surface** also works in **Explore 3D** and the **3D protein explorer**.
 For a trajectory, select a frame before switching to the surface. Playback
 pauses while that snapshot is displayed. The mesh follows the visible

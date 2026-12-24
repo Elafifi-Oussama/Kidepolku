@@ -38,3 +38,11 @@ on 2026-12-24, revision 4 dated 2023-09-06. SHA-256 of the decompressed bytes
 is `534dcb8ea9fa29956249b5133b22187c3867363b16a6b98dd8219c18c5d3250f`.
 Kidepolku selects JQ1 A:1 and altloc A in the example. The contact lists,
 atom distances and rendered views are computed locally.
+
+`3MXF-donors.json` contains 228 calculated H records attached to retained
+protein N/O atoms, with the original donor serials. Kidepolku prepared this
+derivative of the same CC0 entry using PDBFixer 1.12.0 and OpenMM 8.6.1
+at pH 7 with seed 42, after removing JQ1, solvent and other heterogens.
+The JSON includes settings and hashes of the source and prepared structure.
+These H positions are model predictions. See the [interaction
+checks](../../../docs/INTERACTIONS.md) for the selection and limits.

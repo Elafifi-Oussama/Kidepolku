@@ -114,6 +114,31 @@ print(nearest.protein.name, nearest.ligand.name, nearest.distance)
 بديل صراحة. تعتمد [الخريطة](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
 على موضع المركّب الموجود في الملف. المسافة وحدها لا تثبت نوع الرابطة أو قوة الارتباط.
 
+### افحص هندسة الروابط الهيدروجينية المحتملة
+
+في ملف 3MXF الأصلي 47 تماسًا ضمن 0.40 نانومتر، لكن لا توجد إحداثيات
+للهيدروجين. اختر نموذج البروتين المحفوظ صراحةً لتفحص الزوايا.
+
+```text
+>>> from kidepolku import ProteinComplex, nm
+>>> model = ProteinComplex.example()
+>>> raw = model.interactions(within=0.40 * nm)
+>>> print(len(raw.contacts), raw.provenance["hydrogens"]["hydrogen_count"])
+47 0
+>>> screen = model.interactions(within=0.40 * nm, hydrogens="recorded")
+>>> hit, = screen.hydrogen_bond_candidates
+>>> print(hit.hydrogen.name, round(hit.hydrogen_acceptor.value, 5), round(hit.angle_degrees, 2))
+HD21 0.21794 162.58
+```
+
+في الاستوديو اختر **Hydrogen source → Modelled H · pH 7** ثم
+**H-bond candidates** واضغط **Focus pair**. في الزوج Asn140 وJQ1 تبلغ
+المسافة من HD21 إلى NAP نحو 0.21794 نانومتر والزاوية عند HD21 تساوي
+162.58°. اختر HD22 فتتغير الزاوية إلى 46.06° فقط. حُسبت مواضع الهيدروجين
+للبروتين المعزول دون المركّب. [هذا الفحص الهندسي](INTERACTIONS.md) لا يثبت
+وجود الرابطة أو قوة الارتباط. عند فتح ملفك يتطلب الفحص الافتراضي اتصالًا
+واحدًا صريحًا لكل هيدروجين مستخدم عبر سجلات `CONECT`.
+
 ### راجع تحضير البروتين
 
 في **Analyze** اختر **Prepare protein · PDB**. يعرض البرنامج الذرات الناقصة

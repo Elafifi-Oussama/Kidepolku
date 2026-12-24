@@ -774,7 +774,7 @@ const StudioAnalysis = (() => {
       fields.replaceChildren();
       submit.hidden = true;
       note.textContent =
-        "One deposited protein chain and one selected ligand. Heavy atoms only. No assembly expansion, docking or binding score.";
+        "One deposited protein chain and one selected ligand. Heavy-atom contacts with optional H geometry. No assembly expansion, docking or binding score.";
       if (kind === "brd4") {
         panel.textContent = "Reading BRD4 and JQ1…";
         try {

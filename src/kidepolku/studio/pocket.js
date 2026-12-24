@@ -8,11 +8,38 @@ const StudioPocket = (() => {
     const row = (a) => [a.residue, a.resname, a.name, a.serial];
     return (
       [
-        "protein_residue,protein_name,protein_atom,protein_serial,ligand_residue,ligand_name,ligand_atom,ligand_serial,distance_nm",
+        "protein_residue,protein_name,protein_atom,protein_serial,ligand_residue,ligand_name,ligand_atom,ligand_serial,distance_nm,kind",
         ...pairs.map((c) =>
-          [...row(sites.get(c.protein)), ...row(sites.get(c.ligand)), c.distance_nm].join(
-            ",",
-          ),
+          [
+            ...row(sites.get(c.protein)),
+            ...row(sites.get(c.ligand)),
+            c.distance_nm,
+            c.kind,
+          ].join(","),
+        ),
+      ].join("\r\n") + "\r\n"
+    );
+  }
+
+  const pairKey = (c) => c.protein + "/" + c.ligand;
+  function geometryCSV(tests, source) {
+    return (
+      [
+        "protein_serial,ligand_serial,donor_serial,hydrogen_serial,hydrogen_name,acceptor_serial,donor_acceptor_nm,hydrogen_acceptor_nm,angle_degrees,passes_geometry,hydrogen_source",
+        ...tests.map((t) =>
+          [
+            t.protein,
+            t.ligand,
+            t.donor,
+            t.hydrogen.serial,
+            t.hydrogen.name,
+            t.acceptor,
+            t.donor_acceptor_nm,
+            t.hydrogen_acceptor_nm,
+            t.angle_degrees,
+            t.passes,
+            source,
+          ].join(","),
         ),
       ].join("\r\n") + "\r\n"
     );
@@ -150,40 +177,75 @@ const StudioPocket = (() => {
         v.render();
       }
     };
-    function highlight(pair) {
+    // A unit quaternion takes the ligand-to-protein vector onto the screen X axis.
+    // Only the camera changes. The model stays in its original coordinate frame.
+    const focus = btn("Focus pair", () => {
+      const pair = current[1];
+      if (!pair) return;
+      const a = byId.get(pair.ligand),
+        b = byId.get(pair.protein);
+      const x = b.x - a.x,
+        y = b.y - a.y,
+        z = b.z - a.z;
+      const w = Math.hypot(x, y, z) + x;
+      const length = Math.hypot(y, z, w);
+      const rotation =
+        length < 1e-10 ? [0, 1, 0, 0] : [0, z / length, -y / length, w / length];
+      v.zoomTo({ serial: [pair.protein, pair.ligand] });
+      v.setView([...v.getView().slice(0, 4), ...rotation]);
+      scale = fitScale() || 1;
+      v.zoom(1.34 * scale);
+      v.render();
+    });
+    function highlight(pair, test) {
       v.removeAllShapes();
       v.removeAllLabels();
       caption.textContent =
         "Drag to rotate · Scroll or pinch to zoom · Pick a site to identify it";
       if (!pair) return;
-      const a = byId.get(pair.protein),
-        b = byId.get(pair.ligand);
+      const a = byId.get(test?.donor ?? pair.protein);
+      const b = byId.get(test?.acceptor ?? pair.ligand);
+      const color = !test ? 0xffec94 : test.passes ? 0x7affdd : 0xff9269;
       for (const atom of [a, b])
-        v.addSphere({ center: atom, radius: 0.47, color: 0xfff1b1, opacity: 0.45 });
-      for (let i = 2; i < 9; i += 2) {
-        const at = (t) => ({
-          x: a.x + (b.x - a.x) * t,
-          y: a.y + (b.y - a.y) * t,
-          z: a.z + (b.z - a.z) * t,
-        });
-        v.addCylinder({
-          start: at(i / 10),
-          end: at((i + 1) / 10),
-          color: 0xffec94,
-          radius: 0.065,
-        });
+        v.addSphere({ center: atom, radius: 0.47, color, opacity: 0.45 });
+      const start = test ? coords(test.hydrogen) : a;
+      if (test) {
+        v.addCylinder({ start: a, end: start, color: 0xd9e8f3, radius: 0.095 });
+        v.addSphere({ center: start, radius: 0.28, color: 0xffffff });
       }
+      const at = (t) => ({
+        x: start.x + (b.x - start.x) * t,
+        y: start.y + (b.y - start.y) * t,
+        z: start.z + (b.z - start.z) * t,
+      });
+      for (let i = 2; i < 9; i += 2)
+        v.addCylinder({ start: at(i / 10), end: at((i + 1) / 10), color, radius: 0.065 });
+      const label = test
+        ? (test.passes ? "Pass" : "Outside") + " · " + test.angle_degrees.toFixed(1) + "°"
+        : pair.distance_nm.toFixed(4) + " nm";
+      v.addLabel(label, {
+        position: at(0.5),
+        fontSize: 12,
+        fontColor: color,
+        backgroundColor: 0x10243a,
+        backgroundOpacity: 0.92,
+        borderRadius: 6,
+        padding: 5,
+        alignment: "bottomCenter",
+        screenOffset: { x: 0, y: -29 },
+        inFront: true,
+      });
       caption.textContent =
         site(sites.get(a.serial)) +
-        "  ↔  " +
+        (test ? " – " + test.hydrogen.name + " ··· " : " ↔ ") +
         site(sites.get(b.serial)) +
         "   ·   " +
         pair.distance_nm.toFixed(5) +
         " nm";
     }
     let previous;
-    function update(residues, pair) {
-      current = [residues, pair];
+    function update(residues, pair, test) {
+      current = [residues, pair, test];
       const change = previous !== mode;
       const surface = mode !== "Pocket";
       if (change) {
@@ -205,7 +267,7 @@ const StudioPocket = (() => {
         if (!surface || previous === "Pocket") {
           note.textContent = surface
             ? "Translucent solvent-excluded surface of the protein alone. The ligand remains visible through it."
-            : "Protein sticks are within-residue distance guides. The dashed segment marks the chosen distance.";
+            : "Protein sticks are within-residue distance guides. Dashes mark the selected contact or H···acceptor segment.";
           if (!r.links.length) note.textContent += " No ligand CONECT links supplied.";
         }
       }
@@ -228,7 +290,8 @@ const StudioPocket = (() => {
           { serial: groups.get(sites.get(pair.protein).residue).map((a) => a.serial) },
           style(0x38e2bf, 0.16, 0.21),
         );
-      highlight(pair);
+      focus.disabled = !pair;
+      highlight(pair, test);
       if (change && surface && previous === "Pocket")
         Explorer.surface(v, protein, { color: 0x95e3ff, opacity: 0.73 }, note);
       if (change) fit();
@@ -246,7 +309,7 @@ const StudioPocket = (() => {
     const plus = btn("+", () => v.zoom(1.2));
     minus.setAttribute("aria-label", "Reduce structure");
     plus.setAttribute("aria-label", "Enlarge structure");
-    toolbar.append(modes, minus, plus, btn("Fit", fit), expand);
+    toolbar.append(modes, minus, plus, focus, btn("Fit", fit), expand);
     return update;
   }
   function show(panel, r, example) {
@@ -284,9 +347,25 @@ const StudioPocket = (() => {
     );
     const caution = node(
       "small",
-      "Geometric contacts only. Water and other hetero residues are excluded. Short distances alone cannot establish hydrogen bonds or affinity.",
+      "Screen · 0.20 ≤ D–A < 0.35 nm and D–H···A > 150°. N/O geometry alone cannot establish acceptor chemistry or binding affinity. Exports follow the filter.",
     );
-    root.append(header, legend, layout, details, actions, caution, info);
+    const options = node("div", "", "interaction-controls");
+    const filters = node("div", "", "interaction-filters");
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "Contact types");
+    const layer = node("select");
+    layer.setAttribute("aria-label", "Hydrogen source");
+    layer.add(new Option("Input PDB", "input"));
+    if (r.recorded) layer.add(new Option("Modelled H · pH 7", "recorded"));
+    const sourceLabel = node("label", "Hydrogen source", "interaction-source");
+    sourceLabel.append(layer);
+    sourceLabel.hidden = !r.recorded;
+    options.append(filters, sourceLabel);
+    const evidence = node("small", "", "interaction-status");
+    evidence.setAttribute("role", "status");
+    const measurements = node("div", "", "interaction-measurements");
+
+    root.append(header, legend, options, evidence, layout, details, actions, caution, info);
     panel.replaceChildren(root);
     const expand = btn("Expand", () => {
       const active = root.classList.toggle("expanded");
@@ -294,7 +373,80 @@ const StudioPocket = (() => {
       $("modal").scrollTop = 0;
     });
     const display = draw(scene, r, sites, expand);
-    let active, pairs, byResidue, byCell;
+    list.append(measurements);
+    let active,
+      pairs,
+      byResidue,
+      byCell,
+      byPair,
+      visibleTests,
+      filter = "all",
+      data;
+    const types = {
+      all: "All contacts",
+      polar: "N/O pairs",
+      carbon: "C–C pairs",
+      candidate: "H-bond candidates",
+    };
+    const controls = new Map();
+    for (const [key, name] of Object.entries(types)) {
+      const button = btn(
+        name,
+        () => {
+          filter = key;
+          refresh();
+        },
+        "interaction-filter",
+      );
+      controls.set(key, button);
+      filters.append(button);
+    }
+    function inspect(pair) {
+      const tests = pair ? byPair.get(pairKey(pair)) || [] : [];
+      measurements.replaceChildren();
+      const redraw = (test) => display([...byResidue.keys()], pair, test);
+      if (!tests.length) {
+        if (pair?.kind === "polar")
+          measurements.append(
+            node("small", "No eligible donor H for this pair. Angle unavailable."),
+          );
+        if (pair?.kind === "linked")
+          measurements.append(
+            node("small", "Direct CONECT link. Excluded from the H-bond screen."),
+          );
+        redraw(null);
+        return;
+      }
+      const options = node("div", "", "interaction-triples");
+      function choose(t) {
+        for (const [i, b] of Array.from(options.children).entries())
+          b.setAttribute("aria-pressed", tests[i] === t);
+        redraw(t);
+      }
+      for (const test of tests) {
+        const button = btn("", () => choose(test), "interaction-triple");
+        button.dataset.passes = test.passes;
+        button.append(
+          node("strong", test.hydrogen.name + " #" + test.hydrogen.serial),
+          node("span", test.angle_degrees.toFixed(2) + "°"),
+          node("span", test.hydrogen_acceptor_nm.toFixed(4) + " nm"),
+          node(
+            "span",
+            test.passes
+              ? "Pass"
+              : test.donor_acceptor_nm < 0.2 || test.donor_acceptor_nm >= 0.35
+                ? "Distance outside"
+                : "Angle outside",
+          ),
+        );
+        options.append(button);
+      }
+      measurements.append(
+        node("small", "Select H · D–H···A angle · H···A distance · geometry screen"),
+        options,
+      );
+      choose(tests.find((t) => t.passes) || tests[0]);
+    }
     const label = (c) =>
       sites.get(c.protein).name +
       " ↔ " +
@@ -316,7 +468,7 @@ const StudioPocket = (() => {
           "aria-pressed",
           +cell.dataset.protein === pair?.protein && +cell.dataset.ligand === pair?.ligand,
         );
-      display([...byResidue.keys()], pair);
+      inspect(pair);
     }
     function map() {
       const box = node("div", "", "pocket-scroll");
@@ -361,16 +513,65 @@ const StudioPocket = (() => {
     }
     function selected() {
       return {
-        ...r,
+        format: r.format,
+        protein: r.protein,
+        ligand: r.ligand,
+        links: r.links,
         contacts: pairs,
-        provenance: { ...r.provenance, within_nm: +radius.value / 100 },
+        tests: visibleTests,
+        provenance: { ...data.provenance, within_nm: +radius.value / 100, filter },
       };
     }
     function refresh() {
       const cutoff = +radius.value / 100;
       output.textContent = cutoff.toFixed(2) + " nm";
       radius.setAttribute("aria-valuetext", output.textContent);
-      pairs = r.contacts.filter((c) => c.distance_nm <= cutoff);
+      data = layer.value === "recorded" ? r.recorded : r;
+      const all = r.contacts.filter((c) => c.distance_nm <= cutoff);
+      const tests = data.tests.filter((t) => t.donor_acceptor_nm <= cutoff);
+      byPair = new Map();
+      for (const t of tests) {
+        const k = pairKey(t);
+        if (!byPair.has(k)) byPair.set(k, []);
+        byPair.get(k).push(t);
+      }
+      const candidate = new Set(tests.filter((t) => t.passes).map(pairKey));
+      const subsets = {
+        all,
+        polar: all.filter((c) => c.kind === "polar"),
+        carbon: all.filter((c) => c.kind === "carbon"),
+        candidate: all.filter((c) => candidate.has(pairKey(c))),
+      };
+      for (const [key, b] of controls) {
+        b.disabled = key === "candidate" && !tests.length;
+        b.setAttribute("aria-pressed", key === filter);
+        b.replaceChildren(
+          node("span", types[key]),
+          node("strong", b.disabled ? "—" : subsets[key].length),
+        );
+      }
+      pairs = subsets[filter];
+      visibleTests = pairs.flatMap((c) => byPair.get(pairKey(c)) || []);
+      saveTests.disabled = !visibleTests.length;
+      const h = data.provenance.hydrogens;
+      const source =
+        layer.value === "recorded"
+          ? "Modelled protein H · pH 7 · ligand absent during H placement. "
+          : !h.hydrogen_count
+            ? "No H in the selected PDB sites. "
+            : "Input H · unique CONECT links only. ";
+      evidence.textContent =
+        source +
+        (tests.length
+          ? tests.filter((t) => t.passes).length +
+            " of " +
+            tests.length +
+            " triples pass at this cutoff."
+          : "No eligible triples at this cutoff.") +
+        (r.recorded && layer.value === "input" ? " Select Modelled H to test angles." : "");
+      if (h.rejected_dh_length.length)
+        evidence.textContent +=
+          " Skipped " + h.rejected_dh_length.length + " invalid D–H lengths.";
       byResidue = new Map();
       byCell = new Map();
       for (const c of pairs) {
@@ -381,7 +582,12 @@ const StudioPocket = (() => {
         const cells = byCell.get(c.ligand);
         if (!cells.has(key)) cells.set(key, c);
       }
-      brief.textContent = byResidue.size + " residues · " + pairs.length + " pairs";
+      brief.textContent =
+        byResidue.size +
+        (byResidue.size === 1 ? " residue" : " residues") +
+        " · " +
+        pairs.length +
+        (pairs.length === 1 ? " pair" : " pairs");
       rows.replaceChildren();
       for (const [key, local] of byResidue) {
         const c = local[0];
@@ -394,7 +600,7 @@ const StudioPocket = (() => {
         rows.append(b);
       }
       if (!pairs.length)
-        rows.textContent = "No contacts at this cutoff. Increase it to inspect more sites.";
+        rows.textContent = "No matching pairs. Check the filter and cutoff.";
       details.hidden = !pairs.length;
       map();
       pick(pairs.includes(active) ? active : pairs[0]);
@@ -405,10 +611,21 @@ const StudioPocket = (() => {
         ),
       );
     }
+    const saveTests = btn("Geometry CSV", () =>
+      download(
+        "hydrogen-geometry.csv",
+        geometryCSV(visibleTests, data.provenance.hydrogens.source),
+      ),
+    );
     actions.append(
       btn("Export CSV", () => download("pocket.csv", csv(pairs, sites))),
+      saveTests,
       btn("Analysis JSON", () => download("pocket.json", selected())),
     );
+    layer.onchange = () => {
+      if (filter === "candidate" && layer.value === "input") filter = "all";
+      refresh();
+    };
     radius.oninput = refresh;
     refresh();
   }

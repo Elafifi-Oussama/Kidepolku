@@ -458,8 +458,19 @@ disordered sites are correlated. The example uses A at residues 51, 72,
   atom in nm. A dot means no pair in range. Select a cell or residue to
   highlight the pair and use **Inspect atom pair** for other pairs.
   The list and CSV contain distances even without WebGL. CSV lists
-  every accepted pair. JSON also includes all selected heavy coordinates,
+  every pair in the current filter. JSON includes all selected heavy coordinates,
   site identities, occupancies, ligand links, settings and the input SHA-256.
+
+### Inspect interactions
+
+Use **N/O pairs** or **C–C pairs** to narrow the contact map. The original
+3MXF PDB has no H coordinates. Changing **Hydrogen source** to **Modelled
+H · pH 7** enables a separate screen with the saved isolated protein model.
+Select **H-bond candidates** and **Focus pair**. Examine both hydrogens
+and export **Geometry CSV** to retain failed angles alongside passing ones.
+**Analysis JSON** records the filter, H source and tested triples.
+See [interaction analysis](INTERACTIONS.md) for the criteria, Python API,
+checks and limitations on local PDB files.
 
 ### Limits and checks
 
@@ -471,7 +482,7 @@ supported heavy elements are C, N, O, S, P, F, Cl, Br, I, B and Se.
 Unresolved alternate labels, zero-occupancy selected atoms and coincident
 selected sites are refused. No symmetry mates or assembly expansion,
 periodic images, water bridges, extra ligands, missing atom repair or
-hydrogen placement. A single chain can miss contacts from other subunits.
+automatic hydrogen placement. A single chain can miss contacts from other subunits.
 
 Distances use the deposited Cartesian coordinates at 0.0001 nm precision.
 For each protein–ligand pair compute the Euclidean distance and include
