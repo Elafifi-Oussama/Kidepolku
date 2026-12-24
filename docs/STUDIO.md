@@ -494,6 +494,22 @@ See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
    pause. Neither formulas nor SMILES are sent as you type. The standalone
    six-example preview has no live search.
 
+   On page one Studio also checks the six saved examples and up to 48
+   recently opened records or local geometries in the current tab. Local
+   matches appear while the provider responds and stay available on failure.
+   The installed **Search online** compound panel also shows these matches
+   after submission. Local matching uses titles or IUPAC names, the exact
+   formula string or the exact SMILES text. Two different record handles
+   share one row only when CID, InChIKey, SMILES, formula and charge agree.
+   Local 3D models stay separate. A public count refers to the provider.
+   Server handles can expire. Save important models in **Projects**.
+
+   **Local only** at the bottom of **Compounds** switches off live prefix
+   suggestions and public lookups for that field. It searches examples and
+   recent items without querying the disk cache. The separate **Search
+   online** window still sends public queries. Start with `--offline` to
+   prevent network access throughout the session.
+
    Submitting a search or picking a suggestion may send the query and CIDs to
    [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest). Keep
    confidential structures offline. **Match complete name** starts checked
@@ -522,6 +538,44 @@ See [PubChem](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest),
    request can start once. One calculation runs at a time per session.
    Closing the dialog does not stop the job. Use **Results** to check
    progress or download CSV and JSON. Keep the output directory.
+
+## Prepare a local 3D model
+
+1. In installed Studio search **Name** for `terfenadine` and select
+   [PubChem CID 5405](https://pubchem.ncbi.nlm.nih.gov/compound/5405).
+   Inspect the 2D structure. This record leaves one tetrahedral site open.
+   Use **Prepare 3D** and choose **Site 9 R** or **Site 9 S** explicitly.
+   Site numbers follow the new local model. Neither option identifies the
+   stereochemistry of a physical sample. Retain the parent record to try
+   another choice. For a fully specified example try ethanol.
+2. Select **3D coordinates only**, **Calculate energy** or **Minimize
+   geometry** and click **Build 3D model**. RDKit builds one ETKDGv3
+   conformer with explicit H using the displayed seed. Optional MMFF94
+   molecular mechanics runs locally without xTB. Energies convert from
+   kcal/mol to kJ/mol by multiplying by 4.184. Missing parameters and
+   failure to converge within 1,000 iterations stop the selected operation.
+   Different starting conformations can reach different minima. These
+   energies cannot identify an isomer, equilibrium population or affinity.
+3. Use **Explore 3D** or **Model & SDF**. The latter shows the local
+   energy when calculated and exports a checked SDF (Å, rounded coordinates)
+   and a JSON record (full coordinates in nm, parent hashes, chosen SMILES,
+   seed, method, geometry and SDF hashes). Studio rereads the SDF to check
+   atom order, charges, bonds, distance-based connectivity and stereo.
+   Save it in **Projects** to reopen the same geometry, especially above
+   the 64-atom file import limit. An atom edit creates a new copy. The
+   parent's SDF and energy describe the original coordinates only.
+4. Review the electronic calculation separately. The local geometry carries
+   a parent reference, with no verified CID of its own. Water dynamics still
+   requires a suitable original record. For 65–96 atoms including H the
+   external options are isolated GFN2-xTB energy and optimization with
+   `xtb` on PATH. The other provider limits below remain in force.
+
+This route accepts one neutral connected H/C/N/O/F structure, 2–96 atoms
+including H, and at most three unspecified tetrahedral or double-bond
+sites (up to eight assignments). Specified sites stay fixed. Candidates
+are computational possibilities. Embedding and export can fail. The
+procedure preserves the input protonation and assumes a singlet. Check
+both for the intended conditions. No pH model or solvent is applied.
 
 ## Organize a project
 
@@ -691,7 +745,7 @@ from a browser. A downloaded JSON alone is insufficient to restore a run.
    optimization or a supported harmonic calculation. The server verifies the geometry hash again. A new copy
    has no verified CID. Only the original record can start a water study.
 
-Local structures require 2–64 atoms (H, C, N, O, F), coordinates within
+Imported files require 2–64 atoms (H, C, N, O, F), coordinates within
 ±10 nm per axis, pair distances of at least 0.01 nm and an even electron
 count. Studio assumes a neutral singlet. Check valence, stereochemistry,
 protonation and spin yourself. MOL/SDF connectivity and PDB CONECT pairs
@@ -707,7 +761,7 @@ A session retains up to 64 local snapshots and 32 edits per lineage.
 ## Methods and requirements
 
 Database conformer preparation uses RDKit 2025.9.6, ETKDGv3 with explicit hydrogen
-atoms and a user-visible seed (42 initially). The database route accepts neutral,
+atoms and a user-visible seed (42 initially). The direct CID route accepts neutral,
 connected molecules of 2–64 atoms made of H, C, N, O and F with resolved
 supported stereochemistry. The electronic profiles assume a singlet.
 Radicals, labelled isotopes and mapped SMILES are excluded. A database hit

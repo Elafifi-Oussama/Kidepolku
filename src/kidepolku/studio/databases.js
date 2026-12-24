@@ -1,6 +1,6 @@
 "use strict";
 
-// An explicit public search is separate from local compounds, projects and files.
+// Public queries never contain local models or project data.
 const StudioDatabases = (() => {
   const sources = {
     compounds: ["Compounds", "PubChem", "hex"],
@@ -42,13 +42,13 @@ const StudioDatabases = (() => {
     const text = node("span");
     let title = row.title, summary;
     if (scope === "compounds") {
-      if (row.thumb) {
+      if (row.thumb || row.image) {
         const image = node("img");
-        image.src = row.thumb;
+        image.src = row.thumb || row.image;
         image.alt = "";
         b.append(image);
       }
-      summary = formula(row.formula) + " · CID " + row.cid + " · " + row.charge + " e";
+      summary = recordSummary(row) + " · " + row.charge + " e · " + row.originLabel;
     } else if (scope === "structures") {
       summary = [row.id, row.method].filter(Boolean).join(" · ");
     } else {
@@ -310,6 +310,24 @@ const StudioDatabases = (() => {
         const id = ++request;
         const compound = key === "compounds";
         const req = { query, page: index + 1, mode: method };
+        function showRows(page) {
+          list.replaceChildren();
+          for (const row of page.rows) {
+            const b = resultRow(key, row, () => {
+              if (compound) {
+                if (document.body.dataset.profile &&
+                    !window.confirm("Switch to General to open this compound? This closes your current analysis. Export unsaved results first.")) return;
+                dialog.close();
+                useCompound(req, page, row);
+              } else {
+                lastFocus = b;
+                inspect(key === "structures" ? "pdb" : "uniprot", row.id, row);
+              }
+            });
+            list.append(b);
+          }
+          list.scrollTop = 0;
+        }
         list.replaceChildren();
         nav.replaceChildren();
         total.textContent = "Searching…";
@@ -348,7 +366,8 @@ const StudioDatabases = (() => {
             }
             return;
           }
-          const page = compound
+          if (compound) showRows(combinedPage(req, { rows: [], total: 0, page: 1, pages: 1, localOnly: true }));
+          let page = compound
             ? await api("search", req)
             : await api("discover", { query, scope: key, page: index + 1, cursor: pages[index] });
           if (!matches(id)) return;
@@ -366,27 +385,16 @@ const StudioDatabases = (() => {
             nav.append(btn("Try again", () => load(index, method)));
             return;
           }
+          if (compound) page = combinedPage(req, page);
           total.textContent = page.total
             ? fmt(page.total) + (key === "peptides"
               ? (page.total === 1 ? " parent entry" : " parent entries")
               : (page.total === 1 ? " record" : " records")) +
               " · page " + (index + 1)
             : "No matching records";
-          for (const row of page.rows) {
-            const b = resultRow(key, row, () => {
-              if (compound) {
-                if (document.body.dataset.profile &&
-                    !window.confirm("Switch to General to open this compound? This closes your current analysis. Export unsaved results first.")) return;
-                dialog.close();
-                useCompound(req, page, row);
-              } else {
-                lastFocus = b;
-                inspect(key === "structures" ? "pdb" : "uniprot", row.id, row);
-              }
-            });
-            list.append(b);
-          }
-          list.scrollTop = 0;
+          if (page.extra) total.textContent = page.extra + " local · " +
+            (page.total ? "PubChem " + total.textContent : "No PubChem matches");
+          showRows(page);
           if (index) nav.append(btn("Previous", () => load(index - 1, method), "link"));
           if (compound ? page.page < page.pages : page.next) {
             pages[index + 1] = page.next ?? null;
@@ -397,7 +405,7 @@ const StudioDatabases = (() => {
         } catch (error) {
           if (!matches(id)) return;
           total.textContent = "Search incomplete";
-          list.replaceChildren(failure(error));
+          list.prepend(failure(error));
           nav.append(btn("Retry", () => load(index, method), "link"));
         }
       }

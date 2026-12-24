@@ -222,11 +222,55 @@ $("help").onclick = () =>
       "Projects groups molecules, notes and results in your output folder. Results reopens saved calculations. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
     ),
   );
+// This tab remembers session handles only. No local structures go to PubChem.
+const recentCompounds = new Map();
+function rememberCompound(hit) {
+  if (demo || catalog.samples.some((x) => x.key === hit.key)) return;
+  recentCompounds.delete(hit.key);
+  recentCompounds.set(hit.key, hit);
+  if (recentCompounds.size > 48) recentCompounds.delete(recentCompounds.keys().next().value);
+}
+function sameRecord(a, b) {
+  return a.key === b.key || (a.cid && a.cid === b.cid && a.inchikey &&
+    a.inchikey === b.inchikey && a.smiles === b.smiles && a.formula === b.formula &&
+    a.charge === b.charge);
+}
+function localMatches(req) {
+  if (demo || req.page !== 1) return [];
+  const found = [];
+  const q = req.query.trim();
+  if (!q) return found;
+  for (const hit of [...recentCompounds.values()].reverse().concat(catalog.samples)) {
+    const matches = req.mode === "formula" ? hit.formula === q :
+      req.mode === "smiles" ? hit.smiles === q :
+      [hit.title, hit.parent_title, hit.iupac].some((s) => s && (req.mode === "exact"
+        ? s.toLowerCase() === q.toLowerCase() : s.toLowerCase().includes(q.toLowerCase())));
+    if (matches && !found.some((x) => sameRecord(x, hit)))
+      found.push({ ...hit, originLabel: hit.prepared ? "Prepared here" :
+        hit.local ? "Local geometry" : recentCompounds.has(hit.key) ? "Recent" : "Example" });
+  }
+  return found;
+}
+function combinedPage(req, reply) {
+  if (demo || reply.combined) return reply;
+  const local = localMatches(req);
+  const remote = reply.rows.map((hit) => {
+    const match = local.find((x) => sameRecord(hit, x));
+    const provider = catalog.offline ? "Cached" : "PubChem";
+    return { ...hit, originLabel: match ? match.originLabel + " + " + provider : provider };
+  });
+  const extra = local.filter((x) => !remote.some((hit) => sameRecord(x, hit)));
+  return { ...reply, combined: true, rows: [...extra, ...remote], extra: extra.length };
+}
+function recordSummary(hit) {
+  const id = hit.cid ? "CID " + hit.cid : hit.parent_cid ? "From CID " + hit.parent_cid : "";
+  return [formula(hit.formula), id].filter(Boolean).join(" · ");
+}
 function renderRows() {
   $("list").replaceChildren();
   if (lastQuery && rows.length)
     $("list").append(
-      node("p", "Choose a record to display it. Check the structure and CID.", "search-note"),
+      node("p", "Choose a structure. Check its source and stereochemistry.", "search-note"),
     );
   for (const hit of rows) {
     const isActive = hit.key === active?.key;
@@ -243,8 +287,9 @@ function renderRows() {
     const desc = node("span", "", "text");
     desc.append(
       node("strong", hit.title),
-      node("small", formula(hit.formula) + "  ·  CID " + hit.cid),
+      node("small", recordSummary(hit)),
     );
+    if (hit.originLabel) desc.append(node("small", hit.originLabel, "hit-source"));
     if (lastQuery && hit.iupac && hit.iupac.toLowerCase() !== hit.title.toLowerCase())
       desc.append(node("small", hit.iupac, "systematic"));
     c.append(thumbnail, desc);
@@ -261,7 +306,7 @@ function renderRows() {
       node("p", "Try another name, check formula capitalization or use SMILES."),
       currentStructure(),
     );
-    if (lastQuery.mode === "exact" && !demo && !catalog.offline)
+    if (lastQuery.mode === "exact" && !demo && !catalog.offline && !$("localOnly").checked)
       $("list").append(btn("Search related names", () => {
         $("exact").checked = false;
         search({ ...lastQuery, mode: "name", page: 1 });
@@ -295,7 +340,10 @@ function suggest() {
   const normalize = (s) => byName ? s.toLowerCase() : s;
   const needle = normalize(prefix);
   const local = [];
-  for (const word of catalog.hints[searchMode]) {
+  const words = [...recentCompounds.values(), ...catalog.samples]
+    .filter((x) => !x.local || $("localOnly").checked)
+    .map((x) => byName ? x.parent_title || x.title : x[searchMode]).filter(Boolean);
+  for (const word of new Set($("localOnly").checked ? words : [...catalog.hints[searchMode], ...words])) {
     if (normalize(word).startsWith(needle)) local.push(word);
     if (local.length === 8) break;
   }
@@ -329,7 +377,7 @@ function suggest() {
   }
   show([]);
   if (
-    byName && !catalog.offline && $("liveNames").checked &&
+    byName && !catalog.offline && !$("localOnly").checked && $("liveNames").checked &&
     /^[a-z][a-z0-9-]{2,39}$/.test(needle)
   ) {
     hintTimer = setTimeout(async () => {
@@ -379,6 +427,15 @@ $("liveNames").onchange = () => {
   queryBox.focus();
   suggest();
 };
+$("localOnly").onchange = () => {
+  const local = $("localOnly").checked;
+  $("liveNames").checked = false;
+  $("liveNames").disabled = local;
+  $("source").textContent = local ? "Examples and this tab" :
+    catalog.offline ? "Local + cached pages" : "Local + public PubChem";
+  examples(false);
+  queryBox.focus();
+};
 function examples(clear = true) {
   closeSuggestions();
   searchSequence++;
@@ -408,10 +465,14 @@ for (const b of document.querySelectorAll("#modes button"))
     $("query").focus();
   };
 function showSearchResults(req, reply) {
+  reply = combinedPage(req, reply);
   lastQuery = req;
   rows = reply.rows;
   $("listing").textContent =
-    (demo ? "" : "PubChem · ") + fmt(reply.total) + (reply.total === 1 ? " record" : " records");
+    reply.localOnly ? rows.length + " local" :
+    (reply.extra ? reply.extra + " local + " : "") +
+    (demo ? "" : catalog.offline ? "Cached · " : "PubChem · ") +
+    fmt(reply.total) + (reply.total === 1 ? " record" : " records");
   $("pages").hidden = reply.pages <= 1;
   $("page").textContent = reply.page + " / " + reply.pages;
   $("prev").disabled = reply.page <= 1;
@@ -430,7 +491,12 @@ async function search(req, continuations = 0) {
   const status = node("p", "", "search-note");
   if (!demo && !catalog.offline)
     status.textContent = "Looking up PubChem records. Busy periods can take longer.";
-  $("list").replaceChildren(status, currentStructure());
+  const localPage = { rows: [], total: 0, page: 1, pages: 1, localOnly: true };
+  if (!demo && ($("localOnly").checked || localMatches(req).length)) {
+    showSearchResults(req, localPage);
+    if ($("localOnly").checked) return;
+    $("list").prepend(status);
+  } else $("list").replaceChildren(status, currentStructure());
   try {
     const reply = await api("search", req);
     if (seq !== searchSequence) return;
@@ -459,8 +525,10 @@ async function search(req, continuations = 0) {
     showSearchResults(req, reply);
   } catch (e) {
     if (seq === searchSequence) {
-      $("listing").textContent = "Search incomplete";
-      $("list").replaceChildren(failure(e), currentStructure());
+      $("listing").textContent = rows.length ? rows.length + " local · lookup incomplete" : "Search incomplete";
+      if (rows.length) $("list").prepend(failure(e));
+      else $("list").replaceChildren(failure(e), currentStructure());
+      status.remove();
       if (!catalog.offline && !demo)
         $("list").append(btn("Try again", () => search(req)));
     }
@@ -825,9 +893,125 @@ $("hydrogen").onclick = () => {
   selection();
   view.draw();
 };
+function preparedDetails(hit, g) {
+  const r = g.receipt, mm = r.mechanics;
+  const rows = [
+    ["Parent", "PubChem CID " + r.parent.cid + " · " + formula(hit.formula)],
+    ["Local model", r.stereo + " · " + g.symbols.length + " atoms · neutral"],
+    ["Geometry", "RDKit ETKDGv3 · seed " + r.seed],
+  ];
+  if (mm.method) {
+    rows.push(["MMFF94 energy", fmt(mm.initial_kj_mol) + " kJ/mol"]);
+    if (mm.minimized) rows.push(["After minimization", fmt(mm.final_kj_mol) + " kJ/mol"]);
+  }
+  rows.push(["Isomeric SMILES", r.smiles]);
+  const actions = node("div", "", "analysis-actions");
+  const file = "model-from-" + r.parent.cid + "-" + g.sha256.slice(0, 8);
+  actions.append(
+    btn("Save SDF", () => download(file + ".sdf", r.sdf)),
+    btn("Save preparation JSON", () => download(file + ".json", g)),
+    btn("Open projects", () => ProjectsUI.open()),
+  );
+  const parent = [...rows, ...catalog.samples, ...recentCompounds.values()].find((x) => x.cid === hit.parent_cid &&
+    x.smiles === r.parent.smiles && x.inchikey === r.parent.inchikey);
+  if (parent) actions.append(btn("Prepare another", () => prepare3D(parent, r.seed)));
+  const large = g.symbols.length > 64;
+  modal(
+    "Local 3D model",
+    facts(rows),
+    node("p", "One starting conformation. A local assignment has no verified isomer CID. Check protonation and spin before use."),
+    ...(mm.method ? [node("p", "MMFF94 is a molecular mechanics estimate for this geometry. It cannot rank stereoisomers or establish binding affinity.")] : []),
+    node("h3", "Next calculations"),
+    node("p", large ? "65–96 atoms · isolated xTB energy and geometry optimization only. " +
+      (catalog.providers.XTB.reason || "xTB detected.") :
+      "Choose an isolated study and Compare engines to check installed models. Dynamics in water requires an eligible original record."),
+    node("p", "Add this model to a project to reopen it in Studio. SDF coordinates use Å. JSON coordinates use nm."),
+    actions, fold("Coordinates and source history", JSON.stringify(g, null, 2)),
+  );
+}
+async function prepare3D(hit, seed) {
+  const panel = node("div", "Checking the selected PubChem record…", "prepare-panel");
+  modal("Prepare 3D · " + hit.title, panel);
+  const target = { key: hit.key, cid: hit.cid, seed };
+  const stillHere = () => panel.isConnected && $("modal").open;
+  try {
+    const { variants, atoms } = await api("conformers", target);
+    if (!stillHere()) return;
+    const multi = variants.length > 1;
+    const grid = node("div", "", "stereo-choices");
+    const action = node("select");
+    const field = node("label", "Local calculation");
+    field.append(action);
+    action.append(
+      new Option("Minimize geometry · MMFF94", "minimize"),
+      new Option("Calculate energy · MMFF94", "energy"),
+      new Option("3D coordinates only · ETKDGv3", "embed"),
+    );
+    let choice = multi ? null : variants[0];
+    const message = node("div");
+    message.setAttribute("role", "status");
+    const build = btn("Build 3D model", async () => {
+      if (!choice) return;
+      build.disabled = action.disabled = true;
+      grid.inert = true;
+      message.textContent = "Building and checking the local model…";
+      try {
+        const local = await api("build-3d", { ...target, smiles: choice.smiles, action: action.value });
+        if (!stillHere()) return;
+        $("modal").close();
+        rows = [{ ...local, originLabel: "Prepared here" }, ...rows];
+        $("listing").textContent = rows.length + " shown · local model added";
+        if (document.body.dataset.profile === "water") StudioModes.activate("general", false);
+        await choose(local);
+        $("list").scrollTop = 0;
+      } catch (e) {
+        message.replaceChildren(failure(e));
+        grid.inert = false;
+        build.disabled = action.disabled = false;
+      }
+    }, "primary");
+    build.disabled = multi;
+    for (const variant of variants) {
+      const pick = btn("", () => {
+        for (const item of grid.children) item.setAttribute("aria-pressed", String(item === pick));
+        choice = variant;
+        build.disabled = false;
+      }, "stereo-choice");
+      pick.setAttribute("aria-pressed", String(!multi));
+      const image = node("img");
+      image.alt = "";
+      image.src = variant.image;
+      pick.append(image, node("strong", variant.label === "As specified" ? "As specified" : "Site " + variant.label),
+        node("small", variant.smiles));
+      grid.append(pick);
+    }
+    panel.replaceChildren(
+      node("strong", "CID " + hit.cid + " · " + formula(hit.formula) + " · " + atoms + " atoms · seed " + seed),
+      node("p", multi ? "This record leaves stereochemistry open. Choose one model explicitly. Numbers refer to sites in the new 3D model." :
+        "Check the structure before preparing a local copy."),
+      grid, field,
+      node("small", "Runs locally with RDKit. Adds explicit H without changing protonation. One starting geometry per seed. No xTB required."),
+      message, build,
+    );
+  } catch (e) {
+    panel.replaceChildren(failure(e));
+  }
+}
+$("prepare3d").onclick = () => {
+  if (active.prepared) preparedDetails(active, geometry);
+  else if ($("seed").reportValidity()) prepare3D(active, $("seed").valueAsNumber);
+};
+function largeModel() {
+  return geometry && geometry.symbols.length > 64;
+}
 async function choose(hit, move = true) {
   const seq = ++viewSequence;
+  const previousLarge = largeModel();
   active = hit;
+  rememberCompound(hit);
+  $("prepare3d").hidden = !!demo || !!hit.local;
+  $("prepare3d").textContent = "Prepare 3D";
+  $("prepare3d").classList.remove("needed");
   $("seed").disabled = !!demo || !!hit.local;
   $("seed").closest("label").hidden = !!hit.local;
   $("kind").querySelector('[value="water"]').disabled = !!hit.local;
@@ -842,6 +1026,7 @@ async function choose(hit, move = true) {
         " · check neutral singlet and geometry."
     : "Measurements use the displayed conformer. Runs use the whole molecule.";
   geometry = null;
+  if (previousLarge) setEngines();
   view.load(null);
   if (move) pane("view");
   renderRows();
@@ -850,7 +1035,8 @@ async function choose(hit, move = true) {
     node("b", formula(hit.formula)),
     node(
       "span",
-      hit.local ? (hit.record ? "Record " + hit.record : "Local") : "CID " + hit.cid,
+      hit.prepared ? "From CID " + hit.parent_cid :
+        hit.local ? (hit.record ? "Record " + hit.record : "Local") : "CID " + hit.cid,
     ),
   );
   $("charge").textContent = hit.charge + " e";
@@ -872,6 +1058,15 @@ async function choose(hit, move = true) {
       }));
     if (seq !== viewSequence) return;
     geometry = g;
+    if (largeModel()) setEngines();
+    if (hit.prepared) {
+      const mm = g.receipt.mechanics;
+      $("prepare3d").hidden = false;
+      $("prepare3d").textContent = "Model & SDF";
+      $("scope").textContent = (mm.method ? "MMFF94" + (mm.minimized ? " minimized" : "") +
+        " · " + fmt(mm.final_kj_mol) + " kJ/mol" : "ETKDGv3") +
+        " · Local model. Check protonation and spin.";
+    }
     view.load(g);
     $("three").disabled = false;
     $("message").hidden = true;
@@ -888,13 +1083,16 @@ async function choose(hit, move = true) {
     if (seq !== viewSequence) return;
     $("message").hidden = !!hit.image;
     $("message").textContent = e.message;
-    $("elements").textContent = e.message;
+    const stereo = e.message.includes("Unresolved or unsupported stereochemistry");
+    $("elements").textContent = stereo ? "Choose a stereoisomer to build 3D." : e.message;
+    $("prepare3d").classList.add("needed");
     format(!hit.image);
   }
   updateRun();
 }
 $("details").onclick = () => {
   if (!active) return;
+  if (active.prepared && geometry) return preparedDetails(active, geometry);
   if (active.local) {
     modal(
       active.title,
@@ -1004,9 +1202,14 @@ $("advice").onclick = async () => {
 };
 
 function setEngines() {
+  for (const opt of $("kind").options) {
+    opt.disabled = (opt.value === "water" && !!active?.local) ||
+      (!!largeModel() && !["point", "optimize"].includes(opt.value));
+  }
+  if ($("kind").selectedOptions[0]?.disabled) $("kind").value = "point";
   const kind = $("kind").value,
     water = kind === "water";
-  const keys = water
+  const keys = largeModel() ? ["XTB"] : water
     ? ["OpenMM", "GROMACS"]
     : kind === "point"
       ? [
@@ -1048,7 +1251,10 @@ function setMethods() {
   const relax = ["optimize", "frequencies", "infrared"].includes($("kind").value);
   const profiles = $("kind").value === "infrared" ? info.infrared : info.relaxation;
   setOptions("method", relax && profiles.length ? profiles : Object.keys(info.models));
-  $("availability").textContent = demo ? "" : info.reason;
+  $("availability").textContent = demo ? "" : largeModel() ?
+    "65–96 atoms · xTB energy or optimization. " + (info.reason ?
+      info.reason + " Local MMFF94 is available in Prepare 3D." : "xTB detected.") : info.reason;
+  $("availability").classList.toggle("detected", !!largeModel() && !info.reason);
   setBasis();
 }
 function setBasis() {
@@ -1104,7 +1310,8 @@ function updateRun() {
   const reason = busy
     ? "A calculation is running. Follow it in Results."
     : !geometry
-      ? "A supported 3D structure is required."
+      ? $("prepare3d").classList.contains("needed") ? "Use Prepare 3D to check the available structures." :
+        "A supported 3D structure is required."
       : !active.local && geometry.seed !== $("seed").valueAsNumber
         ? "Apply the new seed by leaving the field."
         : "";
@@ -1891,6 +2098,8 @@ async function init() {
   $("online-search").onclick = () => StudioDatabases.open("all");
   $("exact").checked = !demo;
   $("liveNames").checked = false;
+  $("localOnlyRow").hidden = !!demo;
+  $("localOnly").checked = false;
   $("liveRow").hidden = !!demo || catalog.offline;
   $("status").textContent = demo
     ? "Offline preview"
@@ -1900,8 +2109,8 @@ async function init() {
   $("source").textContent = demo
     ? "Preview · six saved PubChem records"
     : catalog.offline
-      ? "Offline · saved PubChem pages only"
-      : "Search sends public queries to PubChem.";
+      ? "Local + cached pages"
+      : "Local + public PubChem";
   if (demo) {
     jobs = demo.jobs;
     countJobs();

@@ -72,8 +72,8 @@ def _edges(mol: Any) -> set[tuple[int, int]]:
     }
 
 
-def checked_graph(smiles: str) -> Any:
-    """Parse one small organic graph with fully specified supported stereo."""
+def _organic_graph(smiles: str) -> Any:
+    """Check the chemical domain before checking or enumerating stereo."""
     chem = chemistry()
     params = chem.SmilesParserParams()
     params.parseName = False
@@ -90,6 +90,13 @@ def checked_graph(smiles: str) -> Any:
         for a in mol.GetAtoms()
     ):
         raise BioError("Require standard H, C, N, O and F without radicals or atom maps.")
+    return mol
+
+
+def checked_graph(smiles: str) -> Any:
+    """Parse one small organic graph with fully specified supported stereo."""
+    chem = chemistry()
+    mol = _organic_graph(smiles)
     if any(
         str(site.specified) != "Specified"
         or str(site.type) not in ("Atom_Tetrahedral", "Bond_Double")
@@ -101,9 +108,17 @@ def checked_graph(smiles: str) -> Any:
     return mol
 
 
+def parent_graph(origin: PubChemPreparation) -> Any:
+    """Verify the original record before proposing any local stereo choices."""
+    return _verify_parent(origin, _organic_graph(origin.smiles))
+
+
 def _graph(origin: PubChemPreparation) -> Any:
+    return _verify_parent(origin, checked_graph(origin.smiles))
+
+
+def _verify_parent(origin: PubChemPreparation, mol: Any) -> Any:
     chem = chemistry()
-    mol = checked_graph(origin.smiles)
     formula = import_module("rdkit.Chem.rdMolDescriptors").CalcMolFormula(mol)
     if formula != origin.formula or chem.GetFormalCharge(mol) != origin.charge_number:
         raise BioError("PubChem formula or charge disagrees with SMILES.")

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..engine_choice import MODELS
+from ._geometry import atom_limit, extended_study
 
 Data = dict[str, Any]
 _RUN_ID = re.compile("[0-9a-f]{16}")
@@ -101,9 +102,11 @@ def _check_shapes(record: Data) -> None:
     """Check the arrays consumed by charts and 3D views, including older results."""
     g = record["request"]["geometry"]
     n = len(g["symbols"])
+    identity = record["request"].get("identity", {})
+    limit = atom_limit(identity) if extended_study(identity, record["settings"]) else 64
     digest = _digest(json.dumps([g["symbols"], g["points"], g["bonds"]]).encode())
     if not (
-        2 <= n <= 64
+        2 <= n <= limit
         and digest == g["sha256"]
         and _vectors(g["points"], n)
         and isinstance(record["csv"], str)

@@ -23,6 +23,7 @@ from ..complex_md import ComplexRun
 from ..docking import DockingResult
 from ..ligand_preparation import PreparedLigand
 from ._analysis import analyze
+from ._conformer import build_conformer, conformer_options
 from ._databases import discover, inspect_record
 from ._docking import complex_dynamics, docking, remember
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
@@ -287,7 +288,15 @@ class Session:
             action.startswith("project-") and action != "project-add"
         ):
             return self.projects.dispatch(action, data)
-        if action in ("view", "review", "edit", "options", "project-add"):
+        if action in (
+            "view",
+            "review",
+            "edit",
+            "options",
+            "project-add",
+            "conformers",
+            "build-3d",
+        ):
             key = data.get("key")
             with self.lock:
                 item = (
@@ -297,6 +306,12 @@ class Session:
                 )
             if not item:
                 raise ValueError("Selection expired. Search for this compound again.")
+            if action in ("conformers", "build-3d"):
+                if not isinstance(item, Candidate):
+                    raise ValueError("Choose a PubChem record to prepare a new conformer.")
+                if action == "conformers":
+                    return conformer_options(item, data)
+                return self._keep(build_conformer(item, data))
             if action == "project-add":
                 return self.projects.dispatch(
                     action,
@@ -311,9 +326,15 @@ class Session:
                     molecule, _ = prepare(item.ligand(), item.hit.cid, 0, seed)
                 if data.get("geometry") != geometry(molecule)["sha256"]:
                     raise ValueError("Geometry changed. Reload the selected structure.")
-                return dict(
-                    options=[asdict(x) for x in molecule.engines_for(data.get("task", ""))]
-                )
+                task = data.get("task", "")
+                choices = molecule.engines_for(task)
+                if len(molecule.atoms) > 64:
+                    choices = tuple(
+                        x
+                        for x in choices
+                        if x.engine == "XTB" and task in ("point", "optimize")
+                    )
+                return dict(options=[asdict(x) for x in choices])
             if action in ("view", "edit"):
                 view = (
                     item.preview()

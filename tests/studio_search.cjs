@@ -105,6 +105,44 @@ const { createInterface } = require("node:readline");
     assert.deepEqual(hints, ["caf", "caf"]);
     await input.fill("");
     assert.equal(await options.count(), 0);
+
+    // A public timeout must leave saved matches usable. A matching public
+    // record shares a row only when both identifiers and the graph agree.
+    await p.unroute("**/api/search");
+    const caffeine = await p.evaluate(() => catalog.samples.find((r) => r.cid === 2519));
+    let remote = 0;
+    await p.route("**/api/search", (route) => {
+      if (++remote === 1)
+        return route.fulfill({ status: 400, json: { error: "Public service busy" } });
+      return route.fulfill({ json: { rows: [{ ...caffeine, key: "public" }], total: 1, page: 1, pages: 1 } });
+    });
+    await p.uncheck("#liveNames");
+    await input.fill("caffeine");
+    await input.press("Enter");
+    await p.waitForSelector("#list .error");
+    assert.equal(await p.locator("#list .row").count(), 1);
+    await input.press("Enter");
+    await p.waitForSelector('#list .hit-source:text("Example + PubChem")');
+    assert.equal(await p.locator("#list .row").count(), 1);
+    await p.check("#localOnly");
+    assert(await p.locator("#liveNames").isDisabled());
+    await input.fill("ethanol");
+    await input.press("Enter");
+    await p.locator("#list .row").click();
+    await p.waitForSelector("#metadata :text('9 atoms')");
+    await p.click("#prepare3d");
+    await p.waitForSelector(".stereo-choice");
+    assert.equal(await p.locator(".stereo-choice").count(), 1);
+    await p.click(".prepare-panel .primary");
+    await p.waitForSelector('#scope:text("MMFF94 minimized")');
+    await p.click("#prepare3d");
+    await p.getByText("Save SDF", { exact: true }).waitFor();
+    await p.click("#close");
+    await p.click("#modes [data-mode=formula]");
+    await input.fill("C2H6O");
+    await input.press("Enter");
+    assert.equal(await p.locator("#list .row").count(), 2);
+    assert.equal(remote, 2);
     assert.deepEqual(errors, []);
     console.log("Studio typeahead passed at five widths, including offline and stale responses");
   } finally {

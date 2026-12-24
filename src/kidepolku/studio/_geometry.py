@@ -17,6 +17,20 @@ from ..molecule import Atom, Bond, Molecule
 from ..units import angstrom, nm
 
 Data = dict[str, Any]
+PREPARED = "Prepared conformer"
+PREPARED_LIMIT = 96
+
+
+def atom_limit(receipt: Data) -> int:
+    return PREPARED_LIMIT if receipt.get("origin") == PREPARED else 64
+
+
+def extended_study(receipt: Data, settings: Data) -> bool:
+    return (
+        receipt.get("origin") == PREPARED
+        and settings.get("kind") in ("point", "optimize")
+        and settings.get("engine") == "XTB"
+    )
 
 
 def geometry(molecule: Molecule) -> Data:
@@ -39,6 +53,8 @@ class LocalGeometry:
 
     @property
     def title(self) -> str:
+        if self.receipt["origin"] == PREPARED and not self.receipt["edits"]:
+            return str(self.receipt["title"])
         if self.receipt["origin"] == "Classroom water":
             return "Water · Classroom"
         return (
@@ -57,6 +73,18 @@ class LocalGeometry:
         formula = "".join(
             s + (str(counts[s]) if counts[s] > 1 else "") for s in order if counts[s]
         )
+        extra: Data = {}
+        if self.receipt["origin"] == PREPARED and not self.receipt["edits"]:
+            from ._ligand import _drawing
+
+            parent = self.receipt["parent"]
+            extra = dict(
+                prepared=True,
+                parent_cid=parent["cid"],
+                parent_title=parent["title"],
+                smiles=self.receipt["smiles"],
+                image=_drawing(self.receipt["smiles"]),
+            )
         return dict(
             key=key,
             title=self.title,
@@ -66,6 +94,7 @@ class LocalGeometry:
             local=True,
             source_lines=bool(self.receipt.get("source_bonds")),
             record=self.receipt.get("record"),
+            **extra,
         )
 
     def preview(self) -> Data:
@@ -90,8 +119,9 @@ class LocalGeometry:
 def _snapshot(mol: Molecule, receipt: Data) -> LocalGeometry:
     """Validate neutral singlet eligibility and infer display lines only."""
     atoms = mol.atoms
-    if not 2 <= len(atoms) <= 64:
-        raise ValueError("Studio needs 2 to 64 atoms including all hydrogens.")
+    limit = atom_limit(receipt)
+    if not 2 <= len(atoms) <= limit:
+        raise ValueError(f"Studio needs 2 to {limit} atoms including all hydrogens.")
     points = [a.coordinates_nm() for a in atoms]
     if any(not math.isfinite(x) or abs(x) > 10 for p in points for x in p):
         raise ValueError("Use finite coordinates within ±10 nm of the origin on each axis.")

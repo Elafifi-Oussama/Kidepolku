@@ -77,7 +77,7 @@
   </div>
   <div id="list" aria-live="polite"></div>
   <div class="line" id="pages" hidden><button id="prev" class="icon" aria-label="Previous page"><i data-i="left"></i></button><span id="page"></span><button class="icon" aria-label="Next page" id="next"><i data-i="right"></i></button></div>
-  <div class="foot"><i data-i="db"></i><span id="source">Local examples from PubChem</span></div>
+  <div class="foot"><i data-i="db"></i><span id="source">Local examples from PubChem</span><label class="check" id="localOnlyRow" hidden><input type="checkbox" id="localOnly" autocomplete="off">Local only</label></div>
  </aside>
  <section id="view">
   <div class="stage">
@@ -100,7 +100,7 @@
      <button class="icon" id="labels" title="Atom labels" aria-label="Atom labels" aria-pressed="false"><i data-i="tag"></i></button>
     </div>
    </div>
-   <div class="legend"><div id="elements"></div><button id="explore" class="light" disabled><i data-i="fit"></i>Explore 3D</button></div>
+   <div class="legend"><div id="elements"></div><div class="conformer-actions"><button id="prepare3d" class="light" hidden>Prepare 3D</button><button id="explore" class="light" disabled><i data-i="fit"></i>Explore 3D</button></div></div>
    <div id="hint"><i data-i="move"></i> Drag to rotate <b>·</b> Scroll to zoom <b>·</b> Select atoms to measure</div>
   </div>
   <div class="selection">

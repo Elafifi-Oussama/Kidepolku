@@ -49,7 +49,7 @@ from ..bio.search import (
 )
 from ..engine_choice import BACKENDS as _BACKENDS
 from ..engine_choice import MODELS as _MODELS
-from ._geometry import LocalGeometry, geometry
+from ._geometry import LocalGeometry, atom_limit, extended_study, geometry
 from ._history import save_result
 
 Data = dict[str, Any]
@@ -377,6 +377,10 @@ def prepare_plan(
             )
         request = candidate.code() + "\n"
         identity = candidate.receipt
+        if len(candidate.molecule.atoms) > 64 and not extended_study(identity, settings):
+            raise ValueError(
+                "Above 64 atoms choose xTB single-point energy or optimization."
+            )
     study: QuantumStudy | Solution
     if kind == "water":
         if (
@@ -474,7 +478,7 @@ def prepare_plan(
             request += "\nspectrum = modes.infrared_spectrum()\nprint(spectrum.intensities, spectrum.plot())"
     geo = geometry(study.molecule)
     if (
-        len(geo["points"]) > 64
+        len(geo["points"]) > atom_limit(identity)
         or len(geo["points"]) < 2
         or geo["sha256"] != data.get("geometry")
     ):
