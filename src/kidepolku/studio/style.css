@@ -2218,3 +2218,14 @@ dd {
   .stability-notes { border-left:1px solid var(--rule); padding:12px 0 0 18px; }
   .stability-summary { align-items:flex-start; flex-direction:column; gap:5px; }
 }
+
+/* The protein preparation and water review share the same local workspace. */
+.water-config button, .water-config + button { width:100%; margin:8px 0; white-space:normal; }
+.water-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr)); gap:0 10px; }
+.water-fields label { align-content:end; font-size:12px; }
+.water-run .analysis-field { margin:0; max-width:100%; }
+.water-run .stability-stats, .water-inventory .stability-stats { margin-top:14px; }
+.water-inventory { container-type:inline-size; overflow-wrap:anywhere; }
+.water-inventory .stability-stats strong { font-size:clamp(15px,2.4cqw,20px); }
+.water-run .analysis-actions, .water-run .stability-reading { margin:14px 0; }
+.water-run .stability-summary { gap:8px; }

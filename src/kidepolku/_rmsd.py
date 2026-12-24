@@ -60,16 +60,10 @@ class RMSDSeries:
         }
 
 
-def measure_rmsd(
-    trace: Trajectory, selection: Selection, reference: int, align: bool
-) -> RMSDSeries:
-    """Measure distances in the chosen coordinates without removing any frame."""
-    if type(align) is not bool:
-        raise ValueError("Choose align=True or align=False explicitly.")
-    if align:
-        trace = trace.align(selection, reference=reference)
-    else:
-        check_reference(trace, selection, reference)
+def cartesian_rmsd(
+    trace: Trajectory, selection: Selection, reference: int
+) -> list[Quantity]:
+    """Cartesian deviations in the requested coordinates, without a time-series fit."""
     target = trace.frames[reference].positions
     indices = selection.indices
     values = []
@@ -80,6 +74,20 @@ def measure_rmsd(
             for a, b in zip(frame.positions[i], target[i], strict=True)
         )
         values.append(math.sqrt(squared / len(indices)) * nm)
+    return values
+
+
+def measure_rmsd(
+    trace: Trajectory, selection: Selection, reference: int, align: bool
+) -> RMSDSeries:
+    """Measure distances in the chosen coordinates without removing any frame."""
+    if type(align) is not bool:
+        raise ValueError("Choose align=True or align=False explicitly.")
+    if align:
+        trace = trace.align(selection, reference=reference)
+    else:
+        check_reference(trace, selection, reference)
+    values = cartesian_rmsd(trace, selection, reference)
     times = tuple(frame.time for frame in trace.frames)
     try:
         summary = diagnose(values, times=times)

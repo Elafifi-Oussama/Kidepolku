@@ -84,7 +84,8 @@ Review its deposited coordinates and the assumptions below before running
 The script uses the cached structure. To include a separate real 25 + 50 step
 test in pytest, set `KIDEPOLKU_TEST_1UBQ=1` with that cache available.
 
-The only accepted case is 1UBQ chain A with full sequence coverage, no
+For other eligible PDB chains, follow [the prepared protein workflow](OPENMM_TOOLS.md).
+The original `ProteinSimulation` control accepts only 1UBQ chain A with full sequence coverage, no
 alternate positions and no heterogens other than waters. The protocol keeps
 the low-occupancy A73–76 sites in one conformation, removes deposited waters,
 tests for missing residues and fills missing heavy atoms if necessary. PDBFixer

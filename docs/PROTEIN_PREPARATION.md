@@ -67,6 +67,14 @@ B-factor fields. Retain the original for experimental metadata. Record
 hashes, force-field XML hash, selected variants and template names are
 in the JSON. PDB files alone do not specify an Amber model.
 
+## Continue in water
+
+Use **Simulate in water** after preparation or call
+`box = result.in_water(seed=84, nvt_steps=25, npt_steps=50)` in Python.
+Review `box.review` before approving dynamics. The
+[OpenMM workflow](OPENMM_TOOLS.md) packs a separate solvated system
+from this exact isolated chain. The saved protein remains unchanged.
+
 ## Checked scope
 
 - Single model, one named protein chain, 3–200 consecutive standard

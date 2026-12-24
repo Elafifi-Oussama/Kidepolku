@@ -15,6 +15,7 @@ const StudioModes = (() => {
       tools: {
         protein: "Explore ubiquitin",
         preparation: "Prepare a protein",
+        "protein-water": "Protein in water",
         dcd: "Analyze a trajectory",
         brd4: "Explore the BRD4 pocket",
         pdb: "Inspect a complex PDB",
@@ -191,6 +192,7 @@ const StudioModes = (() => {
           {
             protein: "protein",
             preparation: "sliders",
+            "protein-water": "pulse",
             brd4: "target",
             pdb: "folder",
             docking: "cube",

@@ -182,6 +182,20 @@ with PDBFixer. Compare deposited and modelled sites at a chosen pH and
 save the protein PDB and JSON. This removes ligands, waters and ions.
 Read the [supported inputs and assumptions](PROTEIN_PREPARATION.md).
 
+### Protein in water
+
+Use **Proteins → Protein in water** or **Analyze → Protein in water ·
+OpenMM**. **BRD4 · recorded run** displays 100 NPT frames for the isolated
+chain. Inspect **NPT measurement** and the two half means, then choose
+**Export NPT CSV** or **Run JSON**. The recording works offline.
+
+For a new local run choose **Prepare a protein**. After preparing a chain
+choose **Simulate in water**. Set solvent, targets, timing and optional
+**Restrain Cα during warmup**. **Review water box** packs and checks the
+model. Inspect the ions and settings before approving **Run OpenMM**.
+Keep this view open. The output folder contains the full trajectory and
+native XML. Review [the limits](OPENMM_TOOLS.md) before interpretation.
+
 ### Prepare a ligand
 
 Select **Analyze → Prepare ligand · 3D** for the aspirin example or open

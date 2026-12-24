@@ -266,6 +266,32 @@ GROMACS المدعوم. اترك **Leading samples to discard** على صفر ل
 أصبحت شحنة البروتين المعزول ‎+1 e. يستبعد هذا المسار المركّب JQ1 والماء والأيونات.
 راجع [الشروط](PROTEIN_PREPARATION.md) قبل الاستخدام. لا يحسب البرنامج pKa أو قوة الارتباط.
 
+### حاكِ بروتينًا معزولًا في الماء
+
+تابع من نموذج BRD4 الذي راجعته أعلاه. في وضع **Proteins** اختر
+**Simulate in water** بعد تحضير السلسلة. في بايثون اكتب
+
+```text
+>>> from kidepolku import OpenMM, kJ_per_mol, nm
+>>> protein = plan.prepare(pH=7, seed=42, reviewed=True, rebuild_missing=True)
+>>> box = protein.in_water(seed=84, nvt_steps=25, npt_steps=50, ca_restraint=500*kJ_per_mol/nm**2)
+>>> print(box.review)
+```
+
+راجع الشحنة وعدد جزيئات الماء والأيونات قبل الموافقة. يقيّد البرنامج ذرات
+Cα أثناء تقليل الطاقة والتسخين بحجم ثابت، ثم يرفع القيد عند بدء مرحلة NPT.
+
+```text
+>>> run = box.run(backend=OpenMM(), reviewed=True)
+>>> print(run.temperature, run.pressure, run.density)
+>>> print(run.measurements["metrics"]["ca_rmsd"]["values"][-1])
+```
+
+يحتوي صندوق المثال على 7,340 جزيء ماء و20 أيون صوديوم و21 أيون كلوريد.
+العيّنات العشر لا تكفي لتقدير موثوق لعدم اليقين. قارن الحرارة والضغط بالقيم
+المطلوبة. صِغر الانحراف RMSD وحده لا يثبت استقرار البروتين.
+راجع [إعدادات OpenMM وحدود التجربة](OPENMM_TOOLS.md).
+
 ### اختر حالة الليغاند
 
 في **Analyze** اختر **Prepare ligand · 3D** ثم راجع رسم الأسبرين وشحنته.

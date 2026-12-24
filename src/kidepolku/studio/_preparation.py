@@ -9,10 +9,11 @@ from hashlib import sha256
 from ..bio import PDBStructure, ProteinComplex
 from ..bio.complex import brd4_source
 from ..preparation import ProteinPreparation
+from ._protein_water import WaterReviews
 from ._science import Data
 
 
-def protein_preparation(body: Data) -> Data:
+def protein_preparation(body: Data, water: WaterReviews | None = None) -> Data:
     """Check selected bytes and bind consent to the displayed review and settings."""
     fields = {"source", "action"}
     if body.get("source") == "3MXF":
@@ -66,4 +67,5 @@ def protein_preparation(body: Data) -> Data:
         provenance=result.provenance,
         groups=groups,
         bonds=result.bonds,
+        **({"model": water.remember(result)} if water is not None else {}),
     )

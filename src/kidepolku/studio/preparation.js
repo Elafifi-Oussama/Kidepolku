@@ -70,7 +70,7 @@ const StudioPreparation = (() => {
     draw();
   }
 
-  function result(panel, model, choice) {
+  function result(panel, model, choice, inWater) {
     const p = model.provenance;
     const header = node("div", "", "analysis-heading");
     header.append(
@@ -101,6 +101,8 @@ const StudioPreparation = (() => {
       btn("Save protein PDB", () => download("protein.pdb", model.pdb)),
       btn("Preparation JSON", () => download("preparation.json", p)),
     );
+    if (model.model && !demo)
+      controls.prepend(btn("Simulate in water", () => inWater(model), "primary"));
     panel.append(
       controls,
       node(
@@ -112,7 +114,7 @@ const StudioPreparation = (() => {
     );
   }
 
-  function open(inputs, panel, current, field, choice, input, check, encoded) {
+  function open(inputs, panel, current, field, choice, input, check, encoded, inWater) {
     const select = choice(
       demo ? { "3MXF": "BRD4 · 3MXF" } : { "3MXF": "BRD4 · 3MXF", pdb: "My PDB file" },
     );
@@ -314,7 +316,7 @@ const StudioPreparation = (() => {
               rebuild_missing: repair.checked,
             });
         if (!valid(n)) return;
-        result(panel, model, choice);
+        result(panel, model, choice, inWater);
         inspect.hidden = false;
       } catch (e) {
         if (valid(n)) {

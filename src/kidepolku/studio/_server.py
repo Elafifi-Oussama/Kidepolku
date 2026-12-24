@@ -29,6 +29,7 @@ from ._ligand import ligand_preparation
 from ._pocket import pocket_report
 from ._preparation import protein_preparation
 from ._projects import Projects, restore, snapshot
+from ._protein_water import WaterReviews
 from ._science import (
     Candidate,
     Data,
@@ -55,6 +56,7 @@ _ASSETS = {
     "/complex.js": ("complex.js", "text/javascript"),
     "/docking.js": ("docking.js", "text/javascript"),
     "/ligand.js": ("ligand.js", "text/javascript"),
+    "/protein-water.js": ("protein-water.js", "text/javascript"),
     "/preparation.js": ("preparation.js", "text/javascript"),
     "/pocket.js": ("pocket.js", "text/javascript"),
     "/explorer.js": ("explorer.js", "text/javascript"),
@@ -81,6 +83,7 @@ class Session:
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
         self.dock_lock = Lock()
+        self.water_reviews = WaterReviews()
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -177,12 +180,30 @@ class Session:
             with self.lock:
                 ligand_cache = self.dock_ligands.copy()
             return docking(data, self.root, ligand_cache)
-        if action in ("docking", "complex", "stability"):
+        # A local PDB can supersede an automatic example review while it is in flight.
+        # Neither inspection nor replay mutates the session's models or starts dynamics.
+        if action == "prepare-protein" and data.get("action") in ("options", "review"):
+            return protein_preparation(data)
+        if action == "protein-water" and data == {"action": "example"}:
+            return self.water_reviews.dispatch(data, self.root)
+        if action in (
+            "docking",
+            "complex",
+            "stability",
+            "protein-water",
+            "prepare-protein",
+        ):
             if not self.dock_lock.acquire(blocking=False):
-                raise ValueError("A local docking or complex calculation is active.")
+                raise ValueError(
+                    "A local protein, docking or complex calculation is active. Wait for it to finish."
+                )
             try:
                 with self.lock:
                     cache = self.dock_ligands.copy()
+                if action == "prepare-protein":
+                    return protein_preparation(data, self.water_reviews)
+                if action == "protein-water":
+                    return self.water_reviews.dispatch(data, self.root)
                 if action == "stability":
                     return stability(data, self.root, self.complex_runs)
                 if action == "complex":
@@ -207,8 +228,6 @@ class Session:
             result = ligand_preparation(data, candidate.page.choose(cid=candidate.hit.cid))
             with self.lock:
                 return remember(result, self.dock_ligands)
-        if action == "prepare-protein":
-            return protein_preparation(data)
         if action == "analysis-pocket" and not data:
             return pocket_report(ProteinComplex.example())
         if action == "analyze":

@@ -252,6 +252,7 @@ def test_studio_local_session(tmp_path: Path) -> None:
                 "/explorer.js",
                 "/pocket.js",
                 "/preparation.js",
+                "/protein-water.js",
                 "/ligand.js",
                 "/protein.js",
                 "/comparison.js",

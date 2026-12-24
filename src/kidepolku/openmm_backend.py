@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 import warnings
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from ._restraint import Point, SpringReading, position
 from .academic import Result
 from .bio import Protein
 from .ensembles import NPT, Ensemble
+from .lammps.parse import Thermo
 from .molecule import Atom
 from .report import Report
 from .simulation import Simulation
@@ -46,6 +48,7 @@ class ProteinRun(Dynamics):
 
     density: Result
     minimization: MinimumReport = field(kw_only=True)
+    measurements: dict[str, Any] = field(default_factory=dict, kw_only=True, repr=False)
 
     @property
     def results(self) -> tuple[Result, ...]:
@@ -169,13 +172,12 @@ class OpenMM:
     def _protein(self, spec: ProteinSimulation, steps: int, report: Report) -> ProteinRun:
         try:
             mm = import_module("openmm")
-            app = import_module("openmm.app")
+            import_module("openmm.app")
             import_module("pdbfixer")
         except ImportError as exc:
             raise RuntimeError(
                 "Install the optional dependencies with pip install 'kidepolku[openmm]'."
             ) from exc
-        u = mm.unit
         platform = mm.Platform.getPlatformByName("CPU")
         directory = fresh(self.directory, "openmm")
         with seeded_preparation(spec.seed):
@@ -189,15 +191,41 @@ class OpenMM:
         temp = ensemble.temperature.to(K).value
         pressure = ensemble.pressure.to(bar).value
         timestep = spec.timestep.to(fs).value
-        system = ff.createSystem(
-            model.topology,
-            nonbondedMethod=app.PME,
-            nonbondedCutoff=1 * u.nanometer,
-            constraints=app.HBonds,
-            rigidWater=True,
-            removeCMMotion=True,
-            ewaldErrorTolerance=0.0005,
+        return self._propagate(
+            model,
+            _periodic_system(ff, model.topology),
+            directory,
+            preparation,
+            str(report),
+            temp=temp,
+            pressure=pressure,
+            timestep=timestep,
+            seed=spec.seed,
+            nvt_steps=spec.nvt_steps,
+            steps=steps,
+            prepared=False,
         )
+
+    def _propagate(
+        self,
+        model: Any,
+        system: Any,
+        directory: Path,
+        preparation: dict[str, Any],
+        check: str,
+        *,
+        temp: float,
+        pressure: float,
+        timestep: float,
+        seed: int,
+        nvt_steps: int,
+        steps: int,
+        prepared: bool,
+    ) -> ProteinRun:
+        """Share one minimization, NVT and NPT implementation across protein inputs."""
+        mm, app = map(import_module, ("openmm", "openmm.app"))
+        u = mm.unit
+        platform = mm.Platform.getPlatformByName("CPU")
         nonbonded = next(f for f in system.getForces() if isinstance(f, mm.NonbondedForce))
         net = math.fsum(
             nonbonded.getParticleParameters(i)[0].value_in_unit(u.elementary_charge)
@@ -206,13 +234,19 @@ class OpenMM:
         if not math.isclose(net, 0, abs_tol=1e-6):
             raise ValueError(f"Solvated cell is not neutral ({net:g} e). Review the ions.")
         preparation["net_charge_e"] = net
+        spring = preparation.get("ca_spring_kJ_mol_nm2")
+        if spring is not None:
+            from ._protein_measure import ca_springs
+
+            anchors = ca_springs(mm, preparation["ca_indices"], model.positions, spring)
+            system.addForce(anchors)
         barostat = mm.MonteCarloBarostat(pressure * u.bar, temp * u.kelvin, 0)
-        barostat.setRandomNumberSeed(spec.seed + 2)
+        barostat.setRandomNumberSeed(seed + 2)
         system.addForce(barostat)
         integrator = mm.LangevinMiddleIntegrator(
             temp * u.kelvin, 1 / u.picosecond, timestep * u.femtosecond
         )
-        integrator.setRandomNumberSeed(spec.seed + 1)
+        integrator.setRandomNumberSeed(seed + 1)
 
         def save(name: str, obj: Any) -> None:
             (directory / name).write_text(mm.XmlSerializer.serialize(obj), encoding="utf-8")
@@ -223,15 +257,33 @@ class OpenMM:
         sim = app.Simulation(model.topology, system, integrator, platform, properties)
         context = sim.context
         context.setPositions(model.positions)
+        if prepared:
+            sim.saveState(str(directory / "initial.xml"))
         stop = minimize(context, cap=100, tolerance=10 * kJ_per_mol / nm)
-        context.setVelocitiesToTemperature(temp * u.kelvin, spec.seed)
+        context.setVelocitiesToTemperature(temp * u.kelvin, seed)
         context.applyVelocityConstraints(integrator.getConstraintTolerance())
         sim.saveState(str(directory / "minimized.xml"))
-        sim.step(spec.nvt_steps)
+        ca_frames = []
+        if prepared:
+            from ._protein_measure import ca_positions
+
+            ca_frames.append(ca_positions(context, preparation["ca_indices"], u))
+        sim.step(nvt_steps)
         sim.saveState(str(directory / "after-nvt.xml"))
+        bias = None
+        if spring is not None:
+            bias = (
+                context.getState(getEnergy=True, groups={31})
+                .getPotentialEnergy()
+                .value_in_unit(u.kilojoule_per_mole)
+            )
+            anchors.setGlobalParameterDefaultValue(0, 0.0)
+            context.setParameter("k_ca", 0.0)
         barostat.setFrequency(25)
         save("npt.xml", system)
         context.reinitialize(preserveState=True)
+        if spring is not None and context.getParameter("k_ca") != 0:
+            raise ValueError("The Cα restraint was not released before NPT.")
         mass = sum(
             system.getParticleMass(i).value_in_unit(u.dalton)
             for i in range(system.getNumParticles())
@@ -240,6 +292,7 @@ class OpenMM:
         gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(u.kilojoules_per_mole / u.kelvin)
         trajectory = directory / "npt.dcd"
         rows: list[tuple[float, ...]] = []
+        volumes: list[float] = []
         with (
             trajectory.open("xb") as stream,
             (directory / "npt.csv").open("x", newline="") as out,
@@ -248,7 +301,7 @@ class OpenMM:
                 stream,
                 model.topology,
                 timestep * u.femtosecond,
-                firstStep=spec.nvt_steps + 5,
+                firstStep=nvt_steps + 5,
                 interval=5,
             )
             writer = csv.writer(out)
@@ -279,6 +332,21 @@ class OpenMM:
                 rows.append(
                     (2 * ke / (dof * gas), p, pe, ke, pe + ke, mass / volume / 0.602214076)
                 )
+                if prepared:
+                    if (
+                        obs.getStepCount() != nvt_steps + step
+                        or not math.isclose(
+                            obs.getTime().value_in_unit(u.picosecond),
+                            (nvt_steps + step) * timestep / 1000,
+                            abs_tol=1e-10,
+                        )
+                        or not math.isfinite(volume)
+                        or volume <= 8
+                        or ke < 0
+                    ):
+                        raise ValueError("Invalid NPT clock, volume or kinetic energy.")
+                    volumes.append(volume)
+                    ca_frames.append(ca_positions(context, preparation["ca_indices"], u))
                 writer.writerow((step, *rows[-1], volume))
         sim.saveState(str(directory / "final.xml"))
         names = (
@@ -290,11 +358,41 @@ class OpenMM:
             "Density",
         )
         units = (K, bar, kJ_per_mol, kJ_per_mol, kJ_per_mol, kg / m**3)
-        results = [
-            estimate(name, [row[i] for row in rows], units[i])
-            for i, name in enumerate(names)
-        ]
-        run = ProteinRun(directory, trajectory, *results, minimization=stop)
+        thermo = tuple(
+            Thermo(
+                nvt_steps + i * 5,
+                t * K,
+                p * bar,
+                pe * kJ_per_mol,
+                ke * kJ_per_mol,
+                total * kJ_per_mol,
+            )
+            for i, (t, p, pe, ke, total, _) in enumerate(rows, 1)
+        )
+        measurements: dict[str, Any] = {}
+        if prepared:
+            from ._protein_measure import measure
+
+            results, measurements = measure(
+                model.topology, preparation, rows, names, units, volumes, ca_frames, bias
+            )
+            (directory / "measurements.json").write_text(
+                json.dumps(measurements, allow_nan=False), encoding="utf-8"
+            )
+        else:
+            results = [
+                estimate(name, [row[i] for row in rows], units[i])
+                for i, name in enumerate(names)
+            ]
+        run = ProteinRun(
+            directory,
+            trajectory,
+            *results,
+            minimization=stop,
+            thermo=thermo,
+            timestep=timestep * fs,
+            measurements=measurements,
+        )
         record(
             directory,
             dict(
@@ -305,8 +403,8 @@ class OpenMM:
                 preparation=preparation,
                 platform=platform.getName(),
                 properties=properties,
-                reviewed=spec.reviewed,
-                check=str(report),
+                reviewed=True,
+                check=check,
                 force_field="amber14/protein.ff14SB.xml",
                 water="amber14/tip3p.xml",
                 nonbonded="PME",
@@ -315,15 +413,15 @@ class OpenMM:
                 constraints="HBonds and rigid water",
                 degrees_of_freedom=dof,
                 minimization=stop.record(),
-                nvt_steps=spec.nvt_steps,
+                nvt_steps=nvt_steps,
                 npt_steps=steps,
                 timestep_fs=timestep,
                 sample_every=5,
                 target_K=temp,
                 target_bar=pressure,
-                seed=spec.seed,
-                langevin_seed=spec.seed + 1,
-                barostat_seed=spec.seed + 2,
+                seed=seed,
+                langevin_seed=seed + 1,
+                barostat_seed=seed + 2,
                 friction_per_ps=1,
                 barostat_interval=25,
                 trajectory_unit="angstrom",
@@ -333,8 +431,24 @@ class OpenMM:
         )
         if any(result.uncertainty is None for result in run.results):
             warnings.warn(
-                "Short or constant NPT series. Standard errors unavailable. Run longer.",
+                "Standard errors unavailable for some NPT measurements. Check their diagnostics."
+                if prepared
+                else "Short or constant NPT series. Standard errors unavailable. Run longer.",
                 RuntimeWarning,
                 stacklevel=2,
             )
         return run
+
+
+def _periodic_system(ff: Any, topology: Any) -> Any:
+    app = import_module("openmm.app")
+    u = import_module("openmm.unit")
+    return ff.createSystem(
+        topology,
+        nonbondedMethod=app.PME,
+        nonbondedCutoff=1 * u.nanometer,
+        constraints=app.HBonds,
+        rigidWater=True,
+        removeCMMotion=True,
+        ewaldErrorTolerance=0.0005,
+    )

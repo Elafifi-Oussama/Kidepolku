@@ -461,6 +461,7 @@ const StudioAnalysis = (() => {
       example: "Argon · recorded example",
       protein: "Ubiquitin · OpenMM example",
       preparation: "Prepare protein · PDB",
+      "protein-water": "Protein in water · OpenMM",
       ligand: "Prepare ligand · 3D",
       docking: "Dock ligand · Vina",
       stability: "Equilibration & stability",
@@ -488,7 +489,8 @@ const StudioAnalysis = (() => {
     if (profile) $("specialty").replaceChildren(root);
     else modal("Analyze", root);
     const visible = () => root.isConnected && (profile || $("modal").open);
-    let preparedLigand,
+    let preparedProtein,
+      preparedLigand,
       metric,
       files,
       clock,
@@ -886,12 +888,31 @@ const StudioAnalysis = (() => {
       if (profile) StudioModes.highlight(form, source.value);
       inputs.replaceChildren();
       const kind = source.value;
-      if (["preparation", "ligand", "docking", "stability"].includes(kind)) {
+      if (
+        ["preparation", "protein-water", "ligand", "docking", "stability"].includes(kind)
+      ) {
         clear();
         fields.replaceChildren();
         submit.hidden = true;
         note.textContent = "";
         const active = revision;
+        if (kind === "protein-water") {
+          StudioProteinWater.open(
+            inputs,
+            panel,
+            () => active === revision && !!visible(),
+            field,
+            choice,
+            input,
+            check,
+            preparedProtein,
+            () => {
+              source.value = "preparation";
+              configure();
+            },
+          );
+          return;
+        }
         if (kind === "stability") {
           StudioStability.open(panel, () => active === revision && !!visible());
           return;
@@ -936,6 +957,11 @@ const StudioAnalysis = (() => {
           input,
           check,
           encoded,
+          (model) => {
+            preparedProtein = model;
+            source.value = "protein-water";
+            configure();
+          },
         );
         return;
       }
@@ -1025,7 +1051,9 @@ const StudioAnalysis = (() => {
     }
     form.oninput = (e) => {
       if (
-        !["preparation", "ligand", "docking", "stability"].includes(source.value) &&
+        !["preparation", "protein-water", "ligand", "docking", "stability"].includes(
+          source.value,
+        ) &&
         e.target !== source &&
         e.target !== metric
       )
@@ -1040,6 +1068,7 @@ const StudioAnalysis = (() => {
           "protein",
           "brd4",
           "preparation",
+          "protein-water",
           "ligand",
           "docking",
           "stability",

@@ -12,14 +12,17 @@ from hashlib import sha256
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ._engine import fresh
 from ._prepare_protein import _PARAMETERS, seeded_preparation
 from ._protein import _STANDARD
 from .bio import PDBSite, PDBStructure
 from .bio.complex import brd4_source
-from .units import Quantity, e
+from .units import K, Quantity, bar, e, fs, mol_per_liter, nm
+
+if TYPE_CHECKING:
+    from .protein_water import ProteinWaterPlan
 
 _LIMIT = 4 * 1024**2
 _NOTICE = "Protein only. Heterogens are excluded. Review missing atoms, occupancies, termini and protonation before modelling."
@@ -194,6 +197,37 @@ class PreparedProtein:
     bonds: tuple[tuple[int, int], ...] = field(repr=False)
     provenance: dict[str, Any] = field(repr=False)
 
+    _review_sha256: str = field(default="", repr=False)
+
+    def in_water(
+        self,
+        *,
+        seed: int,
+        nvt_steps: int,
+        npt_steps: int,
+        temperature: Quantity = 300 * K,
+        pressure: Quantity = 1 * bar,
+        timestep: Quantity = 2 * fs,
+        padding: Quantity = 1 * nm,
+        salt: Quantity = 0.15 * mol_per_liter,
+        ca_restraint: Quantity | None = None,
+    ) -> ProteinWaterPlan:
+        """Build a reviewable explicit-solvent cell. Only a separate approval runs MD."""
+        from .protein_water import build
+
+        return build(
+            self,
+            seed,
+            nvt_steps,
+            npt_steps,
+            temperature,
+            pressure,
+            timestep,
+            padding,
+            salt,
+            ca_restraint,
+        )
+
     def save(self, directory: str | Path) -> Path:
         """Write the model and its review into a new or empty directory."""
         path = fresh(directory, "protein")
@@ -334,4 +368,7 @@ def _build(
         (serials[_identity(i)], serials[_identity(j)]) for i, j in topology.bonds()
     )
     report["bonds_sha256"] = sha256(json.dumps(bonds).encode()).hexdigest()
-    return PreparedProtein(pdb, round(charge) * e, bonds, report)
+    digest = sha256(
+        json.dumps(report, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    return PreparedProtein(pdb, round(charge) * e, bonds, report, digest)

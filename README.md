@@ -80,7 +80,12 @@ and export the measurements. The protein model was prepared without JQ1.
 For a separate **protein-only** model, choose **Analyze → Prepare protein ·
 PDB**. Review all exclusions and missing atoms before adding hydrogens.
 [Preparation guide](docs/PROTEIN_PREPARATION.md) covers the optional
-OpenMM dependency, the 3MXF example and PDB export.
+OpenMM dependency, the 3MXF example and PDB export. Select
+**Simulate in water** to review the actual TIP3P box, salt and counterions
+before running a short NVT and NPT check. In **Proteins → Protein in water**
+explore eight recorded traces or run your own reviewed chain locally.
+[OpenMM tools and limits](docs/OPENMM_TOOLS.md) ·
+[Interactive Python example](examples/prepared_protein_in_water.py).
 
 For an isolated ligand, use **Analyze → Prepare ligand · 3D** with
 the optional RDKit extra. Review the supplied graph and choose a form
@@ -322,7 +327,7 @@ pending independent walkthroughs and field evidence.
 | Feynman–Hibbs argon | LAMMPS tables for the second-order correction at a fixed NVT target | [FH2 checks](docs/FEYNMAN_HIBBS.md) |
 | Neon at 30.26 K | Local LAMMPS checks for an M1 pair and an M3 trimer. M3 adds the external classical Ne₃ plugin to M1. | [M1](docs/NEON_M1.md) · [M3 and plugin requirements](docs/NEON_M3.md) |
 | Public database records | Fetch, inspect and cache RCSB PDB, AlphaFold DB, UniProtKB and PubChem records | [Study guide](docs/LANGUAGE_GUIDE.md#optional--inspect-public-records) |
-| Protein in water | Reviewed 1UBQ example with OpenMM, Amber14 and TIP3P | [Review and run](docs/OPENMM.md) |
+| Protein in water | Isolated prepared chains, optional Cα restraints during warmup, short NPT diagnostics on CPU | [OpenMM tools](docs/OPENMM_TOOLS.md) · [1UBQ control](docs/OPENMM.md) |
 
 For small M1 and M3 systems, `simulation.sample_stress(every=5)` requests
 [instantaneous pressure tensors in MPa](docs/NEON_STRESS.md) from LAMMPS.

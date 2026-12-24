@@ -243,6 +243,32 @@ Review the excluded molecules and alternate sites before approving the
 three heavy atoms and 1,059 hydrogens. The isolated protein charge is +1 e.
 The model excludes JQ1 and does not predict pKa or binding strength.
 
+### Simulate an isolated protein in water
+
+Continue with the reviewed BRD4 plan above. In **Proteins** choose
+**Simulate in water** after preparing the chain. For Python, use
+
+```text
+>>> from kidepolku import OpenMM, kJ_per_mol, nm
+>>> protein = plan.prepare(pH=7, seed=42, reviewed=True, rebuild_missing=True)
+>>> box = protein.in_water(seed=84, nvt_steps=25, npt_steps=50, ca_restraint=500*kJ_per_mol/nm**2)
+>>> print(box.review)
+```
+
+Check the charge, solvent and counts before approving. The spring acts
+on Cα sites through minimisation and NVT, then switches off for NPT.
+
+```text
+>>> run = box.run(backend=OpenMM(), reviewed=True)
+>>> print(run.temperature, run.pressure, run.density)
+>>> print(run.measurements["metrics"]["ca_rmsd"]["values"][-1])
+```
+
+The example has 7,340 waters, 20 sodium and 21 chloride ions. Ten NPT
+observations are too few for a reliable SEM. Compare temperature and
+pressure with their targets. A small RMSD cannot establish stability.
+See [the OpenMM controls and recording](OPENMM_TOOLS.md).
+
 ### Choose a ligand form
 
 In **Analyze → Prepare ligand · 3D**, select an aspirin card and review its
