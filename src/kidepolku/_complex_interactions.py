@@ -289,7 +289,6 @@ def _stage(
         residue_counts[kind] = _residue_totals(rows, n)
     involved = {_residue(sites[i]) for i in keep if i in protein_set}
     keep.update(i for i in protein_set if _residue(sites[i]) in involved)
-    order = sorted(keep)
     offset = run.provenance["system"]["ligand_first_index"]
     return dict(
         ensemble=samples[0].ensemble,
@@ -298,28 +297,42 @@ def _stage(
         times_ps=[s.time.value for s in samples],
         pairs=results,
         residues=residue_counts,
-        view=dict(
-            atoms=[
-                dict(
-                    serial=sites[i].serial,
-                    name=sites[i].name,
-                    element=sites[i].element,
-                    residue=_residue(sites[i]),
-                    ligand=i >= offset,
-                )
-                for i in order
-            ],
-            links=[
-                [sites[i].serial, sites[j].serial]
-                for i, j in bonds
-                if i in keep and j in keep
-            ],
-            points_nm=xyz[:, order].round(6).tolist(),
-        ),
+        view=_view(xyz, sites, bonds, keep, offset),
     )
 
 
-def profile(run: ComplexRun) -> Data:
+def _view(
+    xyz: Any,
+    sites: list[AtomIdentity],
+    bonds: list[tuple[int, int]],
+    keep: set[int],
+    offset: int,
+) -> Data:
+    """Copy the selected display geometry after all full-precision tests."""
+    order = sorted(keep)
+    return dict(
+        atoms=[
+            dict(
+                serial=sites[i].serial,
+                name=sites[i].name,
+                element=sites[i].element,
+                residue=_residue(sites[i]),
+                ligand=i >= offset,
+            )
+            for i in order
+        ],
+        links=[
+            [sites[i].serial, sites[j].serial] for i, j in bonds if i in keep and j in keep
+        ],
+        points_nm=xyz[:, order].round(6).tolist(),
+    )
+
+
+def _load(
+    run: ComplexRun,
+) -> tuple[
+    ComplexRun, Any, list[AtomIdentity], list[tuple[int, int]], _Partner, _Partner, str
+]:
     """Check graph and coordinate evidence before describing any candidates."""
     run = checked(run)
     info = run.provenance
@@ -327,7 +340,6 @@ def profile(run: ComplexRun) -> Data:
     split, offset = sys["protein_sites"], sys["ligand_first_index"]
     if not 0 < split <= offset < sys["sites"]:
         raise ValueError("Invalid protein or ligand boundaries.")
-    np = import_module("numpy")
     positions, sites, bonds, reader = _read(run)
     mol = _graph(run, sites, bonds)
     protein, ligand = _partners(sites, bonds, split, offset, mol)
@@ -337,6 +349,15 @@ def profile(run: ComplexRun) -> Data:
         or len({site.serial for site in sites}) != len(sites)
     ):
         raise ValueError("Unexpected solute selection or duplicate system serial.")
+    return run, positions, sites, bonds, protein, ligand, reader
+
+
+def profile(run: ComplexRun) -> Data:
+    """Report direct interactions on each continuous solute copy."""
+    run, positions, sites, bonds, protein, ligand, reader = _load(run)
+    info = run.provenance
+    sys = info["system"]
+    np = import_module("numpy")
     stages = []
     for phase in ("NVT", "NPT"):
         indices = [i for i, sample in enumerate(run.samples) if sample.ensemble == phase]

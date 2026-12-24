@@ -208,6 +208,12 @@ class ComplexRun:
 
         return profile(self)
 
+    def water_bridges(self) -> Data:
+        """Follow individual interfacial waters and single-water bridge candidates."""
+        from ._complex_water import analyze
+
+        return analyze(self)
+
     def npt_window(self, *following: ComplexRun, discard: int = 0) -> Data:
         """Screen a continuous NPT series. Count an explicit discard in saved samples."""
         from ._complex_stability import window

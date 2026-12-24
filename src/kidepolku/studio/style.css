@@ -2292,3 +2292,20 @@ dd {
   .map-grid .explorer-play button { padding:5px 7px; font-size:12px; }
   .map-grid .explorer-play output { width:auto; font-size:12px; }
 }
+
+/* Water identity and endpoint occupancy use the same time axis. */
+.water-tracks { display:grid; gap:6px; margin:4px 0; }
+.water-tracks > div { display:grid; grid-template-columns:104px minmax(0,1fr) 126px; align-items:center; gap:8px; font-size:12px; }
+.water-tracks strong { text-align:right; }
+.water-tracks .map-timeline { height:14px; }
+.hydration-grid .map-residue { font-size:12px; white-space:normal; }
+.hydration-grid .map-line > span { font-size:13px; }
+.hydration-grid .map-line select { max-width:225px; }
+.hydration-grid .explorer-webgl { height:clamp(280px,38vh,470px); }
+@container (max-width:660px) {
+  .water-tracks > div { grid-template-columns:1fr auto; gap:3px; }
+  .water-tracks .map-timeline { grid-column:1/-1; grid-row:2; }
+  .hydration-grid .explorer-webgl { height:clamp(220px,70cqw,350px); }
+  .hydration-grid .map-residues { max-height:105px; }
+  .hydration-grid .map-residue { padding:8px; }
+}

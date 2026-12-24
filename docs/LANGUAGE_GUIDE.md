@@ -203,6 +203,26 @@ instead. Use `phase["pairs"]` for individual sites. Keep the original
 screen saved frames separately for NVT and NPT. Percentages cannot
 establish bond lifetimes or binding strength.
 
+### Which waters bridge the protein and ligand?
+
+Call `show_waters(md)` on the same saved solvated complex, or choose
+**Protein–ligand → Water bridges** in Studio. In the recorded startup,
+water O #18593 passed both proximity tests in five of 21 frames.
+Neither nearby water passed the two simultaneous hydrogen tests.
+
+```python
+def show_waters(md):
+    for phase in md.water_bridges()["stages"]:
+        print(phase["ensemble"], phase["pocket_counts"])
+        for link in phase["connections"]:
+            print(link["sites"], link["occupancy"], link["oxygen_serials_by_frame"])
+```
+
+`bridges` keeps the same oxygen. `connections` lets another water
+take its place at the same two endpoint atoms. Read the
+[geometry and sampling limits](COMPLEX_MD.md#water-bridges) before
+interpreting the fractions. They cannot establish residence times.
+
 ### Check the startup before interpreting motion
 
 In Studio choose **Mode · General** to switch to **Molecular dynamics**

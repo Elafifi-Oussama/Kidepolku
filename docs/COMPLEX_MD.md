@@ -455,3 +455,123 @@ This checks coordinates and geometry, not chemical selectivity.
 opposite and like charges, ring projections, traversal reversal and
 cutoffs. A startup transient and correlated samples cannot establish
 equilibrium occupancy, residence times or affinity.
+
+## Water bridges
+
+Which individual waters visit the protein–ligand interface? Which
+ones also satisfy two hydrogen-bond geometries at once?
+
+```python
+from kidepolku import ComplexRun
+
+md = ComplexRun.open("eq")
+report = md.water_bridges()
+for phase in report["stages"]:
+    print(phase["ensemble"], phase["frames"], len(phase["waters"]))
+    for bridge in phase["bridges"]:
+        print(bridge["sites"], bridge["occupancy"], bridge["longest_samples"])
+```
+
+Use a verified solvated run with the [interaction map files](#interaction-map),
+including `placed.sdf`. The method reads the saved frames without running
+OpenMM. It checks system site order, water and ion counts, unique HOH
+residues, O/H1/H2 identities and O–H connectivity. Each restored TIP3P
+water must have two O–H distances of 0.09572 nm and H–H of 0.15139 nm
+within 0.001 nm. Other water models are outside this workflow.
+
+### Geometry and identity
+
+1. Keep the continuous protein and ligand copies. At each frame
+   translate each whole water by box vectors to put its oxygen nearest
+   the centre of the ligand heavy-atom bounding box. Use that frame's
+   orthorhombic lengths. The ligand span plus 0.80 nm must be strictly
+   smaller than the box along every axis, so only one image of a water
+   can enter this shell. Distances outside it refer to the displayed
+   image and may jump as the selected image changes.
+2. **Pocket water** means one oxygen within 0.40 nm inclusive of both
+   a protein heavy atom and a ligand heavy atom. This operational
+   definition covers the interface. It does not identify a buried cavity.
+3. **Single-water bridge** requires two simultaneous legs, one to each
+   partner, at the same water. A leg requires a bonded N/O–H donor
+   and an N/O acceptor candidate, 0.20 ≤ donor–acceptor distance
+   < 0.35 nm and donor–H–acceptor angle > 150°. Water may donate or
+   accept on either leg. The two H sites must differ. This screen does
+   not validate acceptor chemistry, protonation or multi-water chains.
+
+Read NVT and NPT separately. Frame numbers start at zero per phase.
+`pocket_counts` and `bridging_water_counts` count unique oxygen sites
+per frame. Rows are retained if they match at least once. Percentages
+use **all** stored frames in the phase, including misses.
+
+| Field | What stays fixed | What can change |
+| --- | --- | --- |
+| `waters` | System PDB water O serial | Nearest protein and ligand atoms. `bridge_frames` counts any bridge through this water. |
+| `paths` | Water and both donor, H, acceptor triples | Distances and angles for every sample. `frames` lists simultaneous passes. |
+| `bridges` | Protein atom, water O, ligand atom | Hydrogen path, with each matching frame counted once |
+| `connections` | Protein atom and ligand atom | Water identity and hydrogen path. `oxygen_serials_by_frame` records all matching O serials. |
+
+`longest_samples` measures consecutive saved matches. An exchange
+control in [the tests](../tests/test_complex_water.py) gives 2/4
+and 1/4 for two waters but 3/4 for their shared endpoints. Overlapping
+matches count once per connection. The display subset rounds coordinates
+to 0.000001 nm. Decisions use the original reconstructed DCD precision.
+
+### Recorded water example
+
+The [startup](#measured-example) had two interfacial waters, O #18593
+in five frames and O #19784 in one, with no passing bridge in 21 samples.
+For the second Studio recording we made a separate OpenMM 8.6.1 CPU
+continuation of that startup. It has its own trajectory digest. Do not
+join it frame by frame to the earlier stability recording.
+
+```python
+from kidepolku import ComplexRun, bar
+
+startup = ComplexRun.open("startup")
+eq = startup.equilibrate(
+    seed=84,
+    nvt_steps=500,
+    npt_steps=2500,
+    every=25,
+    pressure=1 * bar,
+    reviewed=True,
+    directory="eq",
+)
+```
+
+This example assumes the parent preparation has been reviewed.
+The control uses 6,185 TIP3P waters, the +1 JQ1 graph, a 300 K target
+and a 1 fs step. One CPU thread took about 409 s for the continuation.
+A fresh simulation can produce different samples even with the same seed.
+
+| Phase | Local clock (ps) | Frames | Distinct pocket O | Sum of pocket counts | Frames with a bridge |
+| --- | --- | ---: | ---: | ---: | ---: |
+| NVT | 0–0.5 | 21 | 5 | 52 | 0 |
+| NPT | 0.525–3 | 100 | 13 | 461 | 22 |
+
+O #14744 (B:HOH4208) was near both partners in 79 NPT frames.
+Its H1 #14745 pointed to A:ASP103 OD2 #1724 and H2 #14746 to
+D:LIG1 O13 #20734 in the 22 matches. The longest sequence spanned
+seven samples. All identifiers use the written system PDB.
+
+| NPT frame | Time (ps) | Protein leg (nm, °) | Ligand leg (nm, °) | Both pass |
+| --- | ---: | --- | --- | --- |
+| 13 | 0.850 | 0.3223, 157.8 | 0.2910, 131.7 | No |
+| 14 | 0.875 | 0.3015, 159.4 | 0.3127, 154.2 | Yes |
+
+An independent MDAnalysis 2.11.0 DCD read used periodic oxygen–ligand
+distances and imaged each candidate relative to its nearest ligand
+atom. It used the same saved image counters, OpenMM bond topology
+and geometry rules. The two readers agreed on the oxygen sets and
+both triples for every hit across all 121 frames. Maximum absolute
+differences were below 4.34 × 10⁻⁷ nm across 1,070 distances and
+0.000262° across 44 angles. This checks geometric implementation only.
+A parent minimization pass reached its iteration limit. These short,
+correlated conditioning samples cannot establish equilibrium occupancy,
+residence times, binding strength or a biological effect.
+
+SHA-256 digests for the second recording
+
+- Parent `complex.json` — `e87b31675729d249939ecf1904dd92f2ae417642ded9e5885e67ce3ed5be664c`
+- Continuation `complex.json` — `0e498755d1e6e0a51674d370b77e7bfec162ed88f3afba51f776a896532ff865`
+- Continuation `trajectory.dcd` — `42b1c0ad3fd491733b6d00999d631850c4dae7575b9e2e7b74060a63a1c3fbf6`

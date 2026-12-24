@@ -17,6 +17,10 @@ For [protein–ligand interaction maps](COMPLEX_MD.md#interaction-map),
 use `ComplexRun.interactions()` on a verified complex block that retains
 the original ligand SDF. An isolated protein run lacks that partner.
 
+For [water bridges](COMPLEX_MD.md#water-bridges), `ComplexRun.water_bridges()`
+requires the same evidence and the explicit three-site TIP3P solvent.
+It keeps the oxygen identity and the two hydrogen geometries per frame.
+
 ## Run one prepared chain
 
 Use Python 3.12 and the optional OpenMM and PDBFixer dependencies. From a

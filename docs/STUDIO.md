@@ -90,6 +90,36 @@ simulation starts when you open the map.
 See the [interaction map rules](COMPLEX_MD.md#interaction-map) for
 supported chemistry, system numbering and required input files.
 
+## Inspect water bridges
+
+Choose **Protein–ligand → Water bridges** or **General → Analyze →
+Protein–ligand water bridges**. Two recordings work offline. In
+installed Studio you can also select a compatible solvated complex
+run from the current session. Opening the tool reads saved samples.
+
+1. Start with **BRD4 · JQ1 · recorded NVT + NPT** and select **NPT**.
+   The first match is frame 14. The blue oxygen belongs to water
+   #14744. Green sites mark the protein and ligand endpoints. Drag
+   to rotate, pick an atom to read its serial or use the slider.
+   Step back to frame 13. Both distances are short, but the angle at
+   the ligand-side hydrogen is only 131.7° and the bridge fails.
+2. Compare **Selected H path**, **Same water** and **Any water**.
+   The last two timelines allow a hydrogen switch or a replacement
+   water respectively, while keeping both endpoint atoms fixed.
+   Each mark counts one saved frame. Dashes measure distances even
+   when the geometry fails. Numbers work without WebGL.
+3. Choose **Pocket waters** and #14744. Its nearest neighbours can
+   change. It is close to both partners in 79 of 100 samples and
+   bridges them in 22. Switch to NVT for a window with nearby waters
+   and no bridge matches.
+4. **Pocket waters CSV** and **Bridge paths CSV** include all frames
+   of the selected phase for each water or path seen at least once.
+   **Water JSON** includes both phases when present, atom identities,
+   geometry, display coordinates, rules and hashes.
+
+See the [screening rules and limits](COMPLEX_MD.md#water-bridges)
+before interpreting these short, correlated samples.
+
 ## Inspect equilibration and stability
 
 In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &

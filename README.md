@@ -126,6 +126,11 @@ bridge candidates and two aromatic geometries per saved phase. Try the
 recorded BRD4–JQ1 startup offline or call `md.interactions()` on a verified
 run with its original ligand SDF.
 
+Choose **Protein–ligand → Water bridges** or call `md.water_bridges()`
+to distinguish nearby water from [single-water bridge candidates](docs/COMPLEX_MD.md#water-bridges).
+Inspect both hydrogen geometries in 3D and compare the same oxygen
+with any water at the same pair of endpoints.
+
 Open **Equilibration & stability** in **Molecular dynamics** or
 **Protein–ligand**. Explore recorded measurements offline. With MDTraj and
 the local complex environment you can review a separate NVT → NPT run

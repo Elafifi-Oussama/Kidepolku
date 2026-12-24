@@ -210,6 +210,18 @@ def test_complex_startup(tmp_path: Path) -> None:
                         sum(i in row["frames"] for row in phase["pairs"]["contact"])
                         == reading.contacts
                     )
+            hydration = block.water_bridges()
+            assert hydration["source_sha256"] == interaction["source_sha256"]
+            assert hydration["water_count"] == sys["waters"]
+            for wet, dry in zip(hydration["stages"], interaction["stages"], strict=True):
+                assert wet["steps"] == dry["steps"] and wet["ensemble"] == dry["ensemble"]
+                assert all(
+                    0 <= b <= a
+                    for a, b in zip(
+                        wet["pocket_counts"], wet["bridging_water_counts"], strict=True
+                    )
+                )
+
         assert [x["ensemble"] for x in eq.interactions()["stages"]] == ["NVT", "NPT"]
         joined = first.npt_window(second)
         assert joined["frames"] == 4 and joined["discarded_samples"] == 0

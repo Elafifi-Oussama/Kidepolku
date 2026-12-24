@@ -82,6 +82,15 @@ events and the source SHA-256 digests. The [interaction rules](../../../docs/COM
 use the placed +1 JQ1 graph and system PDB identifiers. The source
 structure and graph have the same attribution as above.
 
+`studio/water-startup.json.gz` and `studio/water-example.json.gz` contain
+Kidepolku measurements and display coordinates for that startup and a
+separate OpenMM conditioning run, respectively. Both derive from
+[3MXF](https://doi.org/10.2210/pdb3MXF/pdb) and the +1 JQ1 CCD graph
+above under the [wwPDB CC0 data policy](https://www.wwpdb.org/about/usage-policies).
+The TIP3P waters were added in simulation preparation. They are not
+crystallographic waters. See the [water analysis](../../../docs/COMPLEX_MD.md#water-bridges)
+for the sampling windows and trajectory digests.
+
 ### Isolated BRD4 measurements
 
 `studio/protein-water.json.gz` contains measurements calculated with

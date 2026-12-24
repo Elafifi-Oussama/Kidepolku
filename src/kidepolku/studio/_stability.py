@@ -26,6 +26,15 @@ def keep_complex(runs: dict[str, ComplexRun], run: ComplexRun) -> str:
 
 def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
     """Inspect one run or approve a continuation bound to the reviewed parent."""
+    if data == {"action": "water-example"} or data == {"action": "water-startup"}:
+        name = (
+            "water-example.json.gz"
+            if data["action"] == "water-example"
+            else "water-startup.json.gz"
+        )
+        with gzip.open(Path(__file__).with_name(name)) as stream:
+            water: Data = json.load(stream)
+            return water
     if data == {"action": "interaction-example"}:
         with gzip.open(Path(__file__).with_name("interaction-example.json.gz")) as stream:
             recorded: Data = json.load(stream)
@@ -47,10 +56,10 @@ def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
     if not isinstance(key, str) or key not in runs:
         raise ValueError("Select a recent complex run from this session.")
     run = runs[key]
-    if action == "interactions":
+    if action in ("interactions", "water-bridges"):
         if set(data) != {"action", "key"}:
             raise ValueError("Select one reviewed complex run without extra settings.")
-        return run.interactions()
+        return run.interactions() if action == "interactions" else run.water_bridges()
     if action == "analyze" and set(data) == {"action", "key"}:
         return dict(
             report=run.stability(), record=run.provenance, folder=run.directory.name

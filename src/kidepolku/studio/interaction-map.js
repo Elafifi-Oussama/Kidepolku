@@ -45,18 +45,20 @@ const StudioInteractionMap = (() => {
     }
     return lines.join("\r\n") + "\r\n";
   }
-  function scene(stage, view, reset, note) {
+  function scene(stage, view, reset, note, hydration = false) {
     const glass = node("div", "", "explorer-webgl");
     glass.tabIndex = 0;
     glass.setAttribute(
       "aria-label",
-      "Selected residue and ligand. Drag or use arrow keys to rotate.",
+      (hydration ? "Selected water, residue and ligand." : "Selected residue and ligand.") +
+        " Drag or use arrow keys to rotate.",
     );
     const key = node("div", "", "explorer-key");
     for (const [title, color] of [
       ["Protein C", "#88cfff"],
       ["Ligand C", "#ffbf49"],
       ["Selected sites", "#5af1cb"],
+      ...(hydration ? [["Water O", "#47c6ff"]] : []),
     ]) {
       const group = node("span"),
         dot = node("i");
@@ -116,20 +118,24 @@ const StudioInteractionMap = (() => {
       if (!viewer) return;
       viewer.setView(initial.slice());
       viewer.zoomTo();
-      viewer.rotate(18, "y");
-      viewer.rotate(-70, "x");
+      viewer.rotate(hydration ? -42 : 18, "y");
+      viewer.rotate(hydration ? -22 : -70, "x");
+      if (hydration) viewer.rotate(5, "z");
       zoom = scale();
-      viewer.zoom(1.18 * zoom);
+      viewer.zoom((hydration ? 1.1 : 1.18) * zoom);
       viewer.render();
     };
     function draw(row, i, fit) {
       if (!viewer) return;
-      const serials = new Set(row.serials);
+      const serials = new Set([...row.serials, ...(row.extraHydrogens || [])]);
+      const water = new Set(row.water ? [row.water.oxygen, ...row.water.hydrogens] : []);
       const points = [],
         indices = new Map();
       view.atoms.forEach((a, k) => {
-        if (!a.ligand && a.residue !== row.residue) return;
-        if (a.element === "H" && !serials.has(a.serial)) return;
+        if (!water.has(a.serial)) {
+          if (!a.ligand && a.residue !== row.residue) return;
+          if (a.element === "H" && !serials.has(a.serial)) return;
+        }
         const [x, y, z] = view.points_nm[i][k];
         indices.set(a.serial, points.length);
         points.push({
@@ -168,9 +174,29 @@ const StudioInteractionMap = (() => {
         { serial: row.serials },
         { stick: { radius: 0.18, colorfunc }, sphere: { scale: 0.32, color: 0x5af1cb } },
       );
+      if (row.water) {
+        model.setStyle(
+          { serial: [row.water.oxygen] },
+          {
+            stick: { radius: 0.13, color: 0x47c6ff },
+            sphere: { scale: 0.39, color: 0x47c6ff },
+          },
+        );
+        model.setStyle(
+          { serial: row.water.hydrogens },
+          {
+            stick: { radius: 0.13, color: 0xf0f6ff },
+            sphere: { scale: 0.25, color: 0xf0f6ff },
+          },
+        );
+      }
       model.setClickable({}, true, (a) => {
         note.textContent =
-          (a.hetflag ? "Ligand" : row.residue) + " · " + a.atom + " #" + a.serial;
+          (water.has(a.serial) ? row.water.sites[0] : a.hetflag ? "Ligand" : row.residue) +
+          " · " +
+          a.atom +
+          " #" +
+          a.serial;
       });
       // Show a measurement, never an inferred covalent bond. Ring endpoints are centroids.
       const centroid = (sites) =>
@@ -185,15 +211,22 @@ const StudioInteractionMap = (() => {
         ends.length > 3
           ? [ends.filter((a) => !a.hetflag), ends.filter((a) => a.hetflag)]
           : [[ends[0]], [ends.at(-1)]];
-      viewer.addCylinder({
-        start: centroid(groups[0]),
-        end: centroid(groups[1]),
-        dashed: true,
-        dashLength: 0.19,
-        gapLength: 0.13,
-        radius: 0.06,
-        color: row.frames.includes(i) ? 0x5af1cb : 0xc2d0db,
-      });
+      const segments = row.water
+        ? [
+            [[ends[0]], [ends[1]]],
+            [[ends[1]], [ends[2]]],
+          ]
+        : [groups];
+      for (const [a, b] of segments)
+        viewer.addCylinder({
+          start: centroid(a),
+          end: centroid(b),
+          dashed: true,
+          dashLength: 0.19,
+          gapLength: 0.13,
+          radius: 0.06,
+          color: row.frames.includes(i) ? 0x5af1cb : 0xc2d0db,
+        });
       if (fit) reset.onclick();
       else viewer.render();
     }
@@ -410,13 +443,13 @@ const StudioInteractionMap = (() => {
     }
     inspect("contact");
   }
-  async function open(panel, current) {
+  async function open(panel, current, hydration = false) {
     const root = node("div", "", "stability interaction-map");
     const top = node("div", "", "stability-row"),
       body = node("div");
     const note = node("div", "Reading the interaction map…");
     note.setAttribute("role", "status");
-    top.append(node("h2", "Interaction map"));
+    top.append(node("h2", hydration ? "Water bridges" : "Interaction map"));
     root.append(top, note, body);
     panel.replaceChildren(root);
     const live = () => root.isConnected && current();
@@ -424,7 +457,12 @@ const StudioInteractionMap = (() => {
       const history = demo ? [] : (await api("stability", { action: "list" })).runs;
       if (!live()) return;
       const source = select("Interaction run", [
-        ["recorded", "BRD4 · JQ1 · recorded startup"],
+        ...(hydration
+          ? [
+              ["water-example", "BRD4 · JQ1 · recorded NVT + NPT"],
+              ["water-startup", "BRD4 · JQ1 · recorded startup"],
+            ]
+          : [["recorded", "BRD4 · JQ1 · recorded startup"]]),
         ...history.map((r) => [r.key, "Pose " + r.pose + " · " + r.folder]),
       ]);
       top.append(source);
@@ -437,12 +475,17 @@ const StudioInteractionMap = (() => {
         note.textContent = "Reading the interaction map…";
         body.replaceChildren();
         try {
-          const data =
-            key === "recorded"
-              ? demo
-                ? demo.interactions
-                : await api("stability", { action: "interaction-example" })
-              : await api("stability", { action: "interactions", key });
+          const recorded = ["recorded", "water-example", "water-startup"].includes(key);
+          const data = recorded
+            ? demo
+              ? demo[key === "recorded" ? "interactions" : key]
+              : await api("stability", {
+                  action: key === "recorded" ? "interaction-example" : key,
+                })
+            : await api("stability", {
+                action: hydration ? "water-bridges" : "interactions",
+                key,
+              });
           if (!live() || id !== revision) return;
           note.textContent = "";
           const phase = select(
@@ -466,9 +509,14 @@ const StudioInteractionMap = (() => {
               s.times_ps[0] +
               " – " +
               s.times_ps.at(-1) +
-              " ps · Counts show distinct atom pairs, hydrogen triples or ring pairs.";
-            display(content, data, s);
+              " ps · " +
+              (hydration
+                ? data.water_count.toLocaleString("en-US") + " TIP3P waters screened"
+                : "Counts show distinct atom pairs, hydrogen triples or ring pairs.");
+            if (hydration) StudioWaterBridges.display(content, data, s, scene);
+            else display(content, data, s);
           };
+          if (hydration) phase.selectedIndex = data.stages.length - 1;
           phase.onchange();
         } catch (e) {
           if (live() && id === revision) note.replaceChildren(failure(e));

@@ -219,6 +219,26 @@ def show_contacts(md):
 هذه [شروط هندسية](COMPLEX_MD.md#interaction-map) ولا تثبت قوة الارتباط
 أو عمر الرابطة.
 
+### متى يشكّل الماء جسرًا بين البروتين والجزيء؟
+
+اكتب `show_waters(md)` مع نتيجة التشغيل السابقة، أو اختر
+**Protein–ligand → Water bridges** في Studio. في تسجيل البداية اقترب
+الأكسجين رقم 18593 من الطرفين في 5 إطارات من أصل 21. لم يستوفِ
+أيّ من جزيئَي الماء القريبين شرطي الجسر معًا.
+
+```python
+def show_waters(md):
+    for phase in md.water_bridges()["stages"]:
+        print(phase["ensemble"], phase["pocket_counts"])
+        for link in phase["connections"]:
+            print(link["sites"], link["occupancy"], link["oxygen_serials_by_frame"])
+```
+
+يتتبّع `bridges` جزيء الماء نفسه عبر رقم الأكسجين، ويحسب `connections`
+الإطارات التي وصل فيها أيّ ماء بين الذرّتين نفسيهما. النسبة تخصّ
+الإطارات المحفوظة فقط، ولا تقيس زمن بقاء الماء. راجع
+[الشروط الهندسية وحدود القياس](COMPLEX_MD.md#water-bridges).
+
 ### افحص الاتزان قبل تفسير الحركة
 
 اضغط **Mode · General** قرب الشعار واختر التخصص. يركّز **Proteins** على
