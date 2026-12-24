@@ -128,7 +128,7 @@ const StudioDocking = (() => {
     if (demo) {
       controls.forEach((el) => (el.disabled = true));
       review.hidden = true;
-      if (demo.docking) show(panel, demo.docking, current, true);
+      if (demo.docking) show(panel, demo.docking, current, !panel.closest("#specialty"));
       else panel.textContent = "This preview has no recorded Vina run.";
       return;
     }

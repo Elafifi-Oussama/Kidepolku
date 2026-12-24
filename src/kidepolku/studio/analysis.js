@@ -439,7 +439,7 @@ const StudioAnalysis = (() => {
       reader.readAsDataURL(file);
     });
   }
-  async function open(initialLigand) {
+  async function open(initialLigand, profile) {
     const root = node("div", "", "analysis-layout");
     const form = node("form", "", "analysis-form");
     const panel = node("section", "", "analysis-panel");
@@ -463,9 +463,14 @@ const StudioAnalysis = (() => {
     const submit = btn("Analyze files", null, "primary");
     submit.type = "submit";
     const note = node("small");
-    form.append(field("Data source", source), inputs, fields, note, issue, submit);
+    if (profile) {
+      StudioModes.sidebar(form, source, profile);
+    } else form.append(field("Data source", source));
+    form.append(inputs, fields, note, issue, submit);
     root.append(form, panel);
-    modal("Analyze", root);
+    if (profile) $("specialty").replaceChildren(root);
+    else modal("Analyze", root);
+    const visible = () => root.isConnected && (profile || $("modal").open);
     let preparedLigand,
       metric,
       files,
@@ -513,7 +518,7 @@ const StudioAnalysis = (() => {
             if (active === revision) panel.replaceChildren(failure(error));
             return;
           }
-          if (active !== revision || !root.isConnected || !$("modal").open) return;
+          if (active !== revision || !visible()) return;
         }
         show(panel, examples[m]);
         return;
@@ -772,7 +777,7 @@ const StudioAnalysis = (() => {
     async function complexSource(kind) {
       clear();
       const active = revision;
-      const current = () => active === revision && root.isConnected && $("modal").open;
+      const current = () => active === revision && !!visible();
       fields.replaceChildren();
       submit.hidden = true;
       note.textContent =
@@ -812,7 +817,7 @@ const StudioAnalysis = (() => {
             metric: "ligands",
             files: [await encoded(raw)],
           });
-          if (id !== revision || !root.isConnected || !$("modal").open) return;
+          if (id !== revision || !visible()) return;
           const ligand = choice({ "": "Choose a residue" });
           for (const [key, name] of Object.entries(options.candidates))
             ligand.add(new Option(name + " · " + key, key));
@@ -840,6 +845,7 @@ const StudioAnalysis = (() => {
       };
     }
     function configure() {
+      if (profile) StudioModes.highlight(form, source.value);
       inputs.replaceChildren();
       const kind = source.value;
       if (["preparation", "ligand", "docking"].includes(kind)) {
@@ -852,7 +858,7 @@ const StudioAnalysis = (() => {
           StudioDocking.open(
             inputs,
             panel,
-            () => active === revision && root.isConnected && $("modal").open,
+            () => active === revision && !!visible(),
             field,
             choice,
             input,
@@ -865,7 +871,7 @@ const StudioAnalysis = (() => {
           StudioLigand.open(
             inputs,
             panel,
-            () => active === revision && root.isConnected && $("modal").open,
+            () => active === revision && !!visible(),
             field,
             choice,
             input,
@@ -882,7 +888,7 @@ const StudioAnalysis = (() => {
         StudioPreparation.open(
           inputs,
           panel,
-          () => active === revision && root.isConnected && $("modal").open,
+          () => active === revision && !!visible(),
           field,
           choice,
           input,
@@ -896,7 +902,7 @@ const StudioAnalysis = (() => {
         complexSource(kind);
         return;
       }
-      metric = choice(
+      const options =
         kind === "example"
           ? { ...traces, ...transport, ...thermal }
           : kind === "protein"
@@ -907,8 +913,8 @@ const StudioAnalysis = (() => {
                 ? thermal
                 : kind === "replicas"
                   ? transport
-                  : { ...traces, viewer: structure.viewer },
-      );
+                  : { ...traces, viewer: structure.viewer };
+      metric = choice(StudioModes.metrics(options, profile, kind));
       metric.onchange = controls;
       inputs.append(field("Observable", metric));
       files = [];
@@ -990,9 +996,9 @@ const StudioAnalysis = (() => {
         panel.textContent = "Reading and checking local data…";
         submit.disabled = true;
         payload.files = await Promise.all(selected.map(encoded));
-        if (active !== revision || !root.isConnected || !$("modal").open) return;
+        if (active !== revision || !visible()) return;
         const report = await api("analyze", payload);
-        if (active !== revision || !root.isConnected || !$("modal").open) return;
+        if (active !== revision || !visible()) return;
         if (source.value === "pdb") StudioPocket.show(panel, report, false);
         else show(panel, report);
         panel.scrollIntoView({ block: "nearest" });
@@ -1020,8 +1026,11 @@ const StudioAnalysis = (() => {
               api("analysis-protein"),
             ])),
           );
+      if (!visible()) return;
       source.disabled = false;
-      if (typeof initialLigand === "string") source.value = "ligand";
+      if (profile)
+        form.querySelectorAll("[data-tool]").forEach((b) => (b.disabled = false));
+      if (!profile && typeof initialLigand === "string") source.value = "ligand";
       source.onchange = configure;
       configure();
     } catch (err) {

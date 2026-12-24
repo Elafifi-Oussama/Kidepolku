@@ -1,6 +1,12 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  layers: "M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  down: "m6 9 6 6 6-6",
+  protein: "M3 15c2-13 9 3 12-9 2-7 11 2 3 5C5 15 11 22 17 20 24 18 2 5 3 15Z",
+  chain:
+    "M6 17 10 8l5 8 4-10M6 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M22 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  atom: "M12 12h.01M19 5C10-4-4 10 5 19S28 14 19 5ZM5 5c-5 5 9 19 14 14S10 0 5 5ZM5 19C0 14 14 0 19 5S10 24 5 19Z",
   pulse: "M2 12h4l3-8 5 16 3-8h5",
   folder: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18",
   school: "M2 9l10-5 10 5-10 5-10-5Zm4 2v6q6 5 12 0v-6m4-2v7",
@@ -749,7 +755,7 @@ $("details").onclick = () => {
       ["Record SHA-256", geometry.receipt.records_sha256],
     );
   const details = [link, facts(fields)];
-  if (active.cid !== 962)
+  if (active.cid !== 962 && !document.body.dataset.profile)
     details.push(btn("Prepare ligand", () => StudioAnalysis.open(active.key), "primary"));
   modal(active.title, ...details);
 };
@@ -1744,6 +1750,7 @@ async function init() {
   setEngines();
   examples();
   await choose(rows[0]);
+  StudioModes.init();
 }
 init().catch((err) => {
   $("message").textContent = err.message;

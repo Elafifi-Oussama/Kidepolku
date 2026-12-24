@@ -5,6 +5,35 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Choose a Studio mode
+
+Open **Mode · General** beside the logo. Each specialty shows the relevant
+tools and examples in place. Switching never starts a calculation. **All
+tools** restores the general workspace. Export an unsaved analysis before
+switching. The current compound and saved runs remain available.
+
+| Mode | Start here |
+| --- | --- |
+| General | All existing tools including projects, results, learning and classroom |
+| Proteins | Rotate ubiquitin, inspect a pocket or prepare a PDB |
+| Molecular dynamics | Inspect a trajectory, a log or diffusion replicas, or choose **Simulate in water** for a database compound |
+| Peptides | Practice backbone angles on the explicitly labelled ubiquitin example, then open a peptide trajectory |
+| Protein–ligand | Inspect BRD4, prepare a ligand, compare poses and run a complex |
+| Quantum chemistry | Calculate energies, optimize geometry and inspect spectra |
+
+The peptide tools use the existing single-chain analysis. Chain-specific
+observables need a complete standard chain of 3–200 residues and the
+trusted PDB, DCD and writer map with bonds and images. Backbone hydrogen
+bond scans need explicit N–H sites. This mode does not build peptides.
+The example is a protein, not a simulation of a free peptide.
+
+**Remember my mode** saves only the mode name in local storage when
+available. It is off by default and scoped to the current browser origin.
+Starting Studio on a different port can give a new origin. This preference
+does not store structures or files. The portable preview displays recorded
+data only. To exercise navigation with Playwright, install the Studio CLI
+and run `node tests/studio_modes.cjs` with Chromium available.
+
 ## Compare Vina poses
 
 Install the optional docking extra and choose **Analyze → Dock ligand · Vina**.

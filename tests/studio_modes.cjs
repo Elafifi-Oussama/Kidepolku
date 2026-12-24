@@ -1,0 +1,94 @@
+// Optional browser smoke test. Run with Node, Playwright and the installed Studio command.
+"use strict";
+const { chromium } = require("playwright");
+const { spawn } = require("node:child_process");
+const assert = require("node:assert/strict");
+const { mkdtempSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { createInterface } = require("node:readline");
+(async () => {
+  const server = spawn(
+    "kidepolku",
+    ["studio", "--offline", "--output", mkdtempSync(join(tmpdir(), "studio-modes-"))],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  let browser;
+  try {
+    let url;
+    for await (const line of createInterface({ input: server.stdout })) {
+      if (line.startsWith("http://127.0.0.1:")) {
+        url = line;
+        break;
+      }
+    }
+    assert.ok(url);
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+    const p = await browser.newPage();
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("request", (r) => {
+      if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== new URL(url).origin)
+        errors.push("External request");
+    });
+    await p.goto(url);
+    const choose = async (id) => {
+      await p.click("#workspace-mode");
+      await p.click(".mode-card[data-profile=" + id + "]");
+    };
+    const widths = async () => {
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await p.setViewportSize({ width, height: 850 });
+        assert(
+          await p.evaluate(() =>
+            Array.from(
+              document.querySelectorAll(
+                "html, header,#specialty, .analysis-panel, #workspace-picker, .analysis-form",
+              ),
+            ).every((el) => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1),
+          ),
+          "Overflow at " + width,
+        );
+      }
+    };
+    await p.click("#workspace-mode");
+    await widths();
+    await p.check("#keep-mode");
+    await p.click(".mode-card[data-profile=peptides]");
+    await p.waitForSelector(".protein-plot");
+    await p.reload();
+    await p.waitForSelector(".protein-plot");
+    assert.equal(await p.getByLabel("Observable", { exact: true }).inputValue(), "rama");
+    assert.equal(await p.locator("[data-tool=docking]").count(), 0);
+    await p.click("[data-tool=dcd]");
+    assert.equal(await p.locator("#specialty input[type=file]").count(), 3);
+    await widths();
+    await choose("proteins");
+    await p.waitForSelector(".explorer-stage");
+    await widths();
+    await choose("dynamics");
+    await p.click("[data-tool=log]");
+    await p.waitForSelector("#specialty input[type=file]");
+    await p.click(".start-water");
+    assert.equal(await p.inputValue("#kind"), "water");
+    await choose("quantum");
+    assert.equal(await p.inputValue("#kind"), "point");
+    assert(await p.locator("#kind option[value=water]").evaluate((el) => el.hidden));
+    await choose("binding");
+    await p.waitForSelector(".pocket-work");
+    await widths();
+    await p.click("#all-tools");
+    assert.equal(await p.inputValue("#kind"), "point");
+    await p.click("#analyze");
+    await p.waitForSelector(".analysis-form [aria-label=Observable]");
+    assert.equal(
+      await p.getByLabel("Data source", { exact: true }).inputValue(),
+      "example",
+    );
+    assert.deepEqual(errors, []);
+    console.log("Studio modes passed");
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+})();

@@ -83,7 +83,12 @@ const StudioStructure = (() => {
         }
         play.textContent = "Pause";
         timer = setInterval(() => {
-          if (!stage.isConnected || !$("modal").open || document.hidden) return stop();
+          if (
+            !stage.isConnected ||
+            (!stage.closest("#specialty") && !$("modal").open) ||
+            document.hidden
+          )
+            return stop();
           slider.valueAsNumber++;
           render();
           if (slider.valueAsNumber === r.frames - 1) stop();
@@ -304,9 +309,15 @@ const StudioStructure = (() => {
       lines.push("frame,step,time_ps,donor,hydrogen,acceptor,DA_nm,DHA_deg,present");
       r.values.forEach((v, i) =>
         lines.push(
-          [i, r.steps[i], r.times_ps[i], ...r.atom_ids, v, r.angles_deg[i], +r.present[i]].join(
-            ",",
-          ),
+          [
+            i,
+            r.steps[i],
+            r.times_ps[i],
+            ...r.atom_ids,
+            v,
+            r.angles_deg[i],
+            +r.present[i],
+          ].join(","),
         ),
       );
     }

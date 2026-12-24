@@ -112,7 +112,12 @@ const Explorer = (() => {
       if (frame === r.frames - 1) move(0);
       play.textContent = "Pause";
       timer = setInterval(() => {
-        if (!root.isConnected || !$("modal").open || document.hidden) return stop();
+        if (
+          !root.isConnected ||
+          (!root.closest("#specialty") && !$("modal").open) ||
+          document.hidden
+        )
+          return stop();
         move(frame + 1);
         if (frame === r.frames - 1) stop();
       }, 180);

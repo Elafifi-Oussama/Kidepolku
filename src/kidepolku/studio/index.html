@@ -22,6 +22,7 @@
 <script src="analysis.js" defer></script>
 <script src="comparison.js" defer></script>
 <script src="projects.js" defer></script>
+<script src="modes.js" defer></script>
 <script src="studio.js" defer></script>
 </head>
 <body>
@@ -36,6 +37,10 @@
   </svg>
   <span>Kidepolku <b>Studio</b></span>
  </div>
+ <button type="button" id="workspace-mode" aria-haspopup="dialog" aria-controls="workspace-picker" disabled>
+  <i data-i="layers"></i><b>Mode</b><span>General</span><i data-i="down"></i>
+ </button>
+ <button type="button" class="link" id="all-tools" hidden>All tools</button>
  <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="projects"><i data-i="folder"></i>Projects</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button><button id="analyze"><i data-i="pulse"></i>Analyze</button><button id="learn"><i data-i="book"></i>Learn</button><button id="classroom"><i data-i="school"></i>Classroom</button></nav>
  <div class="tools"><span class="status" id="status">Connecting</span><button class="icon" title="Quick guide" aria-label="Quick guide" id="help"><i data-i="help"></i></button></div>
 </header>
@@ -122,6 +127,15 @@
   </form>
  </aside>
 </main>
+<section id="specialty" hidden aria-label="Specialist workspace"></section>
+<dialog id="workspace-picker" aria-labelledby="workspace-title">
+ <div class="line"><h2 id="workspace-title">Choose a Studio mode</h2><button class="icon" aria-label="Close mode picker" id="cancel-mode"><i data-i="close"></i></button></div>
+ <p>Start with the tools for your field. Switch back to General for the full workspace.</p>
+ <div id="mode-cards"></div>
+ <p>Switching closes the current analysis. Export unsaved results first. Your compound and saved runs stay available.</p>
+ <label class="analysis-check"><input type="checkbox" id="keep-mode">Remember my mode on this browser</label>
+ <small id="mode-storage" hidden>Browser storage is unavailable. The mode applies to this page only.</small>
+</dialog>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="line modalbar"><h2 id="modalTitle"></h2><button class="icon" id="close" title="Close" aria-label="Close dialog"><i data-i="close"></i></button></div>
  <div id="body"></div>

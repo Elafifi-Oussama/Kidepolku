@@ -2068,3 +2068,99 @@ dd {
   .complex-grid .explorer-play input { order:-1; flex-basis:100%; margin:0; }
   .complex-grid .explorer-key { font-size:11px; gap:6px; left:4px; padding:4px; }
 }
+
+/* Specialties reuse the analysis controls. General keeps the molecular workspace. */
+#workspace-mode {
+  display:flex; align-items:center; gap:9px; color:var(--deep); background:#eef9f7;
+  border:1px solid #b7ddd7; padding:9px 13px; border-radius:10px; font-size:14px;
+  font-weight:650; white-space:nowrap; margin:0 12px;
+}
+#workspace-mode:hover { background:#dcf4ef; border-color:var(--teal); }
+#workspace-mode i:last-child svg { width:15px; }
+#workspace-mode:focus-visible, .mode-card:focus-visible, .specialty-tool:focus-visible { outline:3px solid #2466bd; outline-offset:2px; }
+#all-tools { margin-right:auto; }
+#workspace-picker { width:min(725px,96vw); max-height:93dvh; padding:26px; }
+#workspace-picker h2 { font-size:23px; letter-spacing:-.7px; }
+#workspace-picker p { color:var(--dim); margin:7px 0; }
+#workspace-picker p:last-of-type { font-size:13px; }
+#mode-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:22px 0; }
+.mode-card { padding:16px 13px; display:grid; grid-template-columns:39px 1fr 18px; align-items:start; gap:11px; border-radius:12px; border:1px solid var(--rule); text-align:left; }
+.mode-card i:first-child { width:39px; height:39px; border-radius:11px; background:#e9f3f6; color:#176271; }
+.mode-card i:first-child svg { width:23px; height:23px; }
+.mode-card strong { display:block; font-size:15px; }
+.mode-card small { display:block; font-size:13px; color:var(--dim); font-weight:400; margin-top:4px; white-space:normal; line-height:1.45; }
+.mode-card:hover { background:var(--mist); border-color:#83b8bc; }
+.mode-card[aria-pressed=true] { border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); background:#effaf8; color:var(--deep); }
+.mode-card[aria-pressed=false] i:last-child { visibility:hidden; }
+.mode-card[aria-pressed=true] i:first-child { background:var(--teal); color:white; }
+#specialty { min-height:0; flex:1; overflow:auto; background:#f6f9fb; }
+#specialty .analysis-layout { gap:0; min-height:100%; grid-template-columns:minmax(255px, min(25vw,325px)) minmax(0,1fr); align-items:stretch; }
+#specialty .analysis-form { border-radius:0; background:white; padding:26px 20px; border-right:1px solid var(--rule); min-width:0; }
+#specialty .analysis-form h1 { font-size:21px; letter-spacing:-.6px; }
+#specialty .analysis-form p { color:var(--dim); font-size:13px; margin:5px 0 18px; }
+#specialty .tool-list { display:grid; gap:4px; }
+.specialty-tool { justify-content:flex-start; font-size:14px; padding:11px; gap:10px; color:#354a60; border:1px solid transparent; border-radius:9px; text-align:left; }
+.specialty-tool:hover { background:var(--mist); }
+.specialty-tool[aria-pressed=true] { background:#e6f7f3; color:var(--deep); font-weight:650; border-color:#bfe4dc; }
+.specialty-tool i { flex:none; }
+.mode-divider { margin:20px 0; border-top:1px solid var(--rule); }
+.start-water { width:100%; margin-top:12px; }
+#specialty .analysis-panel { background:white; padding:clamp(16px,2.4vw,36px); margin:20px; border:1px solid var(--rule); border-radius:16px; }
+#specialty .analysis-panel:has(.expanded) { margin:0; border:0; border-radius:0; padding:18px; }
+#specialty .analysis-panel:has(.expanded) .explorer-webgl { max-height:66dvh; }
+#specialty .analysis-panel pre { overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:1330px) {
+  header { padding-inline:16px; }
+  nav i {display:none;}
+  nav {gap:3px;}
+  nav button {padding-inline:6px;}
+  .tools {gap:9px;}
+}
+@media (max-width:1130px) {
+  .status {display:none;}
+  #work {display:none;}
+}
+@media (max-width:960px) {
+  #specialty .analysis-layout { grid-template-columns:minmax(0,1fr); }
+  #specialty .analysis-form {border-right:none; padding:16px; border-bottom:1px solid var(--rule);}
+  #specialty .analysis-form p {margin-bottom:10px;}
+  #specialty .tool-list {grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));}
+  #specialty .analysis-panel {margin:10px;padding:14px;}
+  .specialty-tool {font-size:13px;padding:8px;gap:6px;}
+  .mode-divider {margin:12px 0;}
+  #workspace-mode { padding:8px; font-size:13px; gap:6px; margin-inline:6px; }
+}
+@media (max-width:850px) {
+  header {height:auto; min-height:56px; padding:6px 12px; flex-wrap:wrap; gap:4px;}
+  header nav {order:4; width:100%; justify-content:space-evenly; height:36px;}
+  header nav button {font-size:13px; padding:0 3px;}
+  header .brand span {display:inline;}
+  #all-tools { margin-left:auto; margin-right:0; }
+  #workspace-mode {margin-left:auto;}
+  body:has(#specialty:not([hidden])) .tools {display:none;}
+}
+@media (max-width:590px) {
+  #mode-cards {grid-template-columns:1fr;gap:7px;margin:12px 0;}
+  #workspace-picker {padding:15px;}
+  .mode-card { padding:10px; }
+  .mode-card small {margin-top:1px;}
+  #workspace-picker h2 {font-size:19px;}
+  #workspace-mode {font-size:12px;}
+  #specialty .analysis-form h1 {font-size:19px;}
+  #specialty .tool-list {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #specialty .analysis-panel:has(.expanded) {padding:10px;}
+}
+@media (max-width:495px){
+  body[data-profile]:not([data-profile=""]) .brand span, #workspace-mode i:first-child {display:none;}
+  #workspace-mode {margin-inline:0;}
+  header nav button {font-size:12px;}
+  header {padding-inline:8px;}
+  #all-tools {font-size:12px;}
+}
+#workspace-mode b { font-size:11px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:#396d66; }
+#specialty .analysis-form button, .mode-card { white-space:normal; overflow-wrap:anywhere; }
+#specialty .analysis-form :is(select,input:not([type=checkbox])) { max-width:100%; }
+#specialty .analysis-form, #specialty .analysis-panel { overflow-wrap:anywhere; }
+@media (max-width:520px) {
+  header .brand b, body[data-profile]:not([data-profile=""]) #workspace-mode b { display:none; }
+}
