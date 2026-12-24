@@ -50,6 +50,16 @@ running the calculation again. Restart installed Studio with the same
 **Export record** includes private notes and links. The HTML preview
 forgets projects on reload. [Storage and limits](STUDIO.md#organize-a-project).
 
+## Compare two calculations
+
+In **Projects**, link the two [Classroom water runs](CLASSROOM.md#optional-live-water-lab).
+Set **Run A** to STO-3G and **Run B** to 6-31G. Click **Compare runs**.
+The first ranked wavenumber falls by about 433.039 cm⁻¹. **Swap A and B**
+reverses the sign. Try **Practice interpreting this comparison** and
+export CSV or JSON. Ranking alone cannot identify a motion. You can also
+compare RHF single-point energies and forces with the same basis and
+geometry. [Supported comparisons](STUDIO.md#compare-two-runs).
+
 ## Practice the science before writing code
 
 Open **Learn**, select atoms in order, and use **Check answer** for feedback.

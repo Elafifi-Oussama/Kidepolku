@@ -120,6 +120,69 @@ snapshots, provenance and run links. It omits the underlying results and
 cannot be imported as a backup. Review it before sharing. The standalone
 HTML preview uses sample results and keeps projects in memory until reload.
 
+## Compare two runs
+
+**Compare engines** helps choose a provider before calculation.
+**Projects → Compare runs** uses two completed calculations. It does
+not start an engine, pool samples or estimate uncertainty.
+
+1. Link two results in one project. Under **Compare linked results**,
+   choose **Run A** as the reference and **Run B** as the second calculation.
+   The initial selection follows the two most recent links, older first.
+   Check the names, methods and IDs. Click **Compare runs**.
+2. Read each difference as B minus A. **Swap A and B** reverses the sign
+   using the same two records in memory. Screen values are rounded after
+   subtraction. Bars indicate relative magnitude within a table, with no
+   threshold for scientific acceptance.
+3. **Practice interpreting this comparison** provides local feedback. It
+   saves no answers or scores. **Download CSV** saves the numeric table with
+   units and run IDs. **Comparison JSON** includes the direction, settings,
+   evidence hashes and limits. Neither file includes project notes.
+
+Installed Studio reopens both linked records through the ordinary project
+checks at the current revision. It stops if either link or file fails.
+The project digest covers the parsed result at link time. A legacy record
+still lacks a separate original file checksum. The optional portable
+**Compare water example** uses embedded results without access to the
+original run folders.
+
+### Scientific limits
+
+- Use two distinct Studio runs for the same source record, ordered symbols,
+  starting coordinates in nm and connectivity. Calculations must be
+  converged, neutral singlet RHF with STO-3G or 6-31G. A shared chemical
+  name alone cannot identify a common geometry.
+- **Single points** require the same basis and study fingerprint. PySCF,
+  Psi4 and NWChem records must document total energy in kJ/mol and negative
+  gradients in input atom order in kJ/mol/nm. Older records without
+  `energy_kind` must still supply matching energy and force provenance.
+  Each force row is one signed Cartesian component. The summary gives
+  the largest absolute component difference and the square root of the
+  mean squared difference across all 3N components.
+- **Harmonic calculations** can use different bases and PySCF or Psi4.
+  Each must have matching optimization and frequency evidence. Studio
+  requires matching isotope masses, displacement and rigid-mode count,
+  positive ordered wavenumbers and no mode warnings. It compares ascending
+  ranks in cm⁻¹ after independent optimizations, even for IR runs. Matching
+  ranks do not prove matching motions. The comparison omits intensities,
+  optimized energies and experimental assignments.
+- Dynamics, optimization without frequencies, other electronic methods
+  and mixtures of single points and spectra are outside these profiles.
+
+### Water checks
+
+For the [Classroom water template](CLASSROOM.md#optional-live-water-lab),
+use PySCF STO-3G as A and 6-31G as B. The three recorded shifts were
+−433.038897, −151.505894 and −245.637960 cm⁻¹. Both the basis and optimized
+geometry change. These are unscaled calculations.
+
+A separate single-point check used the **Water** example (CID 962, seed 42)
+at RHF/STO-3G. With PySCF 2.15.1 as A and Psi4 1.3.2 as B, the energy
+difference was +5.53 × 10⁻¹⁰ kJ/mol. The largest absolute force component
+difference was 2.7334 × 10⁻⁵ kJ/mol/nm and the component RMS difference
+was 1.1605 × 10⁻⁵ kJ/mol/nm. These values describe one input and software
+environment. The Classroom and CID starting structures differ.
+
 ## Reopen local results
 
 Launch `kidepolku studio --offline --output studies` again from the same

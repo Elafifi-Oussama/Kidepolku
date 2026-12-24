@@ -39,6 +39,11 @@ molecule, open **Projects**, name the study and click **Create project**.
 Choose **Add current molecule**. In a completed result, choose **Add to
 project**, select the study and confirm with **Link run**.
 
+For two linked RHF results, select **Run A** and **Run B**, then
+[**Compare runs**](docs/STUDIO.md#compare-two-runs). Check energy and force
+differences at a fixed geometry or compare harmonic wavenumbers by rank.
+Students can try an interpretation question before exporting the table.
+
 Start Studio in the same folder or point `--output` to your previous run
 directory. **Results** lets you find a run by name, engine, method or ID
 and reopen its plots and exports. Refreshing during a calculation reconnects

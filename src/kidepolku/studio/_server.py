@@ -37,6 +37,7 @@ _ASSETS = {
     "/classroom.js": ("classroom.js", "text/javascript"),
     "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
+    "/comparison.js": ("comparison.js", "text/javascript"),
     "/projects.js": ("projects.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/viewer.js": ("viewer.js", "text/javascript"),

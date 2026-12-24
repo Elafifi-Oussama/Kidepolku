@@ -103,6 +103,179 @@ const ProjectsUI = (() => {
     return label;
   }
 
+  function runLabel(row) {
+    const s = row.settings;
+    return [row.title, names[s.engine], kinds[s.kind], s.method, s.basis, row.id]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  function table(title, rows, unit) {
+    const table = node("table", "", "compare-table");
+    table.append(node("caption", title + " · " + unit));
+    const header = table.createTHead().insertRow();
+    for (const text of ["Quantity", "A", "B", "B − A"]) header.append(node("th", text));
+    const body = table.createTBody();
+    const scale = Math.max(...rows.map((r) => Math.abs(r.difference)));
+    for (const item of rows) {
+      const tr = body.insertRow(),
+        label = node("th", item.label);
+      label.scope = "row";
+      tr.append(label);
+      for (const key of ["a", "b", "difference"]) {
+        const x = item[key],
+          cell = tr.insertCell();
+        cell.textContent = x !== 0 && Math.abs(x) < 0.001 ? x.toExponential(4) : fmt(x);
+        cell.title = String(x);
+        if (key === "difference" && scale && rows.length > 1) {
+          const bar = node("span", "", "compare-bar");
+          bar.style.width = (Math.abs(x) / scale) * 100 + "%";
+          cell.append(bar);
+        }
+      }
+    }
+    return table;
+  }
+
+  function practice(point) {
+    const box = node("details", "", "comparison-practice");
+    const feedback = node("div");
+    feedback.setAttribute("role", "status");
+    box.append(
+      node("summary", "Practice interpreting this comparison"),
+      node(
+        "p",
+        point
+          ? "What does a small energy difference at this geometry tell you?"
+          : "What can we infer from the rank of a vibration?",
+      ),
+    );
+    const answers = point
+      ? [
+          [
+            "All force components must match.",
+            "Check the forces separately. They depend on energy derivatives.",
+          ],
+          [
+            "The two energies are close for this input.",
+            "Correct. This checks one geometry and model. Other inputs need separate evidence.",
+          ],
+        ]
+      : [
+          [
+            "Rank tells us the order of the wavenumbers.",
+            "Correct. To identify the motion you would also need to compare the displacement vectors.",
+          ],
+          [
+            "Equal ranks guarantee the same motion.",
+            "Modes can cross or mix. Inspect the motion before assigning a mode.",
+          ],
+        ];
+    for (const [text, reason] of answers)
+      box.append(
+        btn(text, () => {
+          feedback.textContent = reason;
+        }),
+      );
+    box.append(feedback);
+    return box;
+  }
+
+  function showComparison(a, b, links, back) {
+    const report = StudioComparison.compare(a, b);
+    const point = report.kind === "point";
+    report.source = demo ? "Recorded examples" : "Reopened project results";
+    const panel = node("section", "", "comparison");
+    const controls = line(
+      btn("Back to projects", back, "link"),
+      btn("Swap A and B", () => showComparison(b, a, links, back)),
+    );
+    const cards = node("div", "", "compare-cards");
+    for (const key of ["a", "b"]) {
+      const side = report[key],
+        card = node("div");
+      const link = links.find((r) => r.id === side.id);
+      if (link?.record_sha256) side.record_sha256 = link.record_sha256;
+      card.append(
+        node("span", key.toUpperCase()),
+        node("strong", side.engine + " · " + side.method + " / " + side.basis),
+        node("small", kinds[side.task] + " · " + side.id),
+      );
+      cards.append(card);
+    }
+    panel.append(
+      controls,
+      node("h2", a.title + " · " + (point ? "Single points" : "Harmonic vibrations")),
+      node(
+        "small",
+        report.source +
+          " · " +
+          report.atoms +
+          " atoms · Same starting coordinates and atom order",
+      ),
+      cards,
+    );
+    if (point) panel.append(table("Total energy", [report.energy], report.energy_unit));
+    const description = point
+      ? "Largest absolute force component difference"
+      : "Largest absolute shift by rank";
+    const peak = report.rows.find((r) => Math.abs(r.difference) === report.largest_absolute);
+    const value = (n) => (n === 0 ? "0" : Math.abs(n) < 0.001 ? n.toExponential(4) : fmt(n));
+    const stat = node("div", "", "comparison-stat");
+    stat.append(
+      node("strong", value(report.largest_absolute) + " " + report.unit),
+      node("span", description + (report.largest_absolute ? " · " + peak.label : "")),
+    );
+    if (point)
+      stat.append(
+        node(
+          "small",
+          "RMS over all Cartesian components · " +
+            value(report.rms_component) +
+            " " +
+            report.unit,
+        ),
+      );
+    panel.append(
+      stat,
+      table(point ? "Force components" : "Wavenumbers", report.rows, report.unit),
+      node(
+        "small",
+        "Differences use unrounded inputs. Bars scale to the largest absolute difference in the table.",
+      ),
+      node("p", report.interpretation),
+      practice(point),
+    );
+    const prefix = "comparison-" + a.id + "-" + b.id;
+    panel.append(
+      line(
+        btn("Download CSV", () => download(prefix + ".csv", StudioComparison.csv(report))),
+        btn("Comparison JSON", () => download(prefix + ".json", report)),
+      ),
+      fold(
+        "Run IDs, settings and evidence",
+        JSON.stringify(
+          {
+            source: report.source,
+            input_geometry_sha256: report.input_geometry_sha256,
+            charge: report.charge,
+            multiplicity: report.multiplicity,
+            cid: report.cid,
+            masses_g_per_mol: report.masses_g_per_mol,
+            displacement_bohr: report.displacement_bohr,
+            a: report.a,
+            b: report.b,
+          },
+          null,
+          2,
+        ),
+      ),
+    );
+    modal("Compare runs", panel);
+    panel.tabIndex = -1;
+    panel.focus({ preventScroll: true });
+  }
+
   async function open(preferred = null) {
     pending = preferred;
     const root = node("div", "", "projects");
@@ -166,6 +339,11 @@ const ProjectsUI = (() => {
       message.textContent = note;
       message.scrollIntoView({ block: "nearest" });
     }
+    function back() {
+      modal("Projects", root);
+      const target = root.querySelector(".compare-picker") ?? pane;
+      target.scrollIntoView({ block: "nearest" });
+    }
     function drawSide() {
       const name = node("input");
       name.maxLength = 80;
@@ -186,6 +364,17 @@ const ProjectsUI = (() => {
         if (e.key === "Enter" && !e.isComposing) create.click();
       };
       aside.replaceChildren(field("New project", name), create);
+      if (demo?.waterPair?.length === 2)
+        aside.append(
+          action(
+            "Compare water example",
+            () => {
+              clean();
+              showComparison(demo.waterPair[0], demo.waterPair[1], [], back);
+            },
+            "link water-compare",
+          ),
+        );
       if (skipped)
         aside.append(
           node(
@@ -343,6 +532,44 @@ const ProjectsUI = (() => {
         );
       }
     }
+    function drawComparison(p) {
+      if (p.runs.length < 2) {
+        pane.append(node("small", "Link two completed RHF calculations to compare runs."));
+        return;
+      }
+      const block = node("div", "", "compare-picker");
+      function picker(label, initial) {
+        const select = node("select");
+        for (const row of p.runs) select.add(new Option(runLabel(row), row.id));
+        select.value = initial;
+        const caption = node("label", label);
+        caption.htmlFor = "compare-" + label.at(-1);
+        select.id = caption.htmlFor;
+        block.append(line(caption, select));
+        return select;
+      }
+      block.append(
+        node("h3", "Compare linked results"),
+        node(
+          "small",
+          "Use the same starting structure. Compare matched RHF single points or rank harmonic wavenumbers across basis sets.",
+        ),
+      );
+      const first = picker("Run A", p.runs[1].id),
+        second = picker("Run B", p.runs[0].id);
+      const compare = action("Compare runs", async () => {
+        clean();
+        if (first.value === second.value) throw Error("Choose two different runs.");
+        const pair = await Promise.all(
+          [first.value, second.value].map((run) =>
+            call("project-result", { ...revision(p), run }),
+          ),
+        );
+        if (root.isConnected && $("modal").open) showComparison(pair[0], pair[1], p.runs, back);
+      });
+      block.append(line(compare, node("small", "Signed differences use B minus A.")));
+      pane.append(block);
+    }
     function drawRuns(p) {
       pane.append(node("h2", "Calculations · " + p.runs.length));
       const available = choices.filter((job) => !p.runs.some((r) => r.id === job.id));
@@ -350,17 +577,7 @@ const ProjectsUI = (() => {
         const select = node("select");
         select.setAttribute("aria-label", "Completed run");
         select.add(new Option("Choose a completed run", ""));
-        for (const row of available) {
-          const s = row.settings;
-          select.add(
-            new Option(
-              [row.title, names[s.engine], kinds[s.kind], s.method, s.basis, row.id]
-                .filter(Boolean)
-                .join(" · "),
-              row.id,
-            ),
-          );
-        }
+        for (const row of available) select.add(new Option(runLabel(row), row.id));
         if (available.some((x) => x.id === pending)) select.value = pending;
         const link = action("Link run", async () => {
           clean();
@@ -379,6 +596,7 @@ const ProjectsUI = (() => {
         pane.append(node("small", "Complete a calculation in Studio to link it here."));
       if (pending && p.runs.some((r) => r.id === pending))
         pane.append(node("small", "Selected run already linked."));
+      drawComparison(p);
       for (const row of p.runs) {
         const view = action("Open result", async () => {
           clean();
