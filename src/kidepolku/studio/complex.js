@@ -2,7 +2,7 @@
 
 // Only a session-bound docking run can start a calculation. The offline path plays stored samples.
 const StudioComplex = (() => {
-  async function open(panel, key, pose, current, back, saved) {
+  async function open(panel, key, pose, current, back, saved, seed = 42) {
     const root = node("div", "", "model-explorer expanded complex-work");
     const goBack = btn("Back to poses", () => {
       disposeMotion?.();
@@ -20,7 +20,7 @@ const StudioComplex = (() => {
       show(root, saved, goBack);
       return;
     }
-    const request = { key, pose };
+    const request = { key, pose, seed };
     try {
       const review = await api("complex", { ...request, action: "review" });
       if (!valid()) return;
@@ -36,7 +36,7 @@ const StudioComplex = (() => {
         "Run OpenMM",
         async () => {
           if (!confirm.checked || run.disabled || !valid()) return;
-          confirm.disabled = run.disabled = goBack.disabled = true;
+          value.disabled = confirm.disabled = run.disabled = goBack.disabled = true;
           status.textContent =
             "Solvating, relaxing and sampling on one local CPU. This can take several minutes. Keep this panel open.";
           try {
@@ -50,7 +50,7 @@ const StudioComplex = (() => {
           } catch (e) {
             if (!valid()) return;
             status.replaceChildren(failure(e));
-            confirm.checked = confirm.disabled = false;
+            value.disabled = confirm.checked = confirm.disabled = false;
           } finally {
             goBack.disabled = false;
           }
@@ -59,6 +59,29 @@ const StudioComplex = (() => {
       );
       run.disabled = true;
       confirm.onchange = () => (run.disabled = !confirm.checked);
+      const field = node("label", "Startup seed", "analysis-field");
+      const value = node("input");
+      Object.assign(value, {
+        type: "number",
+        min: "1",
+        max: "2147483645",
+        step: "1",
+        value: String(seed),
+        required: true,
+      });
+      field.append(value);
+      const refresh = btn("Review new seed", () => {
+        if (value.reportValidity())
+          open(panel, key, pose, current, back, saved, value.valueAsNumber);
+      });
+      refresh.hidden = true;
+      value.oninput = () => {
+        confirm.checked = false;
+        const changed = value.valueAsNumber !== review.seed;
+        confirm.disabled = changed;
+        run.disabled = true;
+        refresh.hidden = !changed;
+      };
       status.textContent = p.limits;
       root.classList.add("complex-review");
       root.replaceChildren(
@@ -80,6 +103,12 @@ const StudioComplex = (() => {
           "Docking H atoms are rebuilt. The complete complex is minimized first. Requires the OpenFF environment.",
         ),
         fold("Selected pose and checksums", JSON.stringify(p, null, 2)),
+        field,
+        node(
+          "small",
+          "Use a different seed for each startup on this pose, e.g. 42, 142, 242. The next two seeds drive the thermostat and velocities.",
+        ),
+        refresh,
         label,
         run,
         status,

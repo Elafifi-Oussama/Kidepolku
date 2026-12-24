@@ -239,6 +239,32 @@ def show_waters(md):
 الإطارات المحفوظة فقط، ولا تقيس زمن بقاء الماء. راجع
 [الشروط الهندسية وحدود القياس](COMPLEX_MD.md#water-bridges).
 
+### هل يتكرّر التفاعل في تشغيلات مستقلة؟
+
+اختر **Protein–ligand → Compare replicas** ثم المرحلة ونوع التفاعل.
+يمثّل كل سطر تشغيلًا مستقلًا. استعمل الوضعية نفسها مع بذور بداية
+مختلفة، مثل 42 و142 و242.
+
+```python
+from kidepolku import compare_interactions
+
+
+def compare_contacts(starts, conditioned):
+    report = compare_interactions(*conditioned, startups=starts)
+    for phase in report["stages"]:
+        for kind in ("contact", "hydrogen", "water_bridge"):
+            for row in phase["classes"][kind]["residues"]:
+                print(phase["ensemble"], row["residue"], row["occupancies"], row["sem"])
+    return report
+```
+
+مرّر تشغيلات البداية بترتيب تشغيلات التهيئة المرتبطة بها. لمقارنة
+البدايات وحدها استعمل `compare_interactions(*starts)`. إذا غاب التفاعل
+في تشغيل، تدخل نسبته بصفر. لكل تشغيل الوزن نفسه، ونقدّر عدم اليقين
+من اختلاف النسب بين التشغيلات. إذا تساوت النسب، فلا يمكن تحديد مجال
+ثقة مفيد. راجع [حدود المقارنة](COMPLEX_MD.md#interaction-replicas)
+قبل تفسير هذه العينات القصيرة.
+
 ### افحص الاتزان قبل تفسير الحركة
 
 اضغط **Mode · General** قرب الشعار واختر التخصص. يركّز **Proteins** على

@@ -528,5 +528,5 @@ const StudioInteractionMap = (() => {
       if (live()) note.replaceChildren(failure(e));
     }
   }
-  return { open };
+  return { open, names };
 })();

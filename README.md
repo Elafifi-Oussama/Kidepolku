@@ -131,6 +131,12 @@ to distinguish nearby water from [single-water bridge candidates](docs/COMPLEX_M
 Inspect both hydrogen geometries in 3D and compare the same oxygen
 with any water at the same pair of endpoints.
 
+**Protein–ligand → Compare replicas** compares interactions from
+independently seeded OpenMM startups or their matched NVT + NPT runs.
+Use [`compare_interactions(*runs)`](docs/COMPLEX_MD.md#interaction-replicas)
+on startup records to inspect per-run fractions, equal-weight means and
+between-run uncertainty. Short samples cannot establish equilibrium.
+
 Open **Equilibration & stability** in **Molecular dynamics** or
 **Protein–ligand**. Explore recorded measurements offline. With MDTraj and
 the local complex environment you can review a separate NVT → NPT run

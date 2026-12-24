@@ -22,6 +22,7 @@ from .experiment import Experiment
 from .feynman_hibbs import FeynmanHibbsLennardJones
 from .gromacs import GROMACS, IsotropicCRescale
 from .infrared import InfraredSpectrum
+from .interaction_replicas import compare_interactions
 from .lammps.parse import Frame, Thermo, parse_dump, parse_thermo
 from .lammps.runner import LAMMPS, LAMMPSPlan, LAMMPSRun
 from .lammps.stress import PressureTensor, StressSample
@@ -114,6 +115,7 @@ __all__ = [
     "Replica",
     "ReplicaResult",
     "combine_replicas",
+    "compare_interactions",
     "Diagnostics",
     "diagnose",
     "GROMACS",

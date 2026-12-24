@@ -91,6 +91,13 @@ The TIP3P waters were added in simulation preparation. They are not
 crystallographic waters. See the [water analysis](../../../docs/COMPLEX_MD.md#water-bridges)
 for the sampling windows and trajectory digests.
 
+`studio/interaction-replicas.json.gz` records a comparison of three
+Kidepolku OpenMM trajectories from pose 1 of the same CC0-derived control.
+It preserves the reviewed graph and settings, frame indices and input
+digests for three separate solvent preparations. The [replica protocol](../../../docs/COMPLEX_MD.md#interaction-replicas)
+specifies the seeds and distinguishes these samples from the longer
+water-bridge recording.
+
 ### Isolated BRD4 measurements
 
 `studio/protein-water.json.gz` contains measurements calculated with

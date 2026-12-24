@@ -111,6 +111,8 @@ def complex_dynamics(
     """Allow only an explicitly reviewed pose from this session, never a client path."""
     action = data.get("action")
     fields = {"action", "key", "pose"}
+    if "seed" in data:
+        fields.add("seed")
     if action == "run":
         fields.update(("reviewed", "review_id"))
     if set(data) != fields or action not in ("review", "run"):
@@ -119,7 +121,10 @@ def complex_dynamics(
     if not isinstance(key, str) or key not in completed:
         raise ValueError("Dock this ligand in the current Studio session first.")
     plan = completed[key].dynamics(pose=data["pose"])
-    settings = dict(steps=200, every=10, seed=42)
+    seed = data.get("seed", 42)
+    if type(seed) is not int or not 1 <= seed < 2147483646:
+        raise ValueError("Choose a positive startup seed below 2147483646.")
+    settings = dict(steps=200, every=10, seed=seed)
     review = dict(plan=plan.review, **settings)
     digest = sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     if action == "review":

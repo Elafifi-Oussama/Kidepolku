@@ -11,6 +11,7 @@ from typing import Any
 
 from .._complex_extension import plan as npt_plan
 from ..complex_md import ComplexRun
+from ..interaction_replicas import compare_interactions
 from ..units import bar
 from ._science import Data
 
@@ -24,8 +25,43 @@ def keep_complex(runs: dict[str, ComplexRun], run: ComplexRun) -> str:
     return token
 
 
+def _compare(keys: object, runs: dict[str, ComplexRun]) -> Data:
+    if (
+        not isinstance(keys, list)
+        or not 2 <= len(keys) <= 8
+        or any(not isinstance(key, str) or key not in runs for key in keys)
+        or len(set(keys)) != len(keys)
+    ):
+        raise ValueError("Select 2–8 different complex runs from this session.")
+    selected = [runs[key] for key in keys]
+    if any("extension" in r.provenance for r in selected):
+        raise ValueError("NPT extensions are parts of one trajectory.")
+    stages = [r.provenance.get("equilibration") for r in selected]
+    if not any(stages):
+        return compare_interactions(*selected)
+    if not all(stages):
+        raise ValueError("Select only startups or only NVT + NPT runs.")
+    parents = {
+        sha256((r.directory / "complex.json").read_bytes()).hexdigest(): r
+        for r in runs.values()
+        if "equilibration" not in r.provenance and (r.directory / "complex.json").is_file()
+    }
+    ids = [stage["parent_sha256"] for stage in stages if stage]
+    if any(key not in parents for key in ids):
+        raise ValueError(
+            "Parent startup missing or changed. Open the original runs in Python."
+        )
+    return compare_interactions(*selected, startups=[parents[k] for k in ids])
+
+
 def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
     """Inspect one run or approve a continuation bound to the reviewed parent."""
+    if data == {"action": "replica-example"}:
+        with gzip.open(Path(__file__).with_name("interaction-replicas.json.gz")) as stream:
+            comparison: Data = json.load(stream)
+            return comparison
+    if data.get("action") == "compare-interactions" and set(data) == {"action", "keys"}:
+        return _compare(data["keys"], runs)
     if data == {"action": "water-example"} or data == {"action": "water-startup"}:
         name = (
             "water-example.json.gz"
@@ -47,7 +83,15 @@ def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
         return dict(
             runs=[
                 dict(
-                    key=k, folder=run.directory.name, pose=run.provenance["review"]["pose"]
+                    key=k,
+                    folder=run.directory.name,
+                    pose=run.provenance["review"]["pose"],
+                    seed=run.provenance.get("ion_seed"),
+                    kind="extension"
+                    if "extension" in run.provenance
+                    else "conditioning"
+                    if "equilibration" in run.provenance
+                    else "startup",
                 )
                 for k, run in reversed(runs.items())
             ]
@@ -74,7 +118,17 @@ def stability(data: Data, root: Path, runs: dict[str, ComplexRun]) -> Data:
         if plan["steps"] > 20_000:
             raise ValueError("Studio supports up to 20,000 steps per reviewed NPT block.")
     else:
-        settings = dict(seed=84, nvt_steps=500, npt_steps=2500, every=25)
+        if "seed" in data:
+            fields.add("seed")
+        seed = data.get("seed", 84)
+        if type(seed) is not int or not 1 <= seed < 2147483647:
+            raise ValueError("Choose a positive conditioning seed below 2147483647.")
+        if {seed, seed + 1}.intersection(
+            run.provenance.get(name)
+            for name in ("ion_seed", "thermostat_seed", "velocity_seed")
+        ):
+            raise ValueError("Choose fresh conditioning streams outside the startup seeds.")
+        settings = dict(seed=seed, nvt_steps=500, npt_steps=2500, every=25)
         plan = dict(
             **settings,
             pressure_bar=1,

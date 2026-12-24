@@ -21,6 +21,11 @@ For [water bridges](COMPLEX_MD.md#water-bridges), `ComplexRun.water_bridges()`
 requires the same evidence and the explicit three-site TIP3P solvent.
 It keeps the oxygen identity and the two hydrogen geometries per frame.
 
+For [interaction replicas](COMPLEX_MD.md#interaction-replicas), use
+`compare_interactions(*runs, startups=starts)` on matched NVT + NPT runs.
+It keeps the two phases separate and estimates variation across
+independently seeded starts. Restart blocks cannot serve as new replicas.
+
 ## Run one prepared chain
 
 Use Python 3.12 and the optional OpenMM and PDBFixer dependencies. From a

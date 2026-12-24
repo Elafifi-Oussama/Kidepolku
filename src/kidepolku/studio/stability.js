@@ -295,12 +295,6 @@ const StudioStability = (() => {
         settings.replaceChildren();
         prepare.disabled = false;
         controls.replaceChildren();
-        if (!record.equilibration) {
-          prepare.textContent = "Review equilibration";
-          settings.append(prepare);
-          readPlan = () => ({});
-          return;
-        }
         const native = !!record.extension;
         const number = (title, value, max) => {
           const label = node("label", title, "analysis-field");
@@ -318,6 +312,20 @@ const StudioStability = (() => {
           controls.append(label);
           return field;
         };
+        if (!record.equilibration) {
+          prepare.textContent = "Review equilibration";
+          const seed = number("Conditioning seed", record.ion_seed + 42, 2147483646);
+          controls.append(prepare);
+          settings.append(
+            node(
+              "small",
+              "Keep both random streams distinct across replicas. The barostat uses the next seed.",
+            ),
+            controls,
+          );
+          readPlan = () => ({ seed: seed.valueAsNumber });
+          return;
+        }
         const steps = number("Additional steps", native ? record.steps : 1000, 20000);
         const stride = number("Sample every (steps)", native ? record.every : 10, 10000);
         stride.readOnly = native;

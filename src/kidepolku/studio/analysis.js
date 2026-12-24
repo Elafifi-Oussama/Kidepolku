@@ -482,6 +482,7 @@ const StudioAnalysis = (() => {
       stability: "Equilibration & stability",
       interactions: "Protein–ligand interaction map",
       "water-bridges": "Protein–ligand water bridges",
+      "interaction-replicas": "Protein–ligand interaction replicas",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -909,6 +910,7 @@ const StudioAnalysis = (() => {
       "stability",
       "interactions",
       "water-bridges",
+      "interaction-replicas",
     ]);
     function configure() {
       if (profile) StudioModes.highlight(form, source.value);
@@ -935,6 +937,10 @@ const StudioAnalysis = (() => {
               configure();
             },
           );
+          return;
+        }
+        if (kind === "interaction-replicas") {
+          StudioInteractionReplicas.open(panel, () => active === revision && !!visible());
           return;
         }
         if (kind === "interactions" || kind === "water-bridges") {

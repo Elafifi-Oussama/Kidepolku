@@ -53,6 +53,7 @@ _ASSETS = {
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
+    "/interaction-replicas.js": ("interaction-replicas.js", "text/javascript"),
     "/stability.js": ("stability.js", "text/javascript"),
     "/modes.js": ("modes.js", "text/javascript"),
     "/complex.js": ("complex.js", "text/javascript"),

@@ -2309,3 +2309,26 @@ dd {
   .hydration-grid .map-residues { max-height:105px; }
   .hydration-grid .map-residue { padding:8px; }
 }
+
+/* Equal-weight comparisons use a separate timeline for each startup. */
+.replica-report .map-grid { grid-template-columns:minmax(178px,22%) minmax(0,1fr); }
+.replica-report .stability-stats { grid-template-columns:1fr 1fr 1.4fr; }
+.replica-report .stability-stats strong { font-size:clamp(16px,2.1cqw,20px); }
+.replica-report .map-residue { min-height:40px; }
+.replica-report .map-residues { max-height:315px; }
+.replica-grid .map-timeline { height:24px; cursor:crosshair; }
+.replica-line { display:grid; grid-template-columns:105px minmax(0,1fr) 126px; align-items:center; gap:12px; margin:14px 0; }
+.replica-line > span { text-align:right; }
+.replica-readout { display:block; min-height:20px; }
+.replica-report .primary { margin:0 0 16px; }
+.replica-report .stability-row select { text-overflow:ellipsis; }
+@container (max-width:740px) {
+  .replica-report .map-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .replica-report .map-residues { max-height:136px; }
+  .replica-line { grid-template-columns:1fr auto; gap:6px; }
+  .replica-line .map-timeline { grid-column:1/-1; grid-row:2; }
+}
+@container (max-width:540px) {
+  .replica-report .stability-stats { grid-template-columns:1fr 1fr; }
+  .replica-report .stability-stats > div:last-child { grid-column:1/-1; }
+}

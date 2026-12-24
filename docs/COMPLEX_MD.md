@@ -575,3 +575,153 @@ SHA-256 digests for the second recording
 - Parent `complex.json` — `e87b31675729d249939ecf1904dd92f2ae417642ded9e5885e67ce3ed5be664c`
 - Continuation `complex.json` — `0e498755d1e6e0a51674d370b77e7bfec162ed88f3afba51f776a896532ff865`
 - Continuation `trajectory.dcd` — `42b1c0ad3fd491733b6d00999d631850c4dae7575b9e2e7b74060a63a1c3fbf6`
+
+## Interaction replicas
+
+Use `compare_interactions` for saved OpenMM complexes from one reviewed
+pose. The function measures each run separately before estimating the
+mean occupancy across runs. For a startup comparison the only inputs
+are the startup records.
+
+```python
+from kidepolku import ComplexRun, compare_interactions
+
+starts = [ComplexRun.open(f"start{s}") for s in (42, 142, 242)]
+startup_report = compare_interactions(*starts)
+```
+
+For the subsequent conditioning windows keep each original startup
+beside its own continuation. Supply the two lists in the same order.
+
+```python
+runs = [ComplexRun.open(f"eq{s}") for s in (42, 142, 242)]
+comparison = compare_interactions(*runs, startups=starts)
+for stage in comparison["stages"]:
+    for row in stage["classes"]["water_bridge"]["sites"]:
+        print(stage["ensemble"], row["sites"], row["occupancies"])
+        print(row["mean"], row["sem"], row["interval95"])
+```
+
+These folders are local simulation outputs, not included in the wheel.
+Use [Studio's recorded example](STUDIO.md#compare-interaction-replicas)
+to explore the numbers without running a simulation.
+
+### Which runs can be compared?
+
+- Supply at least two fresh starts. Keep distinct streams for ion
+  placement, initial velocities and the Langevin thermostat. Seed `s`
+  starts the ion placement, `s+1` the thermostat and `s+2` the velocities.
+  In conditioning the specified seed drives the thermostat and the next
+  drives the barostat. Overlaps within or between runs are rejected.
+- Use matching pose and docking evidence, receptor, ligand graph and
+  charge state, solute atom order, preparation settings, force-field
+  digests, composition, initial box, engine versions, schedule and
+  sampling interval. A shared fingerprint includes the decompressed
+  system and integrator XML digests after checking and masking the
+  declared random seed fields, the geometry rules and analysis versions.
+  Actual ion placements, minimized coordinates, thermal velocities and
+  sampled NPT cell changes may differ.
+- The [interaction map](#interaction-map) and [water](#water-bridges)
+  checks still apply. The original `placed.sdf` is required. Each
+  conditioning run must link to the supplied startup manifest and
+  final state. The comparison rejects copied trajectories, initial or
+  final states, repeated sample files, mixed phases and NPT extensions.
+  Forking one final state does not create independent starts.
+- The report lists each run's file hashes, seeds, original manifest
+  digest and minimization status. The comparison checks trusted records
+  for consistency. Hashes and seed differences alone cannot establish
+  statistical independence or authenticate the source.
+
+### What the numbers mean
+
+Each phase contains six direct geometry classes and `water_bridge`.
+For each class, `overall` counts frames with any match. `residues`
+counts the union of matching frames per residue. `sites` keeps the
+specific pair, hydrogen triple or ring pair. A water bridge is keyed
+by its two solute endpoints. An oxygen serial in one preparation has
+no identity in another. Two matching paths in one frame count once
+for the same row. The site and residue lists include the union across
+replicas, so an absent match in a particular run contributes zero.
+An empty class retains a zero-valued `overall` row.
+
+For each row, `frames` lists matching phase-local frame indices in
+input order. The per-run fraction is matches divided by saved frames.
+The mean gives each run one vote. The SEM is the sample standard
+deviation of those fractions divided by the square root of the number
+of runs. The 95% interval uses the two-sided Student t critical value
+with one fewer degree of freedom than runs. It is an approximate
+interval for the mean across runs under independent, roughly normal
+replica fractions. Frames within runs are correlated and contribute
+no extra degrees of freedom.
+
+JSON and CSV use fractions. Studio shows percentages and SEM in
+percentage points. Equal fractions give zero observed spread and
+`interval95` is null. The t limits are reported without clipping.
+A limit beyond 0–100% indicates a weak approximation for bounded data,
+especially near zero or one and with few replicas. Treat these numbers
+as descriptive. There is no multiple-comparison correction.
+
+### Three-start BRD4–JQ1 control
+
+This is the short protocol used for the Studio comparison, starting
+from the reviewed [pose 1 control](#measured-example). The seed-42
+startup was already available. We made new startups for 142 and 242
+and three fresh conditioning runs. To generate equivalent local files
+from an existing, reviewed docking folder, use empty output paths.
+
+```python
+from kidepolku import ComplexDynamics, bar
+
+model = ComplexDynamics.open("docking", pose=1)
+print(model.review)
+# Continue only after reviewing the pose, charge state and protocol.
+for seed in (42, 142, 242):
+    start = model.run(
+        seed=seed, steps=200, every=10, reviewed=True, directory=f"start{seed}"
+    )
+    start.equilibrate(
+        seed=seed + 42,
+        nvt_steps=250,
+        npt_steps=1000,
+        every=25,
+        pressure=1 * bar,
+        reviewed=True,
+        directory=f"eq{seed}",
+    )
+```
+
+OpenMM 8.6.1 CPU, one thread per run, 20,775 sites, 6,185 TIP3P waters,
+300 K target and 1 fs step. Each new preparation and 200-step startup
+took about 135–136 s. The three 1,250-step conditioning runs took
+about 150–168 s each. Local conditioning time starts at zero. Each
+run has 11 NVT frames from 0 to 0.250 ps and 40 NPT frames from 0.275
+to 1.250 ps. The two phases and the separate startup comparison are
+never pooled. This clock and DCD differ from the 3 ps water example.
+
+| NPT residue screen | Seed 42 | Seed 142 | Seed 242 | Mean (%) | SEM (percentage points) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A:PHE42 heavy contact | 21/40 | 34/40 | 35/40 | 75.00 | 11.27 |
+| A:ASN99 hydrogen geometry | 30/40 | 38/40 | 38/40 | 88.33 | 6.67 |
+| A:ASP103 water bridge | 1/40 | 0/40 | 0/40 | 0.83 | 0.83 |
+
+The A:ASP103 OD2 to D:LIG1 O13 connection passed only at seed 42,
+NPT frame 22 (0.825 ps). Its approximate interval spans −2.75% to
+4.42%. The A:ASN99 interval spans 59.65% to 117.02%. These examples
+illustrate the limitations of t intervals with three short runs.
+Each preparation had a minimization pass at the iteration cap.
+These windows cannot establish equilibrium, residence times or affinity.
+
+A separate MDAnalysis 2.11.0 DCD read with the same writer image
+counters and OpenMM bond topology matched heavy-contact pairs, 172
+direct hydrogen-geometry observations and single-water endpoints
+across all 153 conditioning samples. The reference water check used
+periodic oxygen-to-ligand distances and imaged candidate waters relative
+to the nearest ligand atom. A NumPy and SciPy check of 1,540 mean,
+SEM and interval values across phases and classes differed by at most
+1.34 × 10⁻¹⁵ in fractional units. Other interaction classes reuse
+the direct map rules. This comparison checks the saved geometry and
+arithmetic only.
+
+The bundled example's common protocol SHA-256 is
+`197950df2f4814f75751ebbfe3af1774d776896868fe9333145ae6eec52bc0ce`.
+The JSON export contains individual source and file digests.

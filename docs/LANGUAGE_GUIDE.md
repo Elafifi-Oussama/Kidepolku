@@ -223,6 +223,32 @@ take its place at the same two endpoint atoms. Read the
 [geometry and sampling limits](COMPLEX_MD.md#water-bridges) before
 interpreting the fractions. They cannot establish residence times.
 
+### Does the interaction recur across replicas?
+
+In **Protein–ligand → Compare replicas**, choose a phase and interaction
+class. The timelines show one independent startup per row. Use the same
+reviewed pose with distinct startup seeds such as 42, 142 and 242.
+
+```python
+from kidepolku import compare_interactions
+
+
+def compare_contacts(starts, conditioned):
+    report = compare_interactions(*conditioned, startups=starts)
+    for phase in report["stages"]:
+        for kind in ("contact", "hydrogen", "water_bridge"):
+            for row in phase["classes"][kind]["residues"]:
+                print(phase["ensemble"], row["residue"], row["occupancies"], row["sem"])
+    return report
+```
+
+Pass the original startups in the same order as their NVT + NPT runs.
+For startups alone, call `compare_interactions(*starts)`. Absent hits
+count as zero. Each replica has equal weight. The uncertainty comes
+from the variation between runs. Equal fractions give no usable
+interval. See [the comparison rules](COMPLEX_MD.md#interaction-replicas)
+for the limits of these short simulations.
+
 ### Check the startup before interpreting motion
 
 In Studio choose **Mode · General** to switch to **Molecular dynamics**

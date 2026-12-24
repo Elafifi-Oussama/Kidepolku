@@ -120,6 +120,39 @@ run from the current session. Opening the tool reads saved samples.
 See the [screening rules and limits](COMPLEX_MD.md#water-bridges)
 before interpreting these short, correlated samples.
 
+## Compare interaction replicas
+
+Open **Protein–ligand → Compare replicas** or **General → Analyze →
+Protein–ligand interaction replicas**. The first entry works offline.
+Select NVT or NPT, a class and a residue. Choose **Any residue** to
+count frames with at least one match anywhere. Use the site menu for a
+specific atom pair, donor–H–acceptor triple or ring pair. In **Water
+bridges**, sites refer to two solute endpoints. Water identity is local
+to each preparation.
+
+To compare your own trajectories in installed Studio, follow these steps.
+
+1. Use **Dock and simulate** once. Choose **Simulate pose** for one
+   reviewed pose. Keep its search result. Set **Startup seed** to 42,
+   review the setup, confirm and run. Use **Back to poses** and repeat
+   on the same pose with seeds 142 and 242. After editing a seed choose
+   **Review new seed** before confirming. The Vina search seed is separate.
+2. Optionally select each startup under **Equilibration & stability**.
+   Review a separate conditioning run for each, for example seeds 84,
+   184 and 284. Studio uses 500 NVT and 2,500 NPT steps here. The shorter
+   recorded comparison uses the [Python settings](COMPLEX_MD.md#interaction-replicas).
+3. In **Compare replicas** choose **My session runs**. Select just the
+   startups or just the corresponding NVT + NPT runs. Click **Compare
+   selected runs**. This reads saved data and starts no simulation.
+   Studio remembers eight recent runs, including parent startups. If
+   a parent has left the session, reopen the saved folders in Python.
+4. Teal marks a passing frame. SEM is the standard error across replica
+   fractions, shown in percentage points. The phase CSV exports fractions
+   on the 0–1 scale. **Replica JSON** includes the other phases, local
+   frame indices, seeds, protocol and hashes. The approximate 95% interval
+   can extend outside the physical range. No observed spread leaves the
+   interval unresolved. A short series cannot establish equilibrium.
+
 ## Inspect equilibration and stability
 
 In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &
