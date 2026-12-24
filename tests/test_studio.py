@@ -246,6 +246,7 @@ def test_studio_local_session(tmp_path: Path) -> None:
                 "/classroom.js",
                 "/classroom-ui.js",
                 "/analysis.js",
+                "/structure.js",
                 "/comparison.js",
                 "/projects.js",
             ]:

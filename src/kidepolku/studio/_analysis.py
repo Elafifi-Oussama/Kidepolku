@@ -21,6 +21,7 @@ from ..system import Box
 from ..trajectory import AtomIdentity, Trajectory, TrajectoryFrame
 from ..units import MPa, Quantity, fs, nm, ps
 from ._science import Data, _integer, _number
+from ._structure import alpha_carbons, contact_map, hydrogen_bond, movie
 
 _MAX_BYTES = 4 * 1024**2
 _MAX_STEP = 2**53 - 1
@@ -165,11 +166,11 @@ def _series(
     times: Sequence[Quantity],
     steps: Sequence[int],
     *,
-    rmsd: tuple[Diagnostics | None, tuple[str, ...]] | None = None,
+    diagnostic: tuple[Diagnostics | None, tuple[str, ...]] | None = None,
 ) -> Data:
     messages: Sequence[str]
-    if rmsd is not None:
-        report, messages = rmsd
+    if diagnostic is not None:
+        report, messages = diagnostic
     else:
         try:
             report = diagnose(values, times=times)
@@ -381,6 +382,31 @@ def _trajectory(trace: Trajectory, data: Data) -> Data:
     steps = [f.step for f in trace.frames]
     common = _metadata(trace)
     common.update(unit="nm", files_sha256=dict(trace.files_sha256))
+    if metric == "contact_map":
+        return common | contact_map(trace, data)
+    if metric == "hbonds":
+        return common | hydrogen_bond(trace, _selection(trace, data["sites"]), data)
+    if metric in ("viewer", "gyration"):
+        sites = (
+            alpha_carbons(trace)
+            if data["sites"] == "CA" and data["source"] == "dcd"
+            else _selection(trace, data["sites"])
+        )
+        if metric == "viewer":
+            return common | movie(trace, sites, data)
+        if trace.frames[0].image_flags is not None:
+            trace = trace.unwrap()
+        size = trace.gyration(sites, whole=data["whole"])
+        return dict(
+            **common,
+            title="Radius of gyration",
+            method="Mass-weighted about the instantaneous center of mass",
+            atom_ids=[a.serial for a in sites.atoms],
+            provenance=size.provenance,
+            **_series(
+                size.values, size.times, steps, diagnostic=(size.summary, size.warnings)
+            ),
+        )
     if metric == "rdf":
         return common | _rdf(trace, data)
     if metric == "msd":
@@ -438,7 +464,10 @@ def _trajectory(trace: Trajectory, data: Data) -> Data:
             if series.align
             else "Cartesian, no fit",
             **_series(
-                series.values, series.times, steps, rmsd=(series.summary, series.warnings)
+                series.values,
+                series.times,
+                steps,
+                diagnostic=(series.summary, series.warnings),
             ),
         )
     fit = _selection(trace, data["fit"])
@@ -481,9 +510,19 @@ def analyze(data: Data) -> Data:
             ("sites", "seeds", "independent", "first_lag", "last_lag", "justification")
         )
         names = tuple(f"path-{i + 1}.dump" for i in range(len(files)))
+    elif source == "dcd" and metric in ("contact_map", "gyration", "hbonds"):
+        fields.update(
+            {
+                "contact_map": ("cutoff_nm",),
+                "gyration": ("sites", "whole"),
+                "hbonds": ("sites", "angle_deg", "cutoff_nm"),
+            }[metric]
+        )
     elif source != "log":
         fields.add("sites")
-        if metric == "distance":
+        if metric == "viewer":
+            fields.add("coordinates")
+        elif metric == "distance":
             fields.add("cutoff_nm")
         elif metric == "rdf":
             fields.update(("radius_nm", "bins"))
@@ -494,7 +533,7 @@ def analyze(data: Data) -> Data:
         elif metric in ("rmsd", "rmsf"):
             fields.update(("reference", "whole", "align" if metric == "rmsd" else "fit"))
         else:
-            raise ValueError("Choose RMSD, RMSF, pair distance, RDF or MSD.")
+            raise ValueError("Choose an observable supported by this trajectory format.")
     if source in ("dump", "replicas"):
         fields.update(("units", "timestep_fs"))
         if data.get("units") != "real":

@@ -45,6 +45,11 @@ settings, file hashes and warnings as JSON. Read the
 [input requirements and example](docs/STUDIO_ANALYSIS.md) before interpreting
 a short or drifting series.
 
+Try **Analyze → Data source → Ubiquitin · OpenMM example**. Play the 3D
+Cα trace, inspect a residue contact map, follow the mass-weighted radius of
+gyration and check a specific hydrogen bond. The 31 saved frames include
+startup and span only 1.2 ps. [Generate and inspect your own mapped files](docs/STUDIO_ANALYSIS.md#inspect-a-protein).
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

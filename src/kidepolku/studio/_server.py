@@ -38,6 +38,7 @@ _ASSETS = {
     "/classroom.js": ("classroom.js", "text/javascript"),
     "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
+    "/structure.js": ("structure.js", "text/javascript"),
     "/analysis.js": ("analysis.js", "text/javascript"),
     "/comparison.js": ("comparison.js", "text/javascript"),
     "/projects.js": ("projects.js", "text/javascript"),
@@ -127,12 +128,13 @@ class Session:
 
     def dispatch(self, action: str, data: Data) -> Data:
         """Route small JSON requests. Only an explicit run may launch a provider."""
-        if action in ("analysis-example", "analysis-transport") and not data:
-            filename = (
-                "argon-analysis.json"
-                if action == "analysis-example"
-                else "argon-transport.json"
-            )
+        examples = {
+            "analysis-example": "argon-analysis.json",
+            "analysis-transport": "argon-transport.json",
+            "analysis-protein": "ubiquitin.json",
+        }
+        if action in examples and not data:
+            filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
         if action == "analyze":

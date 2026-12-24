@@ -37,6 +37,27 @@ to stay within the local examples and cache. Treat short runs as tests.
    include a trusted writer map for DCD and a whole starting selection for
    displacement analysis. Diagnostics cannot prove equilibration.
 
+### Inspect a protein in motion
+
+Under **Analyze → Data source**, select **Ubiquitin · OpenMM example**.
+Change **Observable** to ask four questions about the same frames.
+
+1. **3D trajectory viewer** — press **Play**, rotate the chain and pick
+   up to three Cα sites for a Cartesian distance or angle. The lines guide
+   the eye along the sequence.
+2. **Cα contact map** — choose two residues. At a cutoff of 0.8 nm, 351
+   distinct pairs came within the cutoff at least once, including neighbors.
+3. **Radius of gyration** — the mean for all 1,231 protein atoms was
+   1.190596 nm. There are too few samples for a reliable corrected SEM.
+4. **Hydrogen bond · assigned triple** — the Lys27 N–H and Ile23 O passed
+   both geometric criteria in 28 of 31 frames. Inspect the other three by
+   moving the cursor to orange points.
+
+This 1.2 ps recording includes startup after capped minimization. It cannot
+establish stability or a bond lifetime. For local files use **PDB + DCD +
+atom map**. [Check the writer metadata and thresholds](STUDIO_ANALYSIS.md#inspect-a-protein)
+before interpreting the results.
+
 ### Inspect structure and diffusion
 
 In **Analyze**, select **RDF**. The highest shell of the recorded 216-site

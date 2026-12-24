@@ -136,7 +136,7 @@ class HydrogenBonds:
 
 def hbonds(
     trace: Trajectory,
-    topology: Topology,
+    topology: Topology | None,
     donor: int,
     hydrogen: int,
     acceptor: int,
@@ -146,8 +146,18 @@ def hbonds(
     """Match serials to the reviewed topology and measure the angle at hydrogen."""
     check_cells(trace)
     labels = [(a.serial, a.name, a.resid, a.resname) for a in trace.atoms]
-    if labels != [(a.id, a.name, a.residue_id, a.residue_name) for a in topology.atoms]:
-        raise ValueError("Topology identity or order differs from trajectory.")
+    if topology is None:
+        if trace.site_data is None:
+            raise ValueError(
+                "Supply an explicit topology or a trusted writer map with bonds."
+            )
+        edges = [set(edge) for edge in trace.site_data.bonds]
+        digest = trace.site_data.source_sha256
+    else:
+        if labels != [(a.id, a.name, a.residue_id, a.residue_name) for a in topology.atoms]:
+            raise ValueError("Topology identity or order differs from trajectory.")
+        edges = [set(b.atom_ids) for b in topology.bonds]
+        digest = topology.source_sha256
     serials = [item[0] for item in labels]
     ids = (donor, hydrogen, acceptor)
     if len(set(ids)) != 3 or any(type(i) is not int or i not in serials for i in ids):
@@ -155,7 +165,7 @@ def hbonds(
     d, h, a = (serials.index(i) for i in ids)
     if trace.atoms[h].element != "H" or any(trace.atoms[i].element == "H" for i in (d, a)):
         raise ValueError("Confirm the hydrogen and two heavy sites.")
-    bonded = [set(b.atom_ids) for b in topology.bonds if hydrogen in b.atom_ids]
+    bonded = [edge for edge in edges if hydrogen in edge]
     if bonded != [{donor, hydrogen}]:
         raise ValueError("Require one assigned donor–hydrogen bond.")
     cutoff = magnitude(max_distance, nm, "D–A cutoff")
@@ -201,7 +211,7 @@ def hbonds(
             serials_DHA=ids,
             max_distance_nm=cutoff,
             min_angle_degrees=min_angle_degrees,
-            topology_sha256=topology.source_sha256,
+            topology_sha256=digest,
             files_sha256=dict(trace.files_sha256),
             frames=trace.frame_indices,
             uncertainty="Descriptive events only.",

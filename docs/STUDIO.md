@@ -17,6 +17,13 @@ inputs or closing the dialog. The analysis does not create a project or a
 run record. See [trajectory analysis](STUDIO_ANALYSIS.md) for selections,
 image flags, time conventions, diagnostics and the input size limits.
 
+For a protein, select **Ubiquitin · OpenMM example** under **Data source**.
+Use **Play** or step through the 76 Cα positions, then choose a contact,
+a mass-weighted size or one explicitly assigned hydrogen bond under
+**Observable**. The [protein walkthrough](STUDIO_ANALYSIS.md#inspect-a-protein)
+explains the required topology evidence. The 3D viewer also accepts a
+LAMMPS custom dump as points identified by atom ID.
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment

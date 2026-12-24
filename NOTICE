@@ -40,3 +40,10 @@ coordinates from chain A of PDB entry 1UBQ, S. Vijay-Kumar, C. E. Bugg
 and W. J. Cook, https://doi.org/10.2210/pdb1UBQ/pdb. Coordinate data
 are available under CC0 1.0, https://www.wwpdb.org/about/usage-policies.
 Kidepolku draws the trace and computes teaching distances locally.
+
+Studio protein trajectory
+
+The recorded Studio protein example starts from the same 1UBQ entry
+credited above. The reported frames and observables come from a short
+Kidepolku OpenMM simulation of a prepared, solvated model. They are
+computed data and do not represent additional experimental measurements.

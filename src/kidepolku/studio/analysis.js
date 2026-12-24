@@ -2,6 +2,12 @@
 
 // The server computes every observable. The portable page only displays recorded outputs.
 const StudioAnalysis = (() => {
+  const structure = {
+    viewer: "3D trajectory viewer",
+    contact_map: "Cα contact map",
+    gyration: "Radius of gyration",
+    hbonds: "Hydrogen bond · assigned triple",
+  };
   const traces = {
     rmsd: "RMSD · deviation from a frame",
     rmsf: "RMSF · fluctuation per atom",
@@ -47,6 +53,7 @@ const StudioAnalysis = (() => {
     return e.intercept_nm2 + 6 * e.mean * r.lag_ps[i];
   }
   function csv(r) {
+    if (["viewer", "contact_map", "hbonds"].includes(r.metric)) return StudioStructure.csv(r);
     if (r.centers_nm) {
       return (
         [
@@ -109,6 +116,14 @@ const StudioAnalysis = (() => {
           ? "Mean square displacement in square nm by lag in ps"
           : r.title + " in " + r.unit + (profile ? " by atom ID" : " over time in ps"),
     );
+    if (r.present) {
+      graph.querySelectorAll("circle").forEach((el, i) => {
+        if (!r.present[i]) {
+          el.setAttribute("fill", "#bd4b0d");
+          el.setAttribute("r", 4.5);
+        }
+      });
+    }
     const mark = document.createElementNS(graph.namespaceURI, "line");
     for (const [key, value] of Object.entries({
       y1: 13,
@@ -175,6 +190,9 @@ const StudioAnalysis = (() => {
           number(r.values[i]) +
           " " +
           r.unit;
+      if (r.present)
+        reading.textContent +=
+          " · " + number(r.angles_deg[i]) + "° · " + (r.present[i] ? "Present" : "Absent");
       slider.setAttribute("aria-valuetext", reading.textContent);
     };
     slider.oninput = move;
@@ -197,7 +215,7 @@ const StudioAnalysis = (() => {
     const diag = r.diagnostics;
     const e = r.estimate;
     const stats = node("div", "", "analysis-stats");
-    const peak = Math.max(...r.values);
+    const peak = r.values ? Math.max(...r.values) : 0;
     const title = node("div", "", "analysis-heading");
     title.append(
       node("h2", r.title + " · " + (e ? e.unit : r.centers_nm ? "g(r)" : r.unit)),
@@ -216,7 +234,37 @@ const StudioAnalysis = (() => {
     if (r.reference !== undefined) info.push("Reference frame " + r.reference);
     if (r.metric === "distance") info.push("IDs " + r.atom_ids.join(" and "));
     panel.replaceChildren(title, node("small", info.filter(Boolean).join(" · ")));
-    if (e) {
+    if (r.metric === "viewer") {
+      StudioStructure.movie(panel, r);
+    } else if (r.metric === "contact_map") {
+      stats.append(
+        stat("Cα sites", r.atom_ids.length),
+        stat("Pairs seen", r.pairs_seen),
+        stat("In all frames", r.persistent_pairs),
+      );
+      panel.append(
+        stats,
+        node("p", "Nearest Cα distance < " + number(r.cutoff_nm) + " nm", "analysis-method"),
+      );
+      StudioStructure.contacts(panel, r);
+    } else if (r.metric === "hbonds") {
+      stats.append(
+        stat("Present", r.present.filter(Boolean).length + " / " + count),
+        stat("Occupancy", fmt(+(100 * r.occupancy).toFixed(2)) + "%"),
+        stat("Min angle", fmt(+Math.min(...r.angles_deg).toFixed(2)) + "°"),
+      );
+      panel.append(
+        node("p", r.labels.join(" → "), "analysis-method"),
+        node(
+          "small",
+          "D–A < " +
+            number(r.cutoff_nm) +
+            " nm and D–H–A > " +
+            number(r.angle_deg) +
+            "°. Orange points fail at least one test.",
+        ),
+      );
+    } else if (e) {
       stats.append(
         stat("Mean D", number(e.mean)),
         stat("Replica SEM", number(e.sem)),
@@ -253,7 +301,7 @@ const StudioAnalysis = (() => {
         ),
       );
     }
-    panel.append(stats);
+    if (r.values) panel.append(stats);
     if (e) {
       const [a, b] = e.fit_lags;
       panel.append(
@@ -272,7 +320,7 @@ const StudioAnalysis = (() => {
         ),
       );
     }
-    panel.append(plot(r, profile));
+    if (r.values) panel.append(plot(r, profile));
     if (e) {
       const details = node("details", "", "analysis-replicas");
       details.append(node("summary", "Estimates by seed · " + e.unit));
@@ -326,7 +374,7 @@ const StudioAnalysis = (() => {
         "small",
         r.method +
           ". " +
-          (profile || r.lag_ps || r.centers_nm
+          (profile || !r.values || r.present || r.lag_ps || r.centers_nm
             ? ""
             : "All samples included. Diagnostics cannot prove equilibration."),
       ),
@@ -351,7 +399,7 @@ const StudioAnalysis = (() => {
           ),
         ),
       );
-    const { values, times_ps, steps, ...details } = r;
+    const { values, times_ps, steps, positions_nm, counts, ...details } = r;
     panel.append(
       controls,
       fold("Settings, diagnostics and file hashes", JSON.stringify(details, null, 2)),
@@ -371,6 +419,7 @@ const StudioAnalysis = (() => {
     const panel = node("section", "", "analysis-panel");
     const source = choice({
       example: "Argon · recorded example",
+      protein: "Ubiquitin · OpenMM example",
       dump: "LAMMPS · custom dump",
       replicas: "LAMMPS · diffusion replicas",
       log: "LAMMPS · thermo log",
@@ -395,6 +444,8 @@ const StudioAnalysis = (() => {
       examples,
       revision = 0;
     function clear() {
+      disposeMotion?.();
+      disposeMotion = null;
       revision++;
       issue.replaceChildren();
       panel.replaceChildren(
@@ -409,19 +460,21 @@ const StudioAnalysis = (() => {
       clear();
       const m = metric.value;
       fields.replaceChildren();
-      const example = source.value === "example";
+      const example = ["example", "protein"].includes(source.value);
       submit.hidden = example || !!demo;
       if (example) {
         note.textContent =
-          m === "diffusion"
-            ? "Separate NVT example · 125 argon atoms at 85 K · five seeds · 80 frames per path, every 0.4 ps after 40 ps of warmup. A short demonstration."
-            : "216 argon atoms · NVT at 85 K · 2 fs timestep. Saved every 10 steps for 4 ps. These short LAMMPS results include startup.";
+          source.value === "protein"
+            ? "PDB 1UBQ · chain A · OpenMM in water, 300 K. 31 frames including startup. Minimization reached its iteration cap. This 1.2 ps sample cannot establish stability."
+            : m === "diffusion"
+              ? "Separate NVT example · 125 argon atoms at 85 K · five seeds · 80 frames per path, every 0.4 ps after 40 ps of warmup. A short demonstration."
+              : "216 argon atoms · NVT at 85 K · 2 fs timestep. Saved every 10 steps for 4 ps. These short LAMMPS results include startup.";
         show(panel, examples[m]);
         return;
       }
       if (demo) {
         note.textContent =
-          "The portable preview includes the argon example. Install Studio to analyze your own files.";
+          "The portable preview includes recorded argon and protein examples. Install Studio to analyze your own files.";
         panel.replaceChildren(
           node("h2", "Open installed Studio"),
           node(
@@ -436,12 +489,79 @@ const StudioAnalysis = (() => {
         "4 MiB total · 2–2,000 regular samples · up to 4,000 atoms and 50,000 positions. Use trusted files only.";
       request = () => ({});
       if (m in thermal) return;
+      if (m === "contact_map") {
+        const cutoff = input("number", "0.8");
+        fields.append(
+          field("Cα cutoff (nm)", cutoff),
+          node(
+            "small",
+            "All distinct pairs of carbon sites named CA, including sequence neighbors. Requires an orthorhombic cell.",
+          ),
+        );
+        request = () => ({ cutoff_nm: cutoff.valueAsNumber });
+        return;
+      }
+      if (m === "hbonds") {
+        const ids = ["Donor", "Hydrogen", "Acceptor"].map((label) => {
+          const el = input("number");
+          el.min = 1;
+          el.step = 1;
+          fields.append(field(label + " serial", el));
+          return el;
+        });
+        const cutoff = input("number", "0.35"),
+          angle = input("number", "150");
+        fields.append(
+          field("Maximum D–A (nm)", cutoff),
+          field("Minimum D–H–A (degrees)", angle),
+          node(
+            "small",
+            "Assign a donor, its bonded H and an acceptor using PDB serials. The writer map must include bonds. Both limits are strict.",
+          ),
+        );
+        request = () => ({
+          sites: ids.map((el) => el.valueAsNumber).join(","),
+          cutoff_nm: cutoff.valueAsNumber,
+          angle_deg: angle.valueAsNumber,
+        });
+        return;
+      }
       const pair = m === "distance",
         dcd = source.value === "dcd";
       const sites = input("text", pair ? "" : "all");
       sites.placeholder = pair ? "e.g. 1,2" : "all or 1,3-6";
       fields.append(field((pair ? "Two " : "") + (dcd ? "PDB serials" : "Atom IDs"), sites));
-      if (m === "rdf") {
+      if (m === "viewer") {
+        const mode = choice({
+          "": "Choose coordinates",
+          saved: "Saved · points only",
+          continuous: "Continuous · use image flags",
+        });
+        mode.required = true;
+        fields.append(
+          field("Playback positions", mode),
+          node(
+            "small",
+            dcd
+              ? "Enter CA for a continuous Cα trace, all for every site or a serial list. Continuous playback requires reliable images and a whole starting structure."
+              : "Use all or a list of IDs. Continuous playback requires ix iy iz. No atom types or bonds are inferred.",
+          ),
+        );
+        request = () => ({ sites: sites.value.trim(), coordinates: mode.value });
+      } else if (m === "gyration") {
+        const whole = input("checkbox");
+        fields.append(
+          node(
+            "small",
+            "Use all, CA or a serial list. Requires masses in the writer map. Image flags restore continuity when available.",
+          ),
+          check(
+            "I confirm that the selected structure is whole in each analyzed frame.",
+            whole,
+          ),
+        );
+        request = () => ({ sites: sites.value.trim(), whole: whole.checked });
+      } else if (m === "rdf") {
         const radius = input("number", "1"),
           bins = input("number", "50"),
           confirmed = input("checkbox");
@@ -578,16 +698,20 @@ const StudioAnalysis = (() => {
       metric = choice(
         kind === "example"
           ? { ...traces, ...transport, ...thermal }
-          : kind === "log"
-            ? thermal
-            : kind === "replicas"
-              ? transport
-              : traces,
+          : kind === "protein"
+            ? structure
+            : kind === "dcd"
+              ? { ...traces, ...structure }
+              : kind === "log"
+                ? thermal
+                : kind === "replicas"
+                  ? transport
+                  : { ...traces, viewer: structure.viewer },
       );
       metric.onchange = controls;
       inputs.append(field("Observable", metric));
       files = [];
-      if (kind !== "example" && !demo) {
+      if (!["example", "protein"].includes(kind) && !demo) {
         const labels =
           kind === "dcd"
             ? ["PDB topology", "DCD trajectory", "Writer map (.atoms.json)"]
@@ -633,7 +757,7 @@ const StudioAnalysis = (() => {
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (demo || source.value === "example") return;
+      if (demo || ["example", "protein"].includes(source.value)) return;
       clear();
       const active = revision;
       const selected = files.flatMap((el) => Array.from(el.files));
@@ -675,7 +799,11 @@ const StudioAnalysis = (() => {
         ? demo.analysis
         : Object.assign(
             {},
-            ...(await Promise.all([api("analysis-example"), api("analysis-transport")])),
+            ...(await Promise.all([
+              api("analysis-example"),
+              api("analysis-transport"),
+              api("analysis-protein"),
+            ])),
           );
       source.disabled = false;
       source.onchange = configure;

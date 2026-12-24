@@ -1805,3 +1805,56 @@ dd {
 .analysis-replicas div { padding: 5px 0; border-bottom: 1px solid var(--rule); }
 .analysis-replicas small { margin-top: 8px; }
 .analysis-stats { overflow-wrap: anywhere; }
+.trajectory-stage {
+  position: relative;
+  height: clamp(235px, 42vh, 418px);
+  margin: 14px 0;
+  background: radial-gradient(ellipse at 50% 40%, white 18%, #eff5f8);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.trajectory-toolbar, .contact-select {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.trajectory-toolbar button { padding: 6px 12px; }
+.trajectory-toolbar .primary { width: auto; min-width: 76px; margin: 0; }
+.analysis-panel > input[type=range] { width: 100%; margin: 16px 0 7px; accent-color: var(--teal); }
+.analysis-panel > output {
+  display: block;
+  background: var(--mist);
+  color: var(--ink);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  padding: 9px;
+  margin: 7px 0;
+}
+.trajectory-sites { min-height: 2em; }
+.analysis-panel canvas:focus-visible { outline: 3px solid #24588b; }
+.analysis-panel .contact-grid {
+  position: static;
+  width: min(100%, 410px);
+  height: auto;
+  margin: 5px auto;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.contact-select select {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  color: var(--ink);
+  background: white;
+}
+.contact-legend { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 8px 0; font-size: 12px; }
+.contact-legend i { width: 150px; height: 9px; border-radius: 4px; background: linear-gradient(90deg, #f3f7fa,#056565); }
+@media (max-width: 580px) {
+  .trajectory-toolbar { gap: 5px; }
+  .trajectory-toolbar button { font-size: 12px; padding: 5px 8px; }
+  .contact-select select { font-size: 12px; padding: 7px 3px; }
+}

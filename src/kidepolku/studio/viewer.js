@@ -8,7 +8,8 @@ class MoleculeView {
     this.hydrogen = true;
     this.picks = [];
     this.pointers = new Map();
-    new ResizeObserver(() => this.draw()).observe(canvas);
+    this.observer = new ResizeObserver(() => this.draw());
+    this.observer.observe(canvas);
     canvas.addEventListener("pointerdown", (e) => {
       if (!this.data) return;
       canvas.setPointerCapture(e.pointerId);
@@ -125,6 +126,20 @@ class MoleculeView {
     );
     this.draw();
   }
+  frame(points) {
+    // Reproject saved 3D coordinates through the current camera without refitting.
+    this.data.points = points;
+    this.xyz = points.map((point) =>
+      [0, 1, 2].map((j) =>
+        this.axes.reduce((v, axis, k) => v + (point[k] - this.mid[k]) * axis[j], 0),
+      ),
+    );
+    this.draw();
+  }
+  dispose() {
+    this.observer.disconnect();
+    if (this.pending) cancelAnimationFrame(this.pending);
+  }
   moveAtom(point) {
     const i = this.editId - 1,
       prev = this.data.points[i];
@@ -201,6 +216,8 @@ class MoleculeView {
       O: [225, 48, 53],
       N: [36, 95, 215],
       F: [47, 179, 128],
+      S: [215, 161, 41],
+      P: [194, 91, 28],
     };
     const radii = { H: 0.0295, C: 0.047, O: 0.044, N: 0.046, F: 0.044 };
     const atoms = (this.projected = this.xyz.map(([x, y, z], i) => {
@@ -211,7 +228,7 @@ class MoleculeView {
         x: w / 2 - 13 * d + (x - this.shift[0]) * unit,
         y: h / 2 - (y - this.shift[1]) * unit,
         z: z * unit,
-        r: radii[symbol] * unit,
+        r: (this.data.ca ? 0.095 : radii[symbol] || 0.052) * unit,
         show: this.hydrogen || symbol !== "H",
       };
     }));
@@ -243,7 +260,7 @@ class MoleculeView {
         flat = Math.hypot(vx, vy),
         len = Math.hypot(flat, vz);
       if (flat < 0.001) continue;
-      const r = unit * 0.0128,
+      const r = unit * (this.data.ca ? 0.054 : 0.0128),
         ux = vx / flat,
         uy = vy / flat;
       const left = Math.max(0, Math.floor(Math.min(a.x, b.x) - r)),
@@ -268,13 +285,14 @@ class MoleculeView {
             side * uy - (c * ux * vz) / len,
             -side * ux - (c * uy * vz) / len,
             (c * flat) / len,
-            shaft,
+            this.data.palette?.[i - 1] || shaft,
             ao,
           );
         }
     }
     for (const a of atoms) {
       if (!a.show) continue;
+      const color = this.data.palette?.[a.id - 1] || colors[a.symbol] || [63, 135, 156];
       const left = Math.max(0, Math.floor(a.x - a.r)),
         right = Math.min(w, Math.ceil(a.x + a.r));
       const top = Math.max(0, Math.floor(a.y - a.r)),
@@ -286,7 +304,7 @@ class MoleculeView {
             disc = 1 - dx * dx - dy * dy;
           if (disc < 0) continue;
           const dz = Math.sqrt(disc);
-          shade(x, y, a.z + a.r * dz, dx, dy, dz, colors[a.symbol], 1);
+          shade(x, y, a.z + a.r * dz, dx, dy, dz, color, 1);
         }
     }
     ctx.putImageData(image, 0, 0);
@@ -313,7 +331,7 @@ class MoleculeView {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = a.symbol === "H" ? "#192d40" : "white";
-        ctx.fillText(a.symbol + a.id, a.x, a.y);
+        ctx.fillText(this.data.serials?.[a.id - 1] ?? a.symbol + a.id, a.x, a.y);
       }
     }
   }

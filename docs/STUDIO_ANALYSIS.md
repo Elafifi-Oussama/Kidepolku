@@ -235,3 +235,111 @@ limits. The interval represents variation across these five paths only.
 It excludes model bias, thermostat effects, fit-window dependence and
 finite-size errors. This short demonstration cannot establish a converged
 bulk transport coefficient or a comparison to experimental argon.
+
+## Inspect a protein
+
+Choose **Analyze → Data source → Ubiquitin · OpenMM example**. All four
+observables use one recorded trajectory. You can explore it without OpenMM.
+To write a new one, use the following commands in a checkout with Python 3.12
+and an unused output directory. The first run downloads PDB entry
+[1UBQ](https://doi.org/10.2210/pdb1UBQ/pdb). Add `--offline` to the example
+command if the record is already cached.
+
+```bash
+python -m pip install ".[rdkit,openmm,mdanalysis]"
+python examples/ubiquitin_analysis.py --output ubiquitin
+kidepolku studio --offline
+```
+
+Open **Analyze → PDB + DCD + atom map** and select `protein.pdb`,
+`protein.dcd` and `protein.dcd.atoms.json` from the output directory.
+Confirm the source and choose an observable. Keep `run.json` for hashes,
+preparation, engine, seeds and minimization status. The existing NPT protein
+example has a different output contract. An arbitrary DCD is insufficient.
+
+### How to read each result
+
+- **3D trajectory viewer** plays actual saved frames in sequence. No fit
+  or interpolation is applied. Drag or use arrow keys to rotate. Use **Back**,
+  **Next** or the slider to inspect times in ps. Select two or three sites
+  for a Cartesian distance or angle in the displayed coordinates. Such
+  distances can cross a periodic boundary. **Saved** shows points only.
+  **Continuous** uses absolute image flags, a fixed orthorhombic cell and
+  corrected displacements strictly below half a side between frames. Verify
+  that the starting molecule is whole. For mapped DCD use `CA` in continuous
+  mode for a guide trace connecting consecutive residue numbers within each
+  chain. Those links indicate sequence order. For `all` or a serial list,
+  continuous mode shows only writer-declared bonds within that selection.
+  LAMMPS dumps support points and IDs only.
+- **Cα contact map** selects carbon atoms named CA, at most one per chain
+  and residue number. Check this convention against the topology. A contact
+  requires minimum-image distance strictly below the chosen cutoff in an
+  orthorhombic cell. Both axes run in file order. Each cell reports the
+  fraction of saved frames with contact. Neighbors are included, the diagonal
+  is excluded and CSV lists each unordered pair once. Use 2–200 sites with
+  at most 250,000 pair-frame checks.
+- **Radius of gyration** measures the square root of the mass-weighted
+  mean squared distance from the instantaneous center of mass. Select
+  `all`, `CA` or PDB serials. Studio unwraps when image flags exist. Confirm
+  that the selection is whole in each frame. Displacement continuity alone
+  cannot establish this. Corrected SEM is withheld if unresolved.
+- **Hydrogen bond · assigned triple** takes three PDB serials in donor,
+  hydrogen, acceptor order. The hydrogen must have exactly one declared
+  bond to the assigned donor. Check chemistry and protonation yourself.
+  Studio measures the nearest-image donor–acceptor distance and the
+  D–H–A angle at H in each orthorhombic cell. Both inequalities are strict.
+  A point outside either threshold is orange. Occupancy counts saved frames,
+  without a lifetime estimate or independent-sample uncertainty.
+
+For the last two tools the trusted writer map must also include an
+`analysis` object with `pdb_sha256` for the exact PDB bytes, `masses_g_mol`
+(one finite positive mass per atom in DCD order) and `bonds` (unique pairs
+of distinct PDB serials). The writer obtains these from the OpenMM system
+and topology. Hashes detect changed inputs. They cannot validate the writer's
+chemical assignments. Older maps still work for observables that do not need
+those fields.
+
+### Use the same data in Python
+
+Check serials against the printed identities before reusing this assignment.
+
+```python
+from kidepolku import Trajectory, nm
+
+trace = Trajectory.open("ubiquitin/protein.pdb", "ubiquitin/protein.dcd")
+continuous = trace.unwrap()
+protein = continuous.select(indices=range(len(continuous.atoms)))
+size = continuous.gyration(protein, whole=True)
+ca = trace.select(atom_name="CA", element="C")
+pairs = trace.contacts(ca, ca, 0.8 * nm, exclude_same_residue=True)
+bond = trace.hbonds(
+    donor=417,
+    hydrogen=418,
+    acceptor=358,
+    max_distance=0.35 * nm,
+    min_angle_degrees=150,
+)
+print(size.values[0], sum(n > 0 for n in pairs.counts), bond.occupancy)
+```
+
+### What was checked
+
+The recording used OpenMM 8.6.1 on CPU, [the reviewed 1UBQ preparation](OPENMM.md),
+Amber ff14SB, TIP3P, PME and a fixed box with solvent and ions. The model
+retains low-occupancy sites in residues 73–76. Of 17,171 simulated atoms,
+only chain A (1,231 atoms) was exported. NVT Langevin middle integration
+targeted 300 K with 1/ps friction, velocity seed 42 and integrator seed 43.
+The run saved step 0 and every 20 steps through step 600 at 2 fs per step.
+The constrained minimization reached the iteration cap. The 31 frames
+include startup and span only 1.2 ps. This checks analysis and export.
+It cannot establish convergence, equilibrium or protein stability.
+
+| Recorded result | Cross-check on the same files |
+| --- | --- |
+| 76 Cα sites, 75 guide links | MDTraj coordinates plus writer images differed by at most 2.87 × 10⁻⁷ nm |
+| Mean whole-protein radius 1.190596 nm, no corrected SEM | NumPy mass moments on MDTraj coordinates with the same masses differed by at most 2.52 × 10⁻⁸ nm per frame |
+| 351 pairs below 0.8 nm at least once, 303 throughout | All 2,850 pair counts agreed with periodic MDTraj distances |
+| Lys27 N–H to Ile23 O, D–A < 0.35 nm and D–H–A > 150°, 28/31 frames | MDTraj agreed on every event. Maximum differences were below 2.48 × 10⁻⁷ nm and 0.000139° |
+
+These comparisons test the same coordinates and writer evidence. A new
+simulation can produce different frames and counts.

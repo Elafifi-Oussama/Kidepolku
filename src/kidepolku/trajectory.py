@@ -20,7 +20,7 @@ from ._rmsd import RMSDSeries, measure_rmsd
 from .diffusion import MSDSeries, measure_msd
 from .system import Box
 from .topology import Topology
-from .units import Quantity, angstrom, fs, nm, ps
+from .units import Quantity, angstrom, fs, g_per_mol, nm, ps
 
 _READER_VERSION = "2.11.0"
 _Images = tuple[tuple[int, int, int], ...]
@@ -125,9 +125,61 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+@dataclass(frozen=True)
+class SiteData:
+    """Optional DCD writer evidence bound to a specific labelled PDB and atom order."""
+
+    atoms: tuple[AtomIdentity, ...]
+    masses: tuple[Quantity, ...]
+    bonds: tuple[tuple[int, int], ...]
+    source_sha256: str
+
+
+def _site_data(
+    record: object, atoms: tuple[AtomIdentity, ...], pdb_hash: str, map_hash: str
+) -> SiteData:
+    if not isinstance(record, dict) or set(record) != {
+        "pdb_sha256",
+        "masses_g_mol",
+        "bonds",
+    }:
+        raise ValueError("Writer analysis needs pdb_sha256, masses_g_mol and bonds.")
+    if record["pdb_sha256"] != pdb_hash:
+        raise ValueError("PDB SHA-256 differs from the writer's analysis metadata.")
+    masses = record["masses_g_mol"]
+    if (
+        not isinstance(masses, list)
+        or len(masses) != len(atoms)
+        or any(type(x) not in (int, float) or not 0 < x < math.inf for x in masses)
+    ):
+        raise ValueError(
+            "Require one finite positive mass in g/mol per mapped atom, in order."
+        )
+    serials = {a.serial for a in atoms}
+    pairs = record["bonds"]
+    if not isinstance(pairs, list):
+        raise ValueError("Supply bonds as pairs of PDB serials.")
+    bonds: set[tuple[int, int]] = set()
+    for pair in pairs:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or any(type(i) is not int or i not in serials for i in pair)
+            or pair[0] == pair[1]
+        ):
+            raise ValueError("A bond must join two distinct mapped PDB serials.")
+        edge = (min(pair), max(pair))
+        if edge in bonds:
+            raise ValueError("Duplicate bond in the writer map.")
+        bonds.add(edge)
+    return SiteData(
+        atoms, tuple(m * g_per_mol for m in masses), tuple(sorted(bonds)), map_hash
+    )
+
+
 def _atom_map(
-    raw: bytes, digest: str
-) -> tuple[tuple[AtomIdentity, ...], _Clock, tuple[_Images, ...] | None]:
+    raw: bytes, digest: str, pdb_hash: str
+) -> tuple[tuple[AtomIdentity, ...], _Clock, tuple[_Images, ...] | None, SiteData | None]:
     try:
         record = json.loads(raw)
         expected_hash = record["dcd_sha256"]
@@ -155,7 +207,12 @@ def _atom_map(
     if type(dt) not in (int, float) or not math.isfinite(dt) or dt <= 0:
         raise ValueError("Supply the writer's positive, finite timestep_fs.")
     images = _images(record["image_flags"], len(atoms)) if "image_flags" in record else None
-    return atoms, _Clock(origin, stride, dt * fs), images
+    data = (
+        _site_data(record["analysis"], atoms, pdb_hash, hashlib.sha256(raw).hexdigest())
+        if "analysis" in record
+        else None
+    )
+    return atoms, _Clock(origin, stride, dt * fs), images, data
 
 
 def _check_pdb(text: str) -> None:
@@ -204,6 +261,7 @@ class Trajectory:
     reader_version: str
     transforms: tuple[str, ...] = ()
     alignments: tuple[Alignment, ...] = ()
+    site_data: SiteData | None = None
 
     @property
     def frame_indices(self) -> tuple[int, ...]:
@@ -211,6 +269,8 @@ class Trajectory:
         return tuple(frame.index for frame in self.frames)
 
     def _check_identities(self) -> None:
+        if self.site_data is not None and self.site_data.atoms != self.atoms:
+            raise ValueError("Writer analysis data and trajectory identities differ.")
         for frame in self.frames:
             if frame.atoms != self.atoms or len(frame.positions) != len(self.atoms):
                 raise ValueError(
@@ -284,10 +344,26 @@ class Trajectory:
         return rmsf(self, selection, fit, reference, block_size)
 
     def gyration(
-        self, selection: Selection, *, masses: Mapping[int, Quantity], whole: bool
+        self,
+        selection: Selection,
+        *,
+        masses: Mapping[int, Quantity] | None = None,
+        whole: bool,
     ) -> Gyration:
         """Measure whole-coordinate mass-weighted radii using masses keyed by PDB serial."""
         self._check_identities()
+        if masses is None:
+            if not isinstance(selection, Selection) or selection.topology != self.atoms:
+                raise ValueError(
+                    "Supply a selection with the same ordered atom identities."
+                )
+            if self.site_data is None:
+                raise ValueError(
+                    "Supply explicit masses or a trusted writer map with masses_g_mol."
+                )
+            masses = {
+                self.atoms[i].serial: self.site_data.masses[i] for i in selection.indices
+            }
         return gyration(self, selection, masses, whole)
 
     def contacts(
@@ -299,7 +375,7 @@ class Trajectory:
 
     def hbonds(
         self,
-        topology: Topology,
+        topology: Topology | None = None,
         *,
         donor: int,
         hydrogen: int,
@@ -401,8 +477,10 @@ class Trajectory:
                 f"Missing writer's atom map {sidecar.name}. DCD alone cannot prove atom order."
             ) from exc
         digest = _digest(dcd)
-        expected, clock, images = _atom_map(mapping, digest)
         raw = pdb.read_bytes()
+        expected, clock, images, data = _atom_map(
+            mapping, digest, hashlib.sha256(raw).hexdigest()
+        )
         text = raw.decode("ascii")
         _check_pdb(text)
         try:
@@ -475,4 +553,4 @@ class Trajectory:
             dcd.name: digest,
             sidecar.name: hashlib.sha256(mapping).hexdigest(),
         }
-        return cls(atoms, frames, MappingProxyType(hashes), mda.__version__)
+        return cls(atoms, frames, MappingProxyType(hashes), mda.__version__, site_data=data)
