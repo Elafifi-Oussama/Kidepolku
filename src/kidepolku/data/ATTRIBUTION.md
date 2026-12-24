@@ -106,6 +106,13 @@ and [JQ1](https://files.rcsb.org/ligands/download/JQ1.cif) control
 [ligand motion protocol](../../../docs/COMPLEX_MD.md#ligand-stability)
 for the reference frames and data checks. The pocket subset is for display.
 
+`studio/pocket-dynamics.json.gz` contains [ten pocket measurements](../../../docs/POCKET_DYNAMICS.md)
+and selected coordinates from three Kidepolku conditioning trajectories
+of the same [3MXF](https://doi.org/10.2210/pdb3MXF/pdb) and
+[JQ1](https://files.rcsb.org/ligands/download/JQ1.cif) control
+([wwPDB CC0](https://www.wwpdb.org/about/usage-policies)). Each trajectory
+retains its own hashes and uses the same fixed residue selection.
+
 ### Isolated BRD4 measurements
 
 `studio/protein-water.json.gz` contains measurements calculated with

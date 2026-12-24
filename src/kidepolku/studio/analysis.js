@@ -484,6 +484,7 @@ const StudioAnalysis = (() => {
       "water-bridges": "Protein–ligand water bridges",
       "interaction-replicas": "Protein–ligand interaction replicas",
       "ligand-stability": "Ligand stability",
+      "pocket-dynamics": "Pocket dynamics",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -913,6 +914,7 @@ const StudioAnalysis = (() => {
       "water-bridges",
       "interaction-replicas",
       "ligand-stability",
+      "pocket-dynamics",
     ]);
     function configure() {
       if (profile) StudioModes.highlight(form, source.value);
@@ -941,11 +943,13 @@ const StudioAnalysis = (() => {
           );
           return;
         }
-        if (kind === "interaction-replicas" || kind === "ligand-stability") {
+        if (
+          ["interaction-replicas", "ligand-stability", "pocket-dynamics"].includes(kind)
+        ) {
           StudioInteractionReplicas.open(
             panel,
             () => active === revision && !!visible(),
-            kind === "ligand-stability",
+            kind,
           );
           return;
         }

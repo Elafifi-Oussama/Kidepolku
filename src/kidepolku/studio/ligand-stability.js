@@ -52,19 +52,21 @@ const StudioLigandStability = (() => {
     return lines.join("\r\n") + "\r\n";
   }
 
-  function scene(stage, note, reset) {
+  function scene(stage, note, reset, highlight = false) {
     const glass = node("div", "", "explorer-webgl");
     glass.tabIndex = 0;
     glass.setAttribute(
       "aria-label",
-      "Current ligand and step-zero overlay. Drag or use arrow keys to rotate.",
+      highlight
+        ? "Selected pocket residues and ligand. Drag or use arrow keys to rotate."
+        : "Current ligand and step-zero overlay. Drag or use arrow keys to rotate.",
     );
     const key = node("div", "", "explorer-key");
     const legend = [];
     for (const [label, color] of [
-      ["Current", "#ffbf49"],
+      [highlight ? "Ligand" : "Current", "#ffbf49"],
       ["Step zero", "#4aefd7"],
-      ["Pocket", "#94b4ce"],
+      [highlight ? "Selected" : "Pocket", highlight ? "#61b8ff" : "#94b4ce"],
     ]) {
       const group = node("span"),
         dot = node("i");
@@ -108,7 +110,7 @@ const StudioLigandStability = (() => {
     reset.onclick = () => {
       if (!viewer) return;
       viewer.setView(initial.slice());
-      viewer.zoomTo({ hetflag: true });
+      viewer.zoomTo(highlight ? {} : { hetflag: true });
       viewer.rotate(-38, "y");
       viewer.rotate(-31, "x");
       scale = size();
@@ -128,16 +130,19 @@ const StudioLigandStability = (() => {
         viewer.render();
       }
     };
-    function draw(view, frame, overlay, pocket, fit) {
+    function draw(view, frame, overlay, pocket, fit, selected = []) {
       if (!viewer) return;
       legend[1].hidden = !overlay;
-      legend[2].hidden = !pocket;
+      legend[2].hidden = !highlight && !pocket;
       viewer.removeAllModels();
       function add(points, ref) {
         const index = new Map(),
           atoms = [];
         view.atoms.forEach((a, i) => {
-          if (!a.ligand && (ref || !pocket)) return;
+          if (highlight) {
+            if (ref && (a.ligand || !selected.includes(a.residue))) return;
+            if (!ref && !a.ligand && !pocket && !selected.includes(a.residue)) return;
+          } else if (!a.ligand && (ref || !pocket)) return;
           const [x, y, z] = points[i];
           index.set(i, atoms.length);
           atoms.push({
@@ -180,6 +185,18 @@ const StudioLigandStability = (() => {
           { hetflag: false },
           { stick: { radius: 0.085, color: 0x94b4ce, opacity: 0.48 } },
         );
+        if (highlight) {
+          const serial = view.atoms
+            .filter((a) => selected.includes(a.residue))
+            .map((a) => a.serial);
+          model.setStyle(
+            { serial },
+            {
+              stick: { radius: 0.16, color: 0x61b8ff },
+              sphere: { scale: 0.19, color: 0x61b8ff },
+            },
+          );
+        }
         model.setStyle(
           { hetflag: true },
           { stick: { radius: 0.16, colorfunc }, sphere: { scale: 0.2, colorfunc } },
@@ -197,13 +214,20 @@ const StudioLigandStability = (() => {
     return { draw, dispose };
   }
 
-  function chart(container, all, selected, metric, seek) {
+  function chart(
+    container,
+    all,
+    selected,
+    metric,
+    seek,
+    label = metrics[metric][0],
+    colorIds = all.map((_, i) => i),
+  ) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 335 143");
     svg.setAttribute(
       "aria-label",
-      metrics[metric][0] +
-        " for each seed over time. Use the ligand frame slider to inspect each sample.",
+      label + " for each seed over time. Use the frame slider to inspect each sample.",
     );
     svg.setAttribute("role", "img");
     container.replaceChildren(svg);
@@ -231,7 +255,7 @@ const StudioLigandStability = (() => {
       add("polyline", {
         points: all[k].frames.map((f, i) => x(i) + "," + y(f.values[metric])).join(" "),
         fill: "none",
-        stroke: colors[k % colors.length],
+        stroke: colors[colorIds[k] % colors.length],
         "stroke-linejoin": "round",
         "stroke-width": k === selected ? 2.6 : 1.55,
         opacity: k === selected ? 1 : 0.76,
@@ -241,7 +265,7 @@ const StudioLigandStability = (() => {
       r: 4,
       stroke: "white",
       "stroke-width": 1.5,
-      fill: colors[selected % colors.length],
+      fill: colors[colorIds[selected] % colors.length],
     });
     svg.onclick = (e) => {
       const rect = svg.getBoundingClientRect();
@@ -470,5 +494,5 @@ const StudioLigandStability = (() => {
     };
     phase.onchange();
   }
-  return { render };
+  return { render, scene, chart, colors };
 })();

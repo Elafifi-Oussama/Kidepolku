@@ -1,0 +1,10 @@
+name = "contact_episodes"
+description = "Consecutive sampled contact episodes in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/episodes.py and tests/test_pocket_episodes.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check inclusive cutoffs, streak resets, irregular gaps in contacts and censored endpoints. Keep sampled spans distinct from physical lifetimes.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""

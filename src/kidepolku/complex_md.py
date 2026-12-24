@@ -220,6 +220,12 @@ class ComplexRun:
 
         return analyze(self)
 
+    def pocket_dynamics(self) -> Data:
+        """Track the same nearby residues through each saved phase of this complex."""
+        from .pocket_dynamics import analyze
+
+        return analyze(self)
+
     def npt_window(self, *following: ComplexRun, discard: int = 0) -> Data:
         """Screen a continuous NPT series. Count an explicit discard in saved samples."""
         from ._complex_stability import window

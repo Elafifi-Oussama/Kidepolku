@@ -1,0 +1,10 @@
+name = "ca_flexibility"
+description = "Cα RMSF by pocket residue in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/ca_flex.py and tests/test_pocket_ca_flex.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check the per-phase mean position and the population denominator. Test stationary coordinates and a translated two-frame example.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""

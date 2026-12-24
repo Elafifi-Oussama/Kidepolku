@@ -295,6 +295,31 @@ def inspect_ligand(starts, conditioned):
 علامة ± الخطأ المعياري بين التشغيلات. تصف هذه النتيجة الحركة المبكرة
 ولا تثبت استقرار الارتباط.
 
+### تابع حركة جيب الارتباط
+
+افتح **Protein–ligand → Pocket dynamics** واختر القياس والحمض الأميني
+ومرحلة المحاكاة. تظهر المواقع المختارة بالأزرق. حرّك شريط الزمن وقارن
+بخطوة البداية. يعرض الجدول ملخّص كل تشغيل والخطأ المعياري بين التشغيلات.
+
+```python
+from kidepolku import compare_pocket_dynamics
+
+
+def inspect_pocket(starts, conditioned):
+    pocket = conditioned[0].pocket_dynamics()
+    print(pocket["view"]["residues"])
+    comparison = compare_pocket_dynamics(*conditioned, startups=starts)
+    for row in comparison["comparisons"][-1]["metrics"]["ca_rmsf"]:
+        print(row["sites"], row["mean"], row["sem"], "nm")
+    return comparison
+```
+
+مرّر البدايات وتشغيلات التهيئة المرتبطة بها بالترتيب نفسه. يختار البرنامج
+أقرب ستة مواقع عند الخطوة صفر من التشغيل ذي أصغر بذرة، ويقارنها في
+جميع التشغيلات. لتشغيل واحد يكفي `md.pocket_dynamics()`.
+تصف [القياسات العشرة](POCKET_DYNAMICS.md) الحركة المحلية، ولا يكفي
+عدد الإطارات المتتالية لإثبات مدة التلامس الفعلية.
+
 ### افحص الاتزان قبل تفسير الحركة
 
 اضغط **Mode · General** قرب الشعار واختر التخصص. يركّز **Proteins** على

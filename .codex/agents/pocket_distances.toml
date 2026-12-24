@@ -1,0 +1,10 @@
+name = "pocket_distances"
+description = "Cα pair distance fluctuations in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/pair_distances.py and tests/test_pocket_pair_distances.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check unique pairs, frame distances and the population standard deviation. Include a rigid rotation and a variable separation.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""

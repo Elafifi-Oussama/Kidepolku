@@ -235,22 +235,51 @@ const StudioInteractionReplicas = (() => {
     };
     phase.onchange();
   }
-  async function open(panel, current, ligand = false) {
-    const minimum = ligand ? 1 : 2;
-    const display = ligand ? StudioLigandStability.render : render;
+  async function open(panel, current, kind) {
+    const config = {
+      "interaction-replicas": {
+        title: "Compare replicas",
+        source: "Replica source",
+        submit: "Compare selected runs",
+        example: "replica-example",
+        sample: "interactionReplicas",
+        action: "compare-interactions",
+        display: render,
+      },
+      "ligand-stability": {
+        title: "Ligand stability",
+        source: "Ligand motion source",
+        submit: "Analyze ligand motion",
+        example: "ligand-example",
+        sample: "ligandStability",
+        action: kind,
+        display: StudioLigandStability.render,
+      },
+      "pocket-dynamics": {
+        title: "Pocket dynamics",
+        source: "Pocket source",
+        submit: "Analyze pocket dynamics",
+        example: "pocket-example",
+        sample: "pocketDynamics",
+        action: kind,
+        display: StudioPocketDynamics.render,
+      },
+    }[kind];
+    const minimum = kind === "interaction-replicas" ? 2 : 1;
+    const display = config.display;
     function clearMotion() {
-      if (ligand) {
+      if (minimum === 1) {
         disposeMotion?.();
         disposeMotion = null;
       }
     }
     const root = node("div", "", "stability interaction-map replica-report");
     const heading = node("div", "", "stability-row");
-    const source = chooser(ligand ? "Ligand motion source" : "Replica source", [
+    const source = chooser(config.source, [
       ["example", "BRD4 · JQ1 · recorded replicas"],
       ...(!demo ? [["session", "My session runs"]] : []),
     ]);
-    heading.append(node("h2", ligand ? "Ligand stability" : "Compare replicas"), source);
+    heading.append(node("h2", config.title), source);
     const controls = node("div");
     const body = node("div");
     root.append(heading, controls, body);
@@ -265,11 +294,9 @@ const StudioInteractionReplicas = (() => {
       try {
         if (source.value === "example") {
           const sample = demo
-            ? ligand
-              ? demo.ligandStability
-              : demo.interactionReplicas
+            ? demo[config.sample]
             : await api("stability", {
-                action: ligand ? "ligand-example" : "replica-example",
+                action: config.example,
               });
           if (valid(id)) display(body, sample);
           return;
@@ -281,7 +308,7 @@ const StudioInteractionReplicas = (() => {
         body.replaceChildren();
         const choices = node("div", "", "replica-choices");
         const submit = btn(
-          ligand ? "Analyze ligand motion" : "Compare selected runs",
+          config.submit,
           async () => {
             clearMotion();
             submit.disabled = true;
@@ -290,7 +317,7 @@ const StudioInteractionReplicas = (() => {
             body.textContent = "Checking protocols and reading saved trajectories…";
             try {
               const data = await api("stability", {
-                action: ligand ? "ligand-stability" : "compare-interactions",
+                action: config.action,
                 keys,
               });
               if (valid(id)) display(body, data);
@@ -307,7 +334,7 @@ const StudioInteractionReplicas = (() => {
         controls.append(
           node(
             "p",
-            ligand
+            minimum === 1
               ? "Choose a startup or its NVT + NPT run. Select several matching runs to compare independent seeds. Keep the parent startups for a comparison."
               : "Select at least two startups on the same pose, or their NVT + NPT runs. Use distinct seeds. Keep parent startups in this session. Extensions belong to the same trajectory.",
             "map-rule",

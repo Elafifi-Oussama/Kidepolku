@@ -38,6 +38,7 @@ from .nwchem import NWChem
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .orca import ORCA
+from .pocket_dynamics import compare_pocket_dynamics
 from .preparation import PreparedProtein, ProteinPreparation
 from .protein_water import ProteinWaterPlan
 from .provenance import Provenance
@@ -118,6 +119,7 @@ __all__ = [
     "combine_replicas",
     "compare_interactions",
     "compare_ligand_stability",
+    "compare_pocket_dynamics",
     "Diagnostics",
     "diagnose",
     "GROMACS",

@@ -55,6 +55,7 @@ _ASSETS = {
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
     "/interaction-replicas.js": ("interaction-replicas.js", "text/javascript"),
     "/ligand-stability.js": ("ligand-stability.js", "text/javascript"),
+    "/pocket-dynamics.js": ("pocket-dynamics.js", "text/javascript"),
     "/stability.js": ("stability.js", "text/javascript"),
     "/modes.js": ("modes.js", "text/javascript"),
     "/complex.js": ("complex.js", "text/javascript"),

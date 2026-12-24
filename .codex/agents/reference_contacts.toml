@@ -1,0 +1,10 @@
+name = "reference_contacts"
+description = "Retention of step-zero atom pairs in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/retention.py and tests/test_pocket_retention.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check reference membership independently of phase boundaries, inclusive distance ties and recovered pairs. Preserve undefined results when the reference is empty.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""

@@ -125,6 +125,12 @@ the whole ligand with changes in its shape. Try the recorded example
 offline or call [`md.ligand_stability()`](docs/COMPLEX_MD.md#ligand-stability)
 on a saved OpenMM complex.
 
+Open **Protein–ligand → Pocket dynamics** or call
+[`md.pocket_dynamics()`](docs/POCKET_DYNAMICS.md). Follow the same
+sites through time with ten measurements of flexibility, torsions,
+distances, contacts and collective motion. Compare matching OpenMM
+replicas by phase. The short recorded example checks geometry only.
+
 In **Protein–ligand → Interaction map**, select a residue and follow a
 pair of sites in 3D. The [OpenMM map](docs/COMPLEX_MD.md#interaction-map)
 shows heavy contacts, hydrophobic candidates, hydrogen geometry, salt

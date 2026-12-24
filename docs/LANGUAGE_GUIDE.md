@@ -278,6 +278,32 @@ The [three-run example](COMPLEX_MD.md#ligand-stability) gives an NPT
 pose RMSD of 0.0635 ± 0.0050 nm (between-run SEM). This measures early
 motion and cannot establish binding stability.
 
+### Track movement in a binding pocket
+
+Open **Protein–ligand → Pocket dynamics**. Choose a measurement, site
+and phase. The blue highlight follows your selected residues. Use the
+timeline to compare the current frame with step zero. The table shows
+the summary for each run and the uncertainty across independent runs.
+
+```python
+from kidepolku import compare_pocket_dynamics
+
+
+def inspect_pocket(starts, conditioned):
+    pocket = conditioned[0].pocket_dynamics()
+    print(pocket["view"]["residues"])
+    comparison = compare_pocket_dynamics(*conditioned, startups=starts)
+    for row in comparison["comparisons"][-1]["metrics"]["ca_rmsf"]:
+        print(row["sites"], row["mean"], row["sem"], "nm")
+    return comparison
+```
+
+Pass the original startups and their matched conditioning runs. Compare
+the same six residues across runs. For just one run use
+`md.pocket_dynamics()`. The [ten measurements](POCKET_DYNAMICS.md)
+describe local geometry. A sampled contact streak cannot establish a
+contact lifetime.
+
 ### Check the startup before interpreting motion
 
 In Studio choose **Mode · General** to switch to **Molecular dynamics**

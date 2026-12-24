@@ -77,8 +77,9 @@ def _pocket(
     protein: list[int],
     ligand: list[int],
     bonds: list[tuple[int, int]],
+    fixed: Sequence[str] | None = None,
 ) -> tuple[Data, list[int]]:
-    """Limit the view, never the fit or measurement, to six nearby residues."""
+    """Use a fixed selection across runs or choose by initial proximity."""
     distances = np.linalg.norm(
         reference[protein, None] - reference[None, ligand], axis=2
     ).min(axis=1)
@@ -86,7 +87,13 @@ def _pocket(
     for i, d in zip(protein, distances, strict=True):
         name = _residue(labels[i])
         closest[name] = min(closest.get(name, math.inf), float(d))
-    residues = sorted(closest, key=lambda r: (closest[r], r))[:6]
+    residues = (
+        list(fixed)
+        if fixed is not None
+        else sorted(closest, key=lambda r: (closest[r], r))[:6]
+    )
+    if not set(residues).issubset(closest):
+        raise ValueError("Selected pocket residues are missing from this run.")
     keep = [i for i in protein if _residue(labels[i]) in residues] + ligand
     mapping = {i: j for j, i in enumerate(keep)}
     return dict(
@@ -107,8 +114,8 @@ def _pocket(
     ), keep
 
 
-def analyze(run: ComplexRun) -> Data:
-    """Measure a startup or its first NVT + NPT continuation from its own step zero."""
+def _aligned(run: ComplexRun, fixed: Sequence[str] | None = None) -> Data:
+    """Verify and align once, retaining full precision for downstream measurements."""
     if "extension" in run.provenance:
         raise ValueError(
             "Select the startup or first NVT + NPT run. An extension lacks its step-zero DCD frame."
@@ -126,7 +133,7 @@ def analyze(run: ComplexRun) -> Data:
             "Expected the recorded protein Cα selection and a step-zero frame."
         )
     ref = xyz[0]
-    view, keep = _pocket(np, ref, labels, protein.heavy, ligand.heavy, bonds)
+    view, keep = _pocket(np, ref, labels, protein.heavy, ligand.heavy, bonds, fixed)
     series: dict[str, list[Data]] = {}
     max_delta = 0.0
     for i, (sample, frame) in enumerate(zip(run.samples, xyz, strict=True)):
@@ -134,8 +141,8 @@ def analyze(run: ComplexRun) -> Data:
         moved = _fit(np, frame, ref, ca)
         if i == 0:
             moved = ref
-        m = _metrics(np, moved[ligand.heavy], ref[ligand.heavy])
-        delta = abs(m["pose_rmsd"] - sample.ligand_rmsd.value)
+        rmsd = _rms(np, moved[ligand.heavy] - ref[ligand.heavy])
+        delta = abs(rmsd - sample.ligand_rmsd.value)
         if not math.isfinite(delta) or delta > 2e-5:
             raise ValueError(
                 "Ligand pose RMSD disagrees with the saved OpenMM measurement."
@@ -145,22 +152,12 @@ def analyze(run: ComplexRun) -> Data:
             dict(
                 step=sample.step,
                 time_ps=sample.time.value,
-                values=m,
-                points_nm=moved[keep].round(5).tolist(),
+                points_nm=moved[keep],
             )
         )
-    stages = []
-    for ensemble, frames in series.items():
-        means = {
-            key: math.fsum(f["values"][key] for f in frames) / len(frames) for key in _UNITS
-        }
-        stages.append(dict(ensemble=ensemble, frames=frames, means=means))
     return dict(
-        stages=stages,
+        stages=[dict(ensemble=k, frames=v) for k, v in series.items()],
         view=view,
-        units=dict(_UNITS),
-        method=_METHOD,
-        limits=_LIMITS,
         seed=info["ion_seed"],
         pose=info["review"]["pose"],
         reference="Conditioning step zero"
@@ -177,6 +174,24 @@ def analyze(run: ComplexRun) -> Data:
         numpy=np.__version__,
         openmm=info["versions"]["openmm"],
     )
+
+
+def analyze(run: ComplexRun) -> Data:
+    """Measure a startup or its first NVT + NPT continuation from its own step zero."""
+    data = _aligned(run)
+    count = len(data["ligand_serials"])
+    reference = data["stages"][0]["frames"][0]["points_nm"][-count:]
+    np = import_module("numpy")
+    for stage in data["stages"]:
+        frames = stage["frames"]
+        for frame in frames:
+            points = frame["points_nm"]
+            frame["values"] = _metrics(np, points[-count:], reference)
+            frame["points_nm"] = points.round(5).tolist()
+        stage["means"] = {
+            key: math.fsum(f["values"][key] for f in frames) / len(frames) for key in _UNITS
+        }
+    return dict(data, units=dict(_UNITS), method=_METHOD, limits=_LIMITS)
 
 
 def _compare_phase(group: tuple[Data, ...]) -> Data:

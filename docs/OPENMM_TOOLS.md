@@ -32,6 +32,10 @@ Compare pose RMSD, centre displacement, rotation and internal shape with
 `compare_ligand_stability(*runs, startups=starts)`. Keep the DCD, writer
 mapping, original placed SDF and native files with each record.
 
+For [pocket dynamics](POCKET_DYNAMICS.md) use `run.pocket_dynamics()`
+or `compare_pocket_dynamics(*runs, startups=starts)`. Keep one fixed
+selection of nearby residues while inspecting motion and contacts.
+
 ## Run one prepared chain
 
 Use Python 3.12 and the optional OpenMM and PDBFixer dependencies. From a

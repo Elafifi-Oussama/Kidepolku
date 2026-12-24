@@ -1,0 +1,10 @@
+name = "sidechain_torsion"
+description = "Side-chain χ1 motion in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/chi1.py and tests/test_pocket_chi1.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check named atoms, signed torsions, wrapping at ±180 degrees and the reference for each run. Include degenerate geometry and a residue without χ1.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""

@@ -179,6 +179,27 @@ the NPT clock starts after NVT. Switching phases keeps the same origin.
    settings and file digests. The short example cannot establish affinity,
    residence time or equilibration.
 
+## Inspect pocket dynamics
+
+Open **Protein–ligand → Pocket dynamics** or **General → Analyze →
+Pocket dynamics**. Choose one of the [ten measurements](POCKET_DYNAMICS.md).
+Select a residue or pair in **Pocket sites** or click a row in the
+summary table. The view highlights the active sites in blue. Toggle
+**Step zero** for their initial positions or **Neighbours** to hide
+the other residues. The ligand has gold carbons.
+
+The current reading follows the frame slider. The summary describes the
+whole selected phase. Select a seed to see its trace. Correlation is a
+phase statistic, so it has no frame reading. A dash indicates a missing
+or inapplicable value. See the measurement details below the table.
+
+In **My session runs** select one run or follow the
+[replica setup](#compare-interaction-replicas) for multiple runs, then
+choose **Analyze pocket dynamics**. Export all ten measurements for the
+selected phase as CSV. Phase statistics repeat alongside frame values
+where available. Fractions use the 0–1 scale. **Pocket JSON** also
+includes the selection, full comparison, methods and source digests.
+
 ## Inspect equilibration and stability
 
 In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &

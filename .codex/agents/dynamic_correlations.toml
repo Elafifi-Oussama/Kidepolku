@@ -1,0 +1,10 @@
+name = "dynamic_correlations"
+description = "Dynamic cross-correlation of Cα fluctuations in Kidepolku OpenMM pocket analysis."
+developer_instructions = """
+Own src/kidepolku/_pocket/correlation.py and tests/test_pocket_correlation.py for this assignment.
+Read the shared Window and Row contract and docs/POCKET_DYNAMICS.md before editing.
+Check centered displacement vectors and normalization. Test stationary, parallel, antiparallel and orthogonal motion. Explain how sampling and alignment limit interpretation.
+Keep other agents' changes intact. Report shared API or interface changes to the lead for integration.
+Run focused pytest and Ruff checks on your files. Report the evidence and remaining limits.
+Leave commits and publishing to the lead.
+"""
