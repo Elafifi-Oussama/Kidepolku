@@ -237,7 +237,7 @@ def test_studio_local_session(tmp_path: Path) -> None:
                 return response.status, body
 
             assert server.server_address[0] == "127.0.0.1"
-            for path in ["/", "/style.css", "/studio.js", "/viewer.js"]:
+            for path in ["/", "/style.css", "/studio.js", "/viewer.js", "/learn.js"]:
                 status, body = request(path)
                 assert status == 200 and server.token.encode() not in body
             assert request("/examples.json")[0] == 404

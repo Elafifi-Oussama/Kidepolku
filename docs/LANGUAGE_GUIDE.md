@@ -20,6 +20,15 @@ is the vertex. Review the engine, method and settings under **Calculation**.
 **Results** shows plots, CSV exports and provenance. Use `--offline`
 to stay within the local examples and cache. Treat short runs as tests.
 
+## Practice the science before writing code
+
+Open **Learn**, select atoms in order, and use **Check answer** for feedback.
+After five questions choose **See practice report** and **Save printable report**.
+An optional AI disclosure describes the tasks where you used help. The
+percentage is based only on what you report. It never changes your score.
+In **Results**, open a completed calculation to export a separate research
+statement. [How to interpret these reports](LEARN.md).
+
 ## Optimize and check vibrations
 
 Install `python -m pip install ".[vibrations,pyscf]"` in the source checkout.

@@ -30,6 +30,7 @@ from ._science import (
 _ASSETS = {
     "/": ("index.html", "text/html"),
     "/style.css": ("style.css", "text/css"),
+    "/learn.js": ("learn.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/viewer.js": ("viewer.js", "text/javascript"),
 }
@@ -192,7 +193,7 @@ class _Handler(BaseHTTPRequestHandler):
         return self.headers.get_all("Host") == [self._host.address]
 
     def do_GET(self) -> None:
-        """Serve the four packaged resources only."""
+        """Serve the allowlisted packaged resources only."""
         if not self._valid_host():
             self._reply(403, b"{}")
         elif self.path in _ASSETS:

@@ -1,6 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   cube: "M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10",
   chart: "M3 3v18h18M8 16v-5m5 5V6m5 10V9",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01",
@@ -69,11 +70,13 @@ function fold(title, content) {
 }
 function download(name, data) {
   const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
-    type: name.endsWith(".xyz")
-      ? "text/plain"
-      : name.endsWith(".json")
-        ? "application/json"
-        : "text/csv",
+    type: name.endsWith(".html")
+      ? "text/html;charset=utf-8"
+      : name.endsWith(".xyz")
+        ? "text/plain"
+        : name.endsWith(".json")
+          ? "application/json"
+          : "text/csv",
   });
   const link = node("a");
   link.href = URL.createObjectURL(blob);
@@ -170,11 +173,17 @@ $("modal").onclose = () => {
   disposeMotion = null;
   visibleJob = null;
 };
+$("learn").onclick = Learning.open;
 $("work").onclick = () => pane("view");
 document.querySelectorAll(".mobile button").forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
 $("help").onclick = () =>
   modal(
     "Using Studio",
+    node("h3", "Practice without code"),
+    node(
+      "p",
+      "Open Learn for five hands-on tasks with worked solutions. Choose AI disclosure on a completed result to describe help you used.",
+    ),
     node("h3", "1   Find a structure"),
     node(
       "p",
@@ -1450,6 +1459,7 @@ function showResult(job) {
     btn("Export CSV", () => download("kidepolku-" + job.id + ".csv", job.csv)),
     btn("Result + provenance", () => download("kidepolku-" + job.id + ".json", job)),
   );
+  actions.append(btn("AI disclosure", () => Learning.forResult(job)));
   box.append(actions, fold("Calculation settings", JSON.stringify(s, null, 2)));
 }
 function historyList() {

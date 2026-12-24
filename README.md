@@ -31,6 +31,15 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Practice without coding
+
+Open **Learn** in Studio for five [practice questions](docs/LEARN.md) on
+molecular geometry, units, IR spectra, time steps and correlated data.
+Students can print worked feedback. An optional AI disclosure counts tasks
+where the user reports help. The score is independent of disclosure.
+Researchers can export a separate statement linked to a completed result.
+Studio cannot detect undisclosed AI use or estimate authorship.
+
 ## Watch a molecule vibrate and calculate its infrared spectrum
 
 Install the optional numerical tools and one provider. From a checkout

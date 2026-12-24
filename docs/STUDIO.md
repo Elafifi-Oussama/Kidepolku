@@ -5,6 +5,15 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Learn and report assistance
+
+Open **Learn** to practice five simulation decisions with a fixed water
+structure, a spectrum and a short case study. No simulation engine runs.
+The practice report offers worked explanations and an optional disclosure.
+A separate **AI disclosure** on each completed result links a voluntary
+statement to the downloaded result. See the [teaching guide](LEARN.md)
+for the scoring, privacy and limitations of these local reports.
+
 ## Start a session
 
 Use Python 3.11 or newer in a fresh virtual environment. From a checkout run
