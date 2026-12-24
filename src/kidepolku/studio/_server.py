@@ -127,10 +127,13 @@ class Session:
 
     def dispatch(self, action: str, data: Data) -> Data:
         """Route small JSON requests. Only an explicit run may launch a provider."""
-        if action == "analysis-example" and not data:
-            example: Data = json.loads(
-                Path(__file__).with_name("argon-analysis.json").read_bytes()
+        if action in ("analysis-example", "analysis-transport") and not data:
+            filename = (
+                "argon-analysis.json"
+                if action == "analysis-example"
+                else "argon-transport.json"
             )
+            example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
         if action == "analyze":
             return analyze(data)

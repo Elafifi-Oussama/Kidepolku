@@ -6,7 +6,10 @@ const StudioAnalysis = (() => {
     rmsd: "RMSD · deviation from a frame",
     rmsf: "RMSF · fluctuation per atom",
     distance: "Pair distance and contacts",
+    rdf: "RDF · radial distribution",
+    msd: "MSD · mean square displacement",
   };
+  const transport = { diffusion: "Self-diffusion · 3D" };
   const thermal = {
     temperature: "Temperature",
     pressure: "Pressure",
@@ -38,7 +41,42 @@ const StudioAnalysis = (() => {
     label.append(el, node("span", text));
     return label;
   }
+  function fitted(r, i) {
+    const e = r.estimate;
+    if (!e || i < e.fit_lags[0] || i > e.fit_lags[1]) return "";
+    return e.intercept_nm2 + 6 * e.mean * r.lag_ps[i];
+  }
   function csv(r) {
+    if (r.centers_nm) {
+      return (
+        [
+          "lower_nm,upper_nm,center_nm,pairs,ideal_pairs,g_r,coordination",
+          ...r.values.map((g, i) =>
+            [
+              r.edges_nm[i],
+              r.edges_nm[i + 1],
+              r.centers_nm[i],
+              r.counts[i],
+              r.ideal[i],
+              g,
+              r.coordination[i],
+            ].join(","),
+          ),
+        ].join("\r\n") + "\r\n"
+      );
+    }
+    if (r.lag_ps) {
+      const header =
+        "lag_frames,lag_ps,origins_per_path,msd_nm2" + (r.estimate ? ",fitted_msd_nm2" : "");
+      return (
+        [
+          header,
+          ...r.values.map((v, i) =>
+            [i, r.lag_ps[i], r.origins[i], v, ...(r.estimate ? [fitted(r, i)] : [])].join(","),
+          ),
+        ].join("\r\n") + "\r\n"
+      );
+    }
     const profile = r.metric === "rmsf";
     const column = r.metric + "_" + r.unit.replaceAll("/", "_per_");
     const rows = [profile ? "atom_id," + column : "frame,step,time_ps," + column];
@@ -59,11 +97,17 @@ const StudioAnalysis = (() => {
   }
   function plot(r, profile) {
     const wrap = node("div", "", "analysis-plot");
-    const xs = profile ? r.atom_ids : r.times_ps;
-    const graph = chart(xs, r.values, profile, false, 5);
+    const xs = profile ? r.atom_ids : r.centers_nm || r.lag_ps || r.times_ps;
+    const axis = r.centers_nm ? "Radius (nm)" : r.lag_ps ? "Lag (ps)" : "";
+    const fit = r.estimate?.fit_lags.map((i) => ({ i, y: fitted(r, i) }));
+    const graph = chart(xs, r.values, profile, false, 5, axis, fit);
     graph.setAttribute(
       "aria-label",
-      r.title + " in " + r.unit + (profile ? " by atom ID" : " over time in ps"),
+      r.centers_nm
+        ? "Dimensionless g(r) by radius in nm"
+        : r.lag_ps
+          ? "Mean square displacement in square nm by lag in ps"
+          : r.title + " in " + r.unit + (profile ? " by atom ID" : " over time in ps"),
     );
     const mark = document.createElementNS(graph.namespaceURI, "line");
     for (const [key, value] of Object.entries({
@@ -77,22 +121,60 @@ const StudioAnalysis = (() => {
     const slider = input("range");
     slider.min = 0;
     slider.max = xs.length - 1;
-    slider.value = 0;
-    slider.setAttribute("aria-label", profile ? "Inspect atom" : "Inspect frame");
+    slider.value = r.centers_nm
+      ? r.values.indexOf(Math.max(...r.values))
+      : r.lag_ps
+        ? xs.length - 1
+        : 0;
+    slider.setAttribute(
+      "aria-label",
+      r.centers_nm
+        ? "Inspect shell"
+        : r.lag_ps
+          ? "Inspect lag"
+          : profile
+            ? "Inspect atom"
+            : "Inspect frame",
+    );
     const reading = node("output");
     const move = () => {
       const i = slider.valueAsNumber;
       const x = 84 + 423 * (profile ? (i + 0.5) / xs.length : i / (xs.length - 1));
       mark.setAttribute("x1", x);
       mark.setAttribute("x2", x);
-      reading.textContent =
-        (profile
-          ? "Atom " + xs[i]
-          : "Frame " + i + " · step " + r.steps[i] + " · " + number(xs[i]) + " ps") +
-        "   ·   " +
-        number(r.values[i]) +
-        " " +
-        r.unit;
+      if (r.centers_nm) {
+        reading.textContent =
+          "[" +
+          number(r.edges_nm[i]) +
+          ", " +
+          number(r.edges_nm[i + 1]) +
+          ") nm · g(r) " +
+          number(r.values[i]) +
+          " · " +
+          fmt(r.counts[i]) +
+          " pairs · " +
+          number(r.coordination[i]) +
+          " cumulative neighbors per site";
+      } else if (r.lag_ps) {
+        reading.textContent =
+          "Lag " +
+          i +
+          " · " +
+          number(xs[i]) +
+          " ps · MSD " +
+          number(r.values[i]) +
+          " nm² · " +
+          r.origins[i] +
+          " origins per path";
+      } else
+        reading.textContent =
+          (profile
+            ? "Atom " + xs[i]
+            : "Frame " + i + " · step " + r.steps[i] + " · " + number(xs[i]) + " ps") +
+          "   ·   " +
+          number(r.values[i]) +
+          " " +
+          r.unit;
       slider.setAttribute("aria-valuetext", reading.textContent);
     };
     slider.oninput = move;
@@ -113,26 +195,49 @@ const StudioAnalysis = (() => {
   function show(panel, r) {
     const profile = r.metric === "rmsf";
     const diag = r.diagnostics;
+    const e = r.estimate;
     const stats = node("div", "", "analysis-stats");
     const peak = Math.max(...r.values);
     const title = node("div", "", "analysis-heading");
     title.append(
-      node("h2", r.title + " · " + r.unit),
+      node("h2", r.title + " · " + (e ? e.unit : r.centers_nm ? "g(r)" : r.unit)),
       node("span", r.example ? "Recorded example" : "Local files"),
     );
     const count = r.frames ?? r.values.length;
-    const duration = profile
+    const duration = r.frames
       ? r.last_time_ps - r.first_time_ps
       : r.times_ps.at(-1) - r.times_ps[0];
     const info = [
       r.atoms ? r.atoms + " atoms" : null,
-      count + " samples",
+      e ? e.paths.length + " paths" : null,
+      count + (e ? " frames each" : " samples"),
       number(duration) + " ps span",
     ];
     if (r.reference !== undefined) info.push("Reference frame " + r.reference);
     if (r.metric === "distance") info.push("IDs " + r.atom_ids.join(" and "));
     panel.replaceChildren(title, node("small", info.filter(Boolean).join(" · ")));
-    if (profile) {
+    if (e) {
+      stats.append(
+        stat("Mean D", number(e.mean)),
+        stat("Replica SEM", number(e.sem)),
+        stat("Log slope", number(e.log_slope)),
+      );
+    } else if (r.centers_nm) {
+      stats.append(
+        stat("Largest g(r)", number(peak)),
+        stat(
+          "Shell center (nm)",
+          peak ? number(r.centers_nm[r.values.indexOf(peak)]) : "No pairs",
+        ),
+        stat("Shells", r.values.length),
+      );
+    } else if (r.lag_ps) {
+      stats.append(
+        stat("Last MSD (nm²)", number(r.values.at(-1))),
+        stat("Max lag (ps)", number(r.lag_ps.at(-1))),
+        stat("Selected sites", r.atom_ids.length),
+      );
+    } else if (profile) {
       stats.append(
         stat("Largest RMSF", number(peak)),
         stat("Atom ID", r.atom_ids[r.values.indexOf(peak)]),
@@ -148,7 +253,38 @@ const StudioAnalysis = (() => {
         ),
       );
     }
-    panel.append(stats, plot(r, profile));
+    panel.append(stats);
+    if (e) {
+      const [a, b] = e.fit_lags;
+      panel.append(
+        node(
+          "p",
+          "95% Student interval " + e.interval95.map(number).join(" to ") + " " + e.unit,
+          "analysis-method",
+        ),
+        node(
+          "small",
+          "Mean MSD (nm²) · dashed fit from " +
+            number(r.lag_ps[a]) +
+            " to " +
+            number(r.lag_ps[b]) +
+            " ps. D is the slope divided by six.",
+        ),
+      );
+    }
+    panel.append(plot(r, profile));
+    if (e) {
+      const details = node("details", "", "analysis-replicas");
+      details.append(node("summary", "Estimates by seed · " + e.unit));
+      for (const path of e.paths)
+        details.append(
+          node("div", "Seed " + path.seed + " · " + number(path.value) + " " + e.unit),
+        );
+      details.append(
+        node("small", "Window and drift rationale · " + r.provenance.justification),
+      );
+      panel.append(details);
+    }
     if (r.metric === "distance")
       panel.append(
         node(
@@ -190,7 +326,9 @@ const StudioAnalysis = (() => {
         "small",
         r.method +
           ". " +
-          (profile ? "" : "All samples included. Diagnostics cannot prove equilibration."),
+          (profile || r.lag_ps || r.centers_nm
+            ? ""
+            : "All samples included. Diagnostics cannot prove equilibration."),
       ),
     );
     const controls = node("div", "", "analysis-actions");
@@ -199,6 +337,20 @@ const StudioAnalysis = (() => {
       btn("Export CSV", () => download(stem + ".csv", csv(r))),
       btn("Analysis JSON", () => download(stem + ".json", r)),
     );
+    if (e)
+      controls.append(
+        btn("Estimates CSV", () =>
+          download(
+            "kidepolku-diffusion-estimates.csv",
+            [
+              "seed,D_nm2_per_ps,mean_nm2_per_ps,SEM_nm2_per_ps,low95_nm2_per_ps,high95_nm2_per_ps",
+              ...e.paths.map((p) =>
+                [p.seed, p.value, e.mean, e.sem, ...e.interval95].join(","),
+              ),
+            ].join("\r\n") + "\r\n",
+          ),
+        ),
+      );
     const { values, times_ps, steps, ...details } = r;
     panel.append(
       controls,
@@ -220,6 +372,7 @@ const StudioAnalysis = (() => {
     const source = choice({
       example: "Argon · recorded example",
       dump: "LAMMPS · custom dump",
+      replicas: "LAMMPS · diffusion replicas",
       log: "LAMMPS · thermo log",
       dcd: "PDB + DCD + atom map",
     });
@@ -260,7 +413,9 @@ const StudioAnalysis = (() => {
       submit.hidden = example || !!demo;
       if (example) {
         note.textContent =
-          "216 argon atoms · NVT at 85 K · 2 fs timestep. Saved every 10 steps for 4 ps. These short LAMMPS results include startup.";
+          m === "diffusion"
+            ? "Separate NVT example · 125 argon atoms at 85 K · five seeds · 80 frames per path, every 0.4 ps after 40 ps of warmup. A short demonstration."
+            : "216 argon atoms · NVT at 85 K · 2 fs timestep. Saved every 10 steps for 4 ps. These short LAMMPS results include startup.";
         show(panel, examples[m]);
         return;
       }
@@ -286,7 +441,94 @@ const StudioAnalysis = (() => {
       const sites = input("text", pair ? "" : "all");
       sites.placeholder = pair ? "e.g. 1,2" : "all or 1,3-6";
       fields.append(field((pair ? "Two " : "") + (dcd ? "PDB serials" : "Atom IDs"), sites));
-      if (pair) {
+      if (m === "rdf") {
+        const radius = input("number", "1"),
+          bins = input("number", "50"),
+          confirmed = input("checkbox");
+        bins.step = 1;
+        bins.min = 2;
+        bins.max = 500;
+        fields.append(
+          field("Outer radius (nm)", radius),
+          field("Shell count", bins),
+          node(
+            "small",
+            "Use at most half the shortest cell edge. Select at least two atoms of one element.",
+          ),
+        );
+        if (!dcd) fields.append(check("All selected IDs belong to one element.", confirmed));
+        request = () => ({
+          sites: sites.value.trim(),
+          radius_nm: radius.valueAsNumber,
+          bins: bins.valueAsNumber,
+          ...(dcd ? {} : { one_element: confirmed.checked }),
+        });
+      } else if (m === "msd") {
+        const lag = input("number");
+        lag.min = 1;
+        lag.step = 1;
+        lag.placeholder = "e.g. 50 for 201 frames";
+        fields.append(
+          field("Maximum lag (frames)", lag),
+          node(
+            "small",
+            "Use fewer than the number of frames. Requires image flags. All origins, no fit, drift retained.",
+          ),
+        );
+        request = () => ({ sites: sites.value.trim(), max_lag: lag.valueAsNumber });
+      } else if (m === "diffusion") {
+        const selected = Array.from(files[0].files);
+        const first = input("number"),
+          last = input("number"),
+          confirmed = input("checkbox");
+        for (const lag of [first, last]) {
+          lag.step = 1;
+          lag.min = 1;
+          lag.max = 500;
+        }
+        const reason = node("textarea");
+        reason.rows = 3;
+        reason.maxLength = 1000;
+        reason.required = true;
+        const seeds = [];
+        if (selected.length < 2 || selected.length > 32)
+          fields.append(
+            node("small", "Choose 2–32 dumps with ix iy iz in one file selection."),
+          );
+        else {
+          const list = node("div", "", "analysis-seeds");
+          selected.forEach((f, i) => {
+            const seed = input("number");
+            seed.step = 1;
+            seed.min = 1;
+            seed.max = 900000000;
+            seeds.push(seed);
+            list.append(field("Seed " + (i + 1) + " · " + f.name, seed));
+          });
+          fields.append(list);
+        }
+        fields.append(
+          field("First lag (frames)", first),
+          field("Last lag (frames)", last),
+          node(
+            "small",
+            "Use at least three positive lag indices up to a quarter of the frames. No alignment or drift removal.",
+          ),
+          field("Why this lag range and negligible drift?", reason),
+          check(
+            "I confirm independent seeds, reliable image flags and the same protocol and sites.",
+            confirmed,
+          ),
+        );
+        request = () => ({
+          sites: sites.value.trim(),
+          seeds: seeds.map((s) => s.valueAsNumber),
+          first_lag: first.valueAsNumber,
+          last_lag: last.valueAsNumber,
+          independent: confirmed.checked,
+          justification: reason.value.trim(),
+        });
+      } else if (pair) {
         const cutoff = input("number", "0.4");
         fields.append(
           field("Contact cutoff (nm)", cutoff),
@@ -334,7 +576,13 @@ const StudioAnalysis = (() => {
       inputs.replaceChildren();
       const kind = source.value;
       metric = choice(
-        kind === "example" ? { ...traces, ...thermal } : kind === "log" ? thermal : traces,
+        kind === "example"
+          ? { ...traces, ...transport, ...thermal }
+          : kind === "log"
+            ? thermal
+            : kind === "replicas"
+              ? transport
+              : traces,
       );
       metric.onchange = controls;
       inputs.append(field("Observable", metric));
@@ -343,13 +591,23 @@ const StudioAnalysis = (() => {
         const labels =
           kind === "dcd"
             ? ["PDB topology", "DCD trajectory", "Writer map (.atoms.json)"]
-            : [kind === "log" ? "Log file" : "Dump file"];
+            : [
+                kind === "log"
+                  ? "Log file"
+                  : kind === "replicas"
+                    ? "Replica dumps"
+                    : "Dump file",
+              ];
         for (const label of labels) {
           const file = input("file");
+          if (kind === "replicas") {
+            file.multiple = true;
+            file.onchange = controls;
+          }
           inputs.append(field(label, file));
           files.push(file);
         }
-        if (kind === "dump") {
+        if (kind === "dump" || kind === "replicas") {
           clock = input("number");
           clock.placeholder = "From the LAMMPS input";
           units = input("checkbox");
@@ -378,15 +636,17 @@ const StudioAnalysis = (() => {
       if (demo || source.value === "example") return;
       clear();
       const active = revision;
-      const selected = files.map((el) => el.files[0]);
+      const selected = files.flatMap((el) => Array.from(el.files));
       const payload = { source: source.value, metric: metric.value, ...request() };
-      if (source.value === "dump")
+      if (source.value === "dump" || source.value === "replicas")
         Object.assign(payload, {
           units: units.checked ? "real" : "",
           timestep_fs: clock.valueAsNumber,
         });
       if (source.value === "dcd") payload.trusted = trusted.checked;
       try {
+        if (source.value === "replicas" && (selected.length < 2 || selected.length > 32))
+          throw Error("Select 2–32 independently seeded dumps.");
         if (selected.reduce((n, f) => n + f.size, 0) > 4 * 1024 * 1024)
           throw Error("Select files up to 4 MiB combined.");
         panel.textContent = "Reading and checking local data…";
@@ -411,7 +671,12 @@ const StudioAnalysis = (() => {
     submit.hidden = true;
     panel.textContent = "Opening analysis tools…";
     try {
-      examples = demo ? demo.analysis : await api("analysis-example");
+      examples = demo
+        ? demo.analysis
+        : Object.assign(
+            {},
+            ...(await Promise.all([api("analysis-example"), api("analysis-transport")])),
+          );
       source.disabled = false;
       source.onchange = configure;
       configure();

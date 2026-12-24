@@ -12,7 +12,7 @@ from .capabilities import Capability, capability
 from .cp2k import CP2K
 from .dftbplus import DFTBPlus
 from .diagnostics import Diagnostics, diagnose
-from .diffusion import Diffusion, diffusion
+from .diffusion import Diffusion, MSDSeries, diffusion
 from .engine_choice import EngineOption
 from .ensembles import NPT, NVE, NVT, Barostat, Ensemble, Thermostat
 from .espresso import QuantumEspresso
@@ -129,6 +129,7 @@ __all__ = [
     "ArgonManifest",
     "diffusion",
     "Diffusion",
+    "MSDSeries",
     "RMSDSeries",
     "Thermo",
     "parse_dump",

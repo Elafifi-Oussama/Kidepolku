@@ -1123,7 +1123,7 @@ async function poll(job) {
     $("alert").hidden = false;
   }
 }
-function chart(xs, ys, bar, modes = false, ticks = 9) {
+function chart(xs, ys, bar, modes = false, ticks = 9, axis = "", fit = null) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "chart");
   svg.setAttribute("viewBox", "0 0 530 222");
@@ -1143,8 +1143,9 @@ function chart(xs, ys, bar, modes = false, ticks = 9) {
     svg.append(child);
     return child;
   };
-  const low = bar ? Math.min(0, ...ys) : Math.min(...ys),
-    high = bar ? Math.max(0, ...ys) : Math.max(...ys);
+  const extents = fit ? ys.concat(fit.map((point) => point.y)) : ys;
+  const low = bar ? Math.min(0, ...ys) : Math.min(...extents),
+    high = bar ? Math.max(0, ...ys) : Math.max(...extents);
   const range = high - low || 1;
   const y = (v) => 183 - (165 * (v - low)) / range;
   const x = (i) => 84 + 423 * (bar ? (i + 0.5) / xs.length : i / Math.max(1, xs.length - 1));
@@ -1152,6 +1153,16 @@ function chart(xs, ys, bar, modes = false, ticks = 9) {
     const v = low + (range * i) / 4;
     add("line", { x1: 80, x2: 518, y1: y(v), y2: y(v), stroke: "#dbe4eb" });
     add("text", { x: 74, y: y(v) + 4, "text-anchor": "end" }, Number(v.toPrecision(5)));
+  }
+  if (fit) {
+    add("rect", {
+      x: x(fit[0].i),
+      y: 13,
+      width: x(fit[1].i) - x(fit[0].i),
+      height: 170,
+      fill: "#415ca4",
+      opacity: 0.07,
+    });
   }
   if (modes) add("line", { x1: 80, x2: 518, y1: y(0), y2: y(0), stroke: "#536a7b" });
   if (!bar)
@@ -1179,10 +1190,21 @@ function chart(xs, ys, bar, modes = false, ticks = 9) {
     if (i % Math.ceil(xs.length / ticks) === 0)
       add("text", { x: x(i), y: 202, "text-anchor": "middle" }, bar ? xs[i] : fmt(xs[i]));
   });
+  if (fit) {
+    add("line", {
+      x1: x(fit[0].i),
+      x2: x(fit[1].i),
+      y1: y(fit[0].y),
+      y2: y(fit[1].y),
+      stroke: "#354b9b",
+      "stroke-width": 2.5,
+      "stroke-dasharray": "7 5",
+    });
+  }
   add(
     "text",
     { x: 295, y: 221, "text-anchor": "middle" },
-    modes ? "Mode" : bar ? "Atom ID" : "Time (ps)",
+    axis || (modes ? "Mode" : bar ? "Atom ID" : "Time (ps)"),
   );
   return svg;
 }

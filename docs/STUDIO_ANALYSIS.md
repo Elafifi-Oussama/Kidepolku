@@ -121,3 +121,117 @@ None of the recorded series supports a final SEM. The command-line example
 uses a different window for its own thermal summary. It drops steps through
 400 by default, giving 83.997429 K and 4.670458 MPa. Compare means only
 over identical windows. This short run tests the workflow, including startup.
+
+## Radial distribution and mean square displacement
+
+These two plots in **Argon · recorded example** use the same 216-site,
+201-frame trace as the RMSD example above. Both accept custom LAMMPS dumps
+or labelled, mapped DCDs. Absolute file times and lag times serve different
+purposes. A lag of 50 frames at 0.02 ps between frames means 1 ps apart,
+regardless of the time of the first frame.
+
+**RDF** uses unordered distinct pairs in one selection of a single element.
+Confirm the element grouping yourself for a dump. Each frame uses its own
+orthorhombic minimum image. No image counters are needed for this operation.
+Bonded pairs are included. Enter an outer radius no larger than half the
+shortest box edge and choose 2–500 equal shells. Studio limits work to ten
+million pair evaluations. For N selected sites and shell volume ΔV, the
+ideal count is the sum of N(N−1)ΔV/(2V) over frame volumes V. Dimensionless
+g(r) divides the observed count by this ideal count. A shell includes its
+lower edge and excludes its upper edge. Coordination is twice the cumulative
+count divided by N and the number of frames. No uncertainty is inferred.
+
+Use 50 shells to 1 nm. The largest g(r) is 2.975050 in [0.36, 0.38) nm
+with 44,878 pair observations. An independent NumPy histogram matched all
+1,798,329 observations across the shells. A LAMMPS replay of the same
+coordinates using `compute rdf` agreed to 1.51e-14 in g(r) and 4.27e-14 in
+coordination. For a replay in a separate folder next to `argon`, use this
+analysis-only script with LAMMPS 22 Jul 2025 Update 4. The last 50 rows
+contain the cumulative frame average. The radius column is in Å.
+
+```text
+units real
+atom_style atomic
+boundary p p p
+read_data ../argon/system.data
+pair_style zero 10.1
+pair_coeff * *
+compute shells all rdf 50 cutoff 10.0
+fix histogram all ave/time 10 1 10 c_shells[*] file rdf.dat mode vector ave running format " %.17g"
+rerun ../argon/trajectory.dump dump x y z
+```
+
+**MSD** requires trustworthy image counters for every site and frame, even
+for two-frame DCDs. For lag k, average the squared 3D displacement across
+all selected sites and all F−k starting frames, where F is the frame count.
+Use a fixed periodic cell, uniform sampling and an integer maximum lag
+between 1 and F−1. No alignment or drift removal is applied. Long lags have
+few origins. Overlapping origins cannot supply an independent-sample SEM.
+At lag 50 the example gives 0.01601837 nm² from 151 origins. Direct NumPy
+differences over the 51 lags from zero to 50 agreed to 1.74e-18 nm².
+
+## Self-diffusion from independent paths
+
+**Self-diffusion** displays a separate recorded example. To regenerate it
+with a local `lmp` executable, run this from a checkout.
+
+```bash
+python examples/argon_diffusion.py --output argon-replicas
+kidepolku studio --offline
+```
+
+1. In **Analyze → LAMMPS · diffusion replicas**, select the five `.dump`
+   files in `argon-replicas/samples` together. Keep the originals in the
+   numbered folders. The example records hashes before and after cropping
+   in `samples.json`. Studio applies no further discard.
+2. Enter **2** fs, confirm the real unit style and stable IDs, keep `all`
+   sites and enter the seed shown in each filename. File order can vary.
+   Studio uses role names such as `path-1.dump` and SHA-256 in its exports.
+3. Enter **5** and **20** for the inclusive lag indices. Each saved interval
+   is 0.4 ps. This preselected 2–8 ps range avoids the earliest inertial
+   motion and keeps at least 60 time origins. Check the center-of-mass
+   displacement, explain your choice and confirm independence before
+   **Analyze files**. The lab-frame drift is retained. The recorded paths
+   started with zero net momentum. Their maximum center-of-mass displacement
+   from the first retained frame was below 3e-14 nm.
+4. Inspect the shaded range and dashed line on the mean MSD plot. Open
+   **Estimates by seed**, then export **Estimates CSV**, **Export CSV**
+   (MSD and fitted values) and **Analysis JSON** for the full evidence.
+
+This input accepts 2–32 dumps with image flags, up to 4 MiB and 50,000
+positions **combined**. The same selection, atom count, box and timestamps
+must match. Repeated seeds, duplicate files and identical selected paths
+are refused. A dump cannot prove independence, elemental identity, force
+field, ensemble, temperature or timestep. Confirm these from the original
+records. Analyze equivalent sites only. This estimates site self-diffusion
+in 3D. A molecule's center of mass requires a separate analysis.
+
+The fit requires at least three positive lag indices through floor(F/4).
+The log–log slope of the mean MSD must be in [0.8, 1.2]. This is a screen,
+not proof of a diffusive regime. Studio fits each path with an intercept
+in linear coordinates. D is the slope divided by six. Each path gets equal
+weight, with SEM across paths and a two-sided 95% Student interval using
+one fewer degree of freedom than paths. A failed screen or unresolved
+between-path variation prevents reporting the coefficient.
+
+The recorded runs used 125 LJ sites in a 1.833333 nm cube, NVT at 85 K,
+seeds 101–105 and the same shifted interaction as the 216-site example.
+Of 35,800 steps per path, the export retains steps 20,000 through 35,800
+every 200 steps, giving 80 frames spanning 31.6 ps after 40 ps of warmup.
+
+| Seed | D (nm²/ps) |
+| --- | ---: |
+| 101 | 0.00219783 |
+| 102 | 0.00199690 |
+| 103 | 0.00195632 |
+| 104 | 0.00198553 |
+| 105 | 0.00204028 |
+
+The log–log slope was 0.94835. The mean was 0.00203537 nm²/ps, SEM
+0.00004280 nm²/ps, 95% interval [0.00191655, 0.00215419] nm²/ps.
+Independent NumPy displacements, SciPy linear fits and Student quantiles
+agreed within 9e-19 nm²/ps for the path estimates, mean, SEM and interval
+limits. The interval represents variation across these five paths only.
+It excludes model bias, thermostat effects, fit-window dependence and
+finite-size errors. This short demonstration cannot establish a converged
+bulk transport coefficient or a comparison to experimental argon.

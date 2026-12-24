@@ -221,6 +221,32 @@ class RadialDistribution:
     provenance: dict[str, object]
 
 
+def _count_shells(
+    frame: TrajectoryFrame,
+    indices: tuple[int, ...],
+    radii: tuple[float, ...],
+    counts: list[int],
+) -> None:
+    """Scale decimal nm to integers once per frame for exact squared comparisons."""
+    assert frame.box is not None
+    xyz = [Fraction(str(x.to(nm).value)) for i in indices for x in frame.positions[i]]
+    lengths = [Fraction(str(x)) for x in frame.box.lengths_nm]
+    edges = [Fraction(str(x)) for x in radii]
+    scale = math.lcm(*(x.denominator for x in xyz + lengths + edges))
+
+    def scaled(value: Fraction) -> int:
+        return value.numerator * (scale // value.denominator)
+
+    lx, ly, lz = map(scaled, lengths)
+    boundaries = [scaled(x) ** 2 for x in edges]
+    points = iter(map(scaled, xyz))
+    for (x, y, z), (a, b, c) in combinations(zip(points, points, points, strict=True), 2):
+        dx, dy, dz = (x - a) % lx, (y - b) % ly, (z - c) % lz
+        r2 = min(dx, lx - dx) ** 2 + min(dy, ly - dy) ** 2 + min(dz, lz - dz) ** 2
+        if r2 < boundaries[-1]:
+            counts[bisect_right(boundaries, r2) - 1] += 1
+
+
 def rdf(
     trace: Trajectory, sites: Selection, edges: Sequence[Quantity]
 ) -> RadialDistribution:
@@ -236,7 +262,6 @@ def rdf(
         or any(b <= a for a, b in zip(radii, radii[1:], strict=False))
     ):
         raise ValueError("Supply strictly increasing radial edges from zero.")
-    boundaries = [Fraction(str(r)) ** 2 for r in radii]
     counts = [0] * (len(radii) - 1)
     volumes = []
     for frame in trace.frames:
@@ -244,11 +269,7 @@ def rdf(
         if radii[-1] > min(frame.box.lengths_nm) / 2:
             raise ValueError("A shell extends beyond half the shortest cell length.")
         volumes.append(frame.box.volume.to(nm**3).value)
-        for i, j in combinations(sites.indices, 2):
-            r2 = sum((v * v for v in image(frame, i, j)), Fraction(0))
-            index = bisect_right(boundaries, r2) - 1
-            if index < len(counts):
-                counts[index] += 1
+        _count_shells(frame, sites.indices, radii, counts)
     scale = math.comb(n, 2) * math.fsum(1 / v for v in volumes)
     ideal = tuple(
         scale * 4 * math.pi / 3 * (b**3 - a**3)

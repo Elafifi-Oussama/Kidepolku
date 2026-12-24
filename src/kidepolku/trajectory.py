@@ -17,6 +17,7 @@ from ._alignment import Alignment, Selection, kabsch
 from ._periodic import Contacts, HydrogenBonds, RadialDistribution, contacts, hbonds, rdf
 from ._profiles import Gyration, RMSFProfile, gyration, rmsf
 from ._rmsd import RMSDSeries, measure_rmsd
+from .diffusion import MSDSeries, measure_msd
 from .system import Box
 from .topology import Topology
 from .units import Quantity, angstrom, fs, nm, ps
@@ -316,6 +317,10 @@ class Trajectory:
         """Bin unique single-element pairs in lower-inclusive periodic shells."""
         self._check_identities()
         return rdf(self, sites, edges)
+
+    def msd(self, sites: Selection, *, max_lag: int) -> MSDSeries:
+        """Measure lab-frame mean square displacements with lags in saved frames."""
+        return measure_msd(self, sites, max_lag)
 
     def unwrap(self) -> Trajectory:
         """Return a continuous path using absolute per-site image flags.

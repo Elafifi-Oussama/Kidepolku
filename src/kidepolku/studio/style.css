@@ -1780,3 +1780,28 @@ dd {
   .brand svg { width: 22px; }
   header { padding: 0 4px; }
 }
+.analysis-field { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
+.analysis-field textarea {
+  border-radius: 7px;
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid #bacbd4;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+}
+.analysis-seeds { max-height: 225px; overflow-y: auto; margin: 0 0 12px; }
+.analysis-seeds .analysis-field {
+  grid-template-columns: 1fr 95px;
+  align-items: center;
+  font-weight: 500;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 2px;
+}
+.analysis-seeds input { padding: 6px; }
+.analysis-replicas { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.analysis-replicas div { padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.analysis-replicas small { margin-top: 8px; }
+.analysis-stats { overflow-wrap: anywhere; }

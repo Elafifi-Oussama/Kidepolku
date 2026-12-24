@@ -8,7 +8,9 @@ remote rendering service.
 ## Analyze a trajectory or log
 
 Open **Analyze** and change **Observable** to explore the recorded argon
-example without running an engine. Choose a local file format in **Data
+example without running an engine. **RDF** and **MSD** use the 216-site
+example. **Self-diffusion** uses a separate set of five 125-site paths.
+Choose a local file format in **Data
 source** for your own data. **Analyze files** reads those bytes in a temporary
 directory on this computer. Download the CSV and JSON before changing the
 inputs or closing the dialog. The analysis does not create a project or a

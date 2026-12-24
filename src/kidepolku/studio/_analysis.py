@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import itertools
+import math
 import re
 import statistics
 import tempfile
@@ -14,6 +15,7 @@ from pathlib import Path
 
 from .._alignment import Selection
 from ..diagnostics import Diagnostics, _UnresolvedWindow, diagnose
+from ..diffusion import diffusion
 from ..lammps.parse import parse_dump, parse_thermo
 from ..system import Box
 from ..trajectory import AtomIdentity, Trajectory, TrajectoryFrame
@@ -24,6 +26,7 @@ _MAX_BYTES = 4 * 1024**2
 _MAX_STEP = 2**53 - 1
 _FILES = {
     "dump": ("trajectory.dump",),
+    "replicas": (),
     "log": ("log.lammps",),
     "dcd": ("sites.pdb", "trajectory.dcd", "trajectory.dcd.atoms.json"),
 }
@@ -231,11 +234,9 @@ def _log(path: Path, metric: str) -> Data:
     )
 
 
-def _trajectory(trace: Trajectory, data: Data) -> Data:
-    metric = data["metric"]
+def _metadata(trace: Trajectory) -> Data:
     steps = [f.step for f in trace.frames]
-    common: Data = dict(
-        unit="nm",
+    return dict(
         frames=len(steps),
         atoms=len(trace.atoms),
         first_step=steps[0],
@@ -244,8 +245,146 @@ def _trajectory(trace: Trajectory, data: Data) -> Data:
         reader=trace.reader_version,
         first_time_ps=trace.frames[0].time.to(ps).value,
         last_time_ps=trace.frames[-1].time.to(ps).value,
-        files_sha256=dict(trace.files_sha256),
     )
+
+
+def _rdf(trace: Trajectory, data: Data) -> Data:
+    sites = _selection(trace, data["sites"])
+    if data["source"] == "dump" and data["one_element"] is not True:
+        raise ValueError("Confirm one element for all selected IDs. Dumps carry no labels.")
+    bins = _integer(data["bins"], 2, 500, "Shell count")
+    radius = _number(data["radius_nm"], 1e-9, 1e6, "Outer radius in nm")
+    if len(trace.frames) * math.comb(len(sites.indices), 2) > 10_000_000:
+        raise ValueError("Use fewer sites or frames for at most 10 million pair checks.")
+    step = Fraction(str(radius)) / bins
+    edges = [float(i * step) for i in range(bins + 1)]
+    rdf = trace.rdf(sites, edges=[x * nm for x in edges])
+    return dict(
+        title="Radial distribution",
+        unit="1",
+        method="Unique minimum-image pairs · self excluded · lower edge included",
+        atom_ids=[a.serial for a in sites.atoms],
+        element="single element declared by user"
+        if data["source"] == "dump"
+        else sites.atoms[0].element,
+        edges_nm=edges,
+        centers_nm=[float((2 * i + 1) * step / 2) for i in range(bins)],
+        values=[v.value for v in rdf.values],
+        counts=rdf.counts,
+        ideal=rdf.ideal,
+        coordination=rdf.coordination,
+        provenance=rdf.provenance,
+        warnings=[
+            "Descriptive pair counts. All selected pairs, including bonded pairs, contribute."
+        ],
+    )
+
+
+def _continuous(trace: Trajectory) -> Trajectory:
+    if trace.frames[0].image_flags is None:
+        raise ValueError(
+            "MSD and diffusion require image flags (ix iy iz or a mapped DCD)."
+        )
+    return trace.unwrap()
+
+
+def _msd(trace: Trajectory, data: Data) -> Data:
+    sites = _selection(trace, data["sites"])
+    lag = _integer(data["max_lag"], 1, len(trace.frames) - 1, "Maximum lag in saved frames")
+    result = _continuous(trace).msd(sites, max_lag=lag)
+    return dict(
+        title="Mean square displacement",
+        unit="nm²",
+        method=result.provenance["method"],
+        atom_ids=[a.serial for a in sites.atoms],
+        lag_ps=[t.value for t in result.times],
+        values=[v.value for v in result.values],
+        origins=result.origins,
+        provenance=result.provenance,
+        warnings=[
+            "Drift retained. Origins overlap and fewer remain at long lags. A single path cannot supply a between-replica uncertainty."
+        ],
+    )
+
+
+def _replicas(root: Path, names: tuple[str, ...], dt: float, data: Data) -> Data:
+    if data["independent"] is not True:
+        raise ValueError(
+            "Confirm independently seeded runs of the same protocol and stable IDs."
+        )
+    seeds = data["seeds"]
+    if not isinstance(seeds, list) or len(seeds) != len(names):
+        raise ValueError("Provide one distinct integer seed per dump.")
+    keys = [_integer(seed, 1, 900_000_000, "LAMMPS seed") for seed in seeds]
+    if len(set(keys)) != len(keys):
+        raise ValueError("Duplicate seeds. Use one independent path per seed.")
+    reason = data["justification"]
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+        raise ValueError(
+            "Justify the lag window and negligible drift in 1–1000 characters."
+        )
+    lo = _integer(data["first_lag"], 1, 500, "First lag")
+    hi = _integer(data["last_lag"], 1, 500, "Last lag")
+    paths: dict[int, Trajectory] = {}
+    total = 0
+    for seed, name in zip(keys, names, strict=True):
+        trace = _dump(root / name, dt)
+        total += len(trace.atoms) * len(trace.frames)
+        if total > 50000:
+            raise ValueError("Use at most 50,000 atom positions across all replicas.")
+        paths[seed] = _continuous(trace)
+    first = paths[keys[0]]
+    sites = _selection(first, data["sites"])
+    result = diffusion(
+        paths, sites, fit_lags=(lo, hi), drift="retain", justification=reason.strip()
+    )
+    warnings = [
+        "Conditional on the chosen lag range, independence and negligible drift. Thermostat and finite-size effects are uncorrected."
+    ]
+    if len(paths) < 5:
+        warnings.append("Few replicas make this interval fragile.")
+    if result.interval95[0].value <= 0:
+        warnings.append("The interval includes zero. A positive coefficient is unresolved.")
+    return dict(
+        **_metadata(first),
+        files_sha256={
+            k: v for path in paths.values() for k, v in path.files_sha256.items()
+        },
+        title="Self-diffusion",
+        method=result.provenance["method"],
+        atom_ids=[a.serial for a in sites.atoms],
+        unit="nm²",
+        lag_ps=[t.value for t in result.times],
+        values=[v.value for v in result.msd],
+        origins=[len(first.frames) - i for i in range(hi + 1)],
+        estimate=dict(
+            unit="nm²/ps",
+            mean=result.mean.value,
+            sem=result.sem.value,
+            interval95=[x.value for x in result.interval95],
+            log_slope=result.exponent,
+            fit_lags=[lo, hi],
+            intercept_nm2=result.provenance["intercept_nm2"],
+            paths=[
+                dict(seed=seed, file=name, value=v.value)
+                for seed, name, v in zip(keys, names, result.estimates, strict=True)
+            ],
+        ),
+        independent_same_protocol_declared=True,
+        provenance=result.provenance,
+        warnings=warnings,
+    )
+
+
+def _trajectory(trace: Trajectory, data: Data) -> Data:
+    metric = data["metric"]
+    steps = [f.step for f in trace.frames]
+    common = _metadata(trace)
+    common.update(unit="nm", files_sha256=dict(trace.files_sha256))
+    if metric == "rdf":
+        return common | _rdf(trace, data)
+    if metric == "msd":
+        return common | _msd(trace, data)
     if metric == "distance":
         pair = _selection(trace, data["sites"])
         if len(pair.indices) != 2:
@@ -329,29 +468,43 @@ def analyze(data: Data) -> Data:
             raise ValueError(
                 "Only use a trusted DCD, labelled PDB and original writer's atom map."
             )
-    if source != "log":
+    names = _FILES[source]
+    files = data.get("files")
+    if source == "replicas":
+        if (
+            metric != "diffusion"
+            or not isinstance(files, list)
+            or not 2 <= len(files) <= 32
+        ):
+            raise ValueError("For diffusion select 2–32 independently seeded LAMMPS dumps.")
+        fields.update(
+            ("sites", "seeds", "independent", "first_lag", "last_lag", "justification")
+        )
+        names = tuple(f"path-{i + 1}.dump" for i in range(len(files)))
+    elif source != "log":
         fields.add("sites")
         if metric == "distance":
             fields.add("cutoff_nm")
+        elif metric == "rdf":
+            fields.update(("radius_nm", "bins"))
+            if source == "dump":
+                fields.add("one_element")
+        elif metric == "msd":
+            fields.add("max_lag")
         elif metric in ("rmsd", "rmsf"):
             fields.update(("reference", "whole", "align" if metric == "rmsd" else "fit"))
         else:
-            raise ValueError("Choose RMSD, RMSF or pair distance.")
-    if source == "dump":
+            raise ValueError("Choose RMSD, RMSF, pair distance, RDF or MSD.")
+    if source in ("dump", "replicas"):
         fields.update(("units", "timestep_fs"))
         if data.get("units") != "real":
             raise ValueError("Confirm LAMMPS units real. Dumps carry no unit style.")
-    files = data.get("files")
-    if (
-        set(data) != fields
-        or not isinstance(files, list)
-        or len(files) != len(_FILES[source])
-    ):
+    if set(data) != fields or not isinstance(files, list) or len(files) != len(names):
         raise ValueError("Supply the required files and explicit analysis settings.")
     with tempfile.TemporaryDirectory(prefix="kidepolku-analysis-") as directory:
         root = Path(directory)
         size = 0
-        for filename, content in zip(_FILES[source], files, strict=True):
+        for filename, content in zip(names, files, strict=True):
             if not isinstance(content, str) or len(content) > 6 * 1024**2:
                 raise ValueError("Supply small base64 data files.")
             raw = base64.b64decode(content, validate=True)
@@ -367,11 +520,14 @@ def analyze(data: Data) -> Data:
         if source == "log":
             result.update(_log(root / "log.lammps", metric))
         else:
-            if source == "dump":
+            if source in ("dump", "replicas"):
                 dt = _number(data["timestep_fs"], 1e-9, 1e6, "Timestep in fs")
                 result.update(
                     timestep_fs=dt, input_units="real", clock="step × declared timestep"
                 )
+                if source == "replicas":
+                    result.update(_replicas(root, names, dt, data))
+                    return result
                 trace = _dump(root / "trajectory.dump", dt)
             else:
                 trace = _mapped(root)

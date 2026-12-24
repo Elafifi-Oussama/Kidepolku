@@ -1,4 +1,4 @@
-"""One three-dimensional, lab-frame random-walk diffusion diagnostic."""
+"""Lab-frame mean square displacements and a conditional 3D diffusion estimate."""
 
 from __future__ import annotations
 
@@ -8,11 +8,79 @@ import math
 import statistics
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from ._alignment import Selection
 from ._replica_stats import estimate
-from .trajectory import Trajectory
 from .units import Quantity, nm, ps
+
+if TYPE_CHECKING:
+    from .trajectory import Trajectory
+
+
+@dataclass(frozen=True)
+class MSDSeries:
+    """Equal-site MSD at each lag, with the number of overlapping time origins."""
+
+    times: tuple[Quantity, ...]
+    values: tuple[Quantity, ...]
+    origins: tuple[int, ...]
+    coordinates_sha256: str
+    provenance: dict[str, object]
+
+
+def _clock(trace: Trajectory) -> tuple[tuple[float, ...], float]:
+    times = tuple(f.time.to(ps).value for f in trace.frames)
+    dt = (times[-1] - times[0]) / (len(times) - 1)
+    if dt <= 0 or any(
+        not math.isclose(t - times[0], i * dt, rel_tol=1e-10, abs_tol=1e-10 * dt)
+        for i, t in enumerate(times)
+    ):
+        raise ValueError("Expected uniform increasing times.")
+    return times, dt
+
+
+def measure_msd(trace: Trajectory, selection: Selection, max_lag: int) -> MSDSeries:
+    """Average squared 3D displacements over sites and all available origins."""
+    trace._check_identities()
+    n = len(trace.frames)
+    if type(max_lag) is not int or not 1 <= max_lag < n:
+        raise ValueError("Use a positive maximum lag smaller than the frame count.")
+    if trace.transforms != ("no_jump",) or trace.alignments:
+        raise ValueError("Use unwrapped paths without fits.")
+    if trace.atoms != selection.topology or any(
+        f.box is None or f.box != trace.frames[0].box for f in trace.frames
+    ):
+        raise ValueError("Require matching ordered identities and one fixed box.")
+    _, dt = _clock(trace)
+    xyz = [
+        [tuple(x.to(nm).value for x in f.positions[i]) for f in trace.frames]
+        for i in selection.indices
+    ]
+    digest = hashlib.sha256(json.dumps(xyz, allow_nan=False).encode()).hexdigest()
+    curve = [0.0]
+    for k in range(1, max_lag + 1):
+        summed = math.fsum(
+            math.dist(p[t], p[t + k]) ** 2 for p in xyz for t in range(n - k)
+        )
+        curve.append(summed / ((n - k) * len(xyz)))
+    return MSDSeries(
+        tuple(k * dt * ps for k in range(max_lag + 1)),
+        tuple(v * nm**2 for v in curve),
+        tuple(n - k for k in range(max_lag + 1)),
+        digest,
+        dict(
+            method="3D all origins, equal sites, lab frame without a fit",
+            selection=selection.indices,
+            coordinates_sha256=digest,
+            files_sha256=dict(trace.files_sha256),
+            transforms=trace.transforms,
+            dt_ps=dt,
+            max_lag=max_lag,
+            drift="retain",
+            uncertainty="Origins overlap. No independent-sample SEM.",
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -49,44 +117,27 @@ def diffusion(
     lo, hi = fit_lags
     if type(lo) is not int or type(hi) is not int or not 1 <= lo <= hi - 2 or 4 * hi > n:
         raise ValueError("Use at least three positive lag indices up to N/4 inclusive.")
-    times = tuple(f.time.to(ps).value for f in first.frames)
-    dt = times[1] - times[0]
-    if dt <= 0 or any(
-        not math.isclose(t - times[0], i * dt, abs_tol=1e-10) for i, t in enumerate(times)
-    ):
-        raise ValueError("Expected uniform increasing times.")
+    times, dt = _clock(first)
     seen: set[str] = set()
     records = []
     curves = []
     slopes = []
     lags = [i * dt for i in range(hi + 1)]
     for seed, trace in paths.items():
-        trace._check_identities()
-        if trace.transforms != ("no_jump",) or trace.alignments:
-            raise ValueError("Use unwrapped paths without fits.")
         if (
-            trace.atoms != selection.topology
-            or tuple(f.time.to(ps).value for f in trace.frames) != times
-            or any(f.box is None or f.box != first.frames[0].box for f in trace.frames)
+            tuple(f.time.to(ps).value for f in trace.frames) != times
+            or trace.frames[0].box != first.frames[0].box
         ):
             raise ValueError("Paths need matching identities, fixed box and timestamps.")
-        xyz = [
-            [tuple(x.to(nm).value for x in f.positions[i]) for f in trace.frames]
-            for i in selection.indices
-        ]
-        digest = hashlib.sha256(json.dumps(xyz, allow_nan=False).encode()).hexdigest()
+        series = trace.msd(selection, max_lag=hi)
+        digest = series.coordinates_sha256
         hashes = {digest} | {
-            h for name, h in trace.files_sha256.items() if name.endswith(".dcd")
+            h for name, h in trace.files_sha256.items() if name.endswith((".dcd", ".dump"))
         }
         if hashes & seen:
             raise ValueError("Duplicate path under another seed.")
         seen.update(hashes)
-        curve = [0.0]
-        for k in range(1, hi + 1):
-            summed = math.fsum(
-                math.dist(p[t], p[t + k]) ** 2 for p in xyz for t in range(n - k)
-            )
-            curve.append(summed / ((n - k) * len(xyz)))
+        curve = [value.value for value in series.values]
         curves.append(curve)
         slopes.append(statistics.linear_regression(lags[lo:], curve[lo:]).slope / 6)
         records.append(
@@ -118,6 +169,9 @@ def diffusion(
             method="3D all origins, linear fit with intercept / 6, equal path t95",
             paths=records,
             fit_lags=fit_lags,
+            intercept_nm2=statistics.linear_regression(
+                lags[lo:], mean_curve[lo:]
+            ).intercept,
             dt_ps=dt,
             selection=selection.indices,
             drift=drift,

@@ -37,6 +37,27 @@ to stay within the local examples and cache. Treat short runs as tests.
    include a trusted writer map for DCD and a whole starting selection for
    displacement analysis. Diagnostics cannot prove equilibration.
 
+### Inspect structure and diffusion
+
+In **Analyze**, select **RDF**. The highest shell of the recorded 216-site
+example spans 0.36–0.38 nm. Select **MSD** to read 0.016018 nm² at lag 1 ps.
+A lag is the difference between two saved times. Each lag uses all possible
+starting frames. In Python, for a mapped periodic trajectory with image flags
+and a selection of one element, use
+
+```text
+>>> shells = trace.rdf(sites, edges=[i / 50 * nm for i in range(51)])
+>>> motion = trace.unwrap().msd(sites, max_lag=50)
+>>> print(motion.times[-1], motion.values[-1], motion.origins[-1])
+```
+
+For **Self-diffusion**, inspect the separate five-path example. Expand
+**Estimates by seed**. The conditional mean D is 0.002035 nm²/ps, with a
+between-path 95% Student interval of 0.001917–0.002154 nm²/ps. To make
+your own files, run `python examples/argon_diffusion.py` with local LAMMPS
+and select **LAMMPS · diffusion replicas**. Use only independent samples of
+the same physical protocol. See the [lag and drift checks](STUDIO_ANALYSIS.md#self-diffusion-from-independent-paths).
+
 ## Assign a lab by subject
 
 Open **Classroom → Create**. Try **Protein structure**, choose a contact

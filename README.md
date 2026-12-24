@@ -36,7 +36,11 @@ an orientation-sensitive xTB force check.
 Open **Analyze** for a recorded 4 ps argon run. Move the cursor to inspect a
 frame or an atom. Installed Studio also reads small LAMMPS dumps, thermo logs
 and trusted mapped DCDs. Check RMSD, RMSF, pair distances, contact occupancy,
-temperature, pressure and cell energies. Export the series as CSV and the
+temperature, pressure and cell energies. Inspect radial distributions (RDF)
+and all-origin mean square displacements (MSD). For **Self-diffusion**, use
+independently seeded LAMMPS dumps, declare the lag range and review the
+[fit and between-path interval](docs/STUDIO_ANALYSIS.md#self-diffusion-from-independent-paths).
+Export the series as CSV and the
 settings, file hashes and warnings as JSON. Read the
 [input requirements and example](docs/STUDIO_ANALYSIS.md) before interpreting
 a short or drifting series.
