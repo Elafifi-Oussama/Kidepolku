@@ -75,11 +75,13 @@ function download(name, data) {
   const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
     type: name.endsWith(".html")
       ? "text/html;charset=utf-8"
-      : name.endsWith(".xyz")
-        ? "text/plain"
-        : name.endsWith(".json")
-          ? "application/json"
-          : "text/csv",
+      : name.endsWith(".sdf")
+        ? "chemical/x-mdl-sdfile"
+        : name.endsWith(".xyz")
+          ? "text/plain"
+          : name.endsWith(".json")
+            ? "application/json"
+            : "text/csv",
   });
   const link = node("a");
   link.href = URL.createObjectURL(blob);
@@ -746,7 +748,10 @@ $("details").onclick = () => {
       ["Conformer", geometry.source + " · seed " + geometry.seed],
       ["Record SHA-256", geometry.receipt.records_sha256],
     );
-  modal(active.title, link, facts(fields));
+  const details = [link, facts(fields)];
+  if (active.cid !== 962)
+    details.push(btn("Prepare ligand", () => StudioAnalysis.open(active.key), "primary"));
+  modal(active.title, ...details);
 };
 function setOptions(id, keys, titles = {}, preferred) {
   $(id).replaceChildren(...keys.map((k) => new Option(titles[k] || k, k)));

@@ -72,15 +72,16 @@ def _edges(mol: Any) -> set[tuple[int, int]]:
     }
 
 
-def _graph(origin: PubChemPreparation) -> Any:
+def checked_graph(smiles: str) -> Any:
+    """Parse one small organic graph with fully specified supported stereo."""
     chem = chemistry()
     params = chem.SmilesParserParams()
     params.parseName = False
     params.allowCXSMILES = False
     params.removeHs = False
-    mol = chem.MolFromSmiles(origin.smiles, params)
+    mol = chem.MolFromSmiles(smiles, params)
     if mol is None or len(chem.GetMolFrags(mol)) != 1:
-        raise BioError("Use one connected, sanitised PubChem structure.")
+        raise BioError("Use one connected, sanitised structure.")
     if any(
         a.GetIsotope()
         or a.GetNumRadicalElectrons()
@@ -95,8 +96,14 @@ def _graph(origin: PubChemPreparation) -> Any:
         for site in chem.FindPotentialStereo(mol)
     ):
         raise BioError(
-            "Unresolved or unsupported stereochemistry. Choose a specific stereoisomer CID."
+            "Unresolved or unsupported stereochemistry. Choose a specific stereoisomer."
         )
+    return mol
+
+
+def _graph(origin: PubChemPreparation) -> Any:
+    chem = chemistry()
+    mol = checked_graph(origin.smiles)
     formula = import_module("rdkit.Chem.rdMolDescriptors").CalcMolFormula(mol)
     if formula != origin.formula or chem.GetFormalCharge(mol) != origin.charge_number:
         raise BioError("PubChem formula or charge disagrees with SMILES.")
@@ -106,10 +113,10 @@ def _graph(origin: PubChemPreparation) -> Any:
     return mol
 
 
-def prepare(
+def verified_origin(
     ligand: Ligand, confirm_cid: int, charge: int, seed: int
-) -> tuple[Molecule, PubChemPreparation]:
-    """Bind the submitted identity to the exact response bytes before embedding."""
+) -> PubChemPreparation:
+    """Check the selected CID and the unmodified response before using its SMILES."""
     if type(confirm_cid) is not int or confirm_cid != ligand.cid:
         raise BioError("Inspect the compound and confirm its exact PubChem CID.")
     if type(charge) is not int or charge * e != ligand.charge:
@@ -129,8 +136,8 @@ def prepare(
         or ligand._parse(asset, confirm_cid) != ligand
     ):
         raise BioError("Changed PubChem record or identity.")
-    chem = chemistry()
-    origin = PubChemPreparation(
+    chemistry()
+    return PubChemPreparation(
         confirm_cid,
         ligand.formula,
         ligand.smiles,
@@ -143,7 +150,11 @@ def prepare(
         seed,
         search_choice=ligand.search_choice,
     )
-    full = chem.AddHs(_graph(origin))
+
+
+def embed_graph(graph: Any, seed: int) -> Any:
+    """Embed a single checked graph with explicit hydrogen sites."""
+    full = chemistry().AddHs(graph)
     embed = import_module("rdkit.Chem.rdDistGeom")
     settings = embed.ETKDGv3()
     settings.randomSeed = seed
@@ -151,6 +162,16 @@ def prepare(
     settings.enforceChirality = True
     if embed.EmbedMolecule(full, settings) < 0 or full.GetNumConformers() != 1:
         raise BioError("ETKDGv3 failed. Inspect the graph or choose a different seed.")
+    return full
+
+
+def prepare(
+    ligand: Ligand, confirm_cid: int, charge: int, seed: int
+) -> tuple[Molecule, PubChemPreparation]:
+    """Bind the submitted identity to the exact response bytes before embedding."""
+    origin = verified_origin(ligand, confirm_cid, charge, seed)
+    full = embed_graph(_graph(origin), seed)
+    asset = ligand.assets[0]
     conformer = full.GetConformer()
     sites = [
         Atom(

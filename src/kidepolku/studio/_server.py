@@ -21,6 +21,7 @@ from ..bio.search import CompoundSearch
 from ._analysis import analyze
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
+from ._ligand import ligand_preparation
 from ._pocket import pocket_report
 from ._preparation import protein_preparation
 from ._projects import Projects, restore, snapshot
@@ -44,6 +45,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/ligand.js": ("ligand.js", "text/javascript"),
     "/preparation.js": ("preparation.js", "text/javascript"),
     "/pocket.js": ("pocket.js", "text/javascript"),
     "/explorer.js": ("explorer.js", "text/javascript"),
@@ -156,6 +158,19 @@ class Session:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
+        if action == "prepare-ligand":
+            if "key" not in data:
+                return ligand_preparation(data, None)
+            key = data["key"]
+            with self.lock:
+                candidate = (
+                    (self.samples.get(key) or self.records.get(key))
+                    if isinstance(key, str)
+                    else None
+                )
+            if candidate is None:
+                raise ValueError("Select a current PubChem record or enter a SMILES.")
+            return ligand_preparation(data, candidate.page.choose(cid=candidate.hit.cid))
         if action == "prepare-protein":
             return protein_preparation(data)
         if action == "analysis-pocket" and not data:
@@ -302,9 +317,35 @@ class _Handler(BaseHTTPRequestHandler):
     def _valid_host(self) -> bool:
         return self.headers.get_all("Host") == [self._host.address]
 
+    def _discard_small_body(self) -> bool:
+        # A late, unread body can reset the socket while a large asset is being sent.
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        length = lengths[0]
+        if (
+            len(lengths) != 1
+            or "Transfer-Encoding" in self.headers
+            or not length.isascii()
+            or not length.isdecimal()
+            or len(length) > 4
+            or int(length) > 8192
+        ):
+            return False
+        if not int(length):
+            return True
+        previous = self.connection.gettimeout()
+        try:
+            self.connection.settimeout(2)
+            return len(self.rfile.read(int(length))) == int(length)
+        except OSError:
+            return False
+        finally:
+            self.connection.settimeout(previous)
+
     def do_GET(self) -> None:
         """Serve the allowlisted packaged resources only."""
-        if not self._valid_host():
+        if not self._discard_small_body():
+            self._reply(400, b"{}")
+        elif not self._valid_host():
             self._reply(403, b"{}")
         elif self.path in _ASSETS:
             name, mime = _ASSETS[self.path]
@@ -323,6 +364,7 @@ class _Handler(BaseHTTPRequestHandler):
             or not secrets.compare_digest(token, self._host.token)
             or not self.path.startswith("/api/")
         ):
+            self._discard_small_body()
             self._reply(
                 403, b'{"error":"Open the full Studio link printed by the local command."}'
             )

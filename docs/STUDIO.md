@@ -75,6 +75,15 @@ with PDBFixer. Compare deposited and modelled sites at a chosen pH and
 save the protein PDB and JSON. This removes ligands, waters and ions.
 Read the [supported inputs and assumptions](PROTEIN_PREPARATION.md).
 
+### Prepare a ligand
+
+Select **Analyze → Prepare ligand · 3D** for the aspirin example or open
+**Prepare ligand** in a PubChem compound's details. In installed Studio,
+**My SMILES** accepts a local graph. Review the form and charge, select a
+card and confirm before generation. Change the seed or source to start a
+new review. [Save the SDF with its JSON](LIGAND_PREPARATION.md). The
+workspace geometry and neutral calculation limits remain unchanged.
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment

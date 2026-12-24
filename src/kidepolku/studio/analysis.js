@@ -439,7 +439,7 @@ const StudioAnalysis = (() => {
       reader.readAsDataURL(file);
     });
   }
-  async function open() {
+  async function open(initialLigand) {
     const root = node("div", "", "analysis-layout");
     const form = node("form", "", "analysis-form");
     const panel = node("section", "", "analysis-panel");
@@ -447,6 +447,7 @@ const StudioAnalysis = (() => {
       example: "Argon · recorded example",
       protein: "Ubiquitin · OpenMM example",
       preparation: "Prepare protein · PDB",
+      ligand: "Prepare ligand · 3D",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -839,12 +840,25 @@ const StudioAnalysis = (() => {
     function configure() {
       inputs.replaceChildren();
       const kind = source.value;
-      if (kind === "preparation") {
+      if (kind === "preparation" || kind === "ligand") {
         clear();
         fields.replaceChildren();
         submit.hidden = true;
         note.textContent = "";
         const active = revision;
+        if (kind === "ligand") {
+          StudioLigand.open(
+            inputs,
+            panel,
+            () => active === revision && root.isConnected && $("modal").open,
+            field,
+            choice,
+            input,
+            check,
+            initialLigand,
+          );
+          return;
+        }
         StudioPreparation.open(
           inputs,
           panel,
@@ -922,12 +936,19 @@ const StudioAnalysis = (() => {
       controls();
     }
     form.oninput = (e) => {
-      if (source.value !== "preparation" && e.target !== source && e.target !== metric)
+      if (
+        !["preparation", "ligand"].includes(source.value) &&
+        e.target !== source &&
+        e.target !== metric
+      )
         clear();
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (demo || ["example", "protein", "brd4", "preparation"].includes(source.value))
+      if (
+        demo ||
+        ["example", "protein", "brd4", "preparation", "ligand"].includes(source.value)
+      )
         return;
       clear();
       const active = revision;
@@ -978,6 +999,7 @@ const StudioAnalysis = (() => {
             ])),
           );
       source.disabled = false;
+      if (typeof initialLigand === "string") source.value = "ligand";
       source.onchange = configure;
       configure();
     } catch (err) {

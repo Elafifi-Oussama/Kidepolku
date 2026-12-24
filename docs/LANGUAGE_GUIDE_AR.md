@@ -133,6 +133,28 @@ print(nearest.protein.name, nearest.ligand.name, nearest.distance)
 أصبحت شحنة البروتين المعزول ‎+1 e. يستبعد هذا المسار المركّب JQ1 والماء والأيونات.
 راجع [الشروط](PROTEIN_PREPARATION.md) قبل الاستخدام. لا يحسب البرنامج pKa أو قوة الارتباط.
 
+### اختر حالة الليغاند
+
+في **Analyze** اختر **Prepare ligand · 3D** ثم راجع رسم الأسبرين وشحنته.
+يمكنك تشغيل المثال المحفوظ دون اتصال بعد تثبيت إضافة RDKit. اقرأ ناتج
+`ligand.forms` قبل اختيار الحالة وتأكيد المراجعة.
+
+```text
+>>> from kidepolku import LigandPreparation
+>>> from kidepolku.studio import example
+>>> ligand = LigandPreparation.from_pubchem(example(2244), confirm_cid=2244)
+>>> print(ligand.forms)
+>>> model = ligand.prepare(form="carboxylate", reviewed=True)
+>>> print(model.formula, model.charge)
+C9H7O4- -1 e
+>>> model.save("aspirin-anion")
+```
+
+يحتوي الأسبرين المتعادل على 21 ذرة. بعد فقد بروتون تصبح الشحنة ‎−1 e
+وعدد الذرات 20. لإدخال بنية محلية جرّب `LigandPreparation.from_smiles("CCN")`.
+يعرض البرنامج خيارات محدودة، ولا يتنبأ بالحالة السائدة عند قيمة pH معيّنة
+أو بموضع الارتباط بالبروتين. راجع [الحدود وفحوص الملفات](LIGAND_PREPARATION.md).
+
 ### افحص البنية والانتشار
 
 1. في **Analyze** اختر **RDF** لرؤية توزّع المسافات بين ذرات العنصر نفسه.

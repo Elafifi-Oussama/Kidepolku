@@ -181,7 +181,7 @@ class Candidate:
         item = self.page.choose(cid=self.hit.cid)
         if item.charge.value != 0:
             raise ValueError(
-                "Studio currently prepares only neutral molecules. Check the charge."
+                "Studio calculations require a neutral molecule. Review the graph in Prepare ligand."
             )
         if not item.smiles or len(item.smiles) > 256:
             raise ValueError(

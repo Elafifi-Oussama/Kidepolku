@@ -72,6 +72,12 @@ PDB**. Review all exclusions and missing atoms before adding hydrogens.
 [Preparation guide](docs/PROTEIN_PREPARATION.md) covers the optional
 OpenMM dependency, the 3MXF example and PDB export.
 
+For an isolated ligand, use **Analyze → Prepare ligand · 3D** with
+the optional RDKit extra. Review the supplied graph and choose a form
+explicitly. [Compare aspirin with its carboxylate](docs/LIGAND_PREPARATION.md)
+and save a checked SDF and JSON. This does not predict the preferred
+state at a given pH or position a ligand in a protein.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

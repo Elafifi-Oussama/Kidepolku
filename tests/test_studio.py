@@ -252,6 +252,7 @@ def test_studio_local_session(tmp_path: Path) -> None:
                 "/explorer.js",
                 "/pocket.js",
                 "/preparation.js",
+                "/ligand.js",
                 "/protein.js",
                 "/comparison.js",
                 "/projects.js",
@@ -312,3 +313,26 @@ def test_smiles_identity_replay_and_refusal(tmp_path: Path) -> None:
         "DFTBPlus",
         "QuantumEspresso",
     }
+
+
+def test_asset_request_body_arriving_after_headers(tmp_path: Path) -> None:
+    """A split request must still return the entire 3D viewer."""
+    import time
+
+    with Studio(tmp_path, None, True) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        connection = http.client.HTTPConnection(server.address, timeout=4)
+        try:
+            connection.putrequest("GET", "/3Dmol.js")
+            connection.putheader("Content-Length", "2")
+            connection.endheaders()
+            time.sleep(0.01)
+            connection.send(b"{}")
+            response = connection.getresponse()
+            assert response.status == 200
+            assert len(response.read()) == int(response.headers["Content-Length"])
+        finally:
+            connection.close()
+            server.shutdown()
+            thread.join(3)

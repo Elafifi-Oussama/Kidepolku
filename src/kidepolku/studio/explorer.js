@@ -207,15 +207,19 @@ const Explorer = (() => {
           stick: { radius: protein ? 0.16 : 0.19 },
           sphere: { scale: protein ? 0.23 : 0.32 },
         });
-      if (style === "Ball & stick" && r.rebuilt?.length) {
-        for (const i of r.rebuilt)
+      const highlight = r.protonSite ? [r.protonSite - 1] : r.rebuilt;
+      if (style === "Ball & stick" && highlight?.length) {
+        for (const i of highlight)
           viewer.addSphere({
             center: atoms[i],
             radius: 0.73,
             color: 0xffc247,
             opacity: 0.44,
           });
-        note.textContent = "Gold halos mark rebuilt heavy atoms. " + note.textContent;
+        const legend = r.protonSite
+          ? "Gold marks protonation site #" + r.protonSite + ". "
+          : "Gold halos mark rebuilt heavy atoms. ";
+        note.textContent = legend + note.textContent;
       }
       model.setClickable(ribbon ? { atom: "CA" } : visible, true, (atom) => {
         selected = atom.index;

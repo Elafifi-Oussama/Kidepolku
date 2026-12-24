@@ -123,6 +123,29 @@ Review the excluded molecules and alternate sites before approving the
 three heavy atoms and 1,059 hydrogens. The isolated protein charge is +1 e.
 The model excludes JQ1 and does not predict pKa or binding strength.
 
+### Choose a ligand form
+
+In **Analyze → Prepare ligand · 3D**, select an aspirin card and review its
+formal charge before confirming. The same saved input works offline with
+the RDKit extra. Run through the review first, then choose the form.
+
+```text
+>>> from kidepolku import LigandPreparation
+>>> from kidepolku.studio import example
+>>> ligand = LigandPreparation.from_pubchem(example(2244), confirm_cid=2244)
+>>> print(ligand.forms)
+>>> model = ligand.prepare(form="carboxylate", reviewed=True)
+>>> print(model.formula, model.charge)
+C9H7O4- -1 e
+>>> model.save("aspirin-anion")
+```
+
+The supplied acid has 21 atoms and zero formal charge. The selected
+carboxylate has 20 atoms. For local input, try
+`LigandPreparation.from_smiles("CCN")` and inspect its forms. See the
+[limits and file checks](LIGAND_PREPARATION.md). One isolated conformer
+cannot establish the preferred state at a given pH or a binding pose.
+
 ### Inspect structure and diffusion
 
 In **Analyze**, select **RDF**. The highest shell of the recorded 216-site

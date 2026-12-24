@@ -1952,3 +1952,17 @@ dd {
   .prep-stats small { font-size:11px; }
 }
 .protein-pick .explorer-modes [aria-pressed=true] { color:white; background:#006f66; }
+
+.ligand-forms { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(226px,100%),1fr)); gap:14px; margin:18px 0; }
+.ligand-card {
+  background:white; border:1px solid #bdcdd4; border-radius:14px;
+  padding:15px; flex-direction:column; white-space:normal; text-align:center;
+}
+.ligand-card img { width:100%; height:clamp(115px,17vh,180px); }
+.ligand-card span { font-size:12px; color:var(--deep); background:var(--aqua); padding:4px 10px; border-radius:12px; }
+.ligand-card strong { font-size:17px; }
+.ligand-card:hover, .ligand-card[aria-pressed=true] { border-color:var(--teal); box-shadow:0 0 0 2px var(--teal); }
+.ligand-card[aria-pressed=true] span { background:var(--teal); color:white; }
+.ligand-decision { display:flex; flex-wrap:wrap; align-items:center; gap:10px; justify-content:space-between; margin:16px 0; }
+.ligand-decision .primary:disabled { background:#51657a; cursor:not-allowed; }
+.analysis-layout:has(.ligand-forms) h2, .prep-stats strong { overflow-wrap:anywhere; }
