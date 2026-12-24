@@ -19,6 +19,7 @@ from .. import (
     K,
     Ligand,
     OpenMM,
+    PreparedSolution,
     Psi4,
     PySCF,
     QuantumEspresso,
@@ -224,7 +225,7 @@ class Plan:
     """A single reviewed run. Runs accept no new coordinates, paths or commands."""
 
     candidate: Candidate | LocalGeometry
-    study: QuantumStudy | Solution
+    study: QuantumStudy | Solution | PreparedSolution
     settings: Data
     preview: Data
 
@@ -240,7 +241,7 @@ class Plan:
             json.dumps(self.preview, indent=2), encoding="utf-8"
         )
         results: Data = {}
-        if isinstance(self.study, Solution):
+        if isinstance(self.study, (Solution, PreparedSolution)):
             dynamics = self.study.simulate(
                 temperature=settings["temperature"] * K,
                 duration=settings["duration"] * ps,
@@ -266,6 +267,9 @@ class Plan:
                 times=[x.to(ps).value for x in dynamics.times],
                 series={k: [a.value for a in v] for k, v in series.items()},
                 waters=dynamics.water_count,
+                sodium=dynamics.sodium_count,
+                chloride=dynamics.chloride_count,
+                box_lengths_nm=[q.value for q in dynamics.box_lengths],
                 atoms=dynamics.atom_count,
                 minimization=dynamics.minimization.status,
             )

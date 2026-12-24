@@ -227,6 +227,12 @@ class LigandPreparation:
         forms: Data = self.review["forms"]
         return forms
 
+    def _selected_graph(self, form: str) -> Any:
+        review, graphs = _inspect(self._smiles, self._seed, self._ligand, self._cid)
+        if review != self.review or not isinstance(form, str) or form not in graphs:
+            raise ValueError("Choose one reviewed form for this exact input and seed.")
+        return graphs[form]
+
     def prepare(self, *, form: str, reviewed: bool) -> PreparedLigand:
         """Embed the chosen state and require MMFF94s convergence and SDF readback."""
         review, graphs = _inspect(self._smiles, self._seed, self._ligand, self._cid)

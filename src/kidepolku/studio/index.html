@@ -19,6 +19,7 @@
 <script src="protein-stability.js" defer></script>
 <script src="protein-water.js" defer></script>
 <script src="ligand.js" defer></script>
+<script src="water-protocol.js" defer></script>
 <script src="water-bridges.js" defer></script>
 <script src="interaction-map.js" defer></script>
 <script src="interaction-replicas.js" defer></script>
@@ -115,6 +116,7 @@
   <h2><i data-i="sliders"></i>Simulation setup</h2>
   <form id="config">
    <div class="options">
+    <button id="open-water-protocol" type="button" class="light" hidden><i data-i="sliders"></i>Molecular preparation</button>
     <label>Study<select id="kind"><option value="point">Single-point energy</option><option value="optimize">Geometry optimization</option><option value="frequencies">Optimize + frequencies</option><option value="infrared">Optimize + IR spectrum</option><option value="water">Dynamics in water</option></select></label>
     <label id="preoptRow" hidden>Pre-optimization<select id="preopt" autocomplete="off" aria-describedby="preoptNote">
      <option value="">None · use starting geometry</option>

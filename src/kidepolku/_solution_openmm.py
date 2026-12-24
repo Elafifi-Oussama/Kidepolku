@@ -17,10 +17,10 @@ from ._engine import fresh, record
 from ._minimum import minimize
 from .bio._assignment import PINS, _sage
 from .bio._graph import _gasteiger, chemistry
-from .bio._pubchem import _graph
+from .bio._pubchem import check_graph_geometry
 from .gromacs import GROMACS
 from .openmm_backend import OpenMM
-from .solution import _MOLAR_NM3, Solution, SolutionRun
+from .solution import _MOLAR_NM3, SolutionRun, _WaterModel
 from .trajectory import AtomIdentity
 from .units import K, Quantity, bar, fs, g_per_cm3, kJ_per_mol, mol_per_liter, nm, ps
 
@@ -58,7 +58,7 @@ def _check_system(
     system: Any,
     charges: list[float],
     waters: int,
-    side: float,
+    side: float | tuple[float, ...],
     ions: tuple[str, ...] = (),
 ) -> float:
     """Check the final particle order, water model, box, cutoff and total mass."""
@@ -68,10 +68,11 @@ def _check_system(
     count = ion_start + len(ions)
     if system.getNumParticles() != count or system.getNumConstraints() != 3 * waters:
         raise ValueError("Unexpected particle or TIP3P constraint count.")
+    lengths = side if isinstance(side, tuple) else (side,) * 3
     vectors = system.getDefaultPeriodicBoxVectors()
     for i, vector in enumerate(vectors):
         for j, x in enumerate(vector.value_in_unit(u.nanometer)):
-            if not math.isclose(x, side if i == j else 0.0, abs_tol=1e-12):
+            if not math.isclose(x, lengths[i] if i == j else 0.0, abs_tol=1e-12):
                 raise ValueError("OpenMM box differs from requested volume.")
     forces = system.getForces()
     (nb,) = [f for f in forces if isinstance(f, mm.NonbondedForce)]
@@ -98,7 +99,7 @@ def _check_system(
         ):
             raise ValueError("Changed solute or TIP3P charge order.")
         if i >= ion_start:
-            # Sage 2.2.1, n28 and n33. Convert Rmin/2 in Å and epsilon in kcal/mol.
+            # Sage 2.2.1 and 2.3.0, n28 and n33. Convert Rmin/2 in Å and epsilon in kcal/mol.
             rmin_half, depth = {"Na": (1.369, 0.0874393), "Cl": (2.513, 0.035591)}[
                 ions[i - ion_start]
             ]
@@ -129,7 +130,7 @@ def _check_system(
 
 
 def _ion_sites(
-    np: Any, positions: Any, n: int, side: float, count: int, seed: int
+    np: Any, positions: Any, n: int, side: Any, count: int, seed: int
 ) -> list[int]:
     """Choose whole waters to replace, with minimum distances under periodicity."""
     oxygens = positions[n::3]
@@ -150,20 +151,20 @@ def _ion_sites(
     raise ValueError("No separated ion sites. Reduce the salt count or concentration.")
 
 
-def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
-    toolkit, field = _sage()
+def _pack(spec: _WaterModel, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
+    toolkit, field = _sage(spec.force_field)
     if version("openff-interchange") != "0.5.5.post1" or version("openmm") != "8.6.1":
         raise RuntimeError("Use the pinned kidepolku[openff] profile.")
     unit = import_module("openff.units").unit
     chem = chemistry()
-    graph = chem.AddHs(_graph(spec.origin))
+    graph = chem.AddHs(spec._solute_graph())
     n = graph.GetNumAtoms()
     if spec.charges == "AM1-BCC":
         charges = _ambertools.assign(graph, spec.molecule, out / "ambertools")
     else:
         for i, atom in enumerate(graph.GetAtoms(), 1):
             atom.SetAtomMapNum(i)
-        charges = _gasteiger(graph, tuple(range(1, n + 1)), spec.origin.charge_number)
+        charges = _gasteiger(graph, tuple(range(1, n + 1)), chem.GetFormalCharge(graph))
         for atom in graph.GetAtoms():
             atom.SetAtomMapNum(0)
     solute = toolkit.Molecule.from_rdkit(
@@ -212,10 +213,11 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     packed_waters = waters + len(ions)
     if waters <= 0:
         raise ValueError("No room for water at the requested density.")
+    lengths = np.array([x.to(nm).value for x in spec.box_lengths])
     # Centre the solute, pack a whole number of waters, then translate each
     # water as a rigid unit to set the exact volume before clash relaxation.
     xyz = np.array([a.coordinates_nm() for a in spec.molecule.atoms])
-    xyz += (side - xyz.max(axis=0) - xyz.min(axis=0)) / 2
+    xyz += (lengths - xyz.max(axis=0) - xyz.min(axis=0)) / 2
     model = app.Modeller(topology.to_openmm(), xyz * mm.unit.nanometer)
     model.addSolvent(
         _SoluteRadii(isolated), model="tip3p", numAdded=packed_waters, neutralize=False
@@ -231,9 +233,11 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
     )
     positions = np.array(model.positions.value_in_unit(mm.unit.nanometer))
     groups = positions[n:].reshape(packed_waters, 3, 3)
-    groups += (side / pack_side - 1) * (groups[:, 0:1, :] - side / 2)
+    # Modeller centres the solvent cube on the solute. Translate complete
+    # waters by their oxygen displacement. Never scale O-H lengths.
+    groups += (lengths / pack_side - 1) * (groups[:, 0:1, :] - lengths / 2)
     if ions:
-        chosen = _ion_sites(np, positions, n, side, len(ions), spec.seed)
+        chosen = _ion_sites(np, positions, n, lengths, len(ions), spec.seed)
         residues = list(model.topology.residues())[1:]
         model.delete([residues[i] for i in chosen])
         chain = model.topology.addChain()
@@ -247,12 +251,12 @@ def _pack(spec: Solution, mm: Any, app: Any, np: Any, out: Path) -> _Packed:
                 groups[chosen, 0, :],
             )
         )
-    model.topology.setUnitCellDimensions(mm.Vec3(side, side, side) * mm.unit.nanometer)
+    model.topology.setUnitCellDimensions(mm.Vec3(*lengths) * mm.unit.nanometer)
     all_sites = toolkit.Topology.from_molecules([solute] + [water] * waters + ion_molecules)
-    all_sites.box_vectors = np.eye(3) * side * unit.nanometer
+    all_sites.box_vectors = np.diag(lengths) * unit.nanometer
     interchange = field.create_interchange(all_sites, charge_from_molecules=[solute])
     system = interchange.to_openmm(combine_nonbonded_forces=True)
-    mass = _check_system(mm, system, charges, waters, side, ions)
+    mass = _check_system(mm, system, charges, waters, tuple(lengths), ions)
     if abs(mass - target) > 0.5 * water_mass + 1e-6:
         raise ValueError("Final cell mass is outside the nearest-water rounding bound.")
     return _Packed(
@@ -294,16 +298,18 @@ def _labels(app: Any, path: Path, topology: Any, positions: Any) -> list[dict[st
     return labels
 
 
-def _check_geometry(spec: Solution, positions: Any) -> None:
+def _check_geometry(spec: _WaterModel, positions: Any) -> None:
     atoms = [
         replace(atom, position=tuple(float(x) * nm for x in positions[i]))
         for i, atom in enumerate(spec.molecule.atoms)
     ]
-    spec.origin.check_geometry(replace(spec.molecule, atoms=atoms))
+    check_graph_geometry(
+        spec._solute_graph(), replace(spec.molecule, atoms=atoms), "solute"
+    )
 
 
 def run(
-    spec: Solution,
+    spec: _WaterModel,
     backend: OpenMM | GROMACS,
     kelvin: float,
     dt: float,
@@ -332,8 +338,8 @@ def run(
     n = box.system.getNumParticles()
     dof = 3 * n - box.system.getNumConstraints() - 3
     gas = u.MOLAR_GAS_CONSTANT_R.value_in_unit(energy / u.kelvin)
-    side = spec.side.to(nm).value
-    volume = side**3
+    axes = tuple(x.to(nm).value for x in spec.box_lengths)
+    volume = math.prod(axes)
     concentration = 1 / (volume * _MOLAR_NM3)
     density = box.mass * concentration / 1000
     barostat = None
@@ -488,7 +494,7 @@ def run(
                 if step == steps:
                     save("final.xml", state)
                 writer.writerow((step, step * dt, temp, pe, ke))
-                length = side
+                lengths = axes
                 if barostat is not None:
                     v = state.getPeriodicBoxVolume().value_in_unit(u.nanometer**3)
                     length = math.cbrt(v)
@@ -499,11 +505,12 @@ def run(
                         vectors, np.eye(3) * length, rtol=1e-10, atol=1e-12
                     ):
                         raise ValueError("Unsafe or non-cubic OpenMM solution cell.")
+                    lengths = (length, length, length)
                     volumes.append(v * nm**3)
                     pressures.append(
                         barostat.computeCurrentPressure(ctx).value_in_unit(u.bar) * bar
                     )
-                write_frame(dcd, mapping, step, xyz, (length, length, length))
+                write_frame(dcd, mapping, step, xyz, (lengths[0], lengths[1], lengths[2]))
             finish_map(path, mapping)
 
     densities: list[Quantity] = []
@@ -536,6 +543,7 @@ def run(
         tuple(potential),
         tuple(kinetic),
         engine=details["engine"],
+        box_lengths=spec.box_lengths,
         sodium_count=spec.sodium_count,
         chloride_count=spec.chloride_count,
         pressure=tuple(pressures),

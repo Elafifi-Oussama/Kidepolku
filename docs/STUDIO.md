@@ -565,6 +565,42 @@ Review the preparation, environment and engine input before running.
 Results retain the study settings. If a box minimization pass hits its
 iteration cap, check the warning before interpreting the trajectory.
 
+## Molecular preparation
+
+From **General** open **Molecular preparation** in **Simulation setup**.
+Use this when the form or salt content matters. No calculation runs
+until you approve the reviewed system.
+
+1. Choose the active PubChem record, a built-in example or **Local SMILES**.
+   The input is a molecular graph. A new conformer is built from the seed.
+   Existing local XYZ coordinates and edits stay separate.
+2. Try **Acetic acid · example**. Click **Show forms** and choose
+   **Carboxylate** (−1 e) and **Na⁺**. For **Carboxylic acid** (0 e),
+   select **None**. The formula, hydrogens and formal charge follow the
+   chosen structure. **Reference pH** is optional context only. Each run
+   uses one fixed form. Check the chemical identity and its suitability
+   independently. A generated form has no new verified database ID.
+3. Choose optional vacuum MMFF94 pre-optimization, Sage release and charge
+   override. Use Gasteiger for a charged solute. AM1-BCC requires a neutral
+   solute and AmberTools. Set **Solute** to 0.1 mol/L, density to
+   1 g/cm³, **NaCl pairs** to 1 and **Periodic box** to **Orthorhombic**.
+   With acetate this gives two Na⁺ and one Cl⁻, including the counterion.
+4. Choose **NVT**, 300 K and 0.1 ps for a startup check. The **Cubic**
+   choice also supports isotropic NPT. Studio takes 1 fs steps, samples
+   every 50 fs and accepts 0.05–10 ps in whole sampling intervals.
+   **Review system** shows the starting solute in 3D, its XYZ in nm,
+   initial box lengths, salt and charge accounting, and a Python request.
+   Water packing and box minimization happen during execution. Check
+   the actual water count, temperature and minimization status in **Results**.
+5. **Save protocol** downloads a versioned settings file. **Load protocol**
+   checks its SHA-256 and restores the water, charge method, reference pH
+   and pre-optimization settings. Reselect the molecular form and
+   counterion. Check the source, seed and dynamics separately each time.
+
+The portable Studio can review and save a protocol without a dynamics
+engine. See [explicit water](SOLUTION.md#reuse-a-water-preparation)
+for the supported chemical scope, engine environment and test limits.
+
 ## Prepare a local 3D model
 
 1. In installed Studio search **Name** for `terfenadine` and select
@@ -592,8 +628,9 @@ iteration cap, check the warning before interpreting the trajectory.
    the 64-atom file import limit. An atom edit creates a new copy. The
    parent's SDF and energy describe the original coordinates only.
 4. Review the electronic calculation separately. The local geometry carries
-   a parent reference, with no verified CID of its own. Water dynamics still
-   requires a suitable original record. For 65–96 atoms including H the
+   a parent reference, with no verified CID of its own. The quick **Dynamics in water**
+   workflow requires a suitable original record. **Molecular preparation**
+   can start from an explicit local SMILES. For 65–96 atoms including H the
    external options are GFN2-xTB energy and optimization in vacuum or
    implicit solvent with `xtb` on PATH. The other provider limits below
    remain in force.
@@ -810,6 +847,7 @@ alone never establishes a suitable model.
 | [Geometry optimization or Optimize + frequencies](VIBRATIONS.md) | PySCF or Psi4 (RHF), tblite (GFN1 or GFN2), DFTB+ (SCC-DFTB) | Shared Cartesian BFGS, neutral singlets, 2–12 atoms, optional `vibrations` extra |
 | [Optimize + IR spectrum](INFRARED.md) | PySCF or Psi4 (RHF), tblite (GFN2), DFTB+ (SCC-DFTB) | Same size and spin limits, positive harmonic modes, checked total dipoles |
 | Geometry optimization | xTB | Tight GFN2-xTB in vacuum or implicit ALPB solvent, separate endpoint evaluations and an initial/final 3D viewer |
+| [Molecular preparation](SOLUTION.md#reuse-a-water-preparation) | OpenMM or GROMACS | One fixed form, separate counterion and added salt, reusable water settings |
 | [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
 
 Install engines separately. For PySCF use the `pyscf` extra. Water-box

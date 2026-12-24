@@ -105,7 +105,7 @@ const ProjectsUI = (() => {
 
   function runDetails(row) {
     const s = row.settings;
-    return [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize, row.id]
+    return [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize, s.protocol_name, row.id]
       .filter(Boolean)
       .join(" · ");
   }

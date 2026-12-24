@@ -36,7 +36,16 @@ class Assignment:
     ledger_sha256: str
 
 
-def _sage() -> tuple[Any, Any]:
+SAGE_FIELDS = {
+    "2.2.1": (FIELD, SHA256),
+    "2.3.0": (
+        "openff_unconstrained-2.3.0.offxml",
+        "65b926cf38ae4bc2f6f9cac907c3cadba154cc84988dd10ab2c3895aaf2dd995",
+    ),
+}
+
+
+def _sage(release: str = "2.2.1") -> tuple[Any, Any]:
     """Load the reviewed Sage file and check its identity and nonbonded rules."""
     try:
         toolkit = import_module("openff.toolkit")
@@ -47,8 +56,11 @@ def _sage() -> tuple[Any, Any]:
         raise RuntimeError("Use the pinned OpenFF assignment profile.")
     if not fields.__file__:
         raise RuntimeError("Missing OFFXML package path.")
-    path = Path(fields.__file__).parent / "offxml" / FIELD
-    if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256:
+    if release not in SAGE_FIELDS:
+        raise ValueError("Choose a supported Sage release.")
+    filename, digest = SAGE_FIELDS[release]
+    path = Path(fields.__file__).parent / "offxml" / filename
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise ValueError("Unexpected OFFXML hash.")
     ff = toolkit.ForceField(str(path))
     for key, scale in (("vdW", 0.5), ("Electrostatics", 0.8333333333)):

@@ -1506,43 +1506,46 @@ async function reviewRun(title, cid, s, action, payload) {
       box.append(
         fold(s.kind === "point" ? "Engine input" : "Initial gradient input", plan.input),
       );
-    if (plan.reason) {
-      box.append(node("p", plan.reason, "error"));
-      return;
-    }
-    const run = btn(
-      "Run calculation",
-      async () => {
-        run.disabled = true;
-        try {
-          const reply = await api("run", {
-            ...(cid ? { cid } : { geometry: plan.geometry.sha256 }),
-            ticket: plan.ticket,
-          });
-          const job = { id: reply.id, settings: s, cid, title };
-          ++syncNumber;
-          jobs.unshift(job);
-          busy = true;
-          updateRun();
-          countJobs();
-          showResult(job);
-          poll(job);
-        } catch (err) {
-          box.append(failure(err));
-        }
-      },
-      "primary",
-    );
-    box.append(
-      node(
-        "p",
-        "This starts a real local calculation on the whole molecule. Confirm the identity and model. Keep the terminal open.",
-      ),
-      run,
-    );
+    offerRun(box, plan, cid, title, s);
   } catch (err) {
     box.replaceChildren(failure(err));
   }
+}
+function offerRun(box, plan, cid, title, s) {
+  if (plan.reason) {
+    box.append(node("p", plan.reason, "error"));
+    return;
+  }
+  const run = btn(
+    "Run calculation",
+    async () => {
+      run.disabled = true;
+      try {
+        const reply = await api("run", {
+          ...(cid ? { cid } : { geometry: plan.geometry.sha256 }),
+          ticket: plan.ticket,
+        });
+        const job = { id: reply.id, settings: s, cid, title };
+        ++syncNumber;
+        jobs.unshift(job);
+        busy = true;
+        updateRun();
+        countJobs();
+        showResult(job);
+        poll(job);
+      } catch (err) {
+        box.append(failure(err));
+      }
+    },
+    "primary",
+  );
+  box.append(
+    node(
+      "p",
+      "This starts a real local calculation on the whole molecule. Confirm the identity and model. Keep the terminal open.",
+    ),
+    run,
+  );
 }
 function countJobs() {
   $("runs").textContent = jobs.length;
@@ -1930,6 +1933,8 @@ function showResult(job) {
     ["Starting geometry", preparationName(s, job.request?.identity)],
     ["Environment", environmentName(s)],
   ]));
+  if (job.request?.identity?.origin === "Water preparation")
+    WaterSetup.evidence(box, job.request.identity);
   if (r.series) {
     box.append(
       facts([
@@ -2120,7 +2125,7 @@ async function historyList() {
     for (const job of jobs) {
       const s = job.settings;
       const label = job.title + " · " + names[s.engine];
-      const details = [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize].filter(Boolean).join(" · ");
+      const details = [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize, s.protocol_name].filter(Boolean).join(" · ");
       const state =
         job.error || job.state === "failed"
           ? "Failed"
@@ -2169,6 +2174,8 @@ async function init() {
   catalog = await api("init");
   for (const [value, name] of Object.entries(catalog.solvents || {}))
     $("implicitSolvents").append(new Option(name + " · ALPB", value));
+  $("open-water-protocol").hidden = !!demo;
+  $("open-water-protocol").onclick = () => WaterSetup.open();
   $("solvent").value = "";
   $("online-search").hidden = !!demo || catalog.offline;
   $("online-search").onclick = () => StudioDatabases.open("all");

@@ -24,6 +24,11 @@ def _drawing(smiles: str) -> str:
     ).decode("ascii")
 
 
+def review_id(plan: LigandPreparation) -> str:
+    """Bind the parent structure, candidate forms and seed together."""
+    return sha256(json.dumps(plan.review, sort_keys=True).encode()).hexdigest()
+
+
 def ligand_preparation(data: Data, ligand: Ligand | None) -> Data:
     """Bind the settings to the review before building the requested form."""
     action = data.get("action")
@@ -40,7 +45,7 @@ def ligand_preparation(data: Data, ligand: Ligand | None) -> Data:
         )
     )
     review = plan.review
-    digest = sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
+    digest = review_id(plan)
     if action == "review":
         return dict(
             review_id=digest,

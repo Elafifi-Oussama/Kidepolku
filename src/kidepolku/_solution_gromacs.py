@@ -174,7 +174,7 @@ def _verify_trr(
     series: list[Thermo],
     dt: float,
     stride: int,
-    side: float,
+    side: float | tuple[float, ...],
     cells: tuple[CellSample, ...] = (),
 ) -> list[dict[str, float]]:
     """Cross-evaluate native TRR endpoints at their own positions in OpenMM."""
@@ -189,13 +189,15 @@ def _verify_trr(
             raise ValueError("GROMACS TRR and energy sample counts differ.")
         for i, frame in enumerate(trr):
             step = i * stride
-            length = math.cbrt(cells[i].volume.value) if cells else side
+            lengths = np.broadcast_to(
+                math.cbrt(cells[i].volume.value) if cells else side, (3,)
+            )
             if (
                 frame.data["step"] != step
                 or not math.isclose(frame.time, step * dt, rel_tol=2e-6, abs_tol=1e-9)
                 or frame.dimensions is None
-                or length <= 1.8
-                or not np.allclose(frame.dimensions, [length] * 3 + [90] * 3, rtol=2e-6)
+                or min(lengths) <= 1.8
+                or not np.allclose(frame.dimensions, [*lengths, 90, 90, 90], rtol=2e-6)
                 or not frame.has_positions
                 or frame.positions.shape != (n, 3)
                 or not np.isfinite(frame.positions).all()
@@ -208,7 +210,7 @@ def _verify_trr(
             pos = frame.positions.astype(float)
             if i == 0:
                 delta = pos - xyz
-                if np.max(np.abs(delta - side * np.rint(delta / side))) > 2e-6:
+                if np.max(np.abs(delta - lengths * np.rint(delta / lengths))) > 2e-6:
                     raise ValueError("GROMACS changed initial positions or site order.")
                 if not frame.has_velocities:
                     raise ValueError("Missing GROMACS initial velocities.")
@@ -267,7 +269,10 @@ def execute(
     xyz = start.getPositions(asNumpy=True).value_in_unit(u.nanometer)
     vel = start.getVelocities(asNumpy=True).value_in_unit(u.nanometer / u.picosecond)
     n = len(xyz)
-    side = box.system.getDefaultPeriodicBoxVectors()[0].value_in_unit(u.nanometer)[0]
+    lengths = tuple(
+        v.value_in_unit(u.nanometer)[i]
+        for i, v in enumerate(box.system.getDefaultPeriodicBoxVectors())
+    )
     _topology(out, box, u)
     with (out / "system.gro").open("x", encoding="ascii") as f:
         print("Kidepolku solution in nm and nm/ps", n, sep="\n", file=f)
@@ -280,7 +285,7 @@ def execute(
                 + "".join(fields)
                 + "\n"
             )
-        print(side, side, side, file=f)
+        print(*lengths, file=f)
     (nb,) = [
         force for force in box.system.getForces() if isinstance(force, mm.NonbondedForce)
     ]
@@ -311,9 +316,9 @@ def execute(
     if target_bar is not None:
         _call(engine, out, (_CELL_COMMAND,), selection=_CELL_TERMS, log_name="cell-energy")
         cells = _cell_series(
-            out / "cell.xvg", box.mass, dt * stride, steps // stride, side**3
+            out / "cell.xvg", box.mass, dt * stride, steps // stride, math.prod(lengths)
         )
-    checks = _verify_trr(out / "run.trr", ctx, xyz, vel, rows, dt, stride, side, cells)
+    checks = _verify_trr(out / "run.trr", ctx, xyz, vel, rows, dt, stride, lengths, cells)
     binary = re.search(r"gmx mdrun, (\S+)", (out / "mdrun.txt").read_text())
     if not binary:
         raise ValueError("Could not identify the GROMACS build.")

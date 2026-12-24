@@ -2582,3 +2582,61 @@ dd {
   .conformer-actions .light { min-height:32px; font-size:12px; padding:5px 9px; }
   .stereo-choice img { height:110px; }
 }
+
+/* Keep the simple calculation form compact. The full protocol opens on demand. */
+#open-water-protocol { width:100%; margin:0 0 16px; padding:10px 6px; gap:7px; }
+[data-profile="quantum"] #open-water-protocol { display:none; }
+#modal:has(.water-setup) { width:min(945px,96vw); }
+.water-setup { container-type:inline-size; }
+.water-setup .wp-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.water-setup .wp-grid > section {
+  display:flex; flex-direction:column; align-items:stretch; gap:10px;
+  min-width:0; border:1px solid var(--rule); border-radius:14px; padding:16px;
+}
+.water-setup .wp-edit section:first-child { background:#f7fafb; }
+#body .water-setup h3 { text-transform:none; color:var(--ink); font-size:16px; letter-spacing:-.25px; margin:0; }
+.wp-lead, .wp-detail { display:grid; gap:4px; }
+.wp-lead { margin:0 0 16px; }
+.wp-lead strong { font-size:18px; letter-spacing:-.35px; }
+.water-setup label { display:grid; gap:5px; font-size:13px; font-weight:550; color:#405365; min-width:0; }
+.water-setup input, .water-setup select {
+  font:inherit; font-size:14px; font-weight:400; width:100%; padding:0 9px;
+  height:36px; color:var(--ink); background:white; border:1px solid #cdd8e0; border-radius:8px;
+}
+.water-setup input:disabled { background:var(--mist); color:var(--dim); }
+.wp-pair,.wp-forms { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; }
+.wp-forms { align-items:stretch; }
+.wp-forms > :only-child { grid-column:1/-1; }
+.wp-forms .wp-form {
+  display:grid; grid-template-rows:auto auto 1fr auto; min-width:0; background:#fff; gap:3px;
+  border:1px solid #cbd9df; padding:10px; border-radius:10px; white-space:normal;
+}
+.wp-form img { width:100%; height:86px; object-fit:contain; mix-blend-mode:multiply; }
+.wp-form span { font-size:13px; font-weight:450; color:var(--dim); }
+.wp-forms .wp-form[aria-pressed=true] {
+  background:var(--aqua); border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); color:var(--deep);
+}
+.wp-form[aria-pressed=true] strong::before { content:"✓ "; }
+.wp-detail { background:#e9f8f4; color:var(--deep); border-radius:10px; padding:12px; font-size:13px; }
+.wp-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:15px; }
+#body .wp-actions .primary { margin:0 0 0 auto; width:auto; padding:10px 24px; }
+.wp-review dl, .wp-review details, #body .wp-review p, #body .wp-review .primary { margin:0; }
+.wp-review dl div { padding:7px 0; }
+.wp-status:not(:empty) { margin-top:12px; color:var(--deep); }
+.wp-review { margin-top:12px; }
+.wp-review .prep-scene { align-self:start; }
+.wp-review small { display:block; }
+.wp-review .prep-scene > button { align-self:start; }
+.wp-review .model-explorer { width:100%; }
+.wp-review .explorer-webgl { height:300px; }
+.wp-review pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.water-setup :focus-visible { outline:3px solid #146bc6; outline-offset:2px; }
+@container (max-width:680px) {
+  .water-setup .wp-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .water-setup .wp-grid > section { padding:12px; }
+  .wp-actions button { flex:1 1 auto; }
+}
+@container (max-width:330px) {
+  .wp-pair, .wp-forms { grid-template-columns:minmax(0,1fr); }
+  .wp-form img { height:60px; }
+}

@@ -84,6 +84,7 @@ from .units import (
     s,
 )
 from .vibrations import Vibrations
+from .water_protocol import PreparedSolution, WaterProtocol
 from .xtb import XTB
 
 __version__ = version("kidepolku")
@@ -210,6 +211,8 @@ __all__ = [
     "m",
     "mol",
     "mol_per_liter",
+    "WaterProtocol",
+    "PreparedSolution",
     "Solution",
     "SolutionRun",
     "nm",

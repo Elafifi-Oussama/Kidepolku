@@ -32,13 +32,13 @@ class WaterStructure:
 def _frame(
     np: Any,
     waters: Any,
-    length: float,
+    length: Any,
     edges: tuple[float, ...],
     cutoff: float,
     angle: float,
 ) -> tuple[list[int], int]:
     """Count each oxygen pair once and both possible donor directions separately."""
-    if max(cutoff, edges[-1]) > length / 2:
+    if max(cutoff, edges[-1]) > np.min(length) / 2:
         raise ValueError("Water distances exceed half the current box length.")
 
     def nearest(v: Any) -> Any:
@@ -140,21 +140,27 @@ def measure(
                 )
             ):
                 raise ValueError("Invalid solution frame, unit cell or clock.")
-            length = frame.dimensions[0].item() * scale
+            lengths = frame.dimensions[:3].astype(float) * scale
+            volume = float(np.prod(lengths))
             expected = (
                 run.volume[i].to(nm**3).value if run.volume else run.side.to(nm).value ** 3
             )
-            if not math.isclose(length**3, expected, rel_tol=3e-6) or not np.allclose(
-                frame.dimensions, [length / scale] * 3 + [90] * 3, rtol=2e-6
+            target = (
+                [math.cbrt(expected)] * 3
+                if run.volume
+                else info["parameters"].get("box_lengths_nm", [run.side.value] * 3)
+            )
+            if not math.isclose(volume, expected, rel_tol=3e-6) or not np.allclose(
+                frame.dimensions, [*(np.array(target) / scale), 90, 90, 90], rtol=2e-6
             ):
                 raise ValueError("Invalid solution cell volume or shape.")
             xyz = frame.positions[start:stop].astype(float).reshape(n, 3, 3) * scale
             if not np.isfinite(xyz).all():
                 raise ValueError("Nonfinite water positions.")
-            hist, number = _frame(np, xyz, length, radii, cutoff, min_angle_degrees)
+            hist, number = _frame(np, xyz, lengths, radii, cutoff, min_angle_degrees)
             counts = [a + b for a, b in zip(counts, hist, strict=True)]
             contacts.append(number)
-            volumes.append(length**3)
+            volumes.append(volume)
     scale_factor = math.comb(n, 2) * math.fsum(1 / v for v in volumes)
     ideal = tuple(
         scale_factor * 4 * math.pi / 3 * (b**3 - a**3)

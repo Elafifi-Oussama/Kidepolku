@@ -7,6 +7,93 @@ NVT. Supplying a pressure target explicitly requests isotropic NPT.
 A short simulation cannot establish solubility, equilibrium density or
 convergence. Start by [comparing chemical identities](COMPOUND_SEARCH.md).
 
+## Reuse a water preparation
+
+Use a fixed molecular form in a small periodic cell. The starting graph
+must pass [ligand preparation](STUDIO.md#molecular-preparation). A quick
+example for an environment with the OpenFF profile and OpenMM follows.
+
+```python
+from kidepolku import (
+    K,
+    LigandPreparation,
+    OpenMM,
+    WaterProtocol,
+    fs,
+    g_per_cm3,
+    mol_per_liter,
+    ps,
+)
+
+settings = WaterProtocol(
+    name="Acetic acid and acetate",
+    reference_ph=7.4,
+    concentration=0.1 * mol_per_liter,
+    density=1 * g_per_cm3,
+    charges="Gasteiger",
+    nacl_pairs=1,
+    force_field="2.3.0",
+    box_shape="orthorhombic",
+)
+saved = settings.to_json()
+protocol = WaterProtocol.from_json(saved)
+ligand = LigandPreparation.from_smiles("CC(=O)O", seed=42)
+print(ligand.forms)
+study = protocol.prepare(ligand, form="carboxylate", counterion="Na+")
+print(study.box_lengths, study.parameters)
+run = study.simulate(
+    temperature=300 * K, duration=0.1 * ps, sample_every=50 * fs, backend=OpenMM()
+)
+print(run.water_count, run.minimization.status)
+```
+
+- A single supported acid/carboxylate or primary amine/ammonium site
+  permits an explicit choice. Other accepted graphs retain the supplied
+  form. No pKa, species populations or constant-pH dynamics are inferred.
+  Compare the neutral acid with `form="carboxylic acid", counterion=None`.
+  Only one unit formal charge can be balanced, by Na⁺ or Cl⁻ as appropriate.
+  Use Gasteiger for charged solutes. For a neutral solute AM1-BCC is
+  also available. Optional `pre_optimize="MMFF94"` relaxes the solute
+  in vacuum before solvent packing. Box minimization is a separate step.
+- The portable `kidepolku.water-preparation.v1` JSON covers preparation only.
+  Its SHA-256 detects changes to settings, without authenticating the author.
+  The reviewed run records the parent, form, counterion, seed and dynamics.
+  A PubChem source identifies the parent only. Reusing the protocol never
+  transfers a particular solute or its protonation.
+- Cubic cells allow NVT and isotropic NPT. Orthorhombic cells here use NVT
+  and a fixed 1:1:1.2 ratio. For volume V below, x = y = (V/1.2)^(1/3)
+  and z = 1.2 x. Read `box_lengths` for the three initial lengths in nm.
+  The legacy `side` is the equal-volume cube edge. Use each actual axis
+  for minimum images and the shortest for radial cutoffs. With one solute
+  the initial added NaCl concentration equals the number of salt pairs
+  (0–5) times the solute molarity. Counterions count separately.
+- Select [Sage 2.2.1](https://doi.org/10.5281/zenodo.13754116) (default)
+  or [2.3.0](https://doi.org/10.5281/zenodo.18228115). The latter uses
+  `openff_unconstrained-2.3.0.offxml` with SHA-256
+  `65b926cf38ae4bc2f6f9cac907c3cadba154cc84988dd10ab2c3895aaf2dd995`.
+  Both use the explicit solute charge override, including in place of
+  the default NAGL model in 2.3.0. Check the installed file before running.
+
+### Startup checks
+
+At 0.1 mol/L, 1 g/cm³ and one salt pair, the example gives a
+2.4008 × 2.4008 × 2.8810 nm initial box. On OpenMM 8.6.1 and
+GROMACS 2025.2 the acetate case had 547 waters, 2 Na⁺, 1 Cl⁻ and
+1,651 atoms. The neutral acid under the same settings had 549 waters,
+1 Na⁺, 1 Cl⁻ and 1,657 atoms. These were 100-step startup checks.
+A constrained minimization pass reached its cap. Final temperatures
+across those four runs were 161–181 K with a 300 K target. Equilibration
+and minimization convergence remain unconfirmed.
+
+A separate same-coordinate check covered acetate and ethanol in the
+rectangular cell and ammonium (from methylamine) and acetic acid in
+the cube. Both engines ran 0.1 ps per case. Re-evaluating the first
+and last GROMACS frames in OpenMM gave a maximum absolute whole-box
+potential energy difference of 0.3233 kJ/mol and a maximum force
+component RMS difference of 0.00158 kJ/mol/nm. This tests translation
+of the prepared systems. The different solute forms have different
+atom counts and their box energies cannot establish a preferred form.
+
 ## Try caffeine
 
 Use Python 3.12 and the pinned [OpenFF environment](CANDIDATE_VERIFICATION.md).
@@ -181,7 +268,7 @@ print(water.rdf.coordination[34], water.hydrogen_bonds[-1])
 ```
 
 The reader verifies the native file hashes, ordered TIP3P block, times
-and cubic volumes. O–O RDF bins are lower-inclusive and upper-exclusive.
+and periodic cell volumes. O–O RDF bins are lower-inclusive and upper-exclusive.
 Count each unique pair once. Divide each bin by the shell volume times
 N(N−1)/2 times the sum of inverse frame volumes. Cumulative coordination
 is twice the cumulative pair count divided by water count and frame count.
@@ -242,14 +329,14 @@ This check concerns transfer and round-off, not experimental accuracy.
   within 1e-10 e without renormalisation. This override changes the Sage
   charge model. AM1-BCC uses the separate procedure above. No failed
   method is replaced automatically.
-- For concentration c in mol/L, the cubic volume in nm³ is
+- For concentration c in mol/L, the initial volume in nm³ is
   `V = 1 / (0.602214076 c)` using the exact Avogadro constant.
   For target solution density ρ in g/cm³, choose
   `round((1000 ρ / c − M_solute − M_ions) / M_water)` waters using the assigned
   molar masses in g/mol. The realised mass density can differ by up to
   half a water mass divided by the volume. It is fixed during NVT.
   The small-box profile covers 0.05–0.2 mol/L and 0.95–1.05 g/cm³.
-  The starting solute diameter plus the 0.9 nm cutoff must fit the cell.
+  The starting solute diameter plus the 0.9 nm cutoff must fit the shortest axis.
   Periodic finite-size effects remain.
 - [OpenMM Modeller](https://docs.openmm.org/latest/userguide/application/03_model_building_editing.html)
   packs the requested waters and ion placeholders using the solute's Sage radii and
@@ -258,7 +345,7 @@ This check concerns transfer and round-off, not experimental accuracy.
   The solute retains its internal coordinates before relaxation.
   Only sodium and chloride are supported as additional species.
 - OpenFF Interchange builds one periodic System. The code checks site
-  charges, TIP3P constraints and dispersion, cubic box, PME electrostatics,
+  charges, TIP3P constraints and dispersion, orthogonal box, PME electrostatics,
   0.9 nm real-space cutoff, Lennard-Jones switching from 0.8 to 0.9 nm
   and dispersion correction. A local minimiser relaxes contacts before
   velocities are assigned. It requests 50 kJ/mol/nm with a 500-iteration

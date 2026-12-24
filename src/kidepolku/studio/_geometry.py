@@ -55,6 +55,8 @@ class LocalGeometry:
     def title(self) -> str:
         if self.receipt["origin"] == PREPARED and not self.receipt["edits"]:
             return str(self.receipt["title"])
+        if self.receipt["origin"] == "Water preparation":
+            return str(self.receipt["title"])
         if self.receipt["origin"] == "Classroom water":
             return "Water · Classroom"
         return (

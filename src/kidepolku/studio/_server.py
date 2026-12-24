@@ -46,6 +46,7 @@ from ._science import (
     providers,
 )
 from ._stability import stability
+from ._water_protocol import protocol_file, review_solution
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
@@ -55,6 +56,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
     "/interaction-replicas.js": ("interaction-replicas.js", "text/javascript"),
@@ -222,6 +224,20 @@ class Session:
                 return docking(data, self.root, cache, self.docked)
             finally:
                 self.dock_lock.release()
+        if action == "water-protocol":
+            return protocol_file(data)
+        if action == "review-solution":
+            src = data.get("source")
+            if not isinstance(src, dict):
+                raise ValueError("Select a reviewed solute.")
+            key = src.get("key")
+            with self.lock:
+                source = (
+                    (self.samples.get(key) or self.records.get(key))
+                    if isinstance(key, str)
+                    else None
+                )
+            return self._review(review_solution(data, source, self.cache))
         if action == "prepare-ligand":
             if "key" not in data:
                 result = ligand_preparation(data, None)

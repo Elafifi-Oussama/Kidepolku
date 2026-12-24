@@ -40,29 +40,31 @@ class PubChemPreparation:
 
     def check_geometry(self, molecule: Molecule) -> None:
         """Check site order, estimated connectivity and specified 3D stereo."""
-        chem = chemistry()
-        graph = _graph(self)
-        full = chem.AddHs(graph)
-        if tuple(a.GetSymbol() for a in full.GetAtoms()) != tuple(
-            a.symbol for a in molecule.atoms
-        ):
-            raise BioError("PubChem element order changed.")
-        conformer = chem.Conformer(len(molecule.atoms))
-        for i, site in enumerate(molecule.atoms):
-            conformer.SetAtomPosition(i, tuple(q.to(angstrom).value for q in site.position))
-        full.AddConformer(conformer, assignId=True)
-        inferred = chem.Mol(full)
-        import_module("rdkit.Chem.rdDetermineBonds").DetermineConnectivity(
-            inferred, useVdw=True, covFactor=1.3
-        )
-        if _edges(inferred) != _edges(full):
-            raise BioError("Distances disagree with the confirmed PubChem connectivity.")
-        chem.RemoveStereochemistry(full)
-        chem.AssignStereochemistryFrom3D(full, replaceExistingTags=True)
-        if chem.MolToSmiles(chem.RemoveHs(full)) != chem.MolToSmiles(graph):
-            raise BioError(
-                "3D stereochemistry disagrees with the confirmed PubChem record."
-            )
+        check_graph_geometry(_graph(self), molecule, "PubChem")
+
+
+def check_graph_geometry(graph: Any, molecule: Molecule, label: str) -> None:
+    """Check positions against the actual selected graph, including formal charges."""
+    chem = chemistry()
+    full = chem.AddHs(graph)
+    if tuple(a.GetSymbol() for a in full.GetAtoms()) != tuple(
+        a.symbol for a in molecule.atoms
+    ):
+        raise BioError(f"{label} element order changed.")
+    conformer = chem.Conformer(len(molecule.atoms))
+    for i, site in enumerate(molecule.atoms):
+        conformer.SetAtomPosition(i, tuple(q.to(angstrom).value for q in site.position))
+    full.AddConformer(conformer, assignId=True)
+    inferred = chem.Mol(full)
+    import_module("rdkit.Chem.rdDetermineBonds").DetermineConnectivity(
+        inferred, useVdw=True, covFactor=1.3
+    )
+    if _edges(inferred) != _edges(full):
+        raise BioError(f"Distances disagree with the confirmed {label} connectivity.")
+    chem.RemoveStereochemistry(full)
+    chem.AssignStereochemistryFrom3D(full, replaceExistingTags=True)
+    if chem.MolToSmiles(chem.RemoveHs(full)) != chem.MolToSmiles(graph):
+        raise BioError(f"3D stereochemistry disagrees with the confirmed {label} record.")
 
 
 def _edges(mol: Any) -> set[tuple[int, int]]:
@@ -233,7 +235,13 @@ def prepare(
         origin = replace(
             origin, embedding=origin.embedding + ", MMFF94 pre-optimization in vacuum"
         )
-    asset = ligand.assets[0]
+    molecule = from_conformer(full, ligand.assets[0].sha256)
+    origin.check_geometry(molecule)
+    return molecule, origin
+
+
+def from_conformer(full: Any, digest: str) -> Molecule:
+    """Read explicit sites and full-precision RDKit coordinates in angstrom."""
     conformer = full.GetConformer()
     sites = [
         Atom(
@@ -242,6 +250,4 @@ def prepare(
         )
         for a in full.GetAtoms()
     ]
-    molecule = Molecule(sites, [Bond(i, j) for i, j in sorted(_edges(full))], asset.sha256)
-    origin.check_geometry(molecule)
-    return molecule, origin
+    return Molecule(sites, [Bond(i, j) for i, j in sorted(_edges(full))], digest)

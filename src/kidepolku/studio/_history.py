@@ -133,6 +133,29 @@ def _check_shapes(record: Data) -> None:
             and model.get("solvent") == solvent
         ):
             raise ValueError("Inconsistent solvent evidence in saved result.")
+    if "protocol_sha256" in record["settings"] or (
+        isinstance(identity, dict) and identity.get("origin") == "Water preparation"
+    ):
+        from ..water_protocol import WaterProtocol
+
+        s = record["settings"]
+        protocol = WaterProtocol.from_json(identity["protocol_text"])
+        params = identity["preparation"]
+        if not (
+            kind == "water"
+            and protocol.fingerprint == s["protocol_sha256"]
+            and params == record["provenance"]["parameters"]
+            and params["protocol"] == json.loads(protocol.to_json())
+            and params["selected_form"] == s["form"]
+            and params["counterion"] == s["counterion"]
+            and params["sodium_count"] == result["sodium"]
+            and params["chloride_count"] == result["chloride"]
+            and params["box_lengths_nm"] == result["box_lengths_nm"]
+            and params["solute_atoms"] == n
+            and result["atoms"]
+            == n + 3 * result["waters"] + result["sodium"] + result["chloride"]
+        ):
+            raise ValueError("Inconsistent water preparation receipt.")
     if kind == "water":
         times = result["times"]
         if not (
