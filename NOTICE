@@ -47,3 +47,11 @@ The recorded Studio protein example starts from the same 1UBQ entry
 credited above. The reported frames and observables come from a short
 Kidepolku OpenMM simulation of a prepared, solvated model. They are
 computed data and do not represent additional experimental measurements.
+
+Studio molecular viewer
+
+Studio includes the local 3Dmol.js 3.0.0 build, copyright 2014 University
+of Pittsburgh and contributors, distributed under BSD-3-Clause with its
+own dependency notices. The upstream copyright and licence texts are in
+src/kidepolku/studio/THIRD_PARTY.txt (kidepolku/studio/THIRD_PARTY.txt
+in an installation). The build is gzip compressed for storage.

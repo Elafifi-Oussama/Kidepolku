@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import secrets
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -38,6 +39,10 @@ _ASSETS = {
     "/classroom.js": ("classroom.js", "text/javascript"),
     "/classroom-ui.js": ("classroom-ui.js", "text/javascript"),
     "/learn.js": ("learn.js", "text/javascript"),
+    "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
+    "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/explorer.js": ("explorer.js", "text/javascript"),
+    "/protein.js": ("protein.js", "text/javascript"),
     "/structure.js": ("structure.js", "text/javascript"),
     "/analysis.js": ("analysis.js", "text/javascript"),
     "/comparison.js": ("comparison.js", "text/javascript"),
@@ -133,6 +138,15 @@ class Session:
             "analysis-transport": "argon-transport.json",
             "analysis-protein": "ubiquitin.json",
         }
+        if action in ("analysis-fold", "analysis-protein-tools") and not data:
+            asset = (
+                "protein-fold.json.gz"
+                if action == "analysis-fold"
+                else "protein-tools.json.gz"
+            )
+            with gzip.open(Path(__file__).with_name(asset)) as stream:
+                tools: Data = json.load(stream)
+            return tools
         if action in examples and not data:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
@@ -285,7 +299,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._reply(403, b"{}")
         elif self.path in _ASSETS:
             name, mime = _ASSETS[self.path]
-            self._reply(200, Path(__file__).with_name(name).read_bytes(), mime)
+            body = Path(__file__).with_name(name).read_bytes()
+            self._reply(200, gzip.decompress(body) if name.endswith(".gz") else body, mime)
         else:
             self._reply(404, b"{}")
 

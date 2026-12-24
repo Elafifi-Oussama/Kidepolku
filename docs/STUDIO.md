@@ -24,6 +24,34 @@ a mass-weighted size or one explicitly assigned hydrogen bond under
 explains the required topology evidence. The 3D viewer also accepts a
 LAMMPS custom dump as points identified by atom ID.
 
+### Explore 3D
+
+Select **Explore 3D** in the molecule workspace. **Space fill** shows the
+overlap of van der Waals spheres. **Ball & stick** shows the supplied
+connectivity, including estimated links for some local files. Use the
+original 2D view for bond orders and the original 3D view for measurements.
+Neither camera orientation nor the hydrogen visibility switch changes any
+calculation. Click a site to identify it. Use **Fit** to recenter.
+
+Under **Analyze → Ubiquitin · OpenMM example**, use **3D protein explorer**,
+**Expand** and **Play**. The ribbon color follows the simplified DSSP call
+for that residue and frame. Select **Restore** to return to the analysis
+menu. Choose the companion [protein tools](STUDIO_ANALYSIS.md#protein-tools)
+under **Observable**. The original Cα path remains available as **3D
+trajectory viewer** with measurements on the saved coordinates.
+
+We reviewed [Chemview](https://chemview.readthedocs.io/en/latest/) for its
+notebook interface, [NGL](https://nglviewer.org/ngl/api/manual/molecular-representations.html)
+for alternate representations, and [Mol*](https://molstar.org/viewer-docs/)
+for its structure viewer. [3Dmol.js](https://3dmol.org/) supports direct
+atom records and per-frame ribbon assignments in the local browser. Its
+standalone build fits the existing offline page and needs no hosted service.
+Studio supplies the bonds and converts nm to Å only in the display adapter.
+No coordinates are sent to a viewing service. WebGL is needed for the
+enlarged representations. If unavailable, the local canvas viewer shows
+the molecule or a Cα guide trace. The public website's educational model
+is separate from these saved simulation frames.
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment

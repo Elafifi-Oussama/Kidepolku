@@ -58,6 +58,31 @@ establish stability or a bond lifetime. For local files use **PDB + DCD +
 atom map**. [Check the writer metadata and thresholds](STUDIO_ANALYSIS.md#inspect-a-protein)
 before interpreting the results.
 
+### See the fold and measure its motion
+
+In the molecule workspace select **Explore 3D → Space fill** to see how
+atoms occupy space. Switch to **Ball & stick** for connectivity. Use
+**Analyze → Ubiquitin · OpenMM example → 3D protein explorer** to inspect
+the fold. **Expand** enlarges the scene. The ribbon shows simplified DSSP
+classes. Drag to rotate and press **Play** to follow the saved frames.
+
+Use **Observable** to choose **SASA**, **DSSP**, **Ramachandran** or
+**Hydrogen bonds · backbone scan**. The scan considers explicit backbone
+N–H donors and backbone O acceptors at least two residues apart. Use
+the assigned triple tool for an individual site. In Python with a mapped,
+whole single chain and the `mdanalysis` and `mdtraj` extras, use
+
+```text
+>>> protein = trace.protein(whole=True)
+>>> print(protein.sasa().totals[0])
+>>> print(protein.secondary_structure()[0])
+>>> print(protein.ramachandran().phi[0][0])
+>>> print(len(protein.backbone_hbonds()))
+```
+
+See [inputs, definitions and checks](STUDIO_ANALYSIS.md#protein-tools).
+DSSP implementations can disagree. A φ/ψ point alone cannot grade a model.
+
 ### Inspect structure and diffusion
 
 In **Analyze**, select **RDF**. The highest shell of the recorded 216-site

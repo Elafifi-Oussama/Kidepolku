@@ -625,13 +625,14 @@ function format(three) {
   $("diagram").hidden = three || !active.image;
   $("three").classList.toggle("on", three);
   $("two").classList.toggle("on", !three);
-  $("style").textContent = three ? "Ball & stick" : "2D structure";
+  $("explore").disabled = !geometry;
   $("atomList").disabled = !geometry || !three;
   $("export").disabled = !geometry;
   $("edit").disabled = !geometry || !three;
   $("undo").hidden = !active.previous;
   view.draw();
 }
+$("explore").onclick = () => Explorer.molecule(geometry, active.title);
 $("three").onclick = () => format(true);
 $("two").onclick = () => format(false);
 $("plus").onclick = () => view.zoom(1.18);

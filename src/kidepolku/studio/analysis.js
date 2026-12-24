@@ -3,6 +3,7 @@
 // The server computes every observable. The portable page only displays recorded outputs.
 const StudioAnalysis = (() => {
   const structure = {
+    ...StudioProtein.options,
     viewer: "3D trajectory viewer",
     contact_map: "Cα contact map",
     gyration: "Radius of gyration",
@@ -53,6 +54,7 @@ const StudioAnalysis = (() => {
     return e.intercept_nm2 + 6 * e.mean * r.lag_ps[i];
   }
   function csv(r) {
+    if (r.metric in StudioProtein.options) return StudioProtein.csv(r);
     if (["viewer", "contact_map", "hbonds"].includes(r.metric)) return StudioStructure.csv(r);
     if (r.centers_nm) {
       return (
@@ -234,7 +236,9 @@ const StudioAnalysis = (() => {
     if (r.reference !== undefined) info.push("Reference frame " + r.reference);
     if (r.metric === "distance") info.push("IDs " + r.atom_ids.join(" and "));
     panel.replaceChildren(title, node("small", info.filter(Boolean).join(" · ")));
-    if (r.metric === "viewer") {
+    if (r.metric in StudioProtein.options) {
+      StudioProtein.show(panel, r, stat, stats, plot);
+    } else if (r.metric === "viewer") {
       StudioStructure.movie(panel, r);
     } else if (r.metric === "contact_map") {
       stats.append(
@@ -399,7 +403,19 @@ const StudioAnalysis = (() => {
           ),
         ),
       );
-    const { values, times_ps, steps, positions_nm, counts, ...details } = r;
+    const {
+      values,
+      times_ps,
+      steps,
+      positions_nm,
+      counts,
+      codes,
+      phi_deg,
+      psi_deg,
+      area_nm2,
+      pairs,
+      ...details
+    } = r;
     panel.append(
       controls,
       fold("Settings, diagnostics and file hashes", JSON.stringify(details, null, 2)),
@@ -456,7 +472,7 @@ const StudioAnalysis = (() => {
         ),
       );
     }
-    function controls() {
+    async function controls() {
       clear();
       const m = metric.value;
       fields.replaceChildren();
@@ -469,6 +485,20 @@ const StudioAnalysis = (() => {
             : m === "diffusion"
               ? "Separate NVT example · 125 argon atoms at 85 K · five seeds · 80 frames per path, every 0.4 ps after 40 ps of warmup. A short demonstration."
               : "216 argon atoms · NVT at 85 K · 2 fs timestep. Saved every 10 steps for 4 ps. These short LAMMPS results include startup.";
+        if (m in StudioProtein.options && !examples[m]) {
+          const active = revision;
+          panel.textContent = "Loading the recorded protein…";
+          try {
+            Object.assign(
+              examples,
+              await api(m === "fold" ? "analysis-fold" : "analysis-protein-tools"),
+            );
+          } catch (error) {
+            if (active === revision) panel.replaceChildren(failure(error));
+            return;
+          }
+          if (active !== revision || !root.isConnected || !$("modal").open) return;
+        }
         show(panel, examples[m]);
         return;
       }
@@ -489,6 +519,34 @@ const StudioAnalysis = (() => {
         "4 MiB total · 2–2,000 regular samples · up to 4,000 atoms and 50,000 positions. Use trusted files only.";
       request = () => ({});
       if (m in thermal) return;
+      if (m in StudioProtein.options) {
+        const whole = input("checkbox");
+        const probe = input("number", "0.14");
+        const cutoff = input("number", "0.35");
+        const angle = input("number", "150");
+        if (m === "sasa") fields.append(field("Probe radius (nm)", probe));
+        if (m === "backbone")
+          fields.append(
+            field("Maximum N–O (nm)", cutoff),
+            field("Minimum N–H–O (degrees)", angle),
+          );
+        fields.append(
+          node(
+            "small",
+            "One connected standard peptide chain, 3–200 residues. Needs the writer’s bonds, reliable images and the mdtraj extra. The backbone scan needs explicit N–H sites.",
+          ),
+          check("I confirm one whole protein chain in every frame.", whole),
+        );
+        request = () => ({
+          whole: whole.checked,
+          ...(m === "sasa"
+            ? { probe_nm: probe.valueAsNumber }
+            : m === "backbone"
+              ? { cutoff_nm: cutoff.valueAsNumber, angle_deg: angle.valueAsNumber }
+              : {}),
+        });
+        return;
+      }
       if (m === "contact_map") {
         const cutoff = input("number", "0.8");
         fields.append(

@@ -50,6 +50,14 @@ Cα trace, inspect a residue contact map, follow the mass-weighted radius of
 gyration and check a specific hydrogen bond. The 31 saved frames include
 startup and span only 1.2 ps. [Generate and inspect your own mapped files](docs/STUDIO_ANALYSIS.md#inspect-a-protein).
 
+**Explore 3D** opens an enlarged molecular model with space-filling and
+ball-and-stick views. In **Analyze → Ubiquitin · OpenMM example**, the
+**3D protein explorer** also shows a ribbon colored by frame-specific
+DSSP assignments. Compare solvent-accessible area (SASA), secondary
+structure, φ/ψ angles and automatically detected backbone hydrogen bonds.
+The optional `mdtraj` extra is required for these new analyses on your
+own [mapped protein trajectory](docs/STUDIO_ANALYSIS.md#protein-tools).
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

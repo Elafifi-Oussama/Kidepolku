@@ -20,6 +20,7 @@ from ..lammps.parse import parse_dump, parse_thermo
 from ..system import Box
 from ..trajectory import AtomIdentity, Trajectory, TrajectoryFrame
 from ..units import MPa, Quantity, fs, nm, ps
+from ._protein import SETTINGS, protein_report
 from ._science import Data, _integer, _number
 from ._structure import alpha_carbons, contact_map, hydrogen_bond, movie
 
@@ -382,6 +383,8 @@ def _trajectory(trace: Trajectory, data: Data) -> Data:
     steps = [f.step for f in trace.frames]
     common = _metadata(trace)
     common.update(unit="nm", files_sha256=dict(trace.files_sha256))
+    if metric in SETTINGS:
+        return common | protein_report(trace, data)
     if metric == "contact_map":
         return common | contact_map(trace, data)
     if metric == "hbonds":
@@ -510,6 +513,8 @@ def analyze(data: Data) -> Data:
             ("sites", "seeds", "independent", "first_lag", "last_lag", "justification")
         )
         names = tuple(f"path-{i + 1}.dump" for i in range(len(files)))
+    elif source == "dcd" and metric in SETTINGS:
+        fields.update(("whole", *SETTINGS[metric]))
     elif source == "dcd" and metric in ("contact_map", "gyration", "hbonds"):
         fields.update(
             {

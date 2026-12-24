@@ -16,6 +16,7 @@ from types import MappingProxyType
 from ._alignment import Alignment, Selection, kabsch
 from ._periodic import Contacts, HydrogenBonds, RadialDistribution, contacts, hbonds, rdf
 from ._profiles import Gyration, RMSFProfile, gyration, rmsf
+from ._protein import ProteinAnalysis
 from ._rmsd import RMSDSeries, measure_rmsd
 from .diffusion import MSDSeries, measure_msd
 from .system import Box
@@ -342,6 +343,10 @@ class Trajectory:
         """Fit on explicit sites and return each selected atom's fluctuation in nm."""
         self._check_identities()
         return rmsf(self, selection, fit, reference, block_size)
+
+    def protein(self, *, whole: bool) -> ProteinAnalysis:
+        """Inspect one mapped peptide chain with the optional MDTraj provider."""
+        return ProteinAnalysis(self, whole=whole)
 
     def gyration(
         self,

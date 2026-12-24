@@ -1858,3 +1858,45 @@ dd {
   .trajectory-toolbar button { font-size: 12px; padding: 5px 8px; }
   .contact-select select { font-size: 12px; padding: 7px 3px; }
 }
+
+/* The explorer owns only the camera. Measurements retain the original coordinates. */
+#explore { color:var(--deep); background:#e2f6f1; border-color:#a6dad0; flex:none; }
+#modal:has(.molecule-explorer) { width:min(1130px,96vw); }
+#modal:has(.model-explorer.expanded) { width:min(1480px,98vw); max-height:97dvh; }
+.analysis-layout:has(.expanded) { display:block; }
+.analysis-layout:has(.expanded) .analysis-form,
+.analysis-panel:has(.expanded) > :not(.model-explorer) { display:none; }
+.model-explorer { margin:12px 0 0; min-width:0; }
+.explorer-stage { background:#0d2135; position:relative; isolation:isolate; border-radius:14px; overflow:hidden; }
+.explorer-webgl { height:clamp(320px,47vh,560px); position:relative; }
+.explorer-webgl:focus-visible { outline:3px solid #54ded4; outline-offset:-4px; }
+.explorer-webgl canvas { touch-action:none; }
+.expanded .explorer-webgl, .molecule-explorer .explorer-webgl { height:clamp(320px,calc(92dvh - 272px),880px); }
+.explorer-controls, .explorer-modes, .explorer-key, .explorer-key span, .explorer-play, .protein-pick {
+ display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+.explorer-controls { margin-bottom:10px; }
+.explorer-modes { gap:3px; border-radius:10px; padding:3px; background:#edf3f6; margin-right:auto; }
+.explorer-controls .light, .explorer-play .light { min-height:34px; padding:6px 12px; }
+.explorer-modes .light { border-color:transparent; background:transparent; }
+.explorer-controls [aria-pressed=true], .explorer-play .light { color:white; background:#006f66; border-color:#006f66; }
+.explorer-key { pointer-events:none; position:absolute; bottom:10px; left:12px; padding:6px 10px; max-width:95%;
+ border-radius:7px; color:#e4f0ff; font-size:12px; background:#07192acc; gap:12px; }
+.explorer-key i { width:9px; height:9px; border-radius:50%; }
+.explorer-play { gap:14px; margin:12px 0; }
+.explorer-play input, .protein-pick input { flex:1; min-width:90px; accent-color:var(--teal); }
+.explorer-play output { font-size:13px; font-variant-numeric:tabular-nums; }
+.explorer-readout { font-weight:550; font-size:13px; margin:10px 0 4px; }
+.explorer-note { color:var(--dim); }
+.protein-pick { gap:10px; margin-top:12px; }
+.protein-pick select { padding:8px; border:1px solid var(--rule); border-radius:7px; min-width:0; max-width:100%; color:var(--ink); background:white; }
+.analysis-panel .protein-plot { position:static; height:auto; width:min(100%,520px); margin:10px auto; cursor:crosshair; touch-action:pan-y; }
+@media(max-width:550px){
+ .explorer-controls .light, .explorer-play .light { padding:5px 8px; font-size:12px; }
+ .explorer-modes { width:100%; }
+ .explorer-modes button { flex:auto; }
+ .explorer-key { left:3px; font-size:11px; gap:8px; }
+ .explorer-play { gap:6px; }
+ .explorer-play output { width:100%; }
+ #explore { font-size:12px; padding:6px; }
+}

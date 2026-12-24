@@ -343,3 +343,73 @@ It cannot establish convergence, equilibrium or protein stability.
 
 These comparisons test the same coordinates and writer evidence. A new
 simulation can produce different frames and counts.
+
+## Protein tools
+
+The five additional views use the same recorded 1UBQ trajectory as above.
+In the source checkout install the optional readers and run the [previous
+example](#inspect-a-protein) or open the trusted files from that run.
+
+```bash
+python -m pip install ".[rdkit,mdanalysis,mdtraj]"
+kidepolku studio --offline
+```
+
+In **Analyze → PDB + DCD + atom map**, supply one intact chain of 3–200
+consecutively numbered standard amino acids. Keep only the protein. Each
+residue must have unique atom names and N, CA, C and O. The writer must
+supply explicit connectivity, including peptide bonds, and matching PDB,
+DCD and atom evidence. Only H, C, N, O and S are accepted. Verify missing
+atoms, protonation and stereochemistry yourself. The checks reject separate
+components, coincident sites and bonds outside 0.04–0.25 nm. This broad
+length check catches broken imaging without validating a force field.
+Use unfitted frames, the same image rules as above and confirm the chain is
+whole. The 4 MiB and 50,000-position Studio limits still apply.
+
+```python
+from kidepolku import Trajectory, nm
+
+trace = Trajectory.open("ubiquitin/protein.pdb", "ubiquitin/protein.dcd")
+protein = trace.protein(whole=True)
+area = protein.sasa(probe=0.14 * nm, points=960)
+states = protein.secondary_structure()
+angles = protein.ramachandran()
+bonds = protein.backbone_hbonds(max_distance=0.35 * nm, min_angle_degrees=150)
+print(area.totals[0], states[0])
+print(angles.labels[0], angles.phi[0][0], angles.psi[0][0], len(bonds))
+```
+
+The Python results are in frame order. Studio saves times in ps and source
+hashes in **Analysis JSON**. CSV uses one-based residue order in the chain,
+with the label mapping in JSON. Atom IDs are PDB serials. The explorer JSON
+uses zero-based indices for links and residue membership.
+
+| View | Definition and limit |
+| --- | --- |
+| 3D protein explorer | The ribbon is a smooth illustration of the backbone colored by per-frame DSSP. Ball-and-stick and space-filling views use the same sites. Display coordinates and their CSV are rounded to 0.0001 nm. The other tools use the input trajectory directly. Playback speed is arbitrary. |
+| SASA | [Shrake–Rupley](https://mdtraj.readthedocs.io/en/latest/api/generated/mdtraj.shrake_rupley.html), MDTraj 1.11.2 element radii, all supplied atoms including H, one isolated protein without periodic copies or explicit solvent. Studio defaults to a 0.14 nm probe and samples 960 sphere points per site. The 1,920-point run checks discretization. The maximum absolute total-area change is a numerical sensitivity, not a sampling error bar. |
+| DSSP | [MDTraj simplified DSSP](https://mdtraj.readthedocs.io/en/latest/api/generated/mdtraj.compute_dssp.html) reduces H/G/I to helix, E/B to extended, and other assigned states to C. Fractions use all residue-frame assignments. Pick a cell for that site's count. The algorithm uses its own backbone hydrogen-bond model. |
+| Ramachandran | Signed φ = C(previous)–N–CA–C and ψ = N–CA–C–N(next), in degrees. Each point has both angles, so the first and last residues are absent. Collinear torsions are rejected. No empirical allowed regions or structure grades are assigned. |
+| Backbone scan | Enumerates explicit backbone N–H donors and backbone O acceptors, excluding OXT, same residue and immediate neighbors. Each attached hydrogen is a separate candidate. N-centered minimum images, N–O strictly below 0.35 nm and N–H–O strictly above 150° by default. Reports triples observed at least once, sorted by occupancy. No side-chain, solvent, protonation or lifetime inference. |
+
+### Recorded checks
+
+- The mean accessible area was 49.15352 nm² at 960 points and 49.13919 nm²
+  at 1,920. The largest frame difference was 0.17374 nm² (rounded up).
+  For frame 0, independent NumPy sampling with 4,096 rotated sphere points
+  and the same radii gave 48.75889 nm², versus 48.73095 and 48.75559 nm².
+- Frame 0 had 18 H, 26 E and 32 C assignments. Across all frames,
+  [MDAnalysis 2.11.0 DSSP](https://docs.mdanalysis.org/stable/documentation_pages/analysis/dssp.html)
+  using the same whole N, CA, C and O coordinates in Å with proline donors
+  masked agreed on 2,307/2,356 assignments (97.92%). The two implementations
+  differ on 49 assignments. The interface displays MDTraj's calls consistently.
+- Comparing 2,294 φ/ψ pairs with MDAnalysis dihedrals on the same frames,
+  the maximum circular differences were below 0.000012° and 0.000014°,
+  respectively. The first pair was Gln2 at −84.52931° and 137.84473°.
+- Independent vectorized minimum-image distances and angles confirmed all
+  901 positive triple-frame events in 46 distinct triples. The previously
+  selected Lys27–Ile23 triple matched the same 28 frames. None of the
+  detected triples persisted across all 31 frames.
+
+These are checks of numerical implementation on a short startup trajectory.
+The model, sampling limits and minimization warning above still apply.

@@ -7,7 +7,7 @@ Baseline `418b111` · [80 method definitions, native routes and sources](METHOD_
 - **U** unsupported. No safe Kidepolku route selected in that role. The native tool might support a related algorithm. Until implemented, both P and U must reject before execution.
 - **—** not applicable in the proposed division of work. For example database fetching belongs in Core, and a trajectory reader does not propagate an ensemble. Use the actual workflow to select the provider, never the number of W cells.
 
-**Core** is shared or engine-independent work. A dash there can mean the method is accounted for in an adapter. **RD/FF** groups RDKit and OpenFF, with separate responsibilities in M64–67. **MDT** is MDTraj, an optional reference reader alongside MDAnalysis. LMP is LAMMPS, GMX GROMACS and OMM OpenMM. AmberTools excludes pmemd. The scope of each P is the subset named in the catalogue or an integration with its upstream or downstream output.
+**Core** is shared or engine-independent work. A dash there can mean the method is accounted for in an adapter. **RD/FF** groups RDKit and OpenFF, with separate responsibilities in M64–67. **MDT** is MDTraj, an optional reference reader and protein analysis provider alongside MDAnalysis. LMP is LAMMPS, GMX GROMACS and OMM OpenMM. AmberTools excludes pmemd. The scope of each P is the subset named in the catalogue or an integration with its upstream or downstream output.
 
 [Candidate snapshot](../src/kidepolku/data/candidate.json) · V32 links each in-scope profile to its tested revision and test-file hashes. M70 stays experimental pending owner-run MPI evidence. M69 renders a template only. [V34 holds release](RELEASE_DECISION.md) pending independent validation.
 
@@ -116,11 +116,11 @@ release decision or method count.
 | M48 · RMSF | [W·V20](#ev-v20) | — | P | — | P | — | P | — | — | — | P |
 | M49 · Radius of gyration | [W·V21](#ev-v21) | — | P | — | P | — | P | — | — | — | P |
 | M50 · Distance and contacts | [W·V22](#ev-v22) | — | P | — | P | — | P | — | — | — | [W·V22](#ev-v22) |
-| M51 · Hydrogen bonds | [W·V23](#ev-v23) | — | P | — | P | — | [W·V23](#ev-v23) | — | — | — | P |
+| M51 · Hydrogen bonds | [W·V23](#ev-v23) [W·chain](#ev-chain) | — | P | — | P | — | [W·V23](#ev-v23) [W·chain](#ev-chain) | — | — | — | P |
 | M52 · Radial distribution | [W·V24](#ev-v24) | P | P | — | P | — | P | — | — | — | — |
 | M53 · MSD and diffusion | [W·V25](#ev-v25) | P | P | — | P | — | P | — | — | — | — |
-| M54 · Solvent exposure | P | — | P | — | — | — | U | — | — | — | P |
-| M55 · Secondary structure | P | — | P | — | U | — | U | — | — | — | P |
+| M54 · Solvent exposure | [W·chain](#ev-chain) | — | P | — | — | — | [W·chain](#ev-chain) | — | — | — | [W·chain](#ev-chain) |
+| M55 · Secondary structure | [W·chain](#ev-chain) | — | P | — | U | — | [W·chain](#ev-chain) | — | — | — | [W·chain](#ev-chain) |
 | M56 · Green–Kubo shear | P | P | U | U | U | U | — | — | U | U | — |
 | M75 · Dihedral distributions | P | — | P | — | P | — | P | — | — | — | P |
 | M76 · Principal components | — | — | P | — | P | — | P | — | — | — | — |
@@ -176,6 +176,7 @@ Every W links here, then to the relevant test functions. Source paths and line n
 
 | Code | Executable evidence | Exact limit |
 |---|---|---|
+| <a id="ev-chain"></a>**chain** | [Single-chain tests](../tests/test_studio_protein.py) | [Post-candidate profile](STUDIO_ANALYSIS.md#protein-tools). MDA reads mapped DCD. MDTraj 1.11.2 supplies Shrake–Rupley SASA and simplified DSSP. Core scans explicit backbone N–H···O only. No full chemistry perception or uncertainty claim. |
 | <a id="ev-v09b"></a>**V09b** | [test_topology_graph.py](../tests/test_topology_graph.py) | MDAnalysis 2.11.0 PSFParser on a separately authored four-site reference. Ordered IDs, names, residue, masses, charges and six graph paths only. |
 | <a id="ev-v10"></a>**V10** | [test_bonded_audit.py](../tests/test_bonded_audit.py) | One harmonic bond, angle and periodic proper. Independent OpenMM Reference energy at 0.2 nm, π/2 and π/2 (10⁻¹⁰ kJ/mol). Scalar gradient via two finite differences, absolute 10⁻⁸. No integration. |
 | <a id="ev-v11"></a>**V11** | [test_pair_ledger.py](../tests/test_pair_ledger.py) | Explicit exclusions and mixed 1–4 (0.375 nm, 0.25 kJ/mol, 0.25 e²). OpenMM createExceptionsFromBonds reference only. No propagation. |

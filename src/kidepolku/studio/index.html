@@ -6,10 +6,13 @@
 <title>Kidepolku Studio · Molecular workspace</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script src="3Dmol.js" defer></script>
 <script src="viewer.js" defer></script>
 <script src="learn.js" defer></script>
 <script src="classroom.js" defer></script>
 <script src="classroom-ui.js" defer></script>
+<script src="explorer.js" defer></script>
+<script src="protein.js" defer></script>
 <script src="structure.js" defer></script>
 <script src="analysis.js" defer></script>
 <script src="comparison.js" defer></script>
@@ -73,7 +76,7 @@
      <button class="icon" id="labels" title="Atom labels" aria-label="Atom labels" aria-pressed="false"><i data-i="tag"></i></button>
     </div>
    </div>
-   <div class="legend"><div id="elements"></div><span id="style">Ball &amp; stick</span></div>
+   <div class="legend"><div id="elements"></div><button id="explore" class="light" disabled><i data-i="fit"></i>Explore 3D</button></div>
    <div id="hint"><i data-i="move"></i> Drag to rotate <b>·</b> Scroll to zoom <b>·</b> Select atoms to measure</div>
   </div>
   <div class="selection">
