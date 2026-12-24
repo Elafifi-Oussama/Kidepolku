@@ -397,27 +397,26 @@ def extend(
     )
 
 
-def window(blocks: tuple[ProteinRun, ...], discard: int) -> Data:
-    """Recheck file identity and ancestry before evaluating one statistical window."""
+def verified_blocks(
+    blocks: tuple[ProteinRun, ...], discard: int
+) -> list[tuple[ProteinRun, Data]]:
+    """Bind all summaries and trajectories to one consecutive chain of checkpoints."""
     if type(discard) is not int or discard < 0:
         raise ValueError("Discard a nonnegative integer count of NPT observations.")
     previous: Data | None = None
-    ids: list[str] = []
-    steps: list[int] = []
-    times: list[float] = []
-    series: dict[str, list[float]] = {key: [] for key in _METRICS}
+    verified: list[tuple[ProteinRun, Data]] = []
     for block in blocks:
         saved, info = _checked(block.directory, block._record_sha256)
         cp = info["checkpoint"]
         parent = cp["parent"]
         if previous is not None and (
             not parent
-            or parent["parent_sha256"] != ids[-1]
+            or parent["parent_sha256"] != verified[-1][0]._record_sha256
             or parent["parent_checkpoint_sha256"] != previous["sha256"]["restart.chk"]
             or parent["parent_state_sha256"] != previous["sha256"]["final.xml"]
             or cp["block"] != previous["checkpoint"]["block"] + 1
             or cp["runtime"] != previous["checkpoint"]["runtime"]
-            or cp["start_step"] != steps[-1]
+            or cp["start_step"] != previous["checkpoint"]["end_step"]
             or info["preparation"] != previous["preparation"]
             or any(info["sha256"][n] != previous["sha256"][n] for n in _SHARED)
         ):
@@ -425,13 +424,26 @@ def window(blocks: tuple[ProteinRun, ...], discard: int) -> Data:
                 "Select consecutive blocks from one protein NPT trajectory in time order."
             )
         previous = info
+        verified.append((saved, info))
+    if sum(len(run.thermo) for run, _ in verified) - discard < 2:
+        raise ValueError("Retain at least two NPT observations.")
+    return verified
+
+
+def window(blocks: tuple[ProteinRun, ...], discard: int) -> Data:
+    """Recheck file identity and ancestry before evaluating one statistical window."""
+    ids: list[str] = []
+    steps: list[int] = []
+    times: list[float] = []
+    series: dict[str, list[float]] = {key: [] for key in _METRICS}
+    verified = verified_blocks(blocks, discard)
+    previous = verified[-1][1]
+    for saved, _ in verified:
         ids.append(saved._record_sha256)
         steps.extend(saved.measurements["steps"])
         times.extend(saved.measurements["times_ps"])
         for key in _METRICS:
             series[key].extend(saved.measurements["metrics"][key]["values"])
-    if len(steps) - discard < 2 or previous is None:
-        raise ValueError("Retain at least two NPT observations.")
     targets = {"temperature": previous["target_K"], "pressure": previous["target_bar"]}
     metrics = {
         key: _screen(

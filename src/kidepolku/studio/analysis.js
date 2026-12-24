@@ -121,7 +121,13 @@ const StudioAnalysis = (() => {
   function plot(r, profile) {
     const wrap = node("div", "", "analysis-plot");
     const xs = profile ? r.atom_ids : r.centers_nm || r.lag_ps || r.times_ps;
-    const axis = r.centers_nm ? "Radius (nm)" : r.lag_ps ? "Lag (ps)" : "";
+    const axis = r.residue_labels
+      ? "Residue number"
+      : r.centers_nm
+        ? "Radius (nm)"
+        : r.lag_ps
+          ? "Lag (ps)"
+          : "";
     const fit = r.estimate?.fit_lags.map((i) => ({ i, y: fitted(r, i) }));
     const graph = chart(xs, r.values, profile, false, 5, axis, fit);
     graph.setAttribute(
@@ -130,7 +136,14 @@ const StudioAnalysis = (() => {
         ? "Dimensionless g(r) by radius in nm"
         : r.lag_ps
           ? "Mean square displacement in square nm by lag in ps"
-          : r.title + " in " + r.unit + (profile ? " by atom ID" : " over time in ps"),
+          : r.title +
+            " in " +
+            r.unit +
+            (r.residue_labels
+              ? " by residue"
+              : profile
+                ? " by atom ID"
+                : " over time in ps"),
     );
     if (r.present) {
       graph.querySelectorAll("circle").forEach((el, i) => {
@@ -164,7 +177,9 @@ const StudioAnalysis = (() => {
         : r.lag_ps
           ? "Inspect lag"
           : profile
-            ? "Inspect atom"
+            ? r.residue_labels
+              ? "Inspect Cα residue"
+              : "Inspect atom"
             : "Inspect frame",
     );
     const reading = node("output");
@@ -200,7 +215,7 @@ const StudioAnalysis = (() => {
       } else
         reading.textContent =
           (profile
-            ? "Atom " + xs[i]
+            ? (r.residue_labels?.[i] ?? "Atom " + xs[i])
             : "Frame " + i + " · step " + r.steps[i] + " · " + number(xs[i]) + " ps") +
           "   ·   " +
           number(r.values[i]) +
@@ -1136,5 +1151,5 @@ const StudioAnalysis = (() => {
       panel.replaceChildren(failure(err));
     }
   }
-  return { open, plot };
+  return { open, plot, stat };
 })();

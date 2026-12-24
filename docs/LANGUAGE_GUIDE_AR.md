@@ -317,6 +317,26 @@ Cα أثناء تقليل الطاقة والتسخين بحجم ثابت، ثم
 في **Proteins → Protein in water** اختر **Saved in this session** ثم
 **Review continuation**. راجع [الحدود والفحوص](OPENMM_TOOLS.md#continue-a-saved-run).
 
+### أي الأحماض الأمينية تحرّكت أكثر؟
+
+بعد تثبيت إضافتي OpenMM وMDTraj، يمكنك تحليل المقطعين السابقين كمسار واحد.
+لتحليل المقطع الأول وحده استخدم `prior.protein_stability()`.
+
+```text
+>>> structure = prior.protein_stability(block)
+>>> values = structure["ca_rmsf_nm"]
+>>> print(structure["labels"][values.index(max(values))], max(values), "nm")
+>>> print(structure["gyration"]["mean"], "nm")
+>>> print(structure["backbone"]["counts"][-1], structure["dssp"][-1])
+```
+
+في **Proteins → Protein in water → Protein stability** اختر القياس.
+نحاذي ذرات Cα إلى أول إطار احتفظنا به، ثم نقيس تذبذب كل ذرة حول متوسط
+موضعها. يعتمد نصف قطر الدوران على كتل جميع ذرات البروتين. يصف عدد
+الروابط الهيدروجينية هندسة العمود الفقري في كل إطار. تتبع حروف DSSP
+ترتيب الأحماض الأمينية. لا يثبت المسار القصير استقرار البروتين.
+راجع [طرق الحساب وحدودها](OPENMM_TOOLS.md#protein-stability).
+
 ### اختر حالة الليغاند
 
 في **Analyze** اختر **Prepare ligand · 3D** ثم راجع رسم الأسبرين وشحنته.

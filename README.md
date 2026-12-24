@@ -89,6 +89,11 @@ explore eight recorded traces or run your own reviewed chain locally.
 [Resume a trusted NPT checkpoint](docs/OPENMM_TOOLS.md#continue-a-saved-run).
 Each completed prepared-chain block saves its own restart file. Keep the
 whole folder and use the same OpenMM build and CPU hardware.
+Choose **Protein stability** to inspect Cα RMSF, mass-weighted radius of
+gyration, backbone hydrogen bonds and secondary structure. The recorded
+example works offline. For your own [verified NPT folders](docs/OPENMM_TOOLS.md#protein-stability)
+install the OpenMM and MDTraj extras. The plots describe the saved window
+and cannot establish equilibrium.
 
 For an isolated ligand, use **Analyze → Prepare ligand · 3D** with
 the optional RDKit extra. Review the supplied graph and choose a form

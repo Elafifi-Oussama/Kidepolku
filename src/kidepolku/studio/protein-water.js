@@ -194,6 +194,7 @@ const StudioProteinWater = (() => {
       record.minimization.status === "constrained_cap_observed"
         ? "A minimization pass hit its iteration cap."
         : "Minimization convergence was not established.";
+    const measurements = node("div");
     displayed.append(
       top,
       node(
@@ -207,6 +208,8 @@ const StudioProteinWater = (() => {
           r.timestep_fs +
           " fs",
       ),
+    );
+    measurements.append(
       summary,
       node(
         "p",
@@ -229,7 +232,7 @@ const StudioProteinWater = (() => {
       reading,
     );
     if (m.nvt_final_restraint_kJ_mol !== null)
-      displayed.append(
+      measurements.append(
         node(
           "small",
           "Final NVT restraint energy · " +
@@ -238,15 +241,28 @@ const StudioProteinWater = (() => {
         ),
       );
     if (!recorded)
-      displayed.append(
+      measurements.append(
         node("small", "Saved under the Studio output directory · " + data.folder),
       );
-    displayed.append(
+    measurements.append(
       actions,
       system,
       fold("Minimization, settings and file hashes", JSON.stringify(record, null, 2)),
     );
+    const previous =
+      recorded &&
+      panel.querySelector(
+        '.chain-structure:not([hidden]) [aria-label="Structural measurement"]',
+      )?.value;
     panel.replaceChildren(displayed);
+    ProteinStability.mount(displayed, data, {
+      recorded,
+      field,
+      choice,
+      stats,
+      measurements,
+      previous,
+    });
   }
   function open(inputs, panel, current, field, choice, input, check, model, prepare) {
     const source = choice(
@@ -307,7 +323,7 @@ const StudioProteinWater = (() => {
         inspect,
       );
       pending.setAttribute("aria-live", "polite");
-      panel.querySelector(".water-run .stability-row").before(pending);
+      panel.querySelector(".water-run .stability-tabs").after(pending);
       let revision = 0;
       steps.oninput = () => {
         revision++;

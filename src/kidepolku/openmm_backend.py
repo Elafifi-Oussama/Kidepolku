@@ -66,6 +66,12 @@ class ProteinRun(Dynamics):
 
         return window((self, *following), discard)
 
+    def protein_stability(self, *following: ProteinRun, discard: int = 0) -> dict[str, Any]:
+        """Describe Cα fluctuations, size, backbone H bonds and DSSP on saved NPT frames."""
+        from ._protein_stability import analyze
+
+        return analyze((self, *following), discard)
+
     def review_extension(self, *, steps: int) -> dict[str, Any]:
         """Inspect the checkpoint identity, fixed settings and additional NPT time."""
         from ._protein_checkpoint import review

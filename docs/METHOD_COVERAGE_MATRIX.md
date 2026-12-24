@@ -74,7 +74,7 @@ release decision or method count.
 | M26 · NVE propagation | — | [W·tri](#ev-tri) | [W·tri](#ev-tri) | [W·tri](#ev-tri) | P | P | — | — | P | P | — |
 | M27 · NVT propagation | — | [W·nvt](#ev-nvt) | [W·V14a](#ev-v14a) [W·V14b](#ev-v14b) | [W·ub](#ev-ub) | P | P | — | — | P | P | — |
 | M28 · Isotropic NPT | — | U | [W·V15a](#ev-v15a) [W·V15b](#ev-v15b) | [W·ub](#ev-ub) | U | U | — | — | U | U | — |
-| M29 · Restart continuity | P | P | [W·V16a](#ev-v16a) [W·V16b](#ev-v16b) | [W·chain](#ev-chain) | U | — | — | — | U | U | — |
+| M29 · Restart continuity | P | P | [W·V16a](#ev-v16a) [W·V16b](#ev-v16b) | [W·restart](#ev-restart) | U | — | — | — | U | U | — |
 | M30 · Independent replicas | [W·rep](#ev-rep) | [W·rep](#ev-rep) | P | P | U | U | — | — | U | U | — |
 
 ## Thermostats and barostats
@@ -113,14 +113,14 @@ release decision or method count.
 | M45 · Imaging and unwrapping | [W·jump](#ev-jump) | U | P | — | P | — | P | — | — | — | P |
 | M46 · Selection and fit | [W·fit](#ev-fit) | — | P | — | P | — | P | — | — | — | [W·fit-ref](#ev-fit-ref) |
 | M47 · RMSD | [W·rmsd](#ev-rmsd) | — | P | — | P | — | [W·QCP](#ev-rmsd-ref) | — | — | — | [W·reader](#ev-rmsd-ref) |
-| M48 · RMSF | [W·V20](#ev-v20) | — | P | — | P | — | P | — | — | — | P |
-| M49 · Radius of gyration | [W·V21](#ev-v21) | — | P | — | P | — | P | — | — | — | P |
+| M48 · RMSF | [W·V20](#ev-v20) [W·NPT chain](#ev-npt-chain) | — | P | — | P | — | P | — | — | — | [W·NPT chain](#ev-npt-chain) |
+| M49 · Radius of gyration | [W·V21](#ev-v21) [W·NPT chain](#ev-npt-chain) | — | P | — | P | — | P | — | — | — | P |
 | M50 · Distance and contacts | [W·V22](#ev-v22) | — | P | — | P | — | P | — | — | — | [W·V22](#ev-v22) |
-| M51 · Hydrogen bonds | [W·V23](#ev-v23) [W·chain](#ev-chain) | — | P | — | P | — | [W·V23](#ev-v23) [W·chain](#ev-chain) | — | — | — | P |
+| M51 · Hydrogen bonds | [W·V23](#ev-v23) [W·chain](#ev-chain) [W·NPT chain](#ev-npt-chain) | — | P | — | P | — | [W·V23](#ev-v23) [W·chain](#ev-chain) | — | — | — | P |
 | M52 · Radial distribution | [W·V24](#ev-v24) | P | P | — | P | — | P | — | — | — | — |
 | M53 · MSD and diffusion | [W·V25](#ev-v25) | P | P | — | P | — | P | — | — | — | — |
 | M54 · Solvent exposure | [W·chain](#ev-chain) | — | P | — | — | — | [W·chain](#ev-chain) | — | — | — | [W·chain](#ev-chain) |
-| M55 · Secondary structure | [W·chain](#ev-chain) | — | P | — | U | — | [W·chain](#ev-chain) | — | — | — | [W·chain](#ev-chain) |
+| M55 · Secondary structure | [W·chain](#ev-chain) [W·NPT chain](#ev-npt-chain) | — | P | — | U | — | [W·chain](#ev-chain) | — | — | — | [W·chain](#ev-chain) |
 | M56 · Green–Kubo shear | P | P | U | U | U | U | — | — | U | U | — |
 | M75 · Dihedral distributions | P | — | P | — | P | — | P | — | — | — | P |
 | M76 · Principal components | — | — | P | — | P | — | P | — | — | — | — |
@@ -194,7 +194,8 @@ Every W links here, then to the relevant test functions. Source paths and line n
 | <a id="ev-v15b"></a>**V15b** | [test_gmx_bath.py](../tests/test_gmx_bath.py) | Short C-rescale Ar smoke, 21 changing-cell trajectory records checked via MDAnalysis TRR volumes and independent mass density. No ensemble equivalence. |
 | <a id="ev-v16a"></a>**V16a** | [test_checkpoint.py](../tests/test_checkpoint.py) | One fixed NVE restart. Native checkpoint step, time, part, executable and manifest identity checks. Tampered copies rejected. |
 | <a id="ev-v16b"></a>**V16b** | [test_checkpoint.py](../tests/test_checkpoint.py) | All five observables and independent TRR step, time, position, velocity and force checks at the step-20 seam and throughout. [Precision budget](GROMACS.md). |
-| <a id="ev-chain"></a>**chain** | [test_protein_water.py](../tests/test_protein_water.py) | [Prepared-chain NPT on OpenMM CPU](OPENMM_TOOLS.md#continue-a-saved-run). Native checkpoint, exact state at load, short split versus continuous control, file and ancestry checks. Future steps can diverge numerically. |
+| <a id="ev-restart"></a>**restart** | [test_protein_water.py](../tests/test_protein_water.py) | [Prepared-chain NPT on OpenMM CPU](OPENMM_TOOLS.md#continue-a-saved-run). Native checkpoint, exact state at load, short split versus continuous control, file and ancestry checks. Future steps can diverge numerically. |
+| <a id="ev-npt-chain"></a>**NPT chain** | [Prepared-chain tests](../tests/test_protein_water.py) | [Post-candidate structural window](OPENMM_TOOLS.md#protein-stability). OpenMM writes one verified whole-chain NPT trajectory. MDTraj 1.11.2 reads coordinates, supplies simplified DSSP and checks Cα RMSF. Core fits once across the retained samples, uses native particle masses for Rg and counts explicit backbone N–H···O geometry. No equilibrium verdict. |
 | <a id="ev-v17"></a>**V17** | [test_position_spring.py](../tests/test_position_spring.py) | Single periodic Cartesian anchor. Explicit half factor, two fixed boxes, crossing, signs and central derivatives on OpenMM Reference. [Protein warmup](../tests/test_protein_water.py) checks periodic Cα forces, summed NVT bias and zero strength in NPT. |
 | <a id="ev-v18"></a>**V18** | [test_distance.py](../tests/test_distance.py) | Static two-site umbrella pull, compression, target and extension vs scalar differences. No sampling. [GROMACS pulling](https://manual.gromacs.org/2025.2/reference-manual/special/pulling.html). |
 | <a id="ev-v19"></a>**V19** | [test_initial_forces.py](../tests/test_initial_forces.py) | Two-site TRR via MDAnalysis at step zero. Whole-cell energy and signed site forces at 0.35 and 0.4 nm against analytic LJ, LAMMPS and OpenMM. ID and order errors rejected. |

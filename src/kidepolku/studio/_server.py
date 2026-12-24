@@ -57,6 +57,7 @@ _ASSETS = {
     "/docking.js": ("docking.js", "text/javascript"),
     "/ligand.js": ("ligand.js", "text/javascript"),
     "/protein-water.js": ("protein-water.js", "text/javascript"),
+    "/protein-stability.js": ("protein-stability.js", "text/javascript"),
     "/preparation.js": ("preparation.js", "text/javascript"),
     "/pocket.js": ("pocket.js", "text/javascript"),
     "/explorer.js": ("explorer.js", "text/javascript"),

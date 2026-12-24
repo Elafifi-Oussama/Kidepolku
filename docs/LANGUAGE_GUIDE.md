@@ -295,6 +295,26 @@ explicit number of observations. In **Proteins → Protein in water**,
 select **Saved in this session → Review continuation**. See
 [limits and continuity checks](OPENMM_TOOLS.md#continue-a-saved-run).
 
+### Which residues moved most?
+
+With the OpenMM and MDTraj extras installed, analyze the two saved NPT
+blocks above as a single trajectory. Use `prior.protein_stability()`
+to inspect only the first block.
+
+```text
+>>> structure = prior.protein_stability(block)
+>>> values = structure["ca_rmsf_nm"]
+>>> print(structure["labels"][values.index(max(values))], max(values), "nm")
+>>> print(structure["gyration"]["mean"], "nm")
+>>> print(structure["backbone"]["counts"][-1], structure["dssp"][-1])
+```
+
+In **Proteins → Protein in water → Protein stability** choose a measurement.
+The first retained frame defines the Cα fit. Each fluctuation is measured
+about that site's fitted mean. Radius uses all protein masses. Backbone
+counts describe sampled geometry. The DSSP letters follow residue order.
+Short windows cannot prove stability. See [methods and limits](OPENMM_TOOLS.md#protein-stability).
+
 ### Choose a ligand form
 
 In **Analyze → Prepare ligand · 3D**, select an aspirin card and review its

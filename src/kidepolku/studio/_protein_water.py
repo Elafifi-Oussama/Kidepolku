@@ -101,6 +101,15 @@ class WaterReviews:
             with gzip.open(Path(__file__).with_name("protein-water.json.gz")) as stream:
                 demo: Data = json.load(stream)
                 return demo
+        if data.get("action") == "protein-stability":
+            key = data.get("key")
+            if (
+                set(data) != {"action", "key"}
+                or not isinstance(key, str)
+                or key not in self.runs
+            ):
+                raise ValueError("Choose one saved protein run from this Studio session.")
+            return self.runs[key].protein_stability()
         if data.get("action") in ("recent", "inspect", "review-extension", "extend"):
             return self._continue(data, root)
         if data.get("action") == "review":

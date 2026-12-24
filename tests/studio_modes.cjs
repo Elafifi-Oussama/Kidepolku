@@ -78,6 +78,25 @@ const { createInterface } = require("node:readline");
     assert.equal(await p.getByRole("button", { name: "Resume OpenMM" }).count(), 0);
     assert.equal(await p.getByRole("button", { name: "Run OpenMM" }).count(), 0);
     await widths();
+    await p.getByRole("button", { name: "Protein stability", exact: true }).click();
+    const observable = p.getByLabel("Structural measurement", { exact: true });
+    await p.getByLabel("Inspect Cα residue").waitFor();
+    assert.equal(await p.locator(".chain-chart rect").count(), 127);
+    await observable.selectOption("size");
+    assert.match(await p.locator(".chain-chart").innerText(), /Corrected SEM/);
+    await observable.selectOption("bonds");
+    await p.getByLabel("Backbone triple", { exact: true }).selectOption({ index: 1 });
+    assert.equal(await p.locator(".chain-events span").count(), 200);
+    await widths();
+    await observable.selectOption("dssp");
+    await p.getByLabel("Recorded NPT block", { exact: true }).selectOption("0");
+    assert.equal(await observable.inputValue(), "dssp");
+    assert.equal(await p.getByLabel("Protein sample").getAttribute("max"), "99");
+    await p.getByRole("button", { name: "NPT measurements", exact: true }).click();
+    assert.equal(
+      await p.getByLabel("NPT measurement", { exact: true }).inputValue(),
+      "ca_rmsd",
+    );
     await choose("dynamics");
     await p.click("[data-tool=log]");
     await p.waitForSelector("#specialty input[type=file]");

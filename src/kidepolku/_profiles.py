@@ -102,6 +102,27 @@ class Gyration:
     provenance: dict[str, object]
 
 
+def radii(
+    frames: tuple[TrajectoryFrame, ...],
+    indices: tuple[int, ...],
+    weights: tuple[float, ...],
+) -> list[Quantity]:
+    """Take whole-chain mass moments without treating a reader chunk as a sample window."""
+    total = math.fsum(weights)
+    values = []
+    for frame in frames:
+        xyz = [tuple(q.to(nm).value for q in frame.positions[i]) for i in indices]
+        center = tuple(
+            math.fsum(w * x for w, x in zip(weights, axis, strict=True)) / total
+            for axis in zip(*xyz, strict=True)
+        )
+        moment = math.fsum(
+            w * math.dist(p, center) ** 2 for w, p in zip(weights, xyz, strict=True)
+        )
+        values.append(math.sqrt(moment / total) * nm)
+    return values
+
+
 def gyration(
     trace: Trajectory, selection: Selection, masses: Mapping[int, Quantity], whole: bool
 ) -> Gyration:
@@ -122,18 +143,7 @@ def gyration(
     weights = tuple(magnitude(masses[i], g_per_mol, "Mass") for i in serials)
     if min(weights) <= 0:
         raise ValueError("Require strictly positive masses.")
-    total = math.fsum(weights)
-    values = []
-    for frame in trace.frames:
-        xyz = [tuple(q.to(nm).value for q in frame.positions[i]) for i in selection.indices]
-        center = tuple(
-            math.fsum(w * x for w, x in zip(weights, axis, strict=True)) / total
-            for axis in zip(*xyz, strict=True)
-        )
-        moment = math.fsum(
-            w * math.dist(p, center) ** 2 for w, p in zip(weights, xyz, strict=True)
-        )
-        values.append(math.sqrt(moment / total) * nm)
+    values = radii(trace.frames, selection.indices, weights)
     times = tuple(frame.time for frame in trace.frames)
     try:
         summary = diagnose(values, times=times)

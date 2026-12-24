@@ -75,3 +75,13 @@ the [3MXF structure](https://doi.org/10.2210/pdb3MXF/pdb) and the JQ1
 graph and charge preparation described above. The records include the
 parent and continuation hashes. The [protocol](../../../docs/COMPLEX_MD.md)
 identifies the specific pose, model, sampling windows and limits.
+
+### Isolated BRD4 measurements
+
+`studio/protein-water.json.gz` contains measurements calculated with
+Kidepolku and OpenMM from [3MXF](https://doi.org/10.2210/pdb3MXF/pdb)
+chain A. The prepared model excludes JQ1 and crystallographic waters.
+Each block contains its own trajectory digest and structural analysis
+linked to that exact DCD. The [OpenMM guide](../../../docs/OPENMM_TOOLS.md#protein-stability)
+describes the regeneration, checks and limits. No native trajectory
+or executable checkpoint is bundled.

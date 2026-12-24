@@ -2238,3 +2238,14 @@ dd {
 .water-approval button { justify-self:start; }
 .water-approval strong { color:var(--deep); }
 .water-approval .analysis-check { margin:4px 0; }
+.chain-chart { margin:18px 0; font-variant-numeric:tabular-nums; }
+.chain-chart > small, .chain-chart > output { display:block; margin:9px 0; }
+.chain-chart > .analysis-field { margin-top:16px; }
+.chain-chart > .analysis-plot { max-width:790px; margin-inline:auto; }
+.chain-chart .protein-plot { display:block; }
+.chain-inspect { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.chain-inspect button { font-size:12px; }
+.chain-events { display:flex; overflow:hidden; border-radius:4px; background:#e1eaf0; height:12px; margin-top:12px; }
+.chain-events span { flex:1; }
+.chain-events .present { background:var(--teal); }
+.chain-structure > .stability-status { margin-bottom:16px; }

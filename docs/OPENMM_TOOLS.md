@@ -295,3 +295,115 @@ and total energy. Potential energy and Cα RMSD had too few effective
 samples. All eight corrected standard errors were withheld. The run
 demonstrates restart continuity. Extending the clock to 5 ps cannot
 establish equilibrium, structural stability or convergence to 1 bar.
+
+## Protein stability
+
+Use the trusted NPT folders produced by a reviewed `PreparedProtein`
+in water. This is post-processing. It reads no ligand, includes no
+solvent in structural measurements and launches no simulation. In
+[Studio](STUDIO.md#inspect-protein-stability), the recorded example is
+read-only and works offline. A new local analysis requires the two
+optional providers. From the repository root run
+
+```bash
+python -m pip install '.[openmm,mdtraj]'
+python examples/protein_stability.py chain-water chain-next --json profile.json
+```
+
+Use just `chain-water` for the startup block. Replace the folder names
+with your own. The [example](../examples/protein_stability.py) writes a
+new JSON file and refuses to overwrite an existing report. In Python,
+
+```python
+from kidepolku import ProteinRun
+
+start = ProteinRun.open("chain-water")
+later = ProteinRun.open("chain-next")
+report = start.protein_stability(later)
+fluctuations = report["ca_rmsf_nm"]
+peak = fluctuations.index(max(fluctuations))
+print(report["labels"][peak], fluctuations[peak], "nm")
+print(report["gyration"]["mean"], "nm")
+print(report["backbone"]["counts"][-1], report["dssp"][-1])
+```
+
+### What the four measurements mean
+
+| Output | Definition and interpretation |
+| --- | --- |
+| `ca_rmsf_nm` | One Cα per residue. Uniform proper Kabsch fit to the first **retained** NPT sample. Root mean squared distance about each fitted site's own temporal mean, denominator N. The most mobile site can depend on window length and fit. |
+| `gyration` | Per-frame root mean squared distance from the instantaneous centre of mass, weighted by the masses of **all protein atoms** in `npt.xml`, including hydrogens. Units are nm. The time series includes both half means and the usual drift and effective-sample checks. An unresolved corrected SEM is `null`. |
+| `backbone` | Explicit backbone N–H···O triples with at least two residues of sequence separation, N–O strictly below 0.35 nm and N–H–O strictly above 150°. The hydrogen and carbonyl O use the nearest image about N for that frame. Each qualifying hydrogen counts separately. Only backbone O sites named O enter the scan. Water, side chains and OXT are excluded. |
+| `dssp` | One simplified DSSP (MDTraj 1.11.2, `mdtraj.compute_dssp`) string per retained sample. H means helix, E extended, C other. A switch of a letter describes a classification change. It cannot alone establish unfolding. |
+
+`labels`, `residue_numbers` and `ca_ids` link each site to its residue
+and prepared Cα serial. `backbone.pairs` lists only observed triples,
+their three serials and names, zero-based `present_frames` into the
+retained window and occupancy (fraction of saved frames). `steps` and
+`times_ps` preserve the original clock. This geometric screen and DSSP
+use different criteria. A count cannot be interpreted as a bond lifetime.
+
+### Window and evidence checks
+
+- Keep the full trusted folders. The same checkpoint ancestry and file
+  checks as `npt_window` apply. A plain DCD cannot identify its atoms.
+  The reviewed preparation, protein PDB and solvated prefix provide
+  the identities and order. The validated prepared PDB supplies bonds.
+  Particle masses come from the corresponding OpenMM system XML.
+- The reader checks the OpenMM DCD header, atom count, sample stride,
+  origin and timestep. It reads positions and cell lengths in Å with
+  `mdtraj.formats.DCDTrajectoryFile.read`
+  and divides by ten for nm. Each retained frame must contain one
+  connected, whole protein with plausible bond lengths. The cubic cell
+  must agree with the recorded volume. Split chains are rejected.
+- Use `discard=` or `--discard` for an explicit count of initial NPT
+  **samples**, default zero. Keep at least two samples. Frames are
+  decoded in batches of 25, with one fit reference, one set of RMSF
+  means and one occupancy denominator across the whole requested
+  window. Averaging the separate RMSF profiles would give a different
+  quantity. Consecutive windows are correlated.
+- The report includes provider versions, file hashes, the selection and
+  geometric definitions. Only the radius time series has a corrected
+  uncertainty diagnostic. The profiles, fractions and state assignments
+  are descriptive. A quiet window cannot prove equilibrium or stability.
+
+### Structural verification on 3MXF
+
+The Studio recording was regenerated from the isolated chain using the
+same settings as the [continuation control](#recorded-3mxf-continuation).
+All eight saved scalar traces matched the earlier run exactly across
+400 NPT samples. Each DCD has its own creation timestamp and digest.
+The packaged reports and checkpoint links refer to the regenerated
+files. The native restart files and raw trajectories are excluded.
+
+| Retained NPT time (ps) | Samples | Highest Cα RMSF (nm) | Mean Rg (nm) | Mean backbone count | Residues changing DSSP class |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 1.01–2.00 | 100 | PRO165 · 0.04706 | 1.52164 | 43.62 | 17 |
+| 2.01–3.00 | 100 | GLY143 · 0.06412 | 1.51474 | 43.13 | 14 |
+| 3.01–5.00 | 200 | VAL90 · 0.04597 | 1.51518 | 43.74 | 23 |
+| 1.01–5.00, joined | 400 | GLY143 · 0.07892 | 1.51669 | 43.56 | 24 |
+
+The joined profile uses 2,121 protein particles (15,084.502 g/mol)
+and 127 Cα sites. The mean radius has fewer than 20 effective samples,
+so its corrected SEM is withheld. The radius drift warning fired in
+the first and last individual blocks. The combined profile can have
+a larger RMSF than any segment because the site means move between
+segments. Even 400 closely spaced frames span only 4 ps of NPT here.
+
+We read the three DCDs again with MDAnalysis 2.11.0 and compared the
+separate and combined windows.
+
+- MDTraj superposition on the Cα subset followed by `mdtraj.rmsf` about
+  the fitted mean gave a maximum absolute difference of 4.42 × 10⁻⁸ nm
+  (tolerance 5 × 10⁻⁶ nm).
+- The mass-weighted second moment minus the squared centroid norm
+  reproduced the radius within 3.29 × 10⁻¹⁴ nm (tolerance 10⁻⁸ nm).
+  The four-residue test also checks the pair-distance identity.
+- A separate vectorized N–O distance and angle calculation using
+  MDTraj topology bonds agreed on all 17,423 observed triple/frame
+  events across 85 unique backbone triples. This comparison checks
+  geometry and indexing under the same cutoffs.
+- Regrouping the detailed MDTraj DSSP codes gave the same 50,800
+  assignments (26,712 H, 0 E, 24,088 C). Both routes use the same
+  DSSP implementation. This checks mapping and classification only.
+  We have no independent DSSP-provider comparison or stability verdict.

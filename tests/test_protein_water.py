@@ -404,6 +404,40 @@ def test_packaged_recording_matches_original_measurements(tmp_path: Path) -> Non
                 == sha256(json.dumps(series, allow_nan=False).encode()).hexdigest()
             )
             parent = child
+        for item in (data, *data["continuations"]):
+            report = item["structure"]
+            native = item["record"]
+            raw = (json.dumps(native, indent=2, allow_nan=False) + "\n").encode()
+            evidence = report["provenance"]
+            assert evidence["block_sha256"] == [sha256(raw).hexdigest()]
+            assert evidence["dcd_sha256"] == [native["sha256"]["npt.dcd"]]
+            assert evidence["system_sha256"] == native["sha256"]["npt.xml"]
+            assert report["steps"] == item["measurements"]["steps"]
+            assert report["times_ps"] == item["measurements"]["times_ps"]
+            assert len(report["labels"]) == len(report["ca_rmsf_nm"]) == 127
+            assert min(report["ca_rmsf_nm"]) > 0
+            count = report["frames"]
+            assert len(report["dssp"]) == len(report["gyration"]["values"]) == count
+            assert all(len(row) == 127 and set(row) <= set("HEC") for row in report["dssp"])
+            assert report["backbone"]["pairs"]
+            totals = [0] * count
+            for hit in report["backbone"]["pairs"]:
+                frames = hit["present_frames"]
+                assert frames == sorted(set(frames))
+                assert hit["occupancy"] == len(frames) / count
+                for i in frames:
+                    assert 0 <= i < count
+                    totals[i] += 1
+            assert totals == report["backbone"]["counts"]
+        # Reference checks on the recorded 100 startup frames, read separately
+        # through MDAnalysis and superposed with MDTraj.
+        startup = data["structure"]
+        peak = max(startup["ca_rmsf_nm"])
+        assert startup["labels"][startup["ca_rmsf_nm"].index(peak)] == "A PRO165"
+        assert peak == pytest.approx(0.047059, abs=2e-6)
+        assert startup["gyration"]["mean"] == pytest.approx(1.5216409944, abs=1e-8)
+        assert sum(startup["backbone"]["counts"]) == 4362
+        assert sum(row.count("H") for row in startup["dssp"]) == 6839
         assert not list(tmp_path.iterdir())
     finally:
         session.pool.shutdown()
@@ -552,3 +586,126 @@ def test_refuse_stale_review_and_incompatible_runtime(
     with pytest.raises(ValueError, match="native checkpoint"):
         ProteinRun.open(folder)
     assert not (tmp_path / "child").exists()
+
+
+def test_structural_window_across_checkpoints(original: ProteinRun, tmp_path: Path) -> None:
+    md = pytest.importorskip("mdtraj")
+    np = pytest.importorskip("numpy")
+    mm = pytest.importorskip("openmm")
+    with pytest.warns(RuntimeWarning, match="unavailable"):
+        following = original.extend_npt(
+            steps=25, reviewed=True, directory=tmp_path / "next"
+        )
+    report = original.protein_stability(following, discard=3)
+    assert report["steps"] == list(range(25, 56, 5))
+    assert report["times_ps"] == pytest.approx([0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11])
+    assert report["labels"] == ["A SER42", "A MET43", "A ASN44", "A PRO45"]
+    assert report["residue_numbers"] == [42, 43, 44, 45]
+    assert report["frames"] == 7 and report["discarded_samples"] == 3
+    assert report["gyration"]["sem"] is None and report["gyration"]["warnings"]
+    assert report["backbone"]["pairs"] == [] and report["backbone"]["counts"] == [0] * 7
+    assert report["provenance"]["dcd_sha256"] == [
+        sha256(r.trajectory.read_bytes()).hexdigest() for r in (original, following)
+    ]
+    # Read the full solvated DCDs through MDTraj's high-level nm API and strip solvent independently.
+    segments = [
+        md.load_dcd(str(r.trajectory), top=str(r.directory / "solvated.pdb"))
+        for r in (original, following)
+    ]
+    wet = md.join(segments)[3:]
+    protein = wet.atom_slice(wet.topology.select("protein"))
+    codes = ["".join(row) for row in md.compute_dssp(protein, simplified=True)]
+    assert report["dssp"] == codes
+    ca = protein.atom_slice(protein.topology.select("name CA"))
+    ca.superpose(ca, 0)
+    assert report["ca_rmsf_nm"] == pytest.approx(md.rmsf(ca, None), abs=2e-6, rel=0)
+    assert min(report["ca_rmsf_nm"]) > 0
+    system = mm.XmlSerializer.deserialize((original.directory / "npt.xml").read_text())
+    weights = np.array(
+        [
+            system.getParticleMass(i).value_in_unit(mm.unit.dalton)
+            for i in range(protein.n_atoms)
+        ]
+    )
+    # Pair-distance identity for Rg squared, independent of any COM calculation.
+    xyz = protein.xyz.astype(float)
+    squared = ((xyz[:, None, :, :] - xyz[:, :, None, :]) ** 2).sum(axis=-1)
+    expected = np.sqrt(
+        np.einsum("i,fij,j->f", weights, squared, weights) / (2 * weights.sum() ** 2)
+    )
+    assert report["gyration"]["values"] == pytest.approx(expected, abs=1e-7, rel=0)
+    assert report["provenance"]["mass_g_mol"] == pytest.approx(weights.sum())
+    assert (
+        original.protein_stability(following, discard=5)["ca_rmsf_nm"]
+        == following.protein_stability()["ca_rmsf_nm"]
+    )
+    with pytest.raises(ValueError, match="consecutive"):
+        original.protein_stability(original)
+    with pytest.raises(ValueError, match="Retain"):
+        original.protein_stability(discard=4)
+
+
+def test_studio_stability_requires_local_run(original: ProteinRun, tmp_path: Path) -> None:
+    pytest.importorskip("mdtraj")
+    session = Session(tmp_path, None, True)
+    try:
+        key = session.water_reviews._result(original)["key"]
+        query = dict(action="protein-stability", key=key)
+        for changes in (dict(key="unknown"), dict(directory="outside"), dict(steps=50)):
+            with pytest.raises(ValueError, match="session"):
+                session.dispatch("protein-water", query | changes)
+        before = list(tmp_path.iterdir())
+        data = session.dispatch("protein-water", query)
+        assert data["frames"] == 5
+        assert data["steps"] == original.measurements["steps"]
+        assert list(tmp_path.iterdir()) == before
+        with patch("kidepolku._protein_stability.import_module", side_effect=ImportError):
+            with pytest.raises(RuntimeError, match="openmm,mdtraj"):
+                original.protein_stability()
+    finally:
+        session.pool.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("damage", "message"),
+    [
+        ("bytes", "hash mismatch"),
+        ("step", "sample clock"),
+        ("atoms", "atom count"),
+        ("box", "cells"),
+        ("split", "bond lengths"),
+        ("mass", "positive OpenMM mass"),
+        ("identity", "ordered preparation"),
+    ],
+)
+def test_stability_refuses_inconsistent_evidence(
+    original: ProteinRun, tmp_path: Path, damage: str, message: str
+) -> None:
+    pytest.importorskip("mdtraj")
+    folder = tmp_path / "copy"
+    shutil.copytree(original.directory, folder)
+    manifest = folder / "provenance.json"
+    info = json.loads(manifest.read_bytes())
+    file = folder / "npt.dcd"
+    if damage == "mass":
+        file = folder / "npt.xml"
+        xml = file.read_text()
+        start = xml.index('<Particle mass="') + len('<Particle mass="')
+        file.write_text(xml[:start] + "0" + xml[xml.index('"', start) :])
+    elif damage == "identity":
+        info["preparation"]["ca_indices"].reverse()
+    else:
+        raw = bytearray(file.read_bytes())
+        if damage == "box":
+            struct.pack_into("<d", raw, 280, 40.0)
+        elif damage == "split":
+            struct.pack_into("<f", raw, 276 + 56 + 4, 100.0)
+        else:
+            struct.pack_into("<i", raw, 268 if damage == "atoms" else 12, 1)
+        file.write_bytes(raw)
+    if damage != "bytes":
+        # Even a rewritten file inventory cannot make an inconsistent trajectory valid.
+        info["sha256"][file.name] = sha256(file.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(info))
+    with pytest.raises(ValueError, match=message):
+        ProteinRun.open(folder).protein_stability()

@@ -211,6 +211,30 @@ and statistics across consecutive blocks.
 In the recorded BRD4 view, switch **Recorded NPT block** to compare
 the three saved segments. These measurements contain no native checkpoint.
 
+#### Inspect protein stability
+
+In **Protein in water**, choose a recording or a completed local NPT
+block. Select **Protein stability** and use **Structural measurement**.
+Local analysis checks the saved files and reads the trajectory on demand.
+It requires the OpenMM and MDTraj extras. It runs no new dynamics.
+
+1. **Cα fluctuations · RMSF** opens at the largest value. Use the slider
+   or click a bar to see a residue and its fluctuation in nm.
+2. **Radius of gyration** shows the protein size over time. Compare the
+   two half means and read any warnings before using a corrected SEM.
+3. **Backbone hydrogen bonds** counts qualifying N–H···O triples. If
+   any occur, choose a triple. The strip shows when it was present.
+   The cursor reads its state at the selected step.
+4. **Secondary structure · DSSP** colors residues by helix, extended
+   or other. Select a residue and frame for the assignment in words.
+
+Use **Residues CSV** for RMSF and DSSP totals, **Frames CSV** for the
+clock, radius, bond counts and DSSP per frame, or **Stability JSON**
+for these values, triple identities, occupied frames, methods and hashes.
+**NPT measurements** returns to the thermodynamic plots. Each Studio
+view covers the selected block. [Python](OPENMM_TOOLS.md#protein-stability)
+can use one fit across several consecutive blocks.
+
 ### Prepare a ligand
 
 Select **Analyze → Prepare ligand · 3D** for the aspirin example or open
