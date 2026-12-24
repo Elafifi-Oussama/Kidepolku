@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import csv
 import math
-import random
-import threading
 import warnings
 from dataclasses import dataclass, field
 from importlib import import_module
@@ -20,7 +18,7 @@ if TYPE_CHECKING:
 
 from ._engine import Dynamics, estimate, fresh, record
 from ._minimum import MinimumReport, minimize
-from ._prepare_protein import prepare, validate_source
+from ._prepare_protein import prepare, seeded_preparation, validate_source
 from ._restraint import Point, SpringReading, position
 from .academic import Result
 from .bio import Protein
@@ -30,8 +28,6 @@ from .report import Report
 from .simulation import Simulation
 from .system import Box
 from .units import K, Quantity, bar, fs, kg, kJ_per_mol, m, nm
-
-_PREPARATION = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -182,15 +178,8 @@ class OpenMM:
         u = mm.unit
         platform = mm.Platform.getPlatformByName("CPU")
         directory = fresh(self.directory, "openmm")
-        with _PREPARATION:
-            state = random.getstate()
-            try:
-                random.seed(spec.seed)
-                model, ff, preparation = prepare(
-                    spec.protein, directory, spec.seed, platform
-                )
-            finally:
-                random.setstate(state)
+        with seeded_preparation(spec.seed):
+            model, ff, preparation = prepare(spec.protein, directory, spec.seed, platform)
         ensemble = spec.ensemble
         assert (
             isinstance(ensemble, NPT)

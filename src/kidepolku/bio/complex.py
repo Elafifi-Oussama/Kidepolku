@@ -21,6 +21,16 @@ _ELEMENTS = {"C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "B", "Se"}
 _MAX_BYTES = 4 * 1024**2
 
 
+def brd4_source() -> bytes:
+    """Verify the original deposited 3MXF file before either type of inspection."""
+    data = gzip.decompress(
+        (Path(__file__).parent.parent / "data" / "3MXF.pdb.gz").read_bytes()
+    )
+    if sha256(data).hexdigest() != _BRD4:
+        raise BioError("Bundled 3MXF example failed the source hash check.")
+    return data
+
+
 @dataclass(frozen=True)
 class ComplexAtom:
     """A positive-occupancy heavy site. Serial numbers refer to the original PDB."""
@@ -153,12 +163,7 @@ class ProteinComplex:
     @classmethod
     def example(cls) -> ProteinComplex:
         """Open the bundled BRD4–JQ1 example with the documented A conformers."""
-        data = gzip.decompress(
-            (Path(__file__).parent.parent / "data" / "3MXF.pdb.gz").read_bytes()
-        )
-        if sha256(data).hexdigest() != _BRD4:
-            raise BioError("Bundled 3MXF example failed the source hash check.")
-        return cls.from_bytes(data, ligand="A:1", altloc="A")
+        return cls.from_bytes(brd4_source(), ligand="A:1", altloc="A")
 
     @classmethod
     def open(

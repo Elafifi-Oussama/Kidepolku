@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import random
+import threading
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
@@ -11,6 +15,21 @@ from typing import Any
 from .bio import Protein
 
 _PARAMETERS = ("amber14/protein.ff14SB.xml", "amber14/tip3p.xml")
+
+
+_PREPARATION = threading.Lock()
+
+
+@contextmanager
+def seeded_preparation(seed: int) -> Iterator[None]:
+    """Serialize the OpenMM Modeller random stream across both preparation paths."""
+    with _PREPARATION:
+        state = random.getstate()
+        try:
+            random.seed(seed)
+            yield
+        finally:
+            random.setstate(state)
 
 
 def validate_source(protein: Protein) -> None:

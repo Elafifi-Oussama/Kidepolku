@@ -43,7 +43,7 @@ const Explorer = (() => {
       library.setSyncSurface(previous);
     }
   }
-  function show(panel, r, protein = true) {
+  function show(panel, r, protein = true, initialStyle) {
     const root = node("div", "", "model-explorer");
     const toolbar = node("div", "", "explorer-controls");
     const area = node("div", "", "explorer-stage");
@@ -61,7 +61,7 @@ const Explorer = (() => {
     let viewer,
       timer,
       frame = 0,
-      style = protein ? "Ribbon" : "Space fill";
+      style = initialStyle || (protein ? "Ribbon" : "Space fill");
     let hydrogens = !protein,
       selected = null;
     const library = window.$3Dmol || window["3Dmol"];
@@ -159,7 +159,7 @@ const Explorer = (() => {
             " · " +
             names[r.codes[frame][residue]] +
             (style === "Ribbon" ? "" : " · " + r.names[i] + " #" + r.atom_ids[i])
-          : r.symbols[i] + " · atom " + (i + 1);
+          : r.names?.[i] || r.symbols[i] + " · atom " + (i + 1);
       }
       status.textContent =
         label + "   ·   Drag to rotate · Scroll or pinch to zoom · Pick to identify";
@@ -167,6 +167,7 @@ const Explorer = (() => {
     function paint() {
       const points = protein ? r.positions_nm[frame] : r.points;
       const ribbon = style === "Ribbon";
+      viewer.removeAllShapes();
       viewer.removeAllSurfaces();
       viewer.removeAllModels();
       const model = viewer.addModel();
@@ -206,6 +207,16 @@ const Explorer = (() => {
           stick: { radius: protein ? 0.16 : 0.19 },
           sphere: { scale: protein ? 0.23 : 0.32 },
         });
+      if (style === "Ball & stick" && r.rebuilt?.length) {
+        for (const i of r.rebuilt)
+          viewer.addSphere({
+            center: atoms[i],
+            radius: 0.73,
+            color: 0xffc247,
+            opacity: 0.44,
+          });
+        note.textContent = "Gold halos mark rebuilt heavy atoms. " + note.textContent;
+      }
       model.setClickable(ribbon ? { atom: "CA" } : visible, true, (atom) => {
         selected = atom.index;
         readout();

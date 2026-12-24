@@ -1935,3 +1935,20 @@ dd {
 @media (max-width:900px) {
   .analysis-layout:has(.pocket-work) { grid-template-columns:minmax(0,1fr); }
 }
+
+.prep-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.prep-stats > div, .prep-missing { padding:12px; background:var(--mist); border-radius:10px; }
+.prep-stats strong { font-size:19px; }
+.prep-missing { color:#005c53; background:var(--aqua); margin:16px 0; }
+.prep-missing div { margin-top:5px; font-size:13px; }
+.prep-scene .explorer-webgl { height:clamp(265px,36vh,440px); }
+.prep-consent .primary { width:100%; }
+.prep-consent .primary:disabled { opacity:.64; }
+.analysis-form:has(.prep-consent) button { margin-bottom:12px; }
+.analysis-panel .protein-pick:has(.explorer-modes) { margin-bottom:8px; }
+@media(max-width:550px) {
+  .prep-stats > div { padding:7px; }
+  .prep-stats strong { font-size:16px; }
+  .prep-stats small { font-size:11px; }
+}
+.protein-pick .explorer-modes [aria-pressed=true] { color:white; background:#006f66; }

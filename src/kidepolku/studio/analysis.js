@@ -446,6 +446,7 @@ const StudioAnalysis = (() => {
     const source = choice({
       example: "Argon · recorded example",
       protein: "Ubiquitin · OpenMM example",
+      preparation: "Prepare protein · PDB",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -838,6 +839,24 @@ const StudioAnalysis = (() => {
     function configure() {
       inputs.replaceChildren();
       const kind = source.value;
+      if (kind === "preparation") {
+        clear();
+        fields.replaceChildren();
+        submit.hidden = true;
+        note.textContent = "";
+        const active = revision;
+        StudioPreparation.open(
+          inputs,
+          panel,
+          () => active === revision && root.isConnected && $("modal").open,
+          field,
+          choice,
+          input,
+          check,
+          encoded,
+        );
+        return;
+      }
       if (["brd4", "pdb"].includes(kind)) {
         metric = { value: "pocket" };
         complexSource(kind);
@@ -903,11 +922,13 @@ const StudioAnalysis = (() => {
       controls();
     }
     form.oninput = (e) => {
-      if (e.target !== source && e.target !== metric) clear();
+      if (source.value !== "preparation" && e.target !== source && e.target !== metric)
+        clear();
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (demo || ["example", "protein", "brd4"].includes(source.value)) return;
+      if (demo || ["example", "protein", "brd4", "preparation"].includes(source.value))
+        return;
       clear();
       const active = revision;
       const selected = files.flatMap((el) => Array.from(el.files));

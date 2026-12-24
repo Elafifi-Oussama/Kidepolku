@@ -33,6 +33,7 @@ from .nwchem import NWChem
 from .observables import check_observables
 from .openmm_backend import TIP3P, Amber14, OpenMM, ProteinRun, ProteinSimulation
 from .orca import ORCA
+from .preparation import ProteinPreparation
 from .provenance import Provenance
 from .psi4_backend import Psi4
 from .pyscf_backend import PySCF
@@ -115,6 +116,7 @@ __all__ = [
     "Amber14",
     "TIP3P",
     "ProteinComplex",
+    "ProteinPreparation",
     "ProteinSimulation",
     "ProteinRun",
     "OpenMM",

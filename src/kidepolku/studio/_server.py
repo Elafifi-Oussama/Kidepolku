@@ -22,6 +22,7 @@ from ._analysis import analyze
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._pocket import pocket_report
+from ._preparation import protein_preparation
 from ._projects import Projects, restore, snapshot
 from ._science import (
     Candidate,
@@ -43,6 +44,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/preparation.js": ("preparation.js", "text/javascript"),
     "/pocket.js": ("pocket.js", "text/javascript"),
     "/explorer.js": ("explorer.js", "text/javascript"),
     "/protein.js": ("protein.js", "text/javascript"),
@@ -154,6 +156,8 @@ class Session:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
+        if action == "prepare-protein":
+            return protein_preparation(data)
         if action == "analysis-pocket" and not data:
             return pocket_report(ProteinComplex.example())
         if action == "analyze":
@@ -326,7 +330,7 @@ class _Handler(BaseHTTPRequestHandler):
         limit = 8192
         if self.path in ("/api/import", "/api/project-edit"):
             limit = 24576
-        elif self.path == "/api/analyze":
+        elif self.path in ("/api/analyze", "/api/prepare-protein"):
             limit = 6 * 1024**2
         length = self.headers.get("Content-Length", "")
         if (

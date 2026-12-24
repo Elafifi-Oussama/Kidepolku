@@ -67,6 +67,11 @@ and export all heavy-atom pairs within your distance cutoff.
 The region is defined by the ligand already present in the coordinates.
 No docking or binding score is computed.
 
+For a separate **protein-only** model, choose **Analyze → Prepare protein ·
+PDB**. Review all exclusions and missing atoms before adding hydrogens.
+[Preparation guide](docs/PROTEIN_PREPARATION.md) covers the optional
+OpenMM dependency, the 3MXF example and PDB export.
+
 ## Continue a study
 
 Use [Projects](docs/STUDIO.md#organize-a-project) to keep molecular

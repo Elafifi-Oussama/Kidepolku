@@ -114,6 +114,25 @@ print(nearest.protein.name, nearest.ligand.name, nearest.distance)
 بديل صراحة. تعتمد [الخريطة](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
 على موضع المركّب الموجود في الملف. المسافة وحدها لا تثبت نوع الرابطة أو قوة الارتباط.
 
+### راجع تحضير البروتين
+
+في **Analyze** اختر **Prepare protein · PDB**. يعرض البرنامج الذرات الناقصة
+والمكوّنات التي ستُستبعد. تحتاج إلى إضافة openmm عند تشغيل المثال ببايثون.
+
+```text
+>>> from kidepolku import ProteinPreparation
+>>> plan = ProteinPreparation.example(altloc="A")
+>>> print(plan.missing_atoms)
+('A:141:LYS:CD', 'A:141:LYS:CE', 'A:141:LYS:NZ')
+>>> print(plan.review)
+```
+
+بعد المراجعة وافق على إعادة بناء الذرات الناقصة إذا كان ذلك مناسبًا لدراستك.
+قارن **Deposited** و**Prepared**. الهالات الذهبية حول الذرات الثقيلة المضافة.
+عند pH يساوي 7 أضاف البرنامج ثلاث ذرات ثقيلة و1,059 ذرة هيدروجين.
+أصبحت شحنة البروتين المعزول ‎+1 e. يستبعد هذا المسار المركّب JQ1 والماء والأيونات.
+راجع [الشروط](PROTEIN_PREPARATION.md) قبل الاستخدام. لا يحسب البرنامج pKa أو قوة الارتباط.
+
 ### افحص البنية والانتشار
 
 1. في **Analyze** اختر **RDF** لرؤية توزّع المسافات بين ذرات العنصر نفسه.

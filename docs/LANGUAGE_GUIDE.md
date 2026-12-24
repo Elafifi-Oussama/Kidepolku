@@ -105,6 +105,24 @@ ligand · PDB** in installed Studio to choose a ligand and alternate label
 from your own file. This [geometric contact map](STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb)
 uses the deposited pose. It cannot determine binding strength.
 
+### Review protein preparation
+
+Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before
+changing it. The Python path needs the optional openmm extra.
+
+```text
+>>> from kidepolku import ProteinPreparation
+>>> plan = ProteinPreparation.example(altloc="A")
+>>> print(plan.missing_atoms)
+('A:141:LYS:CD', 'A:141:LYS:CE', 'A:141:LYS:NZ')
+>>> print(plan.review)
+```
+
+Review the excluded molecules and alternate sites before approving the
+[protein-only model](PROTEIN_PREPARATION.md). At pH 7 the example adds
+three heavy atoms and 1,059 hydrogens. The isolated protein charge is +1 e.
+The model excludes JQ1 and does not predict pKa or binding strength.
+
 ### Inspect structure and diffusion
 
 In **Analyze**, select **RDF**. The highest shell of the recorded 216-site

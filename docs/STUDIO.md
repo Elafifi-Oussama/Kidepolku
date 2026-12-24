@@ -68,6 +68,13 @@ atoms, including the hydrogen toggle, and requires WebGL. Use structures
 with at most 4,000 visible atoms and at most 12 nm span along each axis.
 For measured solvent-accessible area use the separate SASA analysis.
 
+### Prepare a protein
+
+Choose **Analyze → Prepare protein · PDB** to review one isolated chain
+with PDBFixer. Compare deposited and modelled sites at a chosen pH and
+save the protein PDB and JSON. This removes ligands, waters and ions.
+Read the [supported inputs and assumptions](PROTEIN_PREPARATION.md).
+
 ## Teach with Classroom
 
 Choose **Classroom → Create** to set up a lab. Share the downloaded assignment
