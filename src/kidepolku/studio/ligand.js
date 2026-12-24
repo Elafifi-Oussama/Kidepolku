@@ -11,7 +11,7 @@ const StudioLigand = (() => {
     header.append(node("h2", text), node("span", badge));
     return header;
   }
-  function show(panel, result, back) {
+  function show(panel, result, back, dock) {
     const p = result.provenance,
       state = p.model,
       r = p.review;
@@ -32,6 +32,7 @@ const StudioLigand = (() => {
       btn("Preparation JSON", () => download("preparation.json", p)),
       btn("Review forms", back),
     );
+    if (result.docking_key) actions.prepend(btn("Dock in BRD4", () => dock(result)));
     panel.replaceChildren(
       heading(title(p.form), (demo ? "Recorded · " : "") + "ETKDGv3 + MMFF94s"),
       stats,
@@ -56,7 +57,7 @@ const StudioLigand = (() => {
     );
     panel.scrollIntoView({ block: "nearest" });
   }
-  function open(inputs, panel, current, field, choice, input, check, initial) {
+  function open(inputs, panel, current, field, choice, input, check, initial, dock) {
     const entries = new Map(
       catalog.samples.filter((x) => x.cid !== 962).map((x) => [x.key, x]),
     );
@@ -221,11 +222,16 @@ const StudioLigand = (() => {
             data.provenance.review.input_sha256 !== r.input_sha256
           )
             throw Error("The returned model differs from this review.");
-          show(panel, data, () => {
-            const next = invalidate();
-            inspect.hidden = true;
-            display(plan, next);
-          });
+          show(
+            panel,
+            data,
+            () => {
+              const next = invalidate();
+              inspect.hidden = true;
+              display(plan, next);
+            },
+            dock,
+          );
         } catch (e) {
           if (!valid(id)) return;
           status.replaceChildren(failure(e));

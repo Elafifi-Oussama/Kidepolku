@@ -46,3 +46,14 @@ at pH 7 with seed 42, after removing JQ1, solvent and other heterogens.
 The JSON includes settings and hashes of the source and prepared structure.
 These H positions are model predictions. See the [interaction
 checks](../../../docs/INTERACTIONS.md) for the selection and limits.
+
+## Docking control · JQ1
+
+The JQ1 CACTVS isomeric SMILES, formal charge, InChIKey and heavy atom
+names come from the [wwPDB Chemical Component Dictionary](https://files.rcsb.org/ligands/download/JQ1.cif)
+under the [wwPDB CC0 data policy](https://www.wwpdb.org/about/usage-policies).
+Retrieved on 2026-12-24. The source CIF SHA-256 is
+`9652a88ed9dd1f78e4dbfd2fcd127e40a9643fc5b111d84d8e615adc399213e5`.
+The name map follows a heavy-graph match of the CACTVS SMILES against
+the CCD atom and bond tables. The [docking example](../../../docs/DOCKING.md)
+uses this graph independently of the coordinates in 3MXF.

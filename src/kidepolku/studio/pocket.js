@@ -45,7 +45,7 @@ const StudioPocket = (() => {
     );
   }
 
-  function draw(panel, r, sites, expand) {
+  function draw(panel, r, sites, expand, dock) {
     const toolbar = node("div", "", "explorer-controls");
     const modes = node("div", "", "explorer-modes");
     const area = node("div", "", "explorer-stage");
@@ -59,7 +59,7 @@ const StudioPocket = (() => {
     panel.append(toolbar, area, caption, note);
     const lib = window.$3Dmol || window["3Dmol"];
     let v,
-      mode = "Pocket",
+      mode = dock?.mode || "Pocket",
       current,
       scale = 1;
     const fitScale = () =>
@@ -72,6 +72,7 @@ const StudioPocket = (() => {
       scale = f;
     });
     function dispose() {
+      if (dock && v) dock.view = v.getView();
       observer.disconnect();
       v?.destroy();
       v = null;
@@ -143,8 +144,9 @@ const StudioPocket = (() => {
           site(sites.get(a.serial)) +
           " · " +
           a.elem +
-          " · PDB occupancy " +
-          sites.get(a.serial).occupancy;
+          (dock
+            ? " · predicted complex"
+            : " · PDB occupancy " + sites.get(a.serial).occupancy);
       });
     } catch {
       return fallback();
@@ -200,6 +202,18 @@ const StudioPocket = (() => {
     function highlight(pair, test) {
       v.removeAllShapes();
       v.removeAllLabels();
+      if (dock?.overlay) {
+        const bySerial = new Map(dock.reference.atoms.map((a) => [a.serial, coords(a)]));
+        for (const [a, b] of dock.reference.links)
+          v.addCylinder({
+            start: bySerial.get(a),
+            end: bySerial.get(b),
+            radius: 0.095,
+            color: 0xff77c7,
+            fromCap: 1,
+            toCap: 1,
+          });
+      }
       caption.textContent =
         "Drag to rotate · Scroll or pinch to zoom · Pick a site to identify it";
       if (!pair) return;
@@ -243,9 +257,23 @@ const StudioPocket = (() => {
         pair.distance_nm.toFixed(5) +
         " nm";
     }
+    if (dock?.reference) {
+      const overlay = btn(
+        "Crystal overlay",
+        () => {
+          dock.overlay = !dock.overlay;
+          overlay.setAttribute("aria-pressed", dock.overlay);
+          update(...current);
+        },
+        "light dock-overlay",
+      );
+      overlay.setAttribute("aria-pressed", dock.overlay);
+      dock.filters.append(overlay);
+    }
     let previous;
     function update(residues, pair, test) {
       current = [residues, pair, test];
+      if (dock) dock.mode = mode;
       const change = previous !== mode;
       const surface = mode !== "Pocket";
       if (change) {
@@ -294,7 +322,10 @@ const StudioPocket = (() => {
       highlight(pair, test);
       if (change && surface && previous === "Pocket")
         Explorer.surface(v, protein, { color: 0x95e3ff, opacity: 0.73 }, note);
-      if (change) fit();
+      if (change && !previous && dock?.view) {
+        v.setView(dock.view);
+        scale = fitScale() || 1;
+      } else if (change) fit();
       previous = mode;
       v.render();
     }
@@ -312,9 +343,13 @@ const StudioPocket = (() => {
     toolbar.append(modes, minus, plus, focus, btn("Fit", fit), expand);
     return update;
   }
-  function show(panel, r, example) {
+  function show(panel, r, example, dock) {
     const sites = new Map([...r.protein, ...r.ligand].map((a) => [a.serial, a]));
-    const title = example ? "BRD4  ·  JQ1" : residue(r.ligand[0]) + " · Protein contacts";
+    const title = dock
+      ? dock.title
+      : example
+        ? "BRD4  ·  JQ1"
+        : residue(r.ligand[0]) + " · Protein contacts";
     const root = node("div", "", "model-explorer pocket-work");
     const header = node("div", "", "analysis-heading");
     const brief = node("small");
@@ -325,7 +360,13 @@ const StudioPocket = (() => {
       list = node("aside", "", "pocket-aside");
     const bar = node("div", "", "protein-pick");
     const radius = node("input");
-    Object.assign(radius, { type: "range", min: "20", max: "60", step: "1", value: "40" });
+    Object.assign(radius, {
+      type: "range",
+      min: "20",
+      max: "60",
+      step: "1",
+      value: dock?.radius || "40",
+    });
     radius.setAttribute("aria-label", "Contact cutoff in nm");
     const output = node("output");
     bar.append(node("strong", "Cutoff"), radius, output);
@@ -365,14 +406,26 @@ const StudioPocket = (() => {
     evidence.setAttribute("role", "status");
     const measurements = node("div", "", "interaction-measurements");
 
-    root.append(header, legend, options, evidence, layout, details, actions, caution, info);
+    if (dock) {
+      legend.textContent = dock.legend;
+      caution.textContent =
+        "Predicted heavy-atom contacts. Scores are not binding affinities. Exports follow the pose and filter.";
+    }
+    root.append(header, legend);
+    if (dock) {
+      dock.filters = filters;
+      root.append(dock.strip);
+    }
+    root.append(options, evidence, layout, details, actions, caution, info);
+    if (dock?.expanded) root.classList.add("expanded");
     panel.replaceChildren(root);
-    const expand = btn("Expand", () => {
+    const expand = btn(dock?.expanded ? "Restore" : "Expand", () => {
       const active = root.classList.toggle("expanded");
+      if (dock) dock.expanded = active;
       expand.textContent = active ? "Restore" : "Expand";
       $("modal").scrollTop = 0;
     });
-    const display = draw(scene, r, sites, expand);
+    const display = draw(scene, r, sites, expand, dock);
     list.append(measurements);
     let active,
       pairs,
@@ -380,7 +433,7 @@ const StudioPocket = (() => {
       byCell,
       byPair,
       visibleTests,
-      filter = "all",
+      filter = dock?.filter || "all",
       data;
     const types = {
       all: "All contacts",
@@ -398,6 +451,7 @@ const StudioPocket = (() => {
         },
         "interaction-filter",
       );
+      if (dock && key === "candidate") button.hidden = true;
       controls.set(key, button);
       filters.append(button);
     }
@@ -523,6 +577,10 @@ const StudioPocket = (() => {
       };
     }
     function refresh() {
+      if (dock) {
+        dock.radius = radius.value;
+        dock.filter = filter;
+      }
       const cutoff = +radius.value / 100;
       output.textContent = cutoff.toFixed(2) + " nm";
       radius.setAttribute("aria-valuetext", output.textContent);
@@ -569,6 +627,7 @@ const StudioPocket = (() => {
             " triples pass at this cutoff."
           : "No eligible triples at this cutoff.") +
         (r.recorded && layer.value === "input" ? " Select Modelled H to test angles." : "");
+      if (dock) evidence.textContent = dock.message;
       if (h.rejected_dh_length.length)
         evidence.textContent +=
           " Skipped " + h.rejected_dh_length.length + " invalid D–H lengths.";
@@ -622,6 +681,10 @@ const StudioPocket = (() => {
       saveTests,
       btn("Analysis JSON", () => download("pocket.json", selected())),
     );
+    if (dock) {
+      saveTests.hidden = true;
+      actions.append(...dock.exports);
+    }
     layer.onchange = () => {
       if (filter === "candidate" && layer.value === "input") filter = "all";
       refresh();

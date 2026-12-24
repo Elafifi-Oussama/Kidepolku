@@ -151,7 +151,13 @@ release decision or method count.
 | M65 · Conformer generation | — | — | — | — | — | — | — | [W·V27](#ev-v27) | — | — | — |
 | M66 · Partial charge assignment | — | — | U | U | P | — | — | [W·V28](#ev-v28) | — | — | — |
 | M67 · Small-molecule parameters | [W·names](#ev-names) | [W·names](#ev-names) | [W·names](#ev-names) | [W·V29b](#ev-v29b) [W·names](#ev-names) | P | — | — | [W·V29a](#ev-v29a) | — | — | — |
-| M68 · Docking screen | P | — | — | — | — | — | — | U | — | — | — |
+| M68 · Docking screen | [W·Vina](DOCKING.md) | — | — | — | — | — | — | U | — | — | — |
+
+M68 is a post-snapshot, experimental known-site workflow with the separate
+optional Vina engine. RDKit handles the ligand graph and checks RMSD independently.
+[Tests](../tests/test_docking.py) cover BRD4–JQ1 redocking, an
+alternate prepared ligand, receptor mismatch and PDBQT failures. The
+historical release candidate and its exclusions are unchanged.
 
 ## HPC and Slurm
 

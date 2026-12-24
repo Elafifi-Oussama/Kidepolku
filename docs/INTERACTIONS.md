@@ -82,6 +82,14 @@ Check the protonation state, acceptor chemistry and local environment
 independently. No pKa calculation, water bridges or symmetry mates enter
 this screen.
 
+## Chemical interpretation for JQ1
+
+The JQ1 entry in the [wwPDB Chemical Component Dictionary](https://files.rcsb.org/ligands/download/JQ1.cif)
+specifies charge +1 and a hydrogen on NAP. For that explicit form NAP is
+a proton-bearing aromatic nitrogen. Do not count the geometry below as
+an accepted hydrogen bond to NAP. The screen uses elements and coordinates
+only. The separate [docking control](DOCKING.md) carries the CCD graph.
+
 ## Numerical checks
 
 [PDB 3MXF](https://doi.org/10.2210/pdb3MXF/pdb), JQ1 A:1 and altloc A

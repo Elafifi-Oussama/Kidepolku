@@ -5,6 +5,15 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Compare Vina poses
+
+Install the optional docking extra and choose **Analyze → Dock ligand · Vina**.
+Review the BRD4 and JQ1 assumptions and approve **Run Vina**. Compare pose
+cards with **Crystal overlay**. The search runs locally on one CPU.
+To use the SDF just prepared in this session choose **Dock in BRD4**
+in the ligand preparation view. The [docking guide](DOCKING.md) covers
+the known-site assumption, saved evidence and custom-ligand limits.
+
 ## Analyze a trajectory or log
 
 Open **Analyze** and change **Observable** to explore the recorded argon

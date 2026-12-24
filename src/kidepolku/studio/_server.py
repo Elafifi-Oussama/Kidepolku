@@ -18,7 +18,9 @@ from ..bio import ProteinComplex
 from ..bio._graph import chemistry
 from ..bio._pubchem import prepare
 from ..bio.search import CompoundSearch
+from ..ligand_preparation import PreparedLigand
 from ._analysis import analyze
+from ._docking import docking, remember
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._ligand import ligand_preparation
@@ -45,6 +47,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/docking.js": ("docking.js", "text/javascript"),
     "/ligand.js": ("ligand.js", "text/javascript"),
     "/preparation.js": ("preparation.js", "text/javascript"),
     "/pocket.js": ("pocket.js", "text/javascript"),
@@ -71,6 +74,8 @@ class Session:
         self.local: dict[str, LocalGeometry] = {}
         self.records: dict[str, Candidate] = {}
         self.lock = Lock()
+        self.dock_lock = Lock()
+        self.dock_ligands: dict[str, PreparedLigand] = {}
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.runs: dict[str, Future[Data]] = {}
         self.started: dict[str, Data] = {}
@@ -158,9 +163,20 @@ class Session:
             filename = examples[action]
             example: Data = json.loads(Path(__file__).with_name(filename).read_bytes())
             return example
+        if action == "docking":
+            if not self.dock_lock.acquire(blocking=False):
+                raise ValueError("A local docking calculation is active.")
+            try:
+                with self.lock:
+                    cache = self.dock_ligands.copy()
+                return docking(data, self.root, cache)
+            finally:
+                self.dock_lock.release()
         if action == "prepare-ligand":
             if "key" not in data:
-                return ligand_preparation(data, None)
+                result = ligand_preparation(data, None)
+                with self.lock:
+                    return remember(result, self.dock_ligands)
             key = data["key"]
             with self.lock:
                 candidate = (
@@ -170,7 +186,9 @@ class Session:
                 )
             if candidate is None:
                 raise ValueError("Select a current PubChem record or enter a SMILES.")
-            return ligand_preparation(data, candidate.page.choose(cid=candidate.hit.cid))
+            result = ligand_preparation(data, candidate.page.choose(cid=candidate.hit.cid))
+            with self.lock:
+                return remember(result, self.dock_ligands)
         if action == "prepare-protein":
             return protein_preparation(data)
         if action == "analysis-pocket" and not data:

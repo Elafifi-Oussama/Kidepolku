@@ -448,6 +448,7 @@ const StudioAnalysis = (() => {
       protein: "Ubiquitin · OpenMM example",
       preparation: "Prepare protein · PDB",
       ligand: "Prepare ligand · 3D",
+      docking: "Dock ligand · Vina",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -465,7 +466,8 @@ const StudioAnalysis = (() => {
     form.append(field("Data source", source), inputs, fields, note, issue, submit);
     root.append(form, panel);
     modal("Analyze", root);
-    let metric,
+    let preparedLigand,
+      metric,
       files,
       clock,
       units,
@@ -840,12 +842,25 @@ const StudioAnalysis = (() => {
     function configure() {
       inputs.replaceChildren();
       const kind = source.value;
-      if (kind === "preparation" || kind === "ligand") {
+      if (["preparation", "ligand", "docking"].includes(kind)) {
         clear();
         fields.replaceChildren();
         submit.hidden = true;
         note.textContent = "";
         const active = revision;
+        if (kind === "docking") {
+          StudioDocking.open(
+            inputs,
+            panel,
+            () => active === revision && root.isConnected && $("modal").open,
+            field,
+            choice,
+            input,
+            check,
+            preparedLigand,
+          );
+          return;
+        }
         if (kind === "ligand") {
           StudioLigand.open(
             inputs,
@@ -856,6 +871,11 @@ const StudioAnalysis = (() => {
             input,
             check,
             initialLigand,
+            (data) => {
+              preparedLigand = data;
+              source.value = "docking";
+              configure();
+            },
           );
           return;
         }
@@ -937,7 +957,7 @@ const StudioAnalysis = (() => {
     }
     form.oninput = (e) => {
       if (
-        !["preparation", "ligand"].includes(source.value) &&
+        !["preparation", "ligand", "docking"].includes(source.value) &&
         e.target !== source &&
         e.target !== metric
       )
@@ -947,7 +967,9 @@ const StudioAnalysis = (() => {
       e.preventDefault();
       if (
         demo ||
-        ["example", "protein", "brd4", "preparation", "ligand"].includes(source.value)
+        ["example", "protein", "brd4", "preparation", "ligand", "docking"].includes(
+          source.value,
+        )
       )
         return;
       clear();

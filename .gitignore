@@ -17,5 +17,7 @@ SESSION_DATA*.csv
 *.bundle
 kidepolku-openmm-*/
 kidepolku-gromacs-*/
+kidepolku-docking-*/
+studies/docking-*/
 kidepolku-runs/
 studio-projects.sqlite3*

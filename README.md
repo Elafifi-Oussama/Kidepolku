@@ -65,7 +65,7 @@ Select **Analyze → BRD4 + JQ1 · 3MXF example** or open a single-chain
 and export all heavy-atom pairs within your distance cutoff.
 [Try the same example in Python](docs/STUDIO_ANALYSIS.md#protein-and-ligand-in-one-pdb).
 The region is defined by the ligand already present in the coordinates.
-No docking or binding score is computed.
+This view measures deposited contacts. The separate docking workflow below generates predicted poses.
 
 Use **Focus pair** for a close-up. The original 3MXF file has no hydrogen
 coordinates. To [inspect hydrogen-bond geometry](docs/INTERACTIONS.md),
@@ -82,6 +82,16 @@ the optional RDKit extra. Review the supplied graph and choose a form
 explicitly. [Compare aspirin with its carboxylate](docs/LIGAND_PREPARATION.md)
 and save a checked SDF and JSON. This does not predict the preferred
 state at a given pH or position a ligand in a protein.
+
+## Compare predicted ligand poses
+
+Install `python -m pip install ".[docking]"` and open **Analyze → Dock ligand ·
+Vina**. Review the rigid BRD4 site, redock JQ1 and compare each prediction
+against the crystal ligand with **Crystal overlay**. For a different
+compound start in **Prepare ligand · 3D** and choose **Dock in BRD4**.
+[Known-site controls and limits](docs/DOCKING.md) explain the score,
+symmetry-aware RMSD, inputs, runtime and why these scores cannot establish
+binding affinity.
 
 ## Continue a study
 

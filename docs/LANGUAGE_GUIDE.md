@@ -129,6 +129,32 @@ The [geometric screen](INTERACTIONS.md) uses H positions from the isolated
 protein. Check the chemistry before interpreting the result. For your own
 PDB the default screen requires an explicit, unique CONECT partner for H.
 
+### Compare ligand poses
+
+Install `python -m pip install ".[docking]"`. Use the 3MXF pocket to test
+where AutoDock Vina places a fresh JQ1 conformer.
+
+```text
+>>> from kidepolku import Docking
+>>> plan = Docking.example()
+>>> print(plan.review)
+```
+
+Check the +1 CCD form, protein preparation and 2.2 nm cube. If appropriate,
+continue in the same interpreter.
+
+```text
+>>> result = plan.run(seed=42, reviewed=True)
+>>> for pose in result.poses:
+...     print(pose.rank, pose.score_kcal_per_mol, pose.rmsd)
+```
+
+Here the top pose scored −7.947 kcal/mol with a crystal RMSD of 0.0568 nm.
+The score cannot establish affinity. In **Analyze → Dock ligand · Vina**
+use **Crystal overlay** to compare poses. For other compounds, use
+**Dock in BRD4** after [ligand preparation](LIGAND_PREPARATION.md).
+Only the [JQ1 control](DOCKING.md) has a reference RMSD.
+
 ### Review protein preparation
 
 Select **Analyze → Prepare protein · PDB** to inspect the BRD4 chain before
