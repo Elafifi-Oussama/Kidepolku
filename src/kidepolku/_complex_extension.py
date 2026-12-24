@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ._complex_run import collect, save_xml
-from ._complex_stability import checked
+from ._complex_stability import _carry_ligand, checked
 from ._complex_system import Assembly
 from ._engine import fresh
 from .complex_md import ComplexRun, Data
@@ -218,6 +218,7 @@ def extend(
         composition,
     )
     out = fresh(directory, "npt")
+    _carry_ligand(parent, out)
     save_xml(out, "initial", initial)
     save_xml(out, "system", system)
     save_xml(out, "integrator", integrator)

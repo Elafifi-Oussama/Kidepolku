@@ -119,6 +119,13 @@ relative to BRD4 in explicit water and salt. The [startup example](docs/COMPLEX_
 records 21 frames over 0.2 ps. This checks preparation and initial motion.
 It cannot establish binding, stability or equilibration.
 
+In **Protein–ligand → Interaction map**, select a residue and follow a
+pair of sites in 3D. The [OpenMM map](docs/COMPLEX_MD.md#interaction-map)
+shows heavy contacts, hydrophobic candidates, hydrogen geometry, salt
+bridge candidates and two aromatic geometries per saved phase. Try the
+recorded BRD4–JQ1 startup offline or call `md.interactions()` on a verified
+run with its original ligand SDF.
+
 Open **Equilibration & stability** in **Molecular dynamics** or
 **Protein–ligand**. Explore recorded measurements offline. With MDTraj and
 the local complex environment you can review a separate NVT → NPT run

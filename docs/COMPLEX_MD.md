@@ -358,3 +358,100 @@ clocks with a maximum absolute difference below 1.50 × 10⁻⁸ ps. Both
 blocks had too few effective pressure samples. The second showed drift
 in temperature, potential energy and both RMSDs. These checks do not
 establish equilibrium, binding or a reliable pressure uncertainty.
+
+## Interaction map
+
+Use the [local environment](#run-locally) with the pinned RDKit graph
+reader and MDTraj. Start from trusted native output of the docking to
+OpenMM workflow. For an existing run, replace the directory below.
+
+```python
+from kidepolku import ComplexRun
+
+run = ComplexRun.open("startup")
+report = run.interactions()
+for phase in report["stages"]:
+    print(phase["ensemble"], phase["frames"])
+    for row in phase["residues"]["contact"]:
+        print(row["residue"], len(row["frames"]), row["occupancy"])
+    for row in phase["pairs"]["hydrogen"]:
+        first = row["frames"][0]
+        print(row["sites"], phase["times_ps"][first], row["distance_nm"][first])
+```
+
+`ComplexRun.interactions()` describes the flexible trajectory. The
+[static PDB inspector](INTERACTIONS.md) describes a single structure.
+The trajectory reader checks the native hashes, DCD site and image
+map, step and cell ledger, and the continuous-copy closest distance
+and contact count against the OpenMM samples. It uses no periodic
+nearest-image reassignment. Protein and ligand must start whole in
+the intended image. No solvent, ions or other protein images are
+included in these cross-partner tests.
+
+The ligand comes from `placed.sdf`. The SDF hash, reviewed isomeric
+SMILES, formal charge, explicit hydrogens, atom order, element labels
+and bond connectivity must agree with the corresponding records.
+New conditioning and extension directories inherit that exact file
+when present. A historical block without this evidence cannot supply
+an interaction map. Return to the trusted startup to analyze it or
+create a new continuation. Never infer bond orders from the motion
+preview. File hashes detect changes relative to a trusted record and
+do not authenticate an untrusted simulation.
+
+### Reading one phase
+
+Each phase retains its own steps, times in ps and local zero-based
+frames. Rows appear for sites that pass at least once. Each row has
+a distance for **every** frame in nm and, when relevant, angles in
+degrees and ring offsets in nm. `frames` lists only passes. Occupancy
+is the fraction of saved frames that pass. `longest_samples` is the
+longest consecutive sequence of passes in that phase. Residue rows
+use the union of matching frames within one class. Different classes
+can overlap. Serial numbers and residues refer to the **system PDB**.
+The view stores relevant residues, ligand heavy atoms, participating
+hydrogens and topology links with positions rounded to 0.000001 nm.
+Thresholds use the unrounded DCD reconstruction. Very close decisions
+can depend on DCD precision.
+
+These are explicit geometric screening rules chosen for this tool.
+They do not assign interaction energies, validate protonation, or
+provide a complete chemical classification.
+
+| Key | Recorded condition |
+| --- | --- |
+| `contact` | Heavy-atom pair at most 0.40 nm apart. |
+| `hydrophobic` | Carbon pair at most 0.45 nm apart. Each has a carbon neighbour and only C/H neighbours. Exclude protein backbone C and Cα. This narrow proxy can include a side-chain carbon of a charged residue. |
+| `hydrogen` | Same explicit N/O–H···N/O triples as the stability report. Donor to acceptor 0.20 to below 0.35 nm and angle at H above 150°. Donor first. Acceptor chemistry remains unchecked. |
+| `salt_bridge` | Opposite eligible sites at most 0.40 nm apart. ASP/GLU require both carboxylate oxygens without H. LYS NZ requires three H. ARG NE, NH1 and NH2 require one, two and two H. Only formal ligand N(+1) or O(−1) counts, excluding directly bonded opposite charges. No termini, histidine, charge redistribution across resonance forms or partial-charge threshold. |
+| `parallel` | Centroid separation 0.30–0.55 nm, acute plane angle at most 30°, **larger** in-plane offset at most 0.20 nm. |
+| `edge_face` | Centroid separation 0.40–0.60 nm, plane angle at least 60°, **smaller** offset at most 0.20 nm. |
+
+The ring tests compare the Phe/Tyr six-membered ring and each Trp
+five- and six-membered ring with RDKit five- or six-membered rings
+whose bonds are all aromatic. Each plane is an unweighted least-squares
+fit. Use the smallest right singular vector of centered coordinates
+as its normal, reject a degenerate fit, and take the absolute normal
+dot product before arccos. Each offset is the length of the
+centroid-to-centroid vector projected into one ring plane. Reversing
+atom traversal does not change the result.
+
+### Recorded BRD4 control
+
+The [startup](#measured-example) includes the minimized frame, 21 samples
+from 0 to 0.2 ps. Among 1,062 protein and 31 ligand heavy atoms, 64
+distinct contact pairs involved 10 residues. The carbon screen found
+49 pairs across nine residues. The two H geometries at system A:ASN99
+passed in 19 and 14 frames. Their union spans 21 frames. No eligible
+salt bridge or aromatic geometry passed in that window. This is the
++1 CCD graph with one eligible charged ligand site and three aromatic
+rings screened against 18 protein rings.
+
+A separate MDAnalysis read of the same DCD and image counters agreed
+on the heavy contact count at every frame. Across 2,415 distances
+(including overlapping classes) the maximum difference was below
+0.00000065 nm. Across 42 hydrogen angles it was below 0.00022°.
+This checks coordinates and geometry, not chemical selectivity.
+[Analytic controls](../tests/test_complex_interactions.py) exercise
+opposite and like charges, ring projections, traversal reversal and
+cutoffs. A startup transient and correlated samples cannot establish
+equilibrium occupancy, residence times or affinity.

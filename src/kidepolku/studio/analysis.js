@@ -480,6 +480,7 @@ const StudioAnalysis = (() => {
       ligand: "Prepare ligand · 3D",
       docking: "Dock ligand · Vina",
       stability: "Equilibration & stability",
+      interactions: "Protein–ligand interaction map",
       brd4: "BRD4 + JQ1 · 3MXF example",
       pdb: "Protein + ligand · PDB",
       dump: "LAMMPS · custom dump",
@@ -899,13 +900,19 @@ const StudioAnalysis = (() => {
         }
       };
     }
+    const dedicated = new Set([
+      "preparation",
+      "protein-water",
+      "ligand",
+      "docking",
+      "stability",
+      "interactions",
+    ]);
     function configure() {
       if (profile) StudioModes.highlight(form, source.value);
       inputs.replaceChildren();
       const kind = source.value;
-      if (
-        ["preparation", "protein-water", "ligand", "docking", "stability"].includes(kind)
-      ) {
+      if (dedicated.has(kind)) {
         clear();
         fields.replaceChildren();
         submit.hidden = true;
@@ -926,6 +933,10 @@ const StudioAnalysis = (() => {
               configure();
             },
           );
+          return;
+        }
+        if (kind === "interactions") {
+          StudioInteractionMap.open(panel, () => active === revision && !!visible());
           return;
         }
         if (kind === "stability") {
@@ -1065,29 +1076,15 @@ const StudioAnalysis = (() => {
       controls();
     }
     form.oninput = (e) => {
-      if (
-        !["preparation", "protein-water", "ligand", "docking", "stability"].includes(
-          source.value,
-        ) &&
-        e.target !== source &&
-        e.target !== metric
-      )
+      if (!dedicated.has(source.value) && e.target !== source && e.target !== metric)
         clear();
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (
         demo ||
-        [
-          "example",
-          "protein",
-          "brd4",
-          "preparation",
-          "protein-water",
-          "ligand",
-          "docking",
-          "stability",
-        ].includes(source.value)
+        ["example", "protein", "brd4"].includes(source.value) ||
+        dedicated.has(source.value)
       )
         return;
       clear();

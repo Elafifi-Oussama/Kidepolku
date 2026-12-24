@@ -62,6 +62,34 @@ The DCD contains the solvent hidden in the view. These directories are
 separate from Results. A recorded preview can replay one saved pose only.
 Short startup motion cannot determine binding stability.
 
+## Inspect protein–ligand interactions
+
+Choose **Protein–ligand → Interaction map** or **General → Analyze →
+Protein–ligand interaction map**. The first entry replays BRD4 and JQ1
+offline. Select a recent simulation to inspect your own data. No
+simulation starts when you open the map.
+
+1. Choose one ensemble when the run contains both. The numbers on the
+   class buttons count distinct atom pairs, hydrogen triples or ring
+   pairs that pass at least once. Select a class to see its rule.
+2. Select a residue on the left. Its percentage counts frames where
+   **any** of its sites pass in that class. Select one site combination
+   above the 3D view to read its own percentage. In the recorded
+   **Hydrogen geometry** example try A:ASN99, then frame 8. The first
+   triple fails there and the second passes.
+3. The view starts at the first matching frame for each choice. Use
+   **Play**, the slider or the timeline. Teal marks passes and the
+   outlined square follows the displayed frame. Dashes connect the
+   measured atoms or ring centroids. Drag or use arrow keys to rotate.
+   The numerical readout remains available without WebGL.
+4. Save the selected phase as **interactions CSV** or choose **Interaction
+   JSON** for the whole report including all phases, rules, hashes and
+   the small display subset. The CSV includes misses for every site
+   combination with at least one match.
+
+See the [interaction map rules](COMPLEX_MD.md#interaction-map) for
+supported chemistry, system numbering and required input files.
+
 ## Inspect equilibration and stability
 
 In **Molecular dynamics** or **Protein–ligand**, choose **Equilibration &

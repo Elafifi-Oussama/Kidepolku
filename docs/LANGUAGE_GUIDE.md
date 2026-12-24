@@ -179,6 +179,30 @@ protein use one protein Cα fit to the minimized first frame. The final
 temperature was 191.8 K at a target of 300 K. This short transient
 cannot establish equilibration or binding stability.
 
+### Which residues contact the ligand?
+
+In **Protein–ligand → Interaction map**, choose **Hydrogen geometry**.
+Use the menu above the 3D view to compare the two site combinations for
+system residue A:ASN99. In the recorded BRD4–JQ1 startup they pass in
+19 and 14 of 21 samples. Their combined residue count is 21 because
+each frame counts once. Try frame 8 to see a change.
+
+Call `show_contacts(md)` with the startup run above.
+
+```python
+def show_contacts(md):
+    report = md.interactions()
+    for phase in report["stages"]:
+        for hit in phase["residues"]["hydrophobic"]:
+            print(phase["ensemble"], hit["residue"], hit["occupancy"])
+```
+
+Try `contact`, `hydrogen`, `salt_bridge`, `parallel` or `edge_face`
+instead. Use `phase["pairs"]` for individual sites. Keep the original
+`placed.sdf` and run directory together. The [geometric rules](COMPLEX_MD.md#interaction-map)
+screen saved frames separately for NVT and NPT. Percentages cannot
+establish bond lifetimes or binding strength.
+
 ### Check the startup before interpreting motion
 
 In Studio choose **Mode · General** to switch to **Molecular dynamics**

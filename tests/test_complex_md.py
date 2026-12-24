@@ -198,6 +198,19 @@ def test_complex_startup(tmp_path: Path) -> None:
             == sha256((first.directory / "restart.chk").read_bytes()).hexdigest()
         )
         assert second.stability()["stages"][0]["times_ps"] == pytest.approx([0.055, 0.06])
+        for block in (result, eq, first, second):
+            interaction = block.interactions()
+            assert interaction["sha256"]["placed.sdf"] == p["sha256"]["placed.sdf"]
+            for phase in interaction["stages"]:
+                native = [x for x in block.samples if x.ensemble == phase["ensemble"]]
+                assert phase["steps"] == [x.step for x in native]
+                assert phase["times_ps"] == [x.time.value for x in native]
+                for i, reading in enumerate(native):
+                    assert (
+                        sum(i in row["frames"] for row in phase["pairs"]["contact"])
+                        == reading.contacts
+                    )
+        assert [x["ensemble"] for x in eq.interactions()["stages"]] == ["NVT", "NPT"]
         joined = first.npt_window(second)
         assert joined["frames"] == 4 and joined["discarded_samples"] == 0
         assert joined["metrics"]["pressure"]["sem"] is None
@@ -209,6 +222,9 @@ def test_complex_startup(tmp_path: Path) -> None:
                 second.npt_window(incorrect)
         with pytest.raises(ValueError, match="retain"):
             first.npt_window(second, discard=3)
+        (first.directory / "placed.sdf").write_bytes(b"changed")
+        with pytest.raises(ValueError, match="hash mismatch for placed"):
+            first.interactions()
         (second.directory / "restart.chk").write_bytes(b"damaged")
         with pytest.raises(ValueError, match="hash mismatch for restart"):
             second.extend_npt(steps=10, every=5, reviewed=True)

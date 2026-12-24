@@ -202,6 +202,12 @@ class ComplexRun:
 
         return analyze(self)
 
+    def interactions(self) -> Data:
+        """Track geometric protein–ligand candidates on each saved ensemble separately."""
+        from ._complex_interactions import profile
+
+        return profile(self)
+
     def npt_window(self, *following: ComplexRun, discard: int = 0) -> Data:
         """Screen a continuous NPT series. Count an explicit discard in saved samples."""
         from ._complex_stability import window

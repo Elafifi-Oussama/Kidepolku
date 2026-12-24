@@ -13,6 +13,10 @@ not automatically imply a tested Kidepolku workflow.
 | [Prepared protein](PROTEIN_PREPARATION.md) | `protein.in_water(...)` followed by `box.run(...)` | One isolated standard chain, explicit solvent, optional Cα restraints during warmup, short NPT diagnostics |
 | [Docked complex](COMPLEX_MD.md) | `result.dynamics(pose=...)` | Specific BRD4–JQ1 model with its own charge review and continuation protocol |
 
+For [protein–ligand interaction maps](COMPLEX_MD.md#interaction-map),
+use `ComplexRun.interactions()` on a verified complex block that retains
+the original ligand SDF. An isolated protein run lacks that partner.
+
 ## Run one prepared chain
 
 Use Python 3.12 and the optional OpenMM and PDBFixer dependencies. From a

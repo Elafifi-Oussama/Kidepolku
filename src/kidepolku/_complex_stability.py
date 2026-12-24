@@ -59,6 +59,8 @@ def reopen(root: Path) -> ComplexRun:
             or ext["end_step"] != ext["start_step"] + info["steps"]
         ):
             raise ValueError("Unexpected NPT extension contract.")
+    if "placed.sdf" in info["sha256"]:
+        required += ("placed.sdf",)
     for name in required:
         path = root / name
         if not path.is_file() or path.is_symlink():
@@ -347,6 +349,34 @@ def _read(run: ComplexRun) -> tuple[Any, list[AtomIdentity], list[tuple[int, int
     )
 
 
+def _carry_ligand(parent: ComplexRun, out: Path) -> None:
+    """Preserve the exact chemical graph across new blocks. Older blocks may lack it."""
+    name = "placed.sdf"
+    if name in parent.provenance["sha256"]:
+        path = parent.directory / name
+        raw = path.read_bytes()
+        if (
+            path.is_symlink()
+            or hashlib.sha256(raw).hexdigest() != parent.provenance["sha256"][name]
+        ):
+            raise ValueError("Ligand SDF changed after review.")
+        (out / name).write_bytes(raw)
+
+
+def _distances(
+    np: Any, xyz: Any, protein: list[int], ligand: list[int], sample: ComplexSample
+) -> Any:
+    """Check continuous-copy heavy distances against the native double precision record."""
+    distance = np.linalg.norm(xyz[protein, None] - xyz[None, ligand], axis=2)
+    if abs(float(distance.min()) - sample.closest_distance.value) > 2e-6 or not (
+        np.count_nonzero(distance < 0.40 - 2e-6)
+        <= sample.contacts
+        <= np.count_nonzero(distance <= 0.40 + 2e-6)
+    ):
+        raise ValueError("Continuous DCD distances differ from the integration record.")
+    return distance
+
+
 def analyze(run: ComplexRun) -> Data:
     """Use one continuous protein and ligand copy. Never pool NVT with NPT."""
     np = import_module("numpy")
@@ -397,17 +427,7 @@ def analyze(run: ComplexRun) -> Data:
         frames = []
         for k, index in enumerate(indices):
             xyz = positions[index]
-            delta = xyz[protein, None] - xyz[None, ligand]
-            distance = np.linalg.norm(delta, axis=2)
-            inside = distance <= 0.40
-            if abs(
-                float(distance.min()) - samples[k].closest_distance.value
-            ) > 2e-6 or not np.count_nonzero(distance < 0.40 - 2e-6) <= samples[
-                k
-            ].contacts <= np.count_nonzero(distance <= 0.40 + 2e-6):
-                raise ValueError(
-                    "Continuous DCD distances differ from the integration record."
-                )
+            inside = _distances(np, xyz, protein, ligand, samples[k]) <= 0.40
             for a, b in zip(*np.nonzero(inside), strict=True):
                 contacts[(protein[a], ligand[b])].append(k)
             for hit in _hydrogens(np, xyz, p_donors, l_acceptors) + _hydrogens(

@@ -76,6 +76,12 @@ graph and charge preparation described above. The records include the
 parent and continuation hashes. The [protocol](../../../docs/COMPLEX_MD.md)
 identifies the specific pose, model, sampling windows and limits.
 
+`studio/interaction-example.json.gz` is a derived view of the same
+BRD4–JQ1 startup. It includes a subset of the continuous DCD coordinates,
+events and the source SHA-256 digests. The [interaction rules](../../../docs/COMPLEX_MD.md#interaction-map)
+use the placed +1 JQ1 graph and system PDB identifiers. The source
+structure and graph have the same attribution as above.
+
 ### Isolated BRD4 measurements
 
 `studio/protein-water.json.gz` contains measurements calculated with
