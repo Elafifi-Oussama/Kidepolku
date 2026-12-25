@@ -127,6 +127,32 @@ def test_new_route_matches_the_verified_control(tmp_path: Path) -> None:
 
 
 @each_engine
+def test_a_gas_forgets_its_starting_grid(engine: str, tmp_path: Path) -> None:
+    """Strong friction once kept OpenMM near its first grid, with an energy 9% too high.
+
+    With almost free motion the mean energy after 20 ps must be near the Monte Carlo value
+    of -0.280 kJ/mol. Friction of 10/ps gave -0.164 in this check.
+    """
+    from kidepolku import Study
+
+    study = Study(
+        study="fluid",
+        substance="xenon",
+        density="0.071 g/cm3",
+        temperature="398.67 K",
+        time="100 ps",
+        equilibrate="20 ps",
+    )
+    means = []
+    for seed in (1, 2, 3, 4):
+        folder = tmp_path / str(seed)
+        folder.mkdir()
+        s = ENGINES[engine](replace(study.request(), seed=seed), folder).series
+        means.append(math.fsum(s.potential[1000:]) / len(s.potential[1000:]) / 216)
+    assert math.fsum(means) / 4 == pytest.approx(-0.280, abs=0.03)
+
+
+@each_engine
 def test_npt_moves_towards_the_target(engine: str, tmp_path: Path) -> None:
     f = replace(argon(), ensemble="NPT", pressure=10.0, steps=4000, frame_stride=1000)
     run = ENGINES[engine](f, tmp_path)
@@ -317,6 +343,14 @@ def test_inconsistent_output_is_refused() -> None:
         _fluid._check(f, good)
     with pytest.raises(ValueError, match="nonfinite"):
         good.add(30, float("nan"), 1.0, 1.0, 1.0, 1.0)
+
+
+@pytest.mark.skipif(not INSTALLED["OpenMM"], reason="OpenMM is not installed")
+def test_openmm_chain_controls_the_right_modes(tmp_path: Path) -> None:
+    """Counting 3N modes instead of 3N-3 would hold this small system at 87.2 K."""
+    f = replace(argon(40, 1.8), ensemble="NVT", steps=50_000, frame_stride=50_000)
+    t = ENGINES["OpenMM"](f, tmp_path).series.temperature[500:]
+    assert math.fsum(t) / len(t) == pytest.approx(85, abs=1)
 
 
 def test_models_reproduce_the_critical_temperature() -> None:

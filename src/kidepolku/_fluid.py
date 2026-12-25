@@ -664,7 +664,7 @@ def run_gromacs(fluid: Fluid, directory: Path, stop: Event | None = None) -> Flu
 
 
 def run_openmm(fluid: Fluid, directory: Path, stop: Event | None = None) -> FluidRun:
-    """Integrate with velocity Verlet or Langevin middle on the CPU platform."""
+    """Integrate with velocity Verlet or a Nose-Hoover chain on the CPU platform."""
     try:
         mm = import_module("openmm")
     except ImportError as exc:
@@ -705,11 +705,15 @@ def run_openmm(fluid: Fluid, directory: Path, stop: Event | None = None) -> Flui
         integrator.addComputePerDof("v", "v+0.5*dt*f/m")
         name = "Velocity Verlet"
     else:
-        integrator = mm.LangevinMiddleIntegrator(
+        # Langevin friction would slow diffusion. A dilute gas then keeps the density of its
+        # starting grid for a nanosecond, and its energy was 9% off. The chain leaves the
+        # motion almost free and gives coupling the same meaning as in LAMMPS.
+        integrator = mm.NoseHooverIntegrator(
             fluid.temperature, 1 / fluid.thermostat_time, fluid.timestep
         )
-        integrator.setRandomNumberSeed(fluid.seed)
-        name = "Langevin middle"
+        # This force also tells the chain that three modes of the centre of mass are fixed.
+        system.addForce(mm.CMMotionRemover(1000))
+        name = "Nose-Hoover chain"
         if fluid.pressure is not None:
             name += ", Monte Carlo barostat"
     platform = mm.Platform.getPlatformByName("CPU")
@@ -737,7 +741,7 @@ def run_openmm(fluid: Fluid, directory: Path, stop: Event | None = None) -> Flui
                 getPositions=keep,
             )
             v = state.getVelocities(asNumpy=True)._value
-            # Langevin noise moves the centre of mass, which carries no temperature here.
+            # The centre of mass carries no temperature. Remove its rounding error.
             k = float(0.5 * fluid.mass * np.sum((v - v.mean(axis=0)) ** 2))
             volume = state.getPeriodicBoxVolume().value_in_unit(nm3)
             virial = -state.getEnergyParameterDerivatives()["scale"]

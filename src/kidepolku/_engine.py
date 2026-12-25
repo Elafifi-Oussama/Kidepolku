@@ -54,7 +54,7 @@ def native_error(log: Path) -> str:
 
 # Every OpenMM object that Kidepolku saves. A number is a step kind in a CustomIntegrator.
 _OPENMM_TYPES = frozenset(
-    """State System LangevinMiddleIntegrator VerletIntegrator CustomIntegrator
+    """State System LangevinMiddleIntegrator NoseHooverIntegrator VerletIntegrator CustomIntegrator
     HarmonicBondForce HarmonicAngleForce PeriodicTorsionForce RBTorsionForce
     CMAPTorsionForce NonbondedForce CustomNonbondedForce CustomBondForce
     CustomAngleForce CustomTorsionForce CustomExternalForce CMMotionRemover
