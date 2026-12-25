@@ -100,7 +100,7 @@ class ProteinWaterPlan:
         (out / "protein.pdb").write_bytes(self._protein.pdb)
         (out / "preparation.json").write_bytes(source)
         (out / "solvated.pdb").write_bytes(solvated)
-        (out / "system.xml").write_text(self._system_xml, encoding="utf-8")
+        (out / "system.xml").write_bytes(self._system_xml.encode())
         return backend._propagate(
             self._model,
             system,

@@ -40,7 +40,7 @@ UNUSED = (
     f"{SITE}/OpenMM.libs/include", f"{SITE}/lammps/share", f"{SITE}/lammps/include", f"{SITE}/lammps/examples",
 )  # fmt: skip
 UNUSED_FILES = (
-    "*.pdb", "*.lib", "mkl_scalapack*", "mkl_blacs*", "mkl_cdft*", "mkl_pgi*",
+    "*.lib", "mkl_scalapack*", "mkl_blacs*", "mkl_cdft*", "mkl_pgi*",
     "mpiexec.exe", "msmpiLaunchSvc.exe", "smpd.exe", "phana.exe", "msi2lmp.exe",
 )  # fmt: skip
 
@@ -49,8 +49,10 @@ def fetch(url: str, digest: str, cache: Path) -> bytes:
     """Return a pinned file from the cache or the network. Refuse any other content."""
     path = cache / f"{digest[:16]}-{url.rsplit('/', 1)[1]}"
     if not path.is_file():
+        part = path.with_name(f"{path.name}.{os.getpid()}")
         with urllib.request.urlopen(url, timeout=120) as response:
-            path.write_bytes(response.read())
+            part.write_bytes(response.read())
+        part.replace(path)  # Two builds may share this folder.
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
         path.unlink()
@@ -119,6 +121,12 @@ def prune(runtime: Path) -> None:
         shutil.rmtree(runtime / name, ignore_errors=True)
     for pattern in UNUSED_FILES:
         for path in runtime.rglob(pattern):
+            path.unlink()
+    for path in runtime.rglob("*.pdb"):
+        # Debug symbols and protein structures share this ending. Keep the structures.
+        with path.open("rb") as stream:
+            symbols = stream.read(16) == b"Microsoft C/C++ "
+        if symbols:
             path.unlink()
     for package in ("numpy", "scipy", "pyscf", "h5py", "rdkit", "psutil", "lammps"):
         for name in ("tests", "test"):

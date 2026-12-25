@@ -3,6 +3,7 @@
 #   micromamba create --platform win-64 -c conda-forge python=3.12 xtb=6.8 mopac=23.2
 #   tblite-python=0.8 pyscf=2.15 numpy scipy msmpi "libblas=*=*mkl"
 # PySCF is linked to MKL. OpenMM comes from PyPI, because the conda-forge package adds CUDA.
+# The OpenFF wheels leave out openff-nagl, which needs PyTorch and is not used here.
 https://conda.anaconda.org/conda-forge/win-64/python-3.12.16-hb12b558_0_cpython.conda#c51326f96259254d1f977d131b3bd9a366021f4c96cd3724e9c74ec56fc4983e
 https://conda.anaconda.org/conda-forge/win-64/aws-c-auth-1.1.0-h3e8df94_1.conda#184869069d182c1d6369129118b9e83a62d2c280b635188f1730d2722e4ade4d
 https://conda.anaconda.org/conda-forge/win-64/aws-c-cal-1.0.0-hd4bb2b8_2.conda#e2a7d53829c89a7dc11291701903fab7a16c7966da7a64a8c315618638cf16a6
@@ -79,3 +80,24 @@ https://files.pythonhosted.org/packages/0f/ac/582faf660faa8fb85e8dfd03d4a9c81c0a
 https://files.pythonhosted.org/packages/10/67/174355f48699620920094b94791d8e7a41fff3dcd7c5f9d8fed6d4a8fd88/openmm-8.6.1-cp312-cp312-win_amd64.whl#81d2db56d6cfc9d7ade0adc0039020cb995d3606915087fab3563499981e739a
 https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl#ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b
 https://files.pythonhosted.org/packages/27/45/69077326d9969bbf7958b7f6ef03a3111de83ddf8800d5c7dc390041bf36/rdkit-2025.9.6-cp312-cp312-win_amd64.whl#80c1fe3d1cc88540f2495272f32f02b4ec58a73db53649c9e4249087deeb62dc
+https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl#f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
+https://files.pythonhosted.org/packages/57/5b/ccd719f903d8b6afef153162b51d90fb39fd3fa839203f717b61b6bf1594/cachetools-8.0.5-py3-none-any.whl#bfde872a3964b249d4d8ff61a426010e44b2fa95c1984685831f84ceb678dca6
+https://files.pythonhosted.org/packages/27/cd/c883e1a7c447479d6e13985565080e3fea88ab5a107c21684c813dba1875/flexcache-0.3-py3-none-any.whl#d43c9fea82336af6e0115e308d9d33a185390b8346a017564611f1466dcd2e32
+https://files.pythonhosted.org/packages/fe/5e/3be305568fe5f34448807976dc82fc151d76c3e0e03958f34770286278c1/flexparser-0.4-py3-none-any.whl#3738b456192dcb3e15620f324c447721023c0293f6af9955b481e91d00179846
+https://files.pythonhosted.org/packages/6c/34/9bd74ffa1d485c4ec4870ea6b77add135e1b71559332db23d96495de6605/mdtraj-1.11.2-cp312-cp312-win_amd64.whl#76c3bb211c44e731de7f3e434875ac537db97b3ebb141c3f59907586488a9f36
+https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl#e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0
+https://files.pythonhosted.org/packages/44/a3/68a4878c2e9a2a8fe77bf8dc2e53a54e4157fd22d51e307dca957178dab3/openff_amber_ff_ports-2025.9.0.post1-py3-none-any.whl#a9360ef5afd3d82766bf74c6b92e01dc87dab898e80b70869ef04f3f0de8c21e
+https://files.pythonhosted.org/packages/f2/23/51c54e8efc65af1352a545289f1dfd89be5c3f7c7780f8784e6034241ee9/openff_forcefields-2026.11.0.post1-py3-none-any.whl#77d282c9729ea6441038ee3c2fb24a004e9e7fe285f3d193bc277bbb141aa08b
+https://files.pythonhosted.org/packages/16/53/4b5779ff2747179589c05b1046c3081cf7266fac0d426fa2d582481f1282/openff_interchange-0.5.5.post1-py3-none-any.whl#a1aa325a96a9c9a4e220000c52a82a71179762baed9a31df746e56aa3d717569
+https://files.pythonhosted.org/packages/26/1d/99a1e095fcdd79ccc78fac3a1d97f2aa56cf92b323cd27582d8698a265d7/openff_toolkit-0.19.1-py3-none-any.whl#d945bb63efa6a585e9229ac99aeff04ec2482ee53a609fab6553e6228662ca03
+https://files.pythonhosted.org/packages/2f/e5/ecbb103c1c7a3386d1a43347cff18b10647973952af029002c540e3a2b37/openff_units-0.5.0-py3-none-any.whl#b84b1f72c49c654ccc259506ebc2cc2a5dcb5b6e4a9833e4491382f985ca8418
+https://files.pythonhosted.org/packages/d7/f6/ccefe347f515e0270b66d5d6616fce6a049ca5dabb193c90bd0fc4038489/openff_utilities-0.1.18.post2-py3-none-any.whl#cb324c4b24e1079327e4fbf6ca155c5c0caf668e5999beee30bec2e129d96cff
+https://files.pythonhosted.org/packages/b7/d5/01ea71591a29e88926582e3ca7ed32f8b933e9ebc99187a7ab100587242d/pint-0.26.2-py3-none-any.whl#c94124cdb19baa1a84bb65c8bb9a620a9636b9b9cd80f32f30ad7ff795ea2eb8
+https://files.pythonhosted.org/packages/f3/6a/0fa5bfa0587d7d9285b6d07bfbd1b27bd73cfd934119bd58998e77550c4d/platformdirs-4.16.0-py3-none-any.whl#b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18
+https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl#653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc
+https://files.pythonhosted.org/packages/65/9d/666343e8bf3c1540f82e3a7bd1d3a844746e6827889c9b0a68561795e933/pydantic_core-2.50.5-cp312-cp312-win_amd64.whl#baa107902f8e38011a5f79836d905eb6bfaac1d4b0bd09fc86509b711d0b09c8
+https://files.pythonhosted.org/packages/ec/8b/ce4d6756098c77d74e9a6d7c9c3f705d72c66f9e05f4af7a0305c6a2dbb3/pyparsing-3.3.4-py3-none-any.whl#908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac
+https://files.pythonhosted.org/packages/3a/0a/dd95d907e41f7ee61fc84bb7e62d16ea2fc588c461a7fc444fbea090f7db/python_constraint2-2.9.0-cp312-cp312-win_amd64.whl#cfabb38fc2d8a626d3f3915f8a65f9e4653f8c4f8412692a22e871c82fb81c17
+https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl#481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl#bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
+https://files.pythonhosted.org/packages/47/9d/7ebe9cb05267a65a8217f724aea0e50071a084402e6e0f76f51434d94c2e/xmltodict-1.1.1-py3-none-any.whl#6bf5d7f787c3faa3d6925421162bc403bc8bc8294a915cbf710b23f3b7beed96

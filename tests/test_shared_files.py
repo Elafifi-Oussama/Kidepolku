@@ -4,6 +4,7 @@ import os
 import re
 import socket
 import threading
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from kidepolku._engine import read_openmm
 from kidepolku.studio._server import Studio
 
 mm = pytest.importorskip("openmm")
-SOURCE = Path(__file__).parents[1] / "src/kidepolku"
+SOURCE = Path(str(find_spec("kidepolku").origin)).parent  # type: ignore[union-attr]
 
 
 class Boom:

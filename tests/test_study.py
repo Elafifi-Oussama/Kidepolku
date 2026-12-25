@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -262,7 +263,10 @@ def test_job_script() -> None:
 def test_command_line(tmp_path: Path) -> None:
     def call(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["kidepolku", *args], cwd=tmp_path, capture_output=True, text=True
+            [sys.executable, "-m", "kidepolku", *args],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
         )
 
     assert call("new", "fluid", "a.study").returncode == 0
@@ -270,7 +274,8 @@ def test_command_line(tmp_path: Path) -> None:
     done = call("run", "a.study", "--check", "--engine", "LAMMPS")
     assert done.returncode == 0 and "[OK] overlap" in done.stdout
     assert call("job", "a.study", "--account", "project_1").returncode == 0
-    subprocess.run(["bash", "-n", "a.sbatch"], cwd=tmp_path, check=True)
+    if os.name != "nt":
+        subprocess.run(["bash", "-n", "a.sbatch"], cwd=tmp_path, check=True)
     wrong = call("run", "a.study", "--set", "temprature=1 K")
     assert wrong.returncode == 2 and "Did you mean temperature" in wrong.stderr
 

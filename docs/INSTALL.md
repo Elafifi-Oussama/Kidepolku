@@ -19,7 +19,7 @@ an engine is `BROKEN` or `WRONG`.
 
 ## Linux
 
-You need 64-bit x86, a processor with AVX2, 3 GB of disk space and
+You need 64-bit x86, a processor with AVX2, 3.5 GB of disk space and
 [micromamba](https://mamba.readthedocs.io), mamba or conda. No administrator.
 
 ```bash
@@ -82,7 +82,7 @@ source address and hash.
 ### Build the setup program again
 
 ```bash
-export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+export SOURCE_DATE_EPOCH=1798156800   # 25 December 2026, the date of 0.3.0rc1
 python -m build --wheel
 python developer/windows/build.py dist/kidepolku-*.whl Kidepolku-Setup.exe --cache cache --stage stage
 ```

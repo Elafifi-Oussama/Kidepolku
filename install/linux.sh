@@ -36,11 +36,11 @@ else
     stop "Keep exactly one Kidepolku wheel beside this script."
 fi
 
-echo "Installing into $target. This downloads about 700 MB and needs 3 GB."
+echo "Installing into $target. This downloads about 800 MB and needs 3.5 GB."
 "$tool" create --yes --prefix "$target" --file "$here/linux-64.lock"
 python=$target/bin/python
 export PYTHONNOUSERSITE=1
-"$python" -m pip install --no-deps --require-hashes -r "$here/requirements.txt"
+"$python" -m pip install --no-deps --require-hashes --only-binary :all: -r "$here/requirements.txt"
 "$python" -m pip install --no-deps "$package"
 
 # Engines find their data through PATH alone, so no shell profile is changed.

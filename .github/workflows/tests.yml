@@ -6,17 +6,18 @@ permissions:
   contents: read
 jobs:
   linux:
+    # The same installer and the same package versions that a researcher gets.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y lammps gromacs
-      - run: python -m pip install -e ".[dev,rdkit,tblite,pyscf,vibrations,openmm,mdanalysis,mdtraj]"
+      - run: PATH="$CONDA/bin:$PATH" bash install/linux.sh "$RUNNER_TEMP/kidepolku"
+      - run: |
+          echo "$RUNNER_TEMP/kidepolku/bin" >> "$GITHUB_PATH"
+          echo "PYTHONNOUSERSITE=1" >> "$GITHUB_ENV"
+      - run: python -m pip install pytest ruff mypy
       - run: ruff check . && ruff format --check .
       - run: mypy
-      - run: python -m pytest -q
+      - run: python -m pytest -q -rs
   windows:
     runs-on: windows-latest
     steps:
@@ -24,5 +25,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[dev,rdkit]"
-      - run: python -m pytest -q tests/test_study.py tests/test_simulation.py tests/test_studio.py
+      - run: python -m pip install -e ".[dev,rdkit,tblite,openmm,vibrations]"
+      - run: >-
+          python -m pytest -q -rs tests/test_study.py tests/test_fluid.py
+          tests/test_shared_files.py tests/test_simulation.py tests/test_studio.py
+          tests/test_studio_fluids.py tests/test_protein_water.py tests/test_vibrations.py
