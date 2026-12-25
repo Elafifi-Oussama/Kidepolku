@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import re
 import statistics
 import tempfile
 from dataclasses import dataclass, field
@@ -47,7 +48,10 @@ def native_error(log: Path) -> str:
         return ""
     for i, line in enumerate(lines):
         text = line.strip()
-        if text == "Fatal error:":
+        if re.match(r"ERROR \d+ \[", text):
+            # grompp puts the message on the lines below the file name.
+            text = " ".join(x.strip() for x in lines[i + 1 : i + 4] if x.strip())
+        elif text in ("Fatal error:", "Error in user input:"):
             text = " ".join(x.strip() for x in lines[i + 1 : i + 4] if x.strip())
             text = text.partition(" For more information")[0]
         elif not text.startswith(("ERROR", "Error:", "Fatal")):

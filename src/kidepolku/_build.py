@@ -20,6 +20,8 @@ from ._blocks import (
     whole,
     whole_steps,
 )
+from ._native import Native
+from ._native import read as read_native
 from ._setup import (
     AVOGADRO,
     Interactions,
@@ -564,12 +566,15 @@ def build(
     if not 1 <= seed <= 900_000_000:
         raise StudyError("seed: use a number from 1 to 900000000.")
     contents, stage_blocks = [], []
+    natives: list[Native] = []
     for block in study:
         if block.word == "molecule":
             contents.append(species(block, folder, seed))
         elif block.word == "stage":
             stage_blocks.append(block)
-        else:
+        elif block.word == "native":
+            natives.append(read_native(block))
+        elif block.word != "tool":
             raise StudyError(f"Line {block.line}: {block.word} takes no indented lines.")
     if not contents:
         raise StudyError(
@@ -590,6 +595,9 @@ def build(
                 raise StudyError(f"Line {block.line}: write 'stage name: 100 ps'.")
             own = {}
             for part in block.children():
+                if part.word == "native":
+                    natives.append(read_native(part, block.label))
+                    continue
                 word = pick(part.word, _STAGE, f"Line {part.line}")
                 own[word] = part.value
             stages.append(_stage(block.label, block.value, own, words, dt))
@@ -640,6 +648,7 @@ def build(
         stride=stride,
         frame_stride=max(1, longest // stride // frames) * stride,
         cores=whole(words["cores"], "cores"),
+        native=tuple(natives),
     )
     if setup.atoms < 2 or setup.degrees < 1:
         raise StudyError("molecule: use at least two atoms that can move.")

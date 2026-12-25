@@ -386,7 +386,8 @@ def _review(setup: Setup, tables: list[Table]) -> None:
                     f"{table.stage} became unstable at step {step}. Use a smaller timestep, "
                     "minimize first or start with a larger box."
                 )
-        if stage.ensemble == "NVE":
+        # Native lines may do work on the system, so its energy need not stay constant.
+        if stage.ensemble == "NVE" and not setup.native:
             total = [
                 u + k
                 for u, k in zip(c["potential_kJ_mol"], c["kinetic_kJ_mol"], strict=True)

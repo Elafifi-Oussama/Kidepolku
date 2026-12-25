@@ -6,7 +6,10 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from ._native import Native
 
 Ensemble = Literal["NVE", "NVT", "NPT"]
 R = 0.00831446261815324
@@ -174,6 +177,12 @@ class Setup:
     stride: int
     frame_stride: int
     cores: int
+    native: tuple[Native, ...] = ()
+
+    def lines_for(self, engine: str, stage: str | None = None) -> list[Native]:
+        """Return the native blocks of one engine, for one stage or for the whole study."""
+        found = [n for n in self.native if n.engine == engine]
+        return found if stage is None else [n for n in found if n.stage == stage]
 
     @property
     def sites(self) -> list[Site]:

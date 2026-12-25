@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Any
 
+from ._native import gromacs_options, lammps_parts, openmm_module
 from ._setup import Setup, Species, Stage, type_key
 
 _KCAL = 4.184
@@ -73,6 +74,12 @@ def methods(stage: Stage, engine: str) -> tuple[str | None, str | None]:
 def limits(setup: Setup, engine: str) -> list[str]:
     """List every part of the study that this engine cannot do as written."""
     found = []
+    spoken = {n.engine for n in setup.native}
+    if spoken and engine not in spoken:
+        found.append(
+            f"native: the study has native lines for {' and '.join(sorted(spoken))} only. "
+            f"{engine} would calculate something else."
+        )
     for stage in setup.stages:
         for word, wanted, offered in (
             ("thermostat", stage.thermostat, THERMOSTATS),
@@ -236,6 +243,15 @@ def lammps(setup: Setup) -> Translation:
         ]
         if shake:
             deck += ["run 0", f"velocity all scale {_g(setup.stages[0].temperature)}"]
+    model_lines = [
+        note("native", "not checked", line)
+        for part in setup.lines_for("LAMMPS")
+        for line in lammps_parts(part)[0]
+    ]
+    if model_lines:
+        # New interactions must be there before the first energy or force is needed.
+        place = deck.index(f"timestep {_g(1000 * setup.timestep)}")
+        deck[place:place] = model_lines
     for i, stage in enumerate(setup.stages, 1):
         deck += _lammps_stage(setup, i, stage, note, shake)
     files = {
@@ -352,6 +368,28 @@ def _lammps_shake(setup: Setup, tables: dict[str, Any]) -> str:
     return text + (f" kbond {_g(_SPRING / 836.8)}" if setup.minimize else "")
 
 
+def _native_lammps(setup: Setup, stage: str, note: Any) -> tuple[list[str], list[str]]:
+    """Return the lines that act during one stage, and the lines that remove them again.
+
+    The steps start from zero in each stage, which LAMMPS refuses while a fix is counting.
+    Lines for the whole study are therefore given to every stage anew.
+    """
+    rows = [
+        note(f"stage {stage}, native", "not checked", line)
+        for part in setup.lines_for("LAMMPS", "") + setup.lines_for("LAMMPS", stage)
+        for line in lammps_parts(part)[1]
+    ]
+    undo = {"fix": "unfix", "compute": "uncompute", "dump": "undump"}
+    cells = [line.split() for line in rows]
+    gone = {tuple(c[:2]) for c in cells}
+    ends = [
+        f"{undo[c[0]]} {c[1]}"
+        for c in reversed(cells)
+        if c[0] in undo and len(c) > 1 and (undo[c[0]], c[1]) not in gone
+    ]
+    return rows, ends
+
+
 def _lammps_stage(setup: Setup, i: int, stage: Stage, note: Any, shake: str) -> list[str]:
     name = label(i, stage)
     bath, piston = methods(stage, "LAMMPS")
@@ -374,7 +412,9 @@ def _lammps_stage(setup: Setup, i: int, stage: Stage, note: Any, shake: str) -> 
     chosen = ", ".join(x for x in (bath, piston) if x) or "velocity Verlet"
     for line in fixes:
         rows.append(note(f"stage {stage.name}", f"{what} ({chosen})", line))
-    if shake and bath == "langevin":
+    lines, ends = _native_lammps(setup, stage.name, note)
+    rows += lines
+    if shake and (bath == "langevin" or any(x.startswith("fix ") for x in lines)):
         # LAMMPS applies fixes in the order they were made. The constraints must see the
         # random forces, or the molecules are heated by about four kelvin at 2 fs.
         rows += ["unfix fixed", shake]
@@ -390,6 +430,7 @@ def _lammps_stage(setup: Setup, i: int, stage: Stage, note: Any, shake: str) -> 
             f"run {stage.steps}",
         ),
         "undump frames",
+        *ends,
         *(f"unfix {line.split()[1]}" for line in fixes),
     ]
     return rows
@@ -489,7 +530,12 @@ def gromacs(setup: Setup) -> Translation:
     for i, stage in enumerate(setup.stages, 1):
         name = label(i, stage)
         controls = _gromacs_stage(setup, i, stage)
-        files[f"{name}.mdp"] = _mdp(base | controls)
+        parts = setup.lines_for("GROMACS", "") + setup.lines_for("GROMACS", stage.name)
+        extra = gromacs_options(parts, base | controls)
+        files[f"{name}.mdp"] = _mdp(base | controls | extra)
+        for key, value in extra.items():
+            native = f"{key} = {value}"
+            ledger.append(Entry("native", "not checked", f"{name}.mdp", native))
         bath, piston = methods(stage, "GROMACS")
         what = f"{stage.ensemble} {stage.temperature:g} K {_pressure(stage)}".strip()
         chosen = ", ".join(x for x in (bath, piston) if x) or "velocity Verlet"
@@ -848,7 +894,23 @@ def openmm(setup: Setup) -> Translation:
         "start.json": json.dumps(start) + "\n",
         "run.py": script,
     }
+    if parts := setup.lines_for("OpenMM"):
+        files["native.py"] = openmm_module(parts, _named_atoms(setup))
+        for part in parts:
+            for line in part.lines:
+                where = f"stage {part.stage}, native" if part.stage else "native"
+                ledger.append(Entry(where, "not checked", "native.py", line.strip()))
     return Translation("OpenMM", files, (("python", "run.py"),), tuple(ledger))
+
+
+def _named_atoms(setup: Setup) -> dict[str, list[int]]:
+    """List the atoms of each molecule kind and of each of its sites, counted from zero."""
+    found: dict[str, list[int]] = {}
+    for kind, first in setup.molecules:
+        for i, site in enumerate(kind.sites):
+            found.setdefault(kind.name, []).append(first + i)
+            found.setdefault(f"{kind.name}.{site.name}", []).append(first + i)
+    return found
 
 
 def translate(setup: Setup, engine: str) -> Translation:

@@ -7,6 +7,7 @@ python run.py verify   the energy of the starting structure, term by term
 import copy
 import json
 import sys
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -167,6 +168,9 @@ def run() -> None:
         )
         barostat.setRandomNumberSeed(MODEL["seed"] + 100 + number)
         parts.addForce(barostat)
+        if (HERE / "native.py").is_file():
+            sys.path.insert(0, str(HERE))
+            import_module("native").add(mm, parts, stage["name"].split("-", 2)[2])
         integrator = integrator_for(stage)
         if stage["thermostat"] == "langevin":
             integrator.setRandomNumberSeed(MODEL["seed"] + number)

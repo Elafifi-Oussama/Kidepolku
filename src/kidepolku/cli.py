@@ -85,6 +85,77 @@ def _words(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tools(args: argparse.Namespace) -> int:
+    """List the tools of every engine, or those that match a word."""
+    from . import _catalogue as catalogue
+
+    try:
+        if args.engine:
+            names = {e.casefold(): e for e in catalogue.ENGINES}
+            args.engine = names.get(args.engine.casefold(), args.engine)
+        text = " ".join(args.text)
+        found = catalogue.search(text, args.engine)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    how = {
+        "word": "written and checked by Kidepolku",
+        "program": "kidepolku tool",
+        "native": "native line in a study",
+        "script": "Python script",
+        "input": "input file of the engine",
+    }
+    if not text and not args.all:
+        print(f"{'engine':16} {'tools':>6}  here")
+        for engine in (args.engine,) if args.engine else catalogue.ENGINES:
+            shelf = catalogue.shelf(engine)
+            state = "installed" if shelf.installed else "not installed"
+            print(f"{engine:16} {len(shelf.tools):6}  {state} {shelf.version}".rstrip())
+        print(f"{'all':16} {len(found):6}")
+        print("Search: kidepolku tools viscosity. Everything: kidepolku tools --all")
+        return 0
+    shown = found if args.all else found[:40]
+    for t in shown:
+        about = f"  {t.summary}" if t.summary else ""
+        route = how[t.route] + (f": {t.words}" if t.words else "")
+        print(f"{t.engine} · {t.kind} · {t.name}{about}\n    {route}")
+    if len(found) > len(shown):
+        print(f"{len(found) - len(shown)} more. Add --all or --engine.")
+    if not found:
+        print(f"Nothing matches {text!r}. Try a topic such as diffusion or free energy.")
+    return 0 if found else 1
+
+
+def _tool(args: argparse.Namespace, rest: list[str]) -> int:
+    """Run a GROMACS tool on a finished run, or any engine program in this folder."""
+    from . import _tools as tools
+
+    try:
+        if args.on is None:
+            code, path = tools.passthrough(args.name, rest, Path.cwd())
+            print(f"Finished with code {code}. Record in {path}", file=sys.stderr)
+            return code
+        folder: Path = args.on
+        request = folder.parent / "request.study"
+        if not request.is_file():
+            raise ValueError(f"{folder}: name the engine folder of a run, such as 001/LAMMPS.")
+        asked = tools.Request(args.name, tuple(rest), tuple(args.groups))
+        study = Study.read(request)
+        run = tools.analyze(
+            tools.checked(asked, inside=False), study.setup(), folder.name, folder
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Tool stopped. {exc}", file=sys.stderr)
+        return 2
+    for line in run.lines:
+        print(line)
+    for plot in run.plots:
+        rows = len(plot.columns[0])
+        print(f"{plot.file}: {plot.title}, {plot.y} against {plot.x}, {rows} rows")
+    print(f"Calculated by GROMACS, not checked by Kidepolku. Saved in {run.directory}")
+    return 0
+
+
 def _translate(study: Study, args: argparse.Namespace) -> int:
     """Write the native files of one or all engines and print the ledger."""
     from . import _electrons
@@ -161,6 +232,21 @@ def main() -> int:
     words.add_argument("word", nargs="?")
     words.add_argument("--kind", choices=KINDS, help="only the words of one kind of study")
     words.add_argument("--lang", choices=("en", "ar"), default="en", help="English, Arabic")
+    listed = commands.add_parser(
+        "tools", help="find a tool of any engine, in English or Arabic"
+    )
+    listed.add_argument("text", nargs="*", help="a name or a topic such as viscosity")
+    listed.add_argument("--engine", help="only this engine")
+    listed.add_argument("--all", action="store_true", help="print every match")
+    tool = commands.add_parser(
+        "tool", help="run a GROMACS tool on any finished run, or any engine program"
+    )
+    tool.add_argument("name", help="such as msd, pw.x, cp2k or xtb")
+    tool.add_argument("--on", type=Path, help="engine folder of a run, such as 001/LAMMPS")
+    tool.add_argument(
+        "--groups", nargs="+", default=[], help="answers for tools that ask for groups"
+    )
+    tool.epilog = "Options of the tool itself follow after --, as in: -- -sel water_O"
     job = commands.add_parser("job", help="write a Slurm script without submitting it")
     job.add_argument("path", type=Path)
     job.add_argument("--account", required=True, help="for example project_2001234")
@@ -206,7 +292,12 @@ def main() -> int:
     check.add_argument(
         "path", type=Path, help="trusted Python file (top-level code will execute)"
     )
-    args = parser.parse_args()
+    given = sys.argv[1:]
+    rest: list[str] = []
+    if given[:1] == ["tool"] and "--" in given:
+        cut = given.index("--")
+        given, rest = given[:cut], given[cut + 1 :]
+    args = parser.parse_args(given)
     if args.command == "studio":
         from .studio._server import serve
 
@@ -225,6 +316,15 @@ def main() -> int:
         return int(args.test and any(x in found for x in (" BROKEN ", " WRONG ")))
     if args.command == "words":
         return _words(args)
+    if args.command == "tools":
+        try:
+            return _tools(args)
+        except BrokenPipeError:
+            # The reader, such as head, has seen enough.
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            return 0
+    if args.command == "tool":
+        return _tool(args, rest)
     if args.command in ("new", "run", "translate", "job"):
         return _study(args)
     if args.command == "search":

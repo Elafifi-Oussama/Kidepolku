@@ -587,5 +587,32 @@
   "example": "yes",
   "en": "Your approval of the prepared chain. It stays no until you change it.",
   "ar": "موافقتك على السلسلة المحضّرة. تبقى no حتى تغيّرها."
+ },
+ "native": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "block",
+  "example": "native LAMMPS: compute vacf all vacf",
+  "en": "Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged and are not checked. Every tool of the engine can be used this way.",
+  "ar": "أسطر بلغة المحرك نفسه، تكتب مزاحة تحت native LAMMPS أو native GROMACS أو native OpenMM. تصل إلى المحرك كما هي ولا يتحقق منها البرنامج. بهذه الطريقة تستعمل أي أداة من أدوات المحرك."
+ },
+ "tool": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "block",
+  "example": "tool msd: -sel water_O",
+  "en": "A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, or an atom such as water_O. Find tools with: kidepolku tools",
+  "ar": "أداة تحليل من GROMACS تعمل على نتيجة أي محرك بخياراتها الأصلية. المجموعات هي System أو جزيء مثل water أو ذرة مثل water_O. ابحث عن الأدوات بالأمر: kidepolku tools"
+ },
+ "groups": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "tool",
+  "example": "groups: ethanol ethanol",
+  "en": "Below a tool: the groups that it asks for, in order. Tools such as rms ask for two.",
+  "ar": "تحت كلمة tool: المجموعات التي تطلبها الأداة بالترتيب. أدوات مثل rms تطلب مجموعتين."
  }
 }

@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING, Any
 
-from . import _electrons, _fluid, _md
+from . import _electrons, _fluid, _md, _tools
 from ._blocks import Block, blocks, local_file, number_lines
 from ._blocks import StudyError as StudyError
 from ._blocks import pick as _pick
@@ -23,6 +23,7 @@ from ._blocks import whole as _whole
 from ._blocks import whole_steps as _steps
 from ._build import SETUP_DEFAULTS, SETUP_WORDS, build
 from ._md import reference
+from ._native import files as native_files
 from ._setup import Setup
 from ._translate import Entry, Translation, limits, translate
 from .diagnostics import diagnose
@@ -151,6 +152,7 @@ _DEFAULTS: dict[str, dict[str, str]] = {
     },
 }
 # Every engine is reduced to the same clock before means and errors are compared.
+_REPEATED = ("molecule", "stage", "native", "tool")
 STRIDE = 10
 FRAMES = 100
 _OBSERVABLES = ("temperature", "pressure", "potential energy per mole")
@@ -250,6 +252,7 @@ class StudyResult:
     directory: Path
     values: tuple[_Value, ...]
     notes: tuple[str, ...] = ()
+    tools: tuple[_tools.ToolRun, ...] = ()
 
     def __getitem__(self, name: str) -> Quantity:
         """Return one value by its printed name."""
@@ -307,6 +310,7 @@ class Study:
         self._setup: Setup | None = None
         self._electrons: _electrons.Electrons | None = None
         self._shape: Molecule | None = geometry
+        self.tools: tuple[_tools.Request, ...] = ()
         if blocks and self.kind != "simulation":
             raise StudyError(
                 f"Line {blocks[0].line}: a {self.kind} study has no {blocks[0].word} block. "
@@ -337,6 +341,7 @@ class Study:
         if "rdf" in w and len(w["rdf"].split()) != 2:
             raise StudyError("rdf: write two atoms, for example 'rdf: water.O water.O'.")
         self.setup()
+        self.tools = tuple(_tools.read(b) for b in self.blocks if b.word == "tool")
 
     def setup(self) -> Setup:
         """Return the engine-neutral model of a simulation study."""
@@ -478,7 +483,7 @@ class Study:
         atoms: list[Atom] | None = None
         parts: list[Block] = []
         for block in blocks(number_lines(text)):
-            repeated = block.word in ("molecule", "stage") and bool(block.label)
+            repeated = block.word in _REPEATED and bool(block.label)
             key = block.word if repeated else block.title.casefold()
             if not repeated and (key in words or (key == "geometry" and atoms is not None)):
                 raise StudyError(f"Line {block.line}: {key} appears twice.")
@@ -486,6 +491,10 @@ class Study:
                 atoms = _geometry(block)
             elif repeated:
                 parts.append(block)
+            elif block.word in ("native", "tool"):
+                raise StudyError(
+                    f"Line {block.line}: write 'native LAMMPS:' or 'tool msd:' with a name."
+                )
             elif block.body:
                 raise StudyError(f"Line {block.body[0][0]}: {key} takes no indented lines.")
             else:
@@ -829,10 +838,25 @@ class Study:
         """List the files beside the study, so the saved request can be run again."""
         words = [self.words.get(k, "") for k in ("coordinates", "basis", "molecule")]
         for block in self.blocks:
-            words += [b.value for b in block.children() if b.word == "file"]
+            if block.word == "molecule":
+                words += [b.value for b in block.children() if b.word == "file"]
         folder = self.folder or Path()
         plain = [w for w in dict.fromkeys(words) if w and Path(w).name == w]
-        return [w for w in plain if Path(w).suffix and (folder / w).is_file()]
+        found = [w for w in plain if Path(w).suffix and (folder / w).is_file()]
+        return list(dict.fromkeys(found + self._native_files()))
+
+    def _native_files(self) -> list[str]:
+        """List the files that native lines read, such as the parameters of a potential."""
+        if self.kind != "simulation":
+            return []
+        folder = self.folder or Path()
+        names = [w for n in self.setup().native for w in native_files(n)]
+        found = [w for w in dict.fromkeys(names) if (folder / w).is_file()]
+        for name in found:
+            text = (folder / name).read_text(encoding="utf-8", errors="replace")
+            if "plumed" in name.casefold() and re.search(r"(?m)^\s*(\S+:\s*)?LOAD\b", text):
+                raise StudyError(f"native: {name} loads its own program code. Remove LOAD.")
+        return found
 
     def translate(self, engine: str | None = None) -> Translation:
         """Return native input files, commands and a ledger without running anything."""
@@ -872,6 +896,8 @@ class Study:
         """Verify, run and reduce one engine with the estimator shared by all."""
         setup = self.setup()
         directory.mkdir()
+        for item in self._native_files():
+            shutil.copyfile((self.folder or Path()) / item, directory / item)
         last = setup.stages[-1]
         first = last.steps // 5
         if "equilibrate" in self.words:
@@ -921,7 +947,25 @@ class Study:
         )
         if unresolved:
             notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
-        return StudyResult(name, directory, tuple(values), tuple(notes))
+        if extra := [line for n in setup.lines_for(name) for line in n.lines]:
+            notes.append(
+                f"{len(extra)} native lines went to {name} unchanged. Kidepolku did NOT check "
+                "what they do"
+            )
+        done: list[_tools.ToolRun] = []
+        for request in self.tools:
+            # A tool that fails must not lose the finished simulation.
+            try:
+                made = _tools.analyze(request, setup, name, directory, stop)
+            except (ValueError, RuntimeError, OSError) as exc:
+                if isinstance(exc, _fluid.Stopped):
+                    raise
+                notes.append(f"tool {request.name} FAILED. {exc}")
+                continue
+            done.append(made)
+            told = "; ".join(made.lines[-3:]) or ", ".join(made.files)
+            notes.append(f"tool {request.name}, by GROMACS, not checked: {told}")
+        return StudyResult(name, directory, tuple(values), tuple(notes), tuple(done))
 
     def _general(
         self,
@@ -1136,6 +1180,15 @@ class StudyRun(Sequence[StudyResult]):
                     engine=r.engine,
                     files=r.directory.name,
                     notes=r.notes,
+                    tools=[
+                        dict(
+                            name=t.name,
+                            folder=f"tools/{t.directory.name}",
+                            files=t.files,
+                            reported=t.lines,
+                        )
+                        for t in r.tools
+                    ],
                     values=[
                         dict(
                             name=n,
@@ -1241,6 +1294,21 @@ def _check_simulation(study: Study, report: Report) -> None:
             "OpenFF was fitted with AM1-BCC charges, not with Gasteiger charges.",
             "Use charges: AM1-BCC for results that you compare with experiment.",
         )
+    if setup.native:
+        lines = sum(len(n.lines) for n in setup.native)
+        report.warn(
+            "native",
+            f"{lines} native lines go to the engine unchanged. Kidepolku does not check them.",
+            "The starting energy is verified without them. Test their effect yourself.",
+        )
+    if study.tools:
+        try:
+            _fluid.find("GROMACS")
+        except FileNotFoundError as exc:
+            report.error("tool", f"These tools belong to GROMACS. {exc}", "Remove the tools.")
+        else:
+            titles = ", ".join(t.name for t in study.tools)
+            report.passed("tool", f"GROMACS will run {titles} on each result.")
     names = study.words["engine"]
     refused = {e: limits(setup, e) for e in (FLUID if names == "all" else (names,))}
     _report_engines(report, refused)

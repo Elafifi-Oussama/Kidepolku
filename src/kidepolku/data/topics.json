@@ -1,0 +1,1187 @@
+[
+ {
+  "id": "diffusion",
+  "en": "Diffusion",
+  "ar": "الانتشار",
+  "also": "msd mean squared displacement self-diffusion معامل الانتشار",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "msd"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "msd"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "vacf"
+   ]
+  ]
+ },
+ {
+  "id": "viscosity",
+  "en": "Viscosity",
+  "ar": "اللزوجة",
+  "also": "shear green-kubo لزوجة",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "energy"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "tcaf"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "ave/correlate"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "viscosity"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "nvt/sllod"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "deform"
+   ]
+  ]
+ },
+ {
+  "id": "heat",
+  "en": "Thermal conductivity",
+  "ar": "التوصيل الحراري",
+  "also": "heat flux حرارة موصلية",
+  "tools": [
+   [
+    "LAMMPS",
+    "compute",
+    "heat/flux"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "thermal/conductivity"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "ave/correlate"
+   ]
+  ]
+ },
+ {
+  "id": "structure",
+  "en": "Structure of a liquid, g(r)",
+  "ar": "بنية السائل g(r)",
+  "also": "rdf radial distribution coordination توزيع قطري",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "rdf"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "trjorder"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "sorient"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "scattering"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "rdf"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "coord/atom"
+   ]
+  ]
+ },
+ {
+  "id": "hbonds",
+  "en": "Hydrogen bonds",
+  "ar": "الروابط الهيدروجينية",
+  "also": "hbond hydrogen bond رابطة",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "hbond"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "saltbr"
+   ]
+  ]
+ },
+ {
+  "id": "shape",
+  "en": "Size and shape of a molecule",
+  "ar": "حجم الجزيء وشكله",
+  "also": "gyration surface sasa rmsd rmsf نصف قطر الدوران السطح",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "gyrate"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "sasa"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "rms"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "rmsf"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "polystat"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "gyration"
+   ]
+  ]
+ },
+ {
+  "id": "protein",
+  "en": "Secondary structure and torsions",
+  "ar": "البنية الثانوية والزوايا",
+  "also": "dssp ramachandran helix protein بروتين",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "dssp"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "rama"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "helix"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "chi"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "angle"
+   ]
+  ]
+ },
+ {
+  "id": "cluster",
+  "en": "Clusters and main motions",
+  "ar": "التجميع والحركات الرئيسية",
+  "also": "cluster pca covariance essential dynamics عنقود",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "cluster"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "clustsize"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "covar"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "anaeig"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "cluster/atom"
+   ]
+  ]
+ },
+ {
+  "id": "dielectric",
+  "en": "Dielectric constant and dipoles",
+  "ar": "ثابت العزل وثنائي القطب",
+  "also": "permittivity dipole عزل",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "dipoles"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "dielectric"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "current"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "dipole"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "efield"
+   ]
+  ]
+ },
+ {
+  "id": "profile",
+  "en": "Density profile and surface tension",
+  "ar": "ملف الكثافة والتوتر السطحي",
+  "also": "interface slab surface tension membrane density profile سطح واجهة",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "density"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "potential"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "densorder"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "energy"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "chunk/atom"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "stress/atom"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "ave/chunk"
+   ],
+   [
+    "OpenMM",
+    "force",
+    "MonteCarloMembraneBarostat"
+   ],
+   [
+    "OpenMM",
+    "force",
+    "MonteCarloAnisotropicBarostat"
+   ]
+  ]
+ },
+ {
+  "id": "freeenergy",
+  "en": "Free energy and rare events",
+  "ar": "الطاقة الحرة والأحداث النادرة",
+  "also": "fep umbrella pmf metadynamics wham bar awh binding طاقة حرة ميتاديناميكا",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "bar"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "wham"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "awh"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "sham"
+   ],
+   [
+    "GROMACS",
+    "mdp option",
+    "free-energy"
+   ],
+   [
+    "GROMACS",
+    "mdp option",
+    "pull"
+   ],
+   [
+    "GROMACS",
+    "mdp option",
+    "awh"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "colvars"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "plumed"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "adapt/fep"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "spring"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "fep"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "ti"
+   ],
+   [
+    "OpenMM",
+    "application",
+    "Metadynamics"
+   ],
+   [
+    "OpenMM",
+    "application",
+    "SimulatedTempering"
+   ],
+   [
+    "XTB",
+    "option",
+    "--metadyn"
+   ]
+  ]
+ },
+ {
+  "id": "exchange",
+  "en": "Replica exchange",
+  "ar": "تبادل النسخ",
+  "also": "parallel tempering remd نسخ",
+  "tools": [
+   [
+    "LAMMPS",
+    "command",
+    "temper"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "prd"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "tad"
+   ],
+   [
+    "OpenMM",
+    "application",
+    "ReplicaExchangeSampler"
+   ],
+   [
+    "OpenMM",
+    "application",
+    "SimulatedTempering"
+   ],
+   [
+    "OpenMM",
+    "application",
+    "ExpandedEnsembleSampler"
+   ],
+   [
+    "GROMACS",
+    "mdp option",
+    "simulated-tempering"
+   ]
+  ]
+ },
+ {
+  "id": "phases",
+  "en": "Adsorption, alloys and Monte Carlo",
+  "ar": "الامتزاز والسبائك ومونت كارلو",
+  "also": "gcmc swap adsorption alloy سبيكة امتزاز",
+  "tools": [
+   [
+    "LAMMPS",
+    "fix",
+    "gcmc"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "atom/swap"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "deposit"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "MC"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "TMC"
+   ]
+  ]
+ },
+ {
+  "id": "mechanics",
+  "en": "Elastic and mechanical properties",
+  "ar": "الخواص المرنة والميكانيكية",
+  "also": "strain stress elastic tension deformation مرونة إجهاد",
+  "tools": [
+   [
+    "LAMMPS",
+    "fix",
+    "deform"
+   ],
+   [
+    "LAMMPS",
+    "fix",
+    "box/relax"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "stress/atom"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "born/matrix"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "ev.x"
+   ]
+  ]
+ },
+ {
+  "id": "defects",
+  "en": "Crystals and defects",
+  "ar": "البلورات والعيوب",
+  "also": "vacancy dislocation crystal بلورة عيب",
+  "tools": [
+   [
+    "LAMMPS",
+    "compute",
+    "cna/atom"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "centro/atom"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "orientorder/atom"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "voronoi/atom"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "create_atoms"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "delete_atoms"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "replicate"
+   ]
+  ]
+ },
+ {
+  "id": "semiconductor",
+  "en": "Potentials for semiconductors and metals",
+  "ar": "جهود أشباه الموصلات والمعادن",
+  "also": "tersoff silicon gaas eam stillinger-weber سيليكون معادن",
+  "tools": [
+   [
+    "LAMMPS",
+    "pair_style",
+    "tersoff"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "sw"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "vashishta"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "meam"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "eam/alloy"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "eam/fs"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "reaxff"
+   ]
+  ]
+ },
+ {
+  "id": "ml",
+  "en": "Machine-learned potentials",
+  "ar": "جهود التعلم الآلي",
+  "also": "ace snap neural mace pace تعلم آلي",
+  "tools": [
+   [
+    "LAMMPS",
+    "pair_style",
+    "pace"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "snap"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "mliap"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "hdnnp"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "kim"
+   ],
+   [
+    "GROMACS",
+    "mdp option",
+    "nnpot-active"
+   ],
+   [
+    "CP2K",
+    "force method",
+    "NNP"
+   ]
+  ]
+ },
+ {
+  "id": "gas",
+  "en": "Noble gases and equations of state",
+  "ar": "الغازات النبيلة ومعادلات الحالة",
+  "also": "mie xenon argon three-body فان در فالس زينون",
+  "tools": [
+   [
+    "LAMMPS",
+    "pair_style",
+    "mie/cut"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "atm"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "table"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "buck"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "hybrid/overlay"
+   ]
+  ]
+ },
+ {
+  "id": "reaction",
+  "en": "Reactions and transition states",
+  "ar": "التفاعلات وحالات الانتقال",
+  "also": "neb saddle barrier path حاجز مسار",
+  "tools": [
+   [
+    "LAMMPS",
+    "command",
+    "neb"
+   ],
+   [
+    "LAMMPS",
+    "pair_style",
+    "reaxff"
+   ],
+   [
+    "NWChem",
+    "operation",
+    "saddle"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "neb.x"
+   ],
+   [
+    "XTB",
+    "option",
+    "--path"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "BAND"
+   ]
+  ]
+ },
+ {
+  "id": "phonons",
+  "en": "Phonons and vibrations",
+  "ar": "الفونونات والاهتزازات",
+  "also": "phonon hessian infrared raman thermal اهتزاز",
+  "tools": [
+   [
+    "LAMMPS",
+    "command",
+    "dynamical_matrix"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "third_order"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "nmeig"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "ph.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "q2r.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "matdyn.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "dynmat.x"
+   ],
+   [
+    "PySCF",
+    "module",
+    "hessian"
+   ],
+   [
+    "XTB",
+    "option",
+    "--hess"
+   ],
+   [
+    "XTB",
+    "option",
+    "--ohess"
+   ],
+   [
+    "NWChem",
+    "operation",
+    "frequencies"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "VIBRATIONAL_ANALYSIS"
+   ]
+  ]
+ },
+ {
+  "id": "bands",
+  "en": "Bands and density of states",
+  "ar": "الأشرطة وكثافة الحالات",
+  "also": "band gap dos k-points solid periodic فجوة شريط",
+  "tools": [
+   [
+    "QuantumEspresso",
+    "program",
+    "pw.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "bands.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "dos.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "projwfc.x"
+   ],
+   [
+    "PySCF",
+    "module",
+    "pbc"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "band"
+   ]
+  ]
+ },
+ {
+  "id": "surface",
+  "en": "Surfaces, work functions and interfaces",
+  "ar": "السطوح ودوال الشغل والواجهات",
+  "also": "slab work function adsorption سطح",
+  "tools": [
+   [
+    "QuantumEspresso",
+    "program",
+    "pw.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "average.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "pp.x"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "GEO_OPT"
+   ],
+   [
+    "PySCF",
+    "module",
+    "pbc"
+   ]
+  ]
+ },
+ {
+  "id": "excited",
+  "en": "Excited states and spectra",
+  "ar": "الحالات المثارة والأطياف",
+  "also": "tddft absorption uv exciton optical امتصاص",
+  "tools": [
+   [
+    "PySCF",
+    "module",
+    "tddft"
+   ],
+   [
+    "PySCF",
+    "module",
+    "tdscf"
+   ],
+   [
+    "PySCF",
+    "module",
+    "gw"
+   ],
+   [
+    "PySCF",
+    "module",
+    "adc"
+   ],
+   [
+    "Psi4",
+    "method",
+    "eom-ccsd"
+   ],
+   [
+    "Psi4",
+    "method",
+    "adc(2)"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "tddft"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "turbo_lanczos.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "turbo_davidson.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "epsilon.x"
+   ],
+   [
+    "QuantumEspresso",
+    "program",
+    "xspectra.x"
+   ]
+  ]
+ },
+ {
+  "id": "correlation",
+  "en": "Accurate energies beyond DFT",
+  "ar": "طاقات أدق من DFT",
+  "also": "mp2 ccsd(t) coupled cluster correlation ارتباط",
+  "tools": [
+   [
+    "PySCF",
+    "module",
+    "mp"
+   ],
+   [
+    "PySCF",
+    "module",
+    "cc"
+   ],
+   [
+    "PySCF",
+    "module",
+    "ci"
+   ],
+   [
+    "PySCF",
+    "module",
+    "mcscf"
+   ],
+   [
+    "PySCF",
+    "module",
+    "fci"
+   ],
+   [
+    "Psi4",
+    "method",
+    "mp2"
+   ],
+   [
+    "Psi4",
+    "method",
+    "ccsd"
+   ],
+   [
+    "Psi4",
+    "method",
+    "ccsd(t)"
+   ],
+   [
+    "Psi4",
+    "method",
+    "casscf"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "mp2"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "ccsd"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "ccsd(t)"
+   ],
+   [
+    "NWChem",
+    "theory",
+    "mcscf"
+   ]
+  ]
+ },
+ {
+  "id": "interaction",
+  "en": "Interaction between molecules",
+  "ar": "التآثر بين الجزيئات",
+  "also": "sapt bsse dimer dispersion binding ثنائي",
+  "tools": [
+   [
+    "Psi4",
+    "method",
+    "sapt0"
+   ],
+   [
+    "Psi4",
+    "method",
+    "fisapt0"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "BSSE"
+   ],
+   [
+    "XTB",
+    "option",
+    "--gfnff"
+   ],
+   [
+    "LAMMPS",
+    "compute",
+    "group/group"
+   ]
+  ]
+ },
+ {
+  "id": "solvent",
+  "en": "Implicit solvents",
+  "ar": "المذيب الضمني",
+  "also": "pcm cosmo alpb solvation مذيب",
+  "tools": [
+   [
+    "PySCF",
+    "module",
+    "solvent"
+   ],
+   [
+    "XTB",
+    "option",
+    "--alpb"
+   ],
+   [
+    "XTB",
+    "option",
+    "--cosmo"
+   ],
+   [
+    "XTB",
+    "option",
+    "--cpcmx"
+   ]
+  ]
+ },
+ {
+  "id": "nuclear",
+  "en": "Quantum nuclei",
+  "ar": "النوى الكمومية",
+  "also": "path integral pimd rpmd hydrogen neon مسار تكاملي هيدروجين",
+  "tools": [
+   [
+    "OpenMM",
+    "integrator",
+    "RPMDIntegrator"
+   ],
+   [
+    "OpenMM",
+    "integrator",
+    "QTBIntegrator"
+   ],
+   [
+    "CP2K",
+    "run type",
+    "PINT"
+   ]
+  ]
+ },
+ {
+  "id": "polarizable",
+  "en": "Polarizable force fields",
+  "ar": "مجالات القوة القابلة للاستقطاب",
+  "also": "drude amoeba استقطاب",
+  "tools": [
+   [
+    "OpenMM",
+    "force",
+    "DrudeForce"
+   ],
+   [
+    "OpenMM",
+    "force",
+    "AmoebaMultipoleForce"
+   ],
+   [
+    "OpenMM",
+    "integrator",
+    "DrudeLangevinIntegrator"
+   ]
+  ]
+ },
+ {
+  "id": "continue",
+  "en": "Continue or extend a run",
+  "ar": "متابعة تشغيل أو تمديده",
+  "also": "restart checkpoint extend استئناف",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "convert-tpr"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "trjcat"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "eneconv"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "read_restart"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "write_restart"
+   ],
+   [
+    "LAMMPS",
+    "command",
+    "rerun"
+   ]
+  ]
+ },
+ {
+  "id": "files",
+  "en": "Convert and inspect files",
+  "ar": "تحويل الملفات وفحصها",
+  "also": "trajectory convert dump index ملفات",
+  "tools": [
+   [
+    "GROMACS",
+    "command",
+    "trjconv"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "check"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "dump"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "make_ndx"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "select"
+   ],
+   [
+    "GROMACS",
+    "command",
+    "convert-trj"
+   ]
+  ]
+ }
+]
