@@ -250,8 +250,12 @@ class StudyResult:
         """Show value ± uncertainty, or say that none could be resolved."""
         lines = [f"{self.engine} · {self.directory}"]
         for name, value, error in self.values:
-            tail = f" ± {error.to(value.unit).value:.2g}" if error is not None else ""
-            lines.append(f"  {name:<26} {value.value:.8g}{tail} {value.unit}")
+            text = f"{value.value:.8g}"
+            if error is not None and (size := error.to(value.unit).value) > 0:
+                # Show two digits of the error and round the value to the same place.
+                places = max(0, 1 - math.floor(math.log10(size)))
+                text = f"{value.value:.{places}f} ± {size:.{places}f}"
+            lines.append(f"  {name:<26} {text} {value.unit}")
         return "\n".join([*lines, *(f"  note: {n}" for n in self.notes)])
 
 

@@ -196,7 +196,8 @@ def _summary(study: QuantumStudy, text: str, raw: str) -> tuple[str, float]:
     ):
         raise ValueError("Incomplete or unconverged xTB calculation. Inspect xtb.log.")
     _check_environment(study, text)
-    metadata = json.loads(raw)
+    # On Windows xTB copies its own path here without escaping the backslashes.
+    metadata = json.loads(re.sub(r'(?m)^\s*"program call":.*\n', "", raw))
     versions = re.findall(r"\* xtb version (\d+\.\d+\.\d+)\b", text)
     energies = re.findall(r"\|\s*TOTAL ENERGY\s+(\S+)\s+Eh\s*\|", text)
     if not isinstance(metadata, dict) or len(versions) != 1 or len(energies) != 1:

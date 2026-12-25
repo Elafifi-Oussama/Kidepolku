@@ -1,11 +1,14 @@
 """Discover local providers without starting executables or importing optional packages."""
 
+import math
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, replace
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -16,6 +19,16 @@ class EngineInfo:
     detected: bool
     tasks: tuple[str, ...]
     requirement: str
+
+
+def _fluid_engine(name: str) -> bool:
+    """Look where a study looks, including KIDEPOLKU_LMP and KIDEPOLKU_GMX."""
+    from ._fluid import find
+
+    try:
+        return bool(find(name))
+    except FileNotFoundError:
+        return False
 
 
 def engines() -> tuple[EngineInfo, ...]:
@@ -32,11 +45,11 @@ def engines() -> tuple[EngineInfo, ...]:
     electronic = ("quantum",)
     harmonic = ("quantum", "optimize", "frequencies", "infrared")
     return (
-        EngineInfo("LAMMPS", shutil.which("lmp") is not None, classical, "lmp on PATH"),
+        EngineInfo("LAMMPS", _fluid_engine("LAMMPS"), classical, "lmp on PATH"),
         EngineInfo(
             "OpenMM", find_spec("openmm") is not None, classical, "kidepolku[openmm]"
         ),
-        EngineInfo("GROMACS", shutil.which("gmx") is not None, classical, "gmx on PATH"),
+        EngineInfo("GROMACS", _fluid_engine("GROMACS"), classical, "gmx on PATH"),
         EngineInfo(
             "XTB", shutil.which("xtb") is not None, ("quantum", "optimize"), "xtb on PATH"
         ),
@@ -84,22 +97,47 @@ def engines() -> tuple[EngineInfo, ...]:
 
 
 _PROBES = {
-    "LAMMPS": ("lmp", "-h"),
-    "GROMACS": ("gmx", "--version"),
     "XTB": ("xtb", "--version"),
     "Psi4": ("psi4", "--version"),
-    "OpenMM": (sys.executable, "-c", "import openmm"),
     "PySCF": (sys.executable, "-c", "import pyscf"),
     "TBLite": (sys.executable, "-c", "import tblite.interface"),
 }
 
 
+def _pair(name: str) -> tuple[str, str]:
+    """Run two argon atoms for ten steps and compare the energy with its formula."""
+    from ._fluid import ENGINES
+    from .study import Study
+
+    fluid = Study(
+        study="fluid",
+        substance="argon",
+        density="1.35 g/cm3",
+        temperature="85 K",
+        time="0.02 ps",
+    ).request()
+    r = 1.2 * fluid.sigma
+    fluid = replace(fluid, positions=((0.5, 1.0, 1.0), (0.5 + r, 1.0, 1.0)))
+    near, far = ((fluid.sigma / d) ** 6 for d in (r, fluid.cutoff))
+    exact = 4 * fluid.epsilon * (near * (near - 1) - far * (far - 1))
+    with tempfile.TemporaryDirectory(prefix="kidepolku-doctor-") as folder:
+        try:
+            found = ENGINES[name](fluid, Path(folder)).series.potential[0]
+        except (OSError, RuntimeError, ValueError) as exc:
+            return "BROKEN", str(exc).replace(folder, "its log")
+    if not math.isclose(found, exact, abs_tol=2e-5):
+        return "WRONG", f"energy {found:.6g} instead of {exact:.6g} kJ/mol"
+    return "WORKS", f"energy of two argon atoms {found:.5f} kJ/mol, exact {exact:.5f}"
+
+
 def probe() -> str:
-    """Start each detected engine once, without a calculation, and report failures."""
-    lines = ["Each detected engine was started once. No calculation was run."]
+    """Start each detected engine once and report failures. Fluid engines run two atoms."""
+    lines = ["Each detected engine was started once."]
     for info in engines():
         if not info.detected:
             state, detail = "MISSING", info.requirement
+        elif info.name in ("LAMMPS", "OpenMM", "GROMACS"):
+            state, detail = _pair(info.name)
         elif info.name not in _PROBES:
             state, detail = "UNTESTED", "found, but has no safe start check"
         else:

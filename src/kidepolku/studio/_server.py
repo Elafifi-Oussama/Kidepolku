@@ -6,6 +6,7 @@ import gzip
 import json
 import secrets
 import signal
+import webbrowser
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -611,8 +612,10 @@ class Studio(ThreadingHTTPServer):
         self.session.pool.shutdown(wait=True)
 
 
-def serve(root: Path, cache: Path | None, offline: bool, port: int) -> int:
-    """Print a private local URL without opening a browser or contacting PubChem."""
+def serve(
+    root: Path, cache: Path | None, offline: bool, port: int, *, browser: bool = False
+) -> int:
+    """Print a private local URL without contacting PubChem. Open a browser on request."""
     if not 0 <= port <= 65535:
         raise ValueError("Choose a port from 0 to 65535.")
     try:
@@ -623,6 +626,8 @@ def serve(root: Path, cache: Path | None, offline: bool, port: int) -> int:
         print("Open this private URL in a browser on the same computer.")
         print(f"http://{server.address}/#{server.token}", flush=True)
         print(f"Results are saved in {root.resolve()}. Press Ctrl+C to stop.", flush=True)
+        if browser:
+            webbrowser.open(f"http://{server.address}/#{server.token}")
         # A closed terminal or a service manager sends SIGTERM. Treat it like Ctrl+C.
         previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:

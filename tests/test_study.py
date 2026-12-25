@@ -123,6 +123,16 @@ def test_comparison_uses_both_errors() -> None:
     assert "Do not pool" in str(run)
 
 
+def test_values_are_rounded_to_their_error() -> None:
+    values = (
+        ("temperature", 84.456164 * K, 0.4163 * K),
+        ("pressure", 1234.5678 * MPa, 37.2 * MPa),
+        ("energy", -199495.83 * K, None),
+    )
+    text = str(StudyResult("GROMACS", Path("x"), values))
+    assert "84.46 ± 0.42 K" in text and "1235 ± 37 MPa" in text and "-199495.83 K" in text
+
+
 def test_other_substances_and_pressure() -> None:
     study = Study(
         study="fluid",

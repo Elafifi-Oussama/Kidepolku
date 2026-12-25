@@ -1,6 +1,7 @@
 """Inspect local providers or check trusted Python setup files."""
 
 import argparse
+import io
 import os
 import runpy
 import sys
@@ -64,6 +65,10 @@ def main() -> int:
     # Windows also looks for programs in the current folder. A shared folder could hold its
     # own gmx.exe, so ask Python and Windows to use the search path alone.
     os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+    for stream in (sys.stdout, sys.stderr):
+        # An old Windows console must not turn a finished run into an encoding error.
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="kidepolku")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -97,6 +102,7 @@ def main() -> int:
     )
     studio = commands.add_parser("studio", help="open the local 3D research workspace")
     studio.add_argument("--offline", action="store_true", help="never contact PubChem")
+    studio.add_argument("--open", action="store_true", help="open the browser as well")
     studio.add_argument("--cache-dir", type=Path)
     studio.add_argument("--output", type=Path, default=Path("kidepolku-runs"))
     studio.add_argument(
@@ -133,15 +139,18 @@ def main() -> int:
         from .studio._server import serve
 
         try:
-            return serve(args.output, args.cache_dir, args.offline, args.port)
+            return serve(
+                args.output, args.cache_dir, args.offline, args.port, browser=args.open
+            )
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"Studio could not start. {exc}", file=sys.stderr)
             return 2
     if args.command == "doctor":
         from ._discovery import inventory, probe
 
-        print(probe() if args.test else inventory())
-        return 0
+        found = probe() if args.test else inventory()
+        print(found)
+        return int(args.test and any(x in found for x in (" BROKEN ", " WRONG ")))
     if args.command in ("new", "run", "job"):
         return _study(args)
     if args.command == "search":

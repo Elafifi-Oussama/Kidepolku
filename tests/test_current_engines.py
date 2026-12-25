@@ -2,15 +2,16 @@
 
 import os
 import re
+import shutil
 from pathlib import Path
 
 import pytest
 
-from kidepolku import DFTBPlus, NWChem, Substance
+from kidepolku import XTB, DFTBPlus, NWChem, Substance
 from kidepolku._engine import native_error
 from kidepolku.dftbplus import parse as parse_dftb
 from kidepolku.quantum import QuantumStudy
-from kidepolku.xtb import _gradient
+from kidepolku.xtb import _gradient, _summary
 
 XTB_68 = """$grad
   cycle =      0    SCF energy =    -5.07036453517   |dE/dxyz| =  0.007336
@@ -40,6 +41,22 @@ def test_xtb_single_point_label(label: str) -> None:
                 -5.070364535166,
                 XTB_68.replace("cycle =      0", bad),
             )
+
+
+@pytest.mark.skipif(not shutil.which("xtb"), reason="xTB is not installed")
+def test_xtb_json_from_windows(tmp_path: Path) -> None:
+    """On Windows xTB 6.8 writes its own path without escaping the backslashes."""
+    study = water("GFN2-xTB")
+    study.run(backend=XTB(directory=tmp_path))
+    log = next(tmp_path.glob("xtb*.log")).read_text()
+    raw = (tmp_path / "xtbout.json").read_text()
+    windows = re.sub(
+        r'"program call": "[^"]*"',
+        lambda _: r'"program call": "C:\Users\Aino\runtime\xtb.exe coord --gfn 2"',
+        raw,
+    )
+    assert windows != raw
+    assert _summary(study, log, windows) == _summary(study, log, raw)
 
 
 def test_dftb_26_energy_tag() -> None:

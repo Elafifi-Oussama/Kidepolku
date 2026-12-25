@@ -1,0 +1,5 @@
+# Two packages from PyPI with fixed hashes. Kidepolku was tested with this RDKit release.
+rdkit==2025.9.6 \
+    --hash=sha256:6be95b735c428ba27badf39e92078133d3a505f872d0a31467ba577d73c57676
+pillow==13.0.0 \
+    --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca

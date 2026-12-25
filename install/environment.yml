@@ -1,0 +1,20 @@
+# Seven engines that work together in one environment on 64-bit Linux.
+# DFTB+, Psi4, NWChem, CP2K and Quantum ESPRESSO need older or conflicting packages.
+# Install those separately and put their programs on PATH.
+name: kidepolku
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - lammps=2025.07.22
+  - gromacs=2026.3=nompi_*
+  - openmm=8.6
+  - pdbfixer
+  - xtb=6.8
+  - mopac=23.2
+  - tblite-python=0.8
+  - pyscf=2.15
+  - numpy
+  - scipy
+  - pip
