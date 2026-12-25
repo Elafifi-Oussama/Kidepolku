@@ -5,6 +5,7 @@ import math
 import shutil
 import subprocess
 import sys
+from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
 from threading import Event
@@ -203,6 +204,14 @@ def test_any_molecule_from_smiles(engine: str, tmp_path: Path) -> None:
         study.setup(), _energies(study, engine, tmp_path / "x"), energies(study.setup())
     )
     assert all(r.ok for r in rows), rows
+
+
+@openff
+def test_missing_charge_program_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    tools = import_module("openff.toolkit.utils.toolkits")
+    monkeypatch.setattr(tools.AmberToolsToolkitWrapper, "is_available", lambda *_: False)
+    with pytest.raises(StudyError, match="needs AmberTools"):
+        Study.parse(TEMPLATES["simulation"].replace("Gasteiger", "AM1-BCC"))
 
 
 @pytest.mark.parametrize("engine", ENGINES)

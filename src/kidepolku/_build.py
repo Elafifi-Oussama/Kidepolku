@@ -272,6 +272,11 @@ def _openff(
             "Gasteiger": tools.RDKitToolkitWrapper,
             "AM1-BCC": tools.AmberToolsToolkitWrapper,
         }[charges]
+        if not wrapper.is_available():
+            raise StudyError(
+                f"charges: {charges} needs AmberTools, which was not found. It exists for "
+                "Linux and macOS. Use Gasteiger here, or run this study on Linux."
+            )
         molecule.assign_partial_charges(
             _CHARGES[charges],
             use_conformers=molecule.conformers,
