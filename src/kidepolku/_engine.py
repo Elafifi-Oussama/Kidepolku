@@ -7,6 +7,7 @@ import statistics
 import tempfile
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -49,6 +50,39 @@ def native_error(log: Path) -> str:
         clean = "".join(c for c in text if c.isprintable())
         return f" Engine message: {clean[:300]}"
     return ""
+
+
+# Every OpenMM object that Kidepolku saves. A number is a step kind in a CustomIntegrator.
+_OPENMM_TYPES = frozenset(
+    """State System LangevinMiddleIntegrator VerletIntegrator CustomIntegrator
+    HarmonicBondForce HarmonicAngleForce PeriodicTorsionForce RBTorsionForce
+    CMAPTorsionForce NonbondedForce CustomNonbondedForce CustomBondForce
+    CustomAngleForce CustomTorsionForce CustomExternalForce CMMotionRemover
+    MonteCarloBarostat 0 1 2 3 4 5 6 7 8 9""".split()
+)
+
+
+def read_openmm(text: str) -> Any:
+    """Load OpenMM XML from a run folder that may have come from someone else.
+
+    OpenMM saves a PythonForce as a pickle. Reading one runs the code stored in it, and
+    hashes in the same folder cannot reveal that. Only known object types are accepted.
+    """
+    from xml.etree import ElementTree
+
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as exc:
+        raise ValueError(f"This is not a complete OpenMM file. {exc}") from exc
+    found = {node.attrib["type"] for node in root.iter() if "type" in node.attrib}
+    if unknown := sorted(found - _OPENMM_TYPES):
+        raise ValueError(
+            f"This file holds {unknown[0][:60]!r}, which Kidepolku does not write. "
+            "It can run code on this computer. Do not use this run folder."
+        )
+    # Pass on only what was checked, so two XML parsers cannot read it differently.
+    checked = ElementTree.tostring(root, encoding="unicode")
+    return import_module("openmm").XmlSerializer.deserialize(checked)
 
 
 def record(directory: Path, metadata: dict[str, Any], results: tuple[Result, ...]) -> None:

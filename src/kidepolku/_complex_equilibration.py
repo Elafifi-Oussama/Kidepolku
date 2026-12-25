@@ -12,7 +12,7 @@ from typing import Any
 from ._complex_run import collect, save_xml
 from ._complex_stability import _carry_ligand, checked
 from ._complex_system import Assembly
-from ._engine import fresh
+from ._engine import fresh, read_openmm
 from .complex_md import ComplexRun
 from .units import Quantity, bar
 
@@ -64,7 +64,7 @@ def continue_run(
         raw = (parent.directory / name).read_bytes()
         if sha256(raw).hexdigest() != info["sha256"][name]:
             raise ValueError("Native object changed after review.")
-        return mm.XmlSerializer.deserialize(gzip.decompress(raw).decode("utf-8"))
+        return read_openmm(gzip.decompress(raw).decode("utf-8"))
 
     state = load("final.xml.gz")
     system = load("system.xml.gz")

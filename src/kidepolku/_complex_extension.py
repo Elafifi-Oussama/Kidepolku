@@ -15,7 +15,7 @@ from typing import Any
 from ._complex_run import collect, save_xml
 from ._complex_stability import _carry_ligand, checked
 from ._complex_system import Assembly
-from ._engine import fresh
+from ._engine import fresh, read_openmm
 from .complex_md import ComplexRun, Data
 
 
@@ -127,7 +127,7 @@ def extend(
         )
 
     def xml(name: str) -> Any:
-        return mm.XmlSerializer.deserialize(gzip.decompress(_read(parent, name)).decode())
+        return read_openmm(gzip.decompress(_read(parent, name)).decode())
 
     state = xml("final.xml.gz")
     system = xml("system.xml.gz" if resume else "system-npt.xml.gz")

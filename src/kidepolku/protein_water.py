@@ -13,7 +13,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from ._engine import fresh
+from ._engine import fresh, read_openmm
 from ._prepare_protein import _PARAMETERS, seeded_preparation
 from .molecule import magnitude
 from .openmm_backend import OpenMM, ProteinRun, _periodic_system
@@ -95,7 +95,7 @@ class ProteinWaterPlan:
             or review["openmm_build"] != mm.version.full_version
         ):
             raise ValueError("Solvated system or provider changed after review.")
-        system = mm.XmlSerializer.deserialize(self._system_xml)
+        system = read_openmm(self._system_xml)
         out = fresh(backend.directory, "protein-water")
         (out / "protein.pdb").write_bytes(self._protein.pdb)
         (out / "preparation.json").write_bytes(source)

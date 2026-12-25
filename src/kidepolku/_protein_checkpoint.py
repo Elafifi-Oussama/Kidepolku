@@ -13,7 +13,7 @@ from typing import Any
 
 from ._complex_extension import _runtime
 from ._complex_stability import _screen
-from ._engine import fresh
+from ._engine import fresh, read_openmm
 from ._minimum import MinimumReport
 from .academic import Result
 from .lammps.parse import Thermo
@@ -278,10 +278,10 @@ def _restore(root: Path, info: Data, plan: Data) -> tuple[Any, Any, dict[str, by
         )
     u = mm.unit
     files = {name: _bytes(root, info, name) for name in _SHARED}
-    system = mm.XmlSerializer.deserialize(files["npt.xml"].decode())
-    integrator = mm.XmlSerializer.deserialize(files["integrator.xml"].decode())
-    state = mm.XmlSerializer.deserialize(_bytes(root, info, "final.xml").decode())
-    minimized = mm.XmlSerializer.deserialize(files["minimized.xml"].decode())
+    system = read_openmm(files["npt.xml"].decode())
+    integrator = read_openmm(files["integrator.xml"].decode())
+    state = read_openmm(_bytes(root, info, "final.xml").decode())
+    minimized = read_openmm(files["minimized.xml"].decode())
     topology = app.PDBFile(io.StringIO(files["solvated.pdb"].decode())).topology
     r = info["preparation"]
     n = system.getNumParticles()

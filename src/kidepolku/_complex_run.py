@@ -15,6 +15,7 @@ from typing import Any
 
 from ._complex_system import Assembly
 from ._dcd import finish_map, start_map, write_frame
+from ._engine import read_openmm
 from ._minimum import minimize
 from ._solution_openmm import _labels
 from .complex_md import ComplexRun, ComplexSample, Data
@@ -183,7 +184,7 @@ def collect(
     save_xml(out, "final", state)
     if extension:
         (out / "restart.chk").write_bytes(ctx.createCheckpoint())
-        reference = mm.XmlSerializer.deserialize(
+        reference = read_openmm(
             gzip.decompress((out / "reference.xml.gz").read_bytes()).decode()
         )
         points = reference.getPositions(asNumpy=True).value_in_unit(u.nanometer)
