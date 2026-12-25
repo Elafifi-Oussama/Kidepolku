@@ -32,6 +32,25 @@ def fresh(directory: str | Path | None, engine: str) -> Path:
     return path
 
 
+def native_error(log: Path) -> str:
+    """Quote the engine's own first error line, so a researcher need not open the log."""
+    try:
+        with log.open("rb") as stream:
+            lines = stream.read(4_000_000).decode("utf-8", "replace").splitlines()
+    except OSError:
+        return ""
+    for i, line in enumerate(lines):
+        text = line.strip()
+        if text == "Fatal error:":
+            text = " ".join(x.strip() for x in lines[i + 1 : i + 4] if x.strip())
+            text = text.partition(" For more information")[0]
+        elif not text.startswith(("ERROR", "Error:", "Fatal")):
+            continue
+        clean = "".join(c for c in text if c.isprintable())
+        return f" Engine message: {clean[:300]}"
+    return ""
+
+
 def record(directory: Path, metadata: dict[str, Any], results: tuple[Result, ...]) -> None:
     """Hash the files from the completed run and include the estimator definitions."""
     hashes = {}

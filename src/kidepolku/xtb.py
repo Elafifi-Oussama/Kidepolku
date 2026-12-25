@@ -245,7 +245,8 @@ def _gradient(study: QuantumStudy, energy: float, text: str) -> tuple[Vector, ..
     n = len(study.molecule.atoms)
     if len(rows) != 2 * n + 3 or rows[0] != "$grad" or rows[-1] != "$end":
         raise ValueError("Incomplete or duplicate xTB gradient.")
-    header = re.search(r"cycle\s*=\s*1\s+SCF energy\s*=\s*(\S+)", rows[1])
+    # Releases up to 6.7 number a single point 1. Release 6.8 numbers it 0.
+    header = re.search(r"cycle\s*=\s*[01]\s+SCF energy\s*=\s*(\S+)", rows[1])
     if not header or not abs(float(header[1]) - energy) <= 6e-12:
         raise ValueError("Inconsistent xTB gradient energy.")
     _coordinates(study, rows[2 : n + 2], fixed=True)

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .._engine import native_error
 from ..academic import Result
 from ..diagnostics import Diagnostics
 from ..neon import NeonHellmann2021
@@ -198,6 +199,7 @@ class LAMMPS:
                 )
             raise RuntimeError(
                 f"LAMMPS exited with code {completed.returncode}. Inspect {directory / 'screen.txt'} and log.lammps."
+                f"{native_error(directory / 'screen.txt')}"
             )
         finished = datetime.now(UTC)
         try:

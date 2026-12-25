@@ -14,7 +14,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from ._engine import record
+from ._engine import native_error, record
 from ._isolated import IsolatedPoint, build_system
 from .bio._assignment import Assignment
 from .bio._graph import Conformer, Point
@@ -290,6 +290,7 @@ def _lmp(engine: LAMMPS, t: _Terms, out: Path) -> tuple[Quantity, tuple[Point, .
     if proc.returncode:
         raise RuntimeError(
             f"LAMMPS single point failed. Check MOLECULE and fourier support in {out / 'screen.txt'}."
+            f"{native_error(out / 'screen.txt')}"
         )
     log = out / "log.lammps"
     (obs,) = parse_thermo(log)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, overload
 
-from ._engine import Dynamics, fresh, record
+from ._engine import Dynamics, fresh, native_error, record
 from ._portable import R, State, finish, initial_state
 from .ensembles import NPT, NVE, NVT
 from .lammps.parse import Thermo
@@ -380,7 +380,9 @@ def _call(
                 env=dict(os.environ, OMP_NUM_THREADS="1"),
             )
         if completed.returncode:
-            raise RuntimeError(f"GROMACS {command[0]} failed. Inspect {log}.")
+            raise RuntimeError(
+                f"GROMACS {command[0]} failed. Inspect {log}.{native_error(log)}"
+            )
 
 
 def _processed_options(path: Path, expected: dict[str, str]) -> None:

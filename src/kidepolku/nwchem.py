@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from ._engine import native_error
 from .quantum import ElectronicOutput, QuantumStudy, Vector
 
 
@@ -29,6 +31,15 @@ class NWChem:
                 "Install NWChem and its basis library or set NWChem(executable=...)."
             )
         return str(Path(binary).absolute())
+
+    @staticmethod
+    def _environment(binary: str, basis: str) -> dict[str, str]:
+        """Name the basis library beside the executable if none was configured."""
+        env = dict(os.environ)
+        library = Path(binary).resolve().parents[1] / "share" / "nwchem" / "libraries"
+        if "NWCHEM_BASIS_LIBRARY" not in env and (library / basis).is_file():
+            env["NWCHEM_BASIS_LIBRARY"] = f"{library}{os.sep}"
+        return env
 
     def translate(self, study: QuantumStudy) -> str:
         """Disable automatic symmetry and recentering to preserve the input frame."""
@@ -77,9 +88,12 @@ class NWChem:
     def evaluate(self, study: QuantumStudy, out: Path) -> ElectronicOutput:
         """Capture the full log and accept just one completed energy and gradient."""
         path = out / "nwchem.log"
+        binary = self.require()
+        env = self._environment(binary, (study.basis or "").lower())
         with path.open("xb") as log:
             completed = subprocess.run(
-                [self.require(), self.input_name],
+                [binary, self.input_name],
+                env=env,
                 cwd=out,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
@@ -88,6 +102,7 @@ class NWChem:
         if completed.returncode:
             raise RuntimeError(
                 f"NWChem exited with status {completed.returncode}. Check the basis library and {path}."
+                f"{native_error(path)}"
             )
         return _parse(study, path.read_text(encoding="utf-8", errors="replace"))
 

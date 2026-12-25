@@ -142,7 +142,10 @@ def parse(
             raise ValueError(f"Missing or duplicate DFTB+ field {name}.")
         return [number(x) for x in str(matches[0]).split()]
 
-    energies = field("total_energy", "0:")
+    # Release 26 drops total_energy. At 0 K the Mermin energy is the same quantity,
+    # and the comparison with the detailed total below still has to pass.
+    renamed = "total_energy" not in tag and "mermin_energy" in tag
+    energies = field("mermin_energy" if renamed else "total_energy", "0:")
     check = re.findall(r"Total energy:\s+(\S+) H", detail)
     if (
         len(energies) != 1
