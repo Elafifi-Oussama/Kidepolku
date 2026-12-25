@@ -133,7 +133,7 @@ same study gives 300.6 ± 0.6 K. The cause is described in
 
 - 2073 tests pass with all engines above and 16 are skipped, because they need data or
   programs that were not installed. Ruff and mypy in strict mode report nothing.
-- 80 of the tests are new for the language, among them wrong translations that must be
+- 134 of the tests are new for the language, among them wrong translations that must be
   caught, refusals, stopped runs and file names that try to leave the folder of Studio.
 - The language page was run in Chromium in English and Arabic at four window widths, with a
   real run on three engines.
