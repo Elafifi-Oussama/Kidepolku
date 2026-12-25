@@ -306,6 +306,7 @@ class Study:
         self.folder = folder
         self._setup: Setup | None = None
         self._electrons: _electrons.Electrons | None = None
+        self._shape: Molecule | None = geometry
         if blocks and self.kind != "simulation":
             raise StudyError(
                 f"Line {blocks[0].line}: a {self.kind} study has no {blocks[0].word} block. "
@@ -426,9 +427,8 @@ class Study:
             molecule, charge = _electrons.from_smiles(w["smiles"])
             if _whole(w.setdefault("charge", str(charge)), "charge") != charge:
                 raise StudyError(f"charge: the smiles line says {charge}.")
-            self._shape: Molecule | None = molecule
+            self._shape = molecule
         else:
-            self._shape = self.geometry
             w.setdefault("charge", "0")
         _whole(w["charge"], "charge")
         self.electrons()
@@ -658,7 +658,11 @@ class Study:
         )
 
     def quantum(self) -> QuantumStudy:
-        """Expose the electronic request behind a molecular study."""
+        """Expose the request behind a molecular study with a fixed profile."""
+        if self.kind not in _ELECTRONIC:
+            raise StudyError(f"quantum: not used by a {self.kind} study.")
+        if self.electrons() is not None:
+            raise StudyError("quantum: this method and basis use electrons() instead.")
         w = self.words
         molecule = self._molecule()
         if "basis" in w and w["method"] not in ("RHF", "PBE0", "PBE"):

@@ -1,0 +1,21 @@
+# Joung-Cheatham ions in SPC/E water, about 1 mol/kg.
+study: simulation
+molecule water: 555
+  model: SPC/E
+molecule sodium: 10
+  atoms: element charge[e] sigma[nm] epsilon[kcal/mol]
+    Na 1 0.215954 0.3526418
+molecule chloride: 10
+  atoms: element charge[e] sigma[nm] epsilon[kcal/mol]
+    Cl -1 0.483045 0.0127850
+density: 1.03 g/cm3
+cutoff: 0.9 nm
+accuracy: 1e-5
+temperature: 298.15 K
+stage warm: 10 ps
+  ensemble: NVT
+stage run: 200 ps
+  ensemble: NPT
+  pressure: 1 bar
+rdf: sodium.Na water.O
+engine: all

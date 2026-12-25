@@ -1,0 +1,24 @@
+# Ethanol and water on every classical engine. Any SMILES can replace CCO.
+study: simulation
+
+molecule water: 400
+  model: SPC/E
+
+molecule ethanol: 20
+  smiles: CCO
+  forcefield: openff-2.2.1
+  charges: AM1-BCC
+
+density: 0.95 g/cm3
+cutoff: 0.9 nm
+accuracy: 1e-5
+temperature: 298.15 K
+
+stage warm: 10 ps
+  ensemble: NVT
+stage run: 200 ps
+  ensemble: NPT
+  pressure: 1 bar
+
+rdf: ethanol.O1 water.O
+engine: all

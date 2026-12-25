@@ -112,3 +112,27 @@ OpenMM saves a Python function as a pickle inside XML. Reading it runs code. Kid
 ## 17. Build installers from a list of files
 
 Both installers take exact addresses and hashes. The Windows setup is unpacked by a short script instead of a package solver, so its content is a pure function of the list and the Kidepolku wheel.
+
+## 18. Translate from one model, not from engine to engine
+
+The text becomes a `Setup` that belongs to no engine. Each engine has one translator from it. A tenth engine then needs one translator and not nine. The old kinds of study keep their own adapters, because pinned evidence depends on them.
+
+## 19. Verify every translation with energies from another program
+
+Comparing two engines cannot show which one is wrong, and a single engine cannot show anything. A small double-precision program therefore computes the starting energy of every run by term. The check uses a finer Coulomb mesh than the run, so it tests the translation and not the mesh. It is cheap up to 20 000 atoms. For molecules the nuclear repulsion and the counts of functions and electrons play this role, because they can be worked out without an engine.
+
+## 20. Refuse instead of replacing
+
+An engine that lacks a method is refused by name and word. With `engine: all` it is left out and listed. Defaults that differ between engines, such as the thermostat, are printed in the ledger and in the result.
+
+## 21. Write basis functions as numbers
+
+One name can mean different functions in two programs. Kidepolku ships the published numbers and writes them into each input. The first test of this route found that PySCF read all elements of a file for one symbol. The count of functions caught it before any energy was accepted.
+
+## 22. Put the constraints after the random forces in LAMMPS
+
+LAMMPS applies fixes in the order in which they were made. With SHAKE made before a Langevin bath, rigid water settled at 304.0 K for a target of 300 K. In the other order it gave 300.4 K. Kidepolku makes the constraints again after each Langevin bath. A test keeps this order.
+
+## 23. Keep the words English and explain them in Arabic
+
+One set of words keeps studies readable for everyone and stable in archives. The Studio, the word list and the guide exist in both languages. Text from engines and checks stays in English, so it can be searched and quoted.

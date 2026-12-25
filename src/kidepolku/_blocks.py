@@ -99,8 +99,17 @@ UNITS: dict[str, dict[str, float]] = {
     "angle": {"deg": 1.0, "rad": 180 / math.pi},
     "charge": {"e": 1.0},
     "mass": {"g/mol": 1.0, "u": 1.0},
-    "bond k": {"kJ/mol/nm2": 1.0, "kcal/mol/A2": 100 * _KCAL, "kcal/mol/Å2": 100 * _KCAL},
-    "angle k": {"kJ/mol/rad2": 1.0, "kcal/mol/rad2": _KCAL},
+    "bond k": {
+        "kJ/mol/nm2": 1.0,
+        "kcal/mol/A2": 100 * _KCAL,
+        "kcal/mol/Å2": 100 * _KCAL,
+        "K/A2": 0.831446261815324,
+    },
+    "angle k": {
+        "kJ/mol/rad2": 1.0,
+        "kcal/mol/rad2": _KCAL,
+        "K/rad2": 0.00831446261815324,
+    },
     "count": {"": 1.0},
     "text": {"": 1.0},
 }

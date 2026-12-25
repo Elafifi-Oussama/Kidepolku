@@ -1,0 +1,6 @@
+# Harmonic infrared spectrum of water with a density functional.
+study: infrared
+molecule: water
+method: B3LYP
+basis: 6-311+G**
+engine: PySCF

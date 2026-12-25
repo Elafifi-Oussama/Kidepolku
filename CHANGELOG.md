@@ -1,5 +1,37 @@
 # Changes
 
+## 0.4.0.dev0
+
+The study text becomes the main way to use all engines. See the
+[language guide](docs/KIDEPOLKU_LANGUAGE.md), also
+[in Arabic](docs/KIDEPOLKU_LANGUAGE_AR.md), and its
+[validation](docs/LANGUAGE_VALIDATION.md). Version 0.3.0rc1 is unchanged.
+
+### New
+
+- `study: simulation` for any mixture of molecules on LAMMPS, OpenMM and
+  GROMACS. Molecules come from tables, SMILES, SDF files or named water models.
+  Several stages, NVE, NVT and NPT, three thermostats and three barostats.
+- The starting energy of every run is compared term by term with an independent
+  program. A wrong translation cannot start.
+- `energy`, `optimize`, `frequencies` and `infrared` accept RHF, UHF, PBE, BLYP,
+  PBE0 and B3LYP with 13 shipped basis sets or your own, for elements up to
+  krypton, any charge and any multiplicity, on PySCF, Psi4 and NWChem.
+- `kidepolku translate` writes the native files and a ledger that maps each word
+  to its native line. The OpenMM script runs without Kidepolku.
+- `kidepolku words` explains every word in English or Arabic.
+- **Language** page in Studio, and an Arabic interface with **العربية**.
+- An engine that cannot express a study is left out of `engine: all` and listed.
+
+### Fixed
+
+- LAMMPS Langevin baths no longer heat molecules with rigid bonds.
+
+### Changed
+
+- `request.study` can be run again from its folder, because the named input files
+  are copied beside it.
+
 ## 0.3.0rc1
 
 First candidate that covers the whole path from one study file to compared

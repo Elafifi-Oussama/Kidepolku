@@ -1,5 +1,9 @@
 # Study files · [العربية](STUDY_FILES_AR.md)
 
+This page covers simple fluids and the results of every run. For your own
+molecules, mixtures, stages and electronic methods read
+[the Kidepolku language](KIDEPOLKU_LANGUAGE.md).
+
 A study file is a short text file. The same words work on every connected
 engine, in Python, and in files saved from Studio.
 

@@ -2,6 +2,8 @@ include README.md
 include CHANGELOG.md
 recursive-include install *
 recursive-include developer/windows *.cmd *.py *.nsi *.lock
+include developer/basis_sets.py
+include developer/language_reference.py
 recursive-include developer/validation *.py *.c
 recursive-include tests *.cjs
 recursive-include examples *.study

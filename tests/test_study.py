@@ -71,8 +71,11 @@ def test_shipped_files_are_valid() -> None:
     assert len(files) >= 5
     for path in files:
         study = Study.read(path)
-        if study.kind == "fluid":
+        if study.kind in ("fluid", "simulation") or study.electrons():
             assert study.check().ok, path.name
+            named = study.words["engine"]
+            engine = study.engines()[0] if named == "all" else named
+            assert engine == "OpenMM" or study.translate(engine).files
         elif study.kind not in ("solution", "protein"):
             assert study.quantum()
     assert set(TEMPLATES) == {

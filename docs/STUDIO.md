@@ -5,6 +5,36 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+
+## Write a study in the language page
+
+Open **Language** in the header. The text on the left is the study. It uses the
+[Kidepolku language](KIDEPOLKU_LANGUAGE.md), the same as on the command line.
+
+1. Pick **Start from an example**, or **Open study** for your own file. The line
+   below the editor explains the word under the cursor.
+2. **Check** lists the resolved molecules, the box, warnings and what each engine
+   can express. A mistake names its line, and a button selects it.
+3. **Show native files** translates without running. The table maps each word to
+   its native line. Every file can be read and saved.
+4. **Run study** is available after a check without errors. Changing the text
+   needs a new check. **Stop** ends a run and keeps its files.
+5. **Results** shows averages by engine, the starting energies against the
+   reference, plots over all stages and the radial distribution. **Saved** opens
+   earlier runs.
+
+Studio reads input files only from its own folder. Use **Add file** for XYZ, SDF,
+MOL, PDB or basis set files. Runs are saved in `kidepolku-runs/studies`.
+
+## Use Studio in Arabic
+
+**العربية** turns the page to Arabic and right to left. **English** turns it back.
+The browser remembers the choice. The frame, the General workspace, the language
+page, simple fluids, engines and the mode names are translated. The specialist
+tools for proteins, docking, trajectories, projects, lessons and the classroom
+still show English text inside. Checks, engine messages, units and study words
+stay in English on purpose.
+
 ## Find a tool by engine
 
 Open **Engines** in the header of your local Studio session, in any mode.

@@ -123,3 +123,42 @@ estimates are academic `Result` objects. For a matched comparison choose
 the LAMMPS reporting intervals and block size shown in the example. Output
 trajectories keep their native formats. Confirm units, cell and sampling
 before further analysis.
+
+## The study language
+
+| Module | Responsibility |
+| --- | --- |
+| `_blocks.py` | Lines, blocks and tables with units. No science |
+| `study.py` | The kinds of study, their words, results and comparison |
+| `_build.py` | Words to one engine-neutral `Setup`: molecules, box, interactions, stages, start |
+| `_setup.py` | `Setup`, `Species`, `Site`, `Stage` and rules that hold for every engine |
+| `_reference.py` | Independent energies by term. Shares no code with a translator |
+| `_translate.py` | One function for each classical engine: files, commands, ledger and `limits` |
+| `_openmm_script.py` | The standalone OpenMM program that is copied into each run |
+| `_md.py` | Verification, running, reading native results, shared files |
+| `_electrons.py` | The same steps for one molecule on PySCF, Psi4 and NWChem |
+| `data/words.json` | Meaning of every word in English and Arabic |
+| `studio/_language.py`, `language.js`, `arabic.js` | The language page and the Arabic interface |
+
+### Add a classical engine
+
+1. In `_translate.py` write `myengine(setup) -> Translation`. Return the files, the
+   commands and an `Entry` for every word that changes a file.
+2. Add its thermostats and barostats to `THERMOSTATS` and `BAROSTATS`, its default first.
+   Add everything it cannot do to `limits`. Never choose something similar.
+3. In `_md.py` add how to compute the starting energy by term, how to run, and how to
+   read the series and the frames.
+4. Add the name to `ENGINES` and to `FLUID` in `study.py`, and a parameter to the tests in
+   `test_simulation_language.py`. They compare the energy of water, a hand-written
+   molecule, a shifted potential, a tail correction and an OpenFF molecule with the
+   reference, and check that a changed native file is caught.
+
+A quantum engine follows the same pattern in `_electrons.py`. It must report the nuclear
+repulsion, the number of basis functions and orbitals, both electron counts, the energy
+and the gradient.
+
+### Add a word
+
+Add it to `SETUP_WORDS` with a default if one is safe, read it in `_build.py`, store it in
+`Setup`, write it in every translator or refuse it in `limits`, explain it in
+`data/words.json` in both languages, and run `python developer/language_reference.py`.

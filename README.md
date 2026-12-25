@@ -41,7 +41,27 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
-## Run a study file
+## Write a study once
+
+```bash
+kidepolku new simulation mine.study
+kidepolku run mine.study --check
+kidepolku translate mine.study
+kidepolku run mine.study --engine all
+```
+
+Describe any mixture of molecules, or one molecule with its electronic method.
+Kidepolku writes the native files of LAMMPS, OpenMM, GROMACS, PySCF, Psi4 or
+NWChem, checks the starting energy or the electron and function counts, and
+collects the results in one form. A method that an engine lacks is refused.
+[The language](docs/KIDEPOLKU_LANGUAGE.md) ·
+[بالعربية](docs/KIDEPOLKU_LANGUAGE_AR.md) ·
+[validation](docs/LANGUAGE_VALIDATION.md)
+
+In Studio open **Language** to write, check, translate and run the same text.
+**العربية** turns the interface to Arabic.
+
+## Run a simple fluid
 
 ```bash
 kidepolku new fluid argon.study

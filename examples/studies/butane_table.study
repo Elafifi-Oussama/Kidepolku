@@ -1,0 +1,30 @@
+# A molecule written by hand. These are the TraPPE united-atom parameters of n-butane,
+# with a harmonic bond in place of the fixed bond of the published model.
+study: simulation
+molecule butane: 100
+  atoms: name element charge[e] sigma[A] epsilon[K] mass[u] x[A] y[A] z[A]
+    C1 C 0 3.75 98 15.035 0 0 0
+    C2 C 0 3.95 46 14.027 1.54 0 0
+    C3 C 0 3.95 46 14.027 2.166 1.407 0
+    C4 C 0 3.75 98 15.035 3.706 1.407 0
+  bonds: length[A] k[kcal/mol/A2]
+    C1 C2 1.54 520
+    C2 C3 1.54 520
+    C3 C4 1.54 520
+  angles: angle[deg] k[K/rad2]
+    C1 C2 C3 114 62500
+    C2 C3 C4 114 62500
+  dihedrals: n phase[deg] k[K]
+    C1 C2 C3 C4 1 0 355.03
+    C1 C2 C3 C4 2 180 -68.19
+    C1 C2 C3 C4 3 0 791.32
+pairs14: 0 0
+density: 0.5 g/cm3
+cutoff: 1 nm
+temperature: 300 K
+timestep: 1 fs
+stage warm: 10 ps
+  ensemble: NVT
+stage run: 100 ps
+  ensemble: NVT
+engine: all

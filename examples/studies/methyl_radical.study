@@ -1,0 +1,7 @@
+# One unpaired electron. The three engines receive the same basis functions.
+study: optimize
+smiles: [CH3]
+multiplicity: 2
+method: B3LYP
+basis: 6-31G*
+engine: all
