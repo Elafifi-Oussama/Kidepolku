@@ -119,7 +119,10 @@ def test_native_error_is_quoted(tmp_path: Path) -> None:
     assert "EXTRA-MOLECULE" in native_error(log)
     log.write_text("Fatal error:\nThe box is too small\n\nFor more information\n")
     assert native_error(log) == " Engine message: The box is too small"
-    log.write_text("nothing useful\n")
+    # A loader message has no marker, but it is the only explanation.
+    log.write_text("start\nlibfoo.so.1: cannot open shared object file\n\n")
+    assert native_error(log) == " Last line: libfoo.so.1: cannot open shared object file"
+    log.write_text("")
     assert native_error(log) == ""
     assert native_error(tmp_path / "missing") == ""
     log.write_text("ERROR: " + "x" * 900)

@@ -721,9 +721,11 @@ def _propagate(mm: Any, fluid: Fluid, directory: Path, stop: Event | None) -> Fl
     force.setCutoffDistance(fluid.cutoff)
     force.setUseLongRangeCorrection(False)
     system.addForce(force)
+    fast = mm.NonbondedForce()
     for _ in fluid.positions:
         system.addParticle(fluid.mass)
         force.addParticle([])
+        fast.addParticle(0, fluid.sigma, fluid.epsilon)
     if fluid.pressure is not None:
         barostat = mm.MonteCarloBarostat(10 * fluid.pressure, fluid.temperature, 25)
         barostat.setRandomNumberSeed(fluid.seed + 1)
@@ -746,6 +748,18 @@ def _propagate(mm: Any, fluid: Fluid, directory: Path, stop: Event | None) -> Fl
         name = "Nose-Hoover chain"
         if fluid.pressure is not None:
             name += ", Monte Carlo barostat"
+    samples: int | set[int] = -1
+    if fluid.pressure is None:
+        # The built-in force moves the atoms up to three times faster. A constant energy
+        # shift leaves forces unchanged. The exact form above is evaluated for samples only.
+        # NPT needs the shifted energy inside every volume move and keeps one force.
+        fast.setNonbondedMethod(fast.CutoffPeriodic)
+        fast.setCutoffDistance(fluid.cutoff)
+        fast.setUseDispersionCorrection(False)
+        system.addForce(fast)
+        force.setForceGroup(1)
+        integrator.setIntegrationForceGroups({0})
+        samples = {1}
     platform = mm.Platform.getPlatformByName("CPU")
     options = {"Threads": str(fluid.cores), "DeterministicForces": "true"}
     context = mm.Context(system, integrator, platform, options)
@@ -769,6 +783,7 @@ def _propagate(mm: Any, fluid: Fluid, directory: Path, stop: Event | None) -> Fl
                 getVelocities=True,
                 getParameterDerivatives=True,
                 getPositions=keep,
+                groups=samples,
             )
             v = state.getVelocities(asNumpy=True)._value
             # The centre of mass carries no temperature. Remove its rounding error.

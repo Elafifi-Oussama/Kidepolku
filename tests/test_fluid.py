@@ -355,6 +355,26 @@ def test_inconsistent_output_is_refused() -> None:
 
 
 @pytest.mark.skipif(not INSTALLED["OpenMM"], reason="OpenMM is not installed")
+def test_openmm_moves_atoms_with_the_sampled_model(tmp_path: Path) -> None:
+    """The fast force and the exact one must be the same truncated potential."""
+    mm = pytest.importorskip("openmm")
+    f = replace(argon(), ensemble="NVT", steps=2000, frame_stride=2000)
+    ENGINES["OpenMM"](f, tmp_path)
+    system = mm.XmlSerializer.deserialize((tmp_path / "system.xml").read_text())
+    state = mm.XmlSerializer.deserialize((tmp_path / "final.xml").read_text())
+    context = mm.Context(
+        system, mm.VerletIntegrator(0.001), mm.Platform.getPlatformByName("Reference")
+    )
+    context.setPositions(state.getPositions())
+    fast, exact = (
+        context.getState(getForces=True, groups={g}).getForces(asNumpy=True)._value
+        for g in (0, 1)
+    )
+    assert abs(exact).max() > 100
+    assert abs(fast - exact).max() < 1e-6 * abs(exact).max()
+
+
+@pytest.mark.skipif(not INSTALLED["OpenMM"], reason="OpenMM is not installed")
 def test_openmm_chain_controls_the_right_modes(tmp_path: Path) -> None:
     """Counting 3N modes instead of 3N-3 would hold this small system at 87.2 K."""
     f = replace(argon(40, 1.8), ensemble="NVT", steps=50_000, frame_stride=50_000)
