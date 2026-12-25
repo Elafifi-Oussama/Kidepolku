@@ -31,6 +31,7 @@ BAROSTATS = {
 # The check uses a finer mesh than the run, so it tests the translation and not the mesh.
 CHECK_ACCURACY = 1e-6
 FORCE_TARGET = 100.0  # kJ/mol/nm, the same end of a minimization on every engine
+_SPRING = 836_800.0  # kJ/mol/nm2 in k/2 (r - r0)^2, twice a real bond with hydrogen
 
 
 @dataclass(frozen=True)
@@ -218,14 +219,18 @@ def lammps(setup: Setup) -> Translation:
     deck = [*model, note("timestep", f"{1000 * setup.timestep:g} fs",
                          f"timestep {_g(1000 * setup.timestep)}")]  # fmt: skip
     if setup.minimize:
+        # The restraint that stands for SHAKE here has no energy term, so the line search of
+        # conjugate gradients fails. FIRE follows the forces and does not need the energy.
         deck += [
-            "min_style cg",
+            "min_style fire",
             "min_modify norm max",
+            "timestep 0.5",
             note(
                 "minimize",
                 f"{setup.minimize} steps",
                 f"minimize 0 {_g(FORCE_TARGET / 41.84)} {setup.minimize} {10 * setup.minimize}",
             ),
+            f"timestep {_g(1000 * setup.timestep)}",
             f"velocity all create {_g(setup.stages[0].temperature)} {setup.seed} mom yes "
             "rot no dist gaussian loop geom",
         ]
@@ -341,7 +346,10 @@ def _lammps_shake(setup: Setup, tables: dict[str, Any]) -> str:
     if not bonds:
         return ""
     text = f"fix fixed all shake 1e-6 200 0 b {' '.join(bonds)}"
-    return text + (f" a {' '.join(angles)}" if angles else "")
+    text += f" a {' '.join(angles)}" if angles else ""
+    # During minimization springs replace the constraints. The default is so stiff that the
+    # molecules cannot turn.
+    return text + (f" kbond {_g(_SPRING / 836.8)}" if setup.minimize else "")
 
 
 def _lammps_stage(setup: Setup, i: int, stage: Stage, note: Any, shake: str) -> list[str]:
@@ -460,9 +468,13 @@ def gromacs(setup: Setup) -> Translation:
         start = f"{name}.gro"
 
     if setup.minimize:
+        # Steepest descent lengthens its step without a limit. The exact solution for rigid
+        # water then has no answer and GROMACS crashed for 3 of 24 starting structures.
+        # Stiff springs hold the fixed distances here. The stages use the constraints.
         files["minimize.mdp"] = _mdp(
-            base
-            | {"integrator": "steep", "nsteps": setup.minimize, "emstep": 0.01}
+            ({"define": "-DSPRINGS"} if setup.fixed else {})
+            | base
+            | {"integrator": "steep", "nsteps": setup.minimize, "emstep": 0.002}
             | {"emtol": _g(FORCE_TARGET), "nstenergy": 1}
         )
         ledger.append(
@@ -577,11 +589,17 @@ def _gromacs_molecule(
         rows.append("[ bonds ]")
         rows += [f"{i + 1} {j + 1} 1 {_g(r)} {_g(k or 0)}" for i, j, r, k in soft]
     fixed = kind.constraints()
+    if fixed and setup.minimize:
+        rows += ["#ifdef SPRINGS", "[ bonds ]"]
+        rows += [f"{i + 1} {j + 1} 1 {_g(r)} {_g(_SPRING)}" for i, j, r in fixed]
+        rows.append("#else")
     if kind.water_like:
         rows += ["[ settles ]", f"1 1 {_g(fixed[0][2])} {_g(fixed[2][2])}"]
     elif fixed:
         rows.append("[ constraints ]")
         rows += [f"{i + 1} {j + 1} 1 {_g(r)}" for i, j, r in fixed]
+    if fixed and setup.minimize:
+        rows.append("#endif")
     bent = [a for a in kind.angles if a[4] is not None]
     if bent:
         rows.append("[ angles ]")

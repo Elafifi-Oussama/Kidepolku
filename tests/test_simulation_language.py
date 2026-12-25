@@ -275,6 +275,37 @@ def test_stages_run_and_keep_every_file(engine: str, tmp_path: Path) -> None:
     assert again.setup().contents == Study.parse(SHORT).setup().contents
 
 
+@openff
+def test_start_keeps_molecules_apart_and_whole() -> None:
+    text = (
+        HEAD + "density: 0.95 g/cm3\ncutoff: 0.8 nm\nmolecule w: 150\n  model: SPC/E\n"
+        "molecule m: 12\n  smiles: CC(N)=O\n  forcefield: openff-2.2.1\n"
+        "  charges: Gasteiger\n"
+    )
+    for seed in (204, 205, 215):  # These started with contacts below 0.11 nm once.
+        setup = Study.parse(text, seed=seed).setup()
+        owner = np.repeat(np.arange(162), [len(kind.sites) for kind, _ in setup.molecules])
+        gap = setup.positions[:, None] - setup.positions[None]
+        gap -= np.array(setup.box) * np.rint(gap / np.array(setup.box))
+        near = np.sqrt((gap**2).sum(-1))[owner[:, None] != owner[None]]
+        assert near.min() > 0.16
+        water = setup.positions[:450].reshape(150, 3, 3)
+        assert np.linalg.norm(water[:, 1] - water[:, 0], axis=1) == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("seed", [201, 209, 213, 223, 225])
+def test_minimization_from_many_starts(engine: str, seed: int, tmp_path: Path) -> None:
+    """GROMACS crashed on these seeds, and LAMMPS stayed far above the minimum."""
+    text = (
+        "study: simulation\ndensity: 0.997 g/cm3\ncutoff: 0.8 nm\ntemperature: 300 K\n"
+        "molecule w: 216\n  model: SPC/E\nstage a: 0.2 ps\n  ensemble: NVT\n"
+    )
+    run = Study.parse(text, engine=engine, seed=seed).run(output=tmp_path)
+    first = (run[0].directory / "series.csv").read_text().splitlines()[1].split(",")
+    assert float(first[5]) < -9500  # kJ/mol. The liquid has -10100 at 300 K.
+
+
 @pytest.mark.skipif(not FOUND["LAMMPS"], reason="lmp")
 def test_lammps_constraints_follow_the_random_forces() -> None:
     """The other order heats rigid water by four kelvin at 2 fs."""

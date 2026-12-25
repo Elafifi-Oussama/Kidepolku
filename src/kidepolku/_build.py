@@ -783,7 +783,6 @@ def _place(
     reach = [float(np.linalg.norm(s, axis=1).max()) for s in shapes]
     done: list[Any] = []
     widest = max(reach)
-    worst = math.inf
     for m, points in enumerate(shapes):
         tries = 1 if len(points) == 1 else 24
         turned = np.einsum("tij,aj->tai", _rotations(np, draw, tries), points) + centres[m]
@@ -797,16 +796,112 @@ def _place(
             d -= side * np.rint(d / side)
             closest = np.sqrt((d * d).sum(-1)).min(axis=(1, 2))
             best = int(closest.argmax())
-            worst = min(worst, float(closest[best]))
         else:
             best = 0
         done.append(turned[best])
-    if worst < 0.09:
+    placed, left = _loosen(np, contents, np.concatenate(done), side)
+    if left > 0.06:
         raise StudyError(
-            f"density: molecules would start only {worst:.2g} nm apart. Start with a larger "
-            "box and let an NPT stage compress it, or give coordinates."
+            f"density: molecules still overlap by {left:.2g} nm after spreading them. Start "
+            "with a larger box and let an NPT stage compress it, or give coordinates."
         )
-    return np.concatenate(done)
+    return placed
+
+
+def _close(np: Any, x: Any, owner: Any, side: Any, reach: float) -> tuple[Any, Any]:
+    """Return every pair of atoms of different molecules that is closer than reach."""
+    cells = np.floor(side / reach).astype(int)
+    if (cells < 3).any():
+        if len(x) > 6000:
+            raise StudyError("box: one side is too short for this many atoms.")
+        i, j = np.triu_indices(len(x), 1)
+    else:
+        place = np.floor((x / side % 1.0) * cells).astype(int) % cells
+        flat = np.ravel_multi_index(place.T, tuple(cells))
+        order = np.argsort(flat, kind="stable")
+        count = np.bincount(flat, minlength=int(cells.prod()))
+        start = np.cumsum(count) - count
+        table = np.full((len(count), int(count.max())), -1)
+        table[flat[order], np.arange(len(x)) - start[flat[order]]] = order
+        home = np.stack(np.unravel_index(np.arange(len(count)), tuple(cells)), 1)
+        found = []
+        for shift in np.ndindex(3, 3, 3):
+            step = np.array(shift) - 1
+            if tuple(step) < (0, 0, 0):
+                continue  # The other half of the neighbours.
+            other = np.ravel_multi_index(((home + step) % cells).T, tuple(cells))
+            a = np.broadcast_to(table[:, :, None], (*table.shape, table.shape[1]))
+            b = np.broadcast_to(table[other][:, None, :], a.shape)
+            keep = (a >= 0) & (b >= 0) & ((a < b) if not step.any() else True)
+            found.append((a[keep], b[keep]))
+        i, j = (np.concatenate(part) for part in zip(*found, strict=True))
+    keep = owner[i] != owner[j]
+    i, j = i[keep], j[keep]
+    gap = x[i] - x[j]
+    gap -= side * np.rint(gap / side)
+    near = (gap * gap).sum(1) < reach**2
+    return i[near], j[near]
+
+
+def _loosen(
+    np: Any, contents: Sequence[tuple[Species, int]], x: Any, side: Any
+) -> tuple[Any, float]:
+    """Push and turn whole molecules until no two atoms are too close.
+
+    Charges without a repulsive core, such as the hydrogen of most water models, make a
+    close contact a trap for every minimizer. This step uses sizes only, no energy, so all
+    engines get the same start. It returns the positions and the largest overlap left.
+    """
+    every = [s for kind, n in contents for _ in range(n) for s in kind.sites]
+    # A hydrogen bond may stay as short as 0.18 nm. Two hydrogens keep 0.17 nm.
+    light = np.array([s.element == "H" or s.epsilon == 0 for s in every])
+    radius = np.where(light, 0.055, [0.42 * s.sigma for s in every])
+    lengths = [len(kind.sites) for kind, n in contents for _ in range(n)]
+    owner = np.repeat(np.arange(len(lengths)), lengths)
+    number = len(lengths)
+
+    def total(index: Any, values: Any) -> Any:
+        return np.stack([np.bincount(index, v, number) for v in values.T], 1)
+
+    share = np.array(lengths)[:, None]
+    reach = max(2 * float(radius.max()), 0.17) + 0.08
+    left = 0.0
+    x = x.copy()
+    for step in range(240):
+        if step % 8 == 0:
+            first, second = _close(np, x, owner, side, reach)
+            wanted = radius[first] + radius[second]
+            wanted = np.where(light[first] & light[second], 0.17, wanted)
+        gap = x[first] - x[second]
+        gap -= side * np.rint(gap / side)
+        distance = np.sqrt((gap * gap).sum(1))
+        over = wanted - distance
+        left = float(over.max(initial=0.0))
+        touching = over > 0
+        if left < 0.004 and step % 8 == 0:
+            break
+        i, j = first[touching], second[touching]
+        push = (
+            0.5 * over[touching, None] * gap[touching] / (distance[touching, None] + 1e-9)
+        )
+        atoms, pushes = np.concatenate([i, j]), np.concatenate([push, -push])
+        mine = owner[atoms]
+        centre = total(owner, x) / share
+        lever = x[atoms] - centre[mine]
+        contacts = np.maximum(1, np.bincount(mine, minlength=number))[:, None]
+        move = total(mine, pushes) / contacts
+        inertia = total(mine, (lever * lever).sum(1)[:, None]) + 1e-3 * contacts
+        turn = total(mine, np.cross(lever, pushes)) / inertia
+        angle = np.sqrt((turn * turn).sum(1))[:, None]
+        turn *= np.minimum(1, 0.3 / (angle + 1e-12))
+        angle = np.minimum(angle, 0.3)
+        axis = (turn / (angle + 1e-12))[owner]
+        cosine, sine = np.cos(angle)[owner], np.sin(angle)[owner]
+        arm = x - centre[owner]
+        along = (axis * arm).sum(1)[:, None] * axis
+        arm = arm * cosine + np.cross(axis, arm) * sine + along * (1 - cosine)
+        x = centre[owner] + 1.6 * move[owner] + arm
+    return x, left
 
 
 def _velocities(np: Any, setup: Setup) -> Any:

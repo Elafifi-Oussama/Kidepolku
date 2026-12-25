@@ -136,3 +136,9 @@ LAMMPS applies fixes in the order in which they were made. With SHAKE made befor
 ## 23. Keep the words English and explain them in Arabic
 
 One set of words keeps studies readable for everyone and stable in archives. The Studio, the word list and the guide exist in both languages. Text from engines and checks stays in English, so it can be searched and quoted.
+
+## 24. Prepare one good start for all engines
+
+Molecules are placed on a grid, turned, and then pushed apart by their sizes alone. Every engine receives these positions. Most water models have hydrogen without a repulsive core, so a close contact can trap or crash a minimizer.
+
+A survey of many seeds showed two problems that single runs had hidden. GROMACS crashed for 3 of 24 starts, because steepest descent lengthens its step without a limit and the exact solution for rigid water then fails. LAMMPS stopped far above the minimum, because its default restraint is so stiff that molecules cannot turn, and conjugate gradients need an energy that this restraint does not report. Both engines now hold the fixed distances with springs of 836 800 kJ/mol/nm² while they minimize, and LAMMPS uses FIRE. OpenMM keeps its own method. In the next survey all 164 runs with 50 seeds on GROMACS and 16 on the others passed. LAMMPS also needs about a fifth of the time.
