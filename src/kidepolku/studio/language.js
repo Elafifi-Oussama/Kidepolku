@@ -1,0 +1,553 @@
+"use strict";
+
+// The text on the left is the study. Every button sends that text to the local server,
+// which checks it with the same parser as the command line.
+const StudioLanguage = (() => {
+  const t = (text, ...values) => StudioText.t(text, ...values);
+  const metrics = {
+    temperature_K: "Temperature (K)",
+    pressure_MPa: "Pressure (MPa)",
+    potential_kJ_mol: "Potential energy of the box (kJ/mol)",
+    kinetic_kJ_mol: "Kinetic energy of the box (kJ/mol)",
+    density_g_cm3: "Density (g/cm³)",
+  };
+  const titles = {
+    simulation: "Any mixture of molecules",
+    fluid: "Simple fluid",
+    energy: "Energy and forces of a molecule",
+    infrared: "Geometry and infrared spectrum",
+    solution: "One molecule in water",
+    protein: "Protein in water",
+  };
+  let options, ticket, running, watcher, last, built = false, engine = "";
+  const parts = {};
+
+  const raw = (tag, text, cls = "") => {
+    const item = node(tag, text, ("raw " + cls).trim());
+    item.dir = "ltr";
+    return item;
+  };
+  const say = (tag, text, ...values) => {
+    const item = node(tag, t(text, ...values));
+    return item;
+  };
+
+  function tab(name) {
+    for (const b of parts.tabs.children)
+      b.setAttribute("aria-selected", b.dataset.tab === name);
+    for (const p of parts.panels.children) p.hidden = p.dataset.tab !== name;
+    return [...parts.panels.children].find((p) => p.dataset.tab === name);
+  }
+
+  function changed() {
+    ticket = null;
+    parts.run.disabled = true;
+    const count = parts.text.value.split("\n").length;
+    parts.lines.textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+    parts.lines.scrollTop = parts.text.scrollTop;
+    try { sessionStorage.setItem("kidepolku.studio.study", parts.text.value); } catch { /* Kept in the page only. */ }
+    hint();
+  }
+
+  function hint() {
+    const before = parts.text.value.slice(0, parts.text.selectionStart);
+    const line = parts.text.value.split("\n")[before.split("\n").length - 1] || "";
+    const word = (line.match(/^\s*([A-Za-z0-9]+)/) || [])[1]?.toLowerCase();
+    const found = options.words[word];
+    parts.hint.replaceChildren();
+    if (!found) {
+      parts.hint.append(say("span", "Put the cursor on a line to read what its word means."));
+      return;
+    }
+    parts.hint.append(raw("b", word), node("span", found[StudioText.lang()]),
+      raw("code", found.example));
+  }
+
+  function explain(out, error) {
+    const box = node("div", "", "error");
+    box.append(raw("span", error.message));
+    const line = Number((error.message.match(/Line (\d+)/) || [])[1]);
+    out.replaceChildren(say("h3", "Change the study first"), box);
+    if (line)
+      out.append(btn(t("Go to line {0}", line), () => {
+        const rows = parts.text.value.split("\n");
+        const start = rows.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+        parts.text.focus();
+        parts.text.setSelectionRange(start, start + (rows[line - 1] || "").length);
+      }));
+  }
+
+  async function check() {
+    const out = tab("check");
+    out.replaceChildren(say("p", "Checking…"));
+    try {
+      const sent = parts.text.value;
+      const review = await api("language-check", { text: sent });
+      if (parts.text.value !== sent) return;
+      ticket = review.ticket;
+      parts.run.disabled = !ticket || !!running;
+      const list = node("ul", "", "fluid-findings");
+      for (const item of review.findings) {
+        const row = node("li", "", item.severity);
+        row.append(say("b", { ok: "OK", warning: "Note", error: "Problem" }[item.severity] || item.severity),
+          raw("span", item.message + (item.severity === "ok" ? "" : " " + (item.fix || ""))));
+        list.append(row);
+      }
+      out.replaceChildren(say("h3", ticket ? "Ready to run" : "Change the study first"), list);
+      if (review.engines.length) {
+        const line = node("p");
+        line.append(say("span", "Engines"), document.createTextNode(": "), raw("b", review.engines.join(", ")));
+        out.append(line);
+      }
+      if (review.missing.length) {
+        const line = node("p", "", "error");
+        line.append(say("span", "Not installed"), document.createTextNode(": "), raw("b", review.missing.join(", ")));
+        out.append(line);
+      }
+      const full = node("details");
+      full.append(say("summary", "The study with every default written out"), raw("pre", review.text),
+        btn("Use this text", () => { parts.text.value = review.text; changed(); }));
+      out.append(full);
+    } catch (e) { explain(out, e); }
+  }
+
+  function engines() {
+    const wide = /^\s*study\s*:\s*(simulation|fluid)\s*$/im.test(parts.text.value);
+    const names = wide ? ["LAMMPS", "OpenMM", "GROMACS"]
+      : Object.keys(options.engines).filter((n) => !["LAMMPS", "OpenMM", "GROMACS"].includes(n));
+    const written = (parts.text.value.match(/^\s*engine\s*:\s*(\S+)/im) || [])[1]?.toLowerCase();
+    if (!names.includes(engine))
+      engine = names.find((n) => n.toLowerCase() === written) || (wide ? "LAMMPS" : "PySCF");
+    return names;
+  }
+
+  async function native() {
+    const out = tab("native");
+    const row = node("div", "", "lang-engines");
+    for (const name of engines()) {
+      const b = raw("button", name, "light");
+      b.type = "button";
+      b.setAttribute("aria-pressed", name === engine);
+      b.onclick = () => { engine = name; native(); };
+      row.append(b);
+    }
+    const body = node("div");
+    out.replaceChildren(say("h3", "Native files of one engine"), row, body);
+    body.append(say("p", "Translating…"));
+    let found;
+    try { found = await api("language-translate", { text: parts.text.value, engine }); }
+    catch (e) {
+      const box = node("div", "", "error");
+      box.append(raw("span", e.message));
+      body.replaceChildren(box, say("p", "Nothing is replaced silently. Change the study or choose another engine."));
+      return;
+    }
+    const table = node("table");
+    const head = node("tr");
+    head.append(...["Word", "Value", "File", "Native line"].map((h) => say("th", h)));
+    table.append(head);
+    for (const e of found.ledger) {
+      const line = node("tr");
+      line.append(raw("td", e.word), raw("td", e.value), raw("td", e.file), raw("td", e.native));
+      table.append(line);
+    }
+    const scroll = node("div", "", "lang-table");
+    scroll.append(table);
+    const files = node("div", "", "lang-files");
+    for (const f of found.files) {
+      const item = node("details");
+      const head = node("summary");
+      head.append(raw("b", f.name), say("span", "{0} characters", f.size.toLocaleString("en-US")));
+      item.append(head, raw("pre", f.text));
+      if (f.text.length < f.size) item.append(say("p", "Only the start is shown. The run folder holds the whole file."));
+      else item.append(btn("Save this file", () => download(f.name, f.text)));
+      files.append(item);
+    }
+    body.replaceChildren(say("p", "Each word of the study and the native line that carries it."), scroll,
+      say("h4", "Files"), files, say("h4", "Commands"), raw("pre", found.commands.join("\n")));
+  }
+
+  function results(out, data) {
+    last = data;
+    const names = data.results.map((r) => r.engine);
+    out.replaceChildren(say("h3", "Results"));
+    const rows = [...new Set(data.results.flatMap((r) => r.values.map((v) => v.name)))];
+    if (rows.length) {
+      const table = node("table");
+      const head = node("tr");
+      head.append(say("th", "Quantity"), ...names.map((n) => raw("th", n)), say("th", "Unit"));
+      table.append(head);
+      for (const name of rows) {
+        const row = node("tr");
+        let unit = "";
+        row.append(node("th", name[0].toUpperCase() + name.slice(1)));
+        for (const r of data.results) {
+          const v = r.values.find((x) => x.name === name);
+          unit = v?.unit || unit;
+          row.append(raw("td", v ? StudioFluids.plain(v.value, v.uncertainty) : "–"));
+        }
+        row.append(raw("td", unit === "1" ? "" : unit));
+        table.append(row);
+      }
+      const scroll = node("div", "", "fluid-table");
+      scroll.append(table);
+      out.append(scroll);
+      if (data.results.some((r) => data.plots[r.engine] && r.values.some((v) => v.uncertainty === null)))
+        out.append(say("p", "A value without ± drifted or has too few independent samples. Run longer."));
+    }
+    for (const f of data.failures) {
+      const box = node("div", "", "error");
+      box.append(raw("b", f.engine), document.createTextNode(" "), say("span", "did not finish."), raw("p", f.message));
+      out.append(box);
+    }
+    for (const f of data.left_out || []) {
+      const box = node("div", "", "lang-note");
+      box.append(raw("b", f.engine), document.createTextNode(" "), say("span", "was left out."), raw("p", f.reason));
+      out.append(box);
+    }
+    const compared = data.comparison || [];
+    if (compared.length) {
+      const worst = compared.reduce((a, b) => Math.abs(b.combined_errors) > Math.abs(a.combined_errors) ? b : a);
+      const z = Math.abs(worst.combined_errors);
+      out.append(node("p", t("Largest difference between engines: {0} combined standard errors.", z.toFixed(1)) +
+        (z > 4 ? " " + t("This is more than chance allows. Do not pool these results.") : ""), z > 4 ? "error" : ""));
+    }
+    const energies = data.results.map((r) => r.values.find((v) => v.name === "total energy")).filter(Boolean);
+    if (energies.length > 1) {
+      const all = energies.map((v) => v.value);
+      const gap = Math.max(...all) - Math.min(...all);
+      out.append(node("p", t("Total energies of the engines differ by at most {0} kJ/mol.", gap.toPrecision(2)),
+        gap > 0.05 ? "error" : ""));
+    }
+    for (const [name, checks] of Object.entries(data.checks)) {
+      const item = node("details");
+      const head = node("summary");
+      head.append(raw("b", name), document.createTextNode(" "), say("span", "starting energy against the independent reference (kJ/mol)"));
+      const table = node("table");
+      const top = node("tr");
+      top.append(...["Term", "Engine", "Reference", "Allowed difference"].map((h) => say("th", h)));
+      table.append(top);
+      for (const c of checks) {
+        const row = node("tr");
+        row.append(node("th", c.term), raw("td", c.engine.toFixed(4)), raw("td", c.reference.toFixed(4)), raw("td", c.tolerance.toFixed(4)));
+        table.append(row);
+      }
+      const scroll = node("div", "", "fluid-table");
+      scroll.append(table);
+      item.append(head, scroll);
+      out.append(item);
+    }
+    const drawn = names.filter((n) => data.plots[n]);
+    if (drawn.length) {
+      const known = Object.keys(data.plots[drawn[0]].series.columns);
+      const metric = node("select");
+      for (const [key, label] of Object.entries(metrics))
+        if (known.includes(key)) metric.add(new Option(t(label), key));
+      metric.setAttribute("aria-label", t("Plotted quantity"));
+      const graph = node("div");
+      graph.dir = "ltr";
+      metric.onchange = () => graph.replaceChildren(StudioFluids.lines(drawn.map((n) => {
+        const c = data.plots[n].series.columns;
+        return { name: n, color: StudioFluids.colors[n], dash: StudioFluids.dashes[n], xs: c.time_ps, ys: c[metric.value] };
+      }), t("Time (ps)"), t(metrics[metric.value]), false));
+      out.append(metric, graph);
+      metric.onchange();
+      const stages = data.plots[drawn[0]].series.stages;
+      if (stages.length > 1) {
+        const line = node("p");
+        line.append(say("span", "Stages"), document.createTextNode(": "),
+          raw("span", stages.map((s) => s.name + " " + Number(s.start.toPrecision(6)) + " ps →").join("  ")));
+        out.append(line);
+      }
+      const pairs = drawn.filter((n) => data.plots[n].rdf?.r.length);
+      if (pairs.length) {
+        const box = node("div");
+        box.dir = "ltr";
+        box.append(StudioFluids.lines(pairs.map((n) => ({ name: n, color: StudioFluids.colors[n],
+          dash: StudioFluids.dashes[n], xs: data.plots[n].rdf.r, ys: data.plots[n].rdf.g })),
+          t("Distance (nm)"), t("Radial distribution g(r)")));
+        out.append(box);
+      }
+    }
+    for (const r of data.results) {
+      const item = node("details");
+      const head = node("summary");
+      head.append(raw("b", r.engine), document.createTextNode(" "), say("span", "methods and notes"));
+      item.append(head, raw("pre", r.notes.join("\n")));
+      out.append(item);
+    }
+    const actions = node("div", "", "fluid-actions");
+    actions.append(
+      btn("Open its text in the editor", () => { parts.text.value = data.text; changed(); parts.text.focus(); }),
+      btn("Save results JSON", () => download("study-" + data.id + ".json", { results: data.results,
+        failures: data.failures, left_out: data.left_out, comparison: data.comparison, checks: data.checks })));
+    const where = node("p");
+    where.append(say("span", "All samples, structures and engine files are in"), document.createTextNode(" "), raw("code", data.folder));
+    out.append(actions, where);
+  }
+
+  async function follow(job) {
+    const me = {};
+    running = job;
+    watcher = me;
+    parts.run.disabled = true;
+    const out = tab("results");
+    const box = node("div", "", "fluid-running");
+    box.setAttribute("role", "status");
+    const clock = node("p");
+    const stop = btn("Stop", async () => {
+      stop.disabled = true;
+      stop.textContent = t("Stopping…");
+      try { await api("language-stop", { job }); } catch (e) { out.append(failure(e)); }
+    });
+    box.append(say("h3", "Running locally"), clock, stop);
+    out.replaceChildren(box);
+    while (watcher === me) {
+      let data;
+      try { data = await api("language-result", { job }); }
+      catch (e) {
+        if (watcher !== me) return;
+        running = watcher = null;
+        const error = node("div", "", "error");
+        error.append(raw("span", e.message));
+        out.replaceChildren(say("h3", "The run did not finish"), error);
+        break;
+      }
+      if (watcher !== me) return;
+      if (!data.running) {
+        running = watcher = null;
+        if (data.stopped) out.replaceChildren(say("h3", "Stopped"), raw("p", data.message));
+        else results(out, data);
+        reload();
+        break;
+      }
+      clock.textContent = t("{0} s so far. The run continues while Studio is open.", data.seconds);
+      await new Promise((r) => setTimeout(r, 800));
+    }
+    parts.run.disabled = !ticket;
+  }
+
+  async function run() {
+    if (!ticket || running) return;
+    parts.run.disabled = true;
+    const sent = ticket;
+    ticket = null;
+    try { follow((await api("language-run", { ticket: sent })).job); }
+    catch (e) { explain(tab("check"), e); }
+  }
+
+  function reference() {
+    const out = [...parts.panels.children].find((p) => p.dataset.tab === "words");
+    const kind = (parts.text.value.match(/^\s*study\s*:\s*(\w+)/im) || [])[1]?.toLowerCase();
+    const select = node("select");
+    select.setAttribute("aria-label", t("Kind of study"));
+    for (const k of options.kinds) select.add(new Option(k, k));
+    select.value = options.kinds.includes(kind) ? kind : options.kinds[0];
+    const list = node("dl", "", "lang-words");
+    const fill = () => list.replaceChildren(...Object.entries(options.words)
+      .filter(([, w]) => w.kinds[0] === "*" || w.kinds.includes(select.value))
+      .flatMap(([word, w]) => {
+        const head = node("dt");
+        head.append(raw("b", word), raw("code", w.example));
+        return [head, node("dd", w[StudioText.lang()])];
+      }));
+    select.onchange = fill;
+    fill();
+    out.replaceChildren(say("h3", "Words of the language"), select, list);
+  }
+
+  function saved() {
+    const out = [...parts.panels.children].find((p) => p.dataset.tab === "saved");
+    out.replaceChildren(say("h3", "Finished studies"));
+    if (!options.saved.length) out.append(say("p", "Nothing has run yet."));
+    for (const item of options.saved) {
+      const b = raw("button", item.id + " · " + item.title, "link");
+      b.type = "button";
+      b.onclick = async () => {
+        if (running) return;
+        const target = tab("results");
+        target.replaceChildren(say("p", "Opening…"));
+        try { results(target, await api("language-open", { id: item.id })); }
+        catch (e) { target.replaceChildren(failure(e)); }
+      };
+      out.append(b);
+    }
+    out.append(say("h3", "Input files"),
+      say("p", "A study can name these files: XYZ, SDF, MOL, PDB, or a basis set in the NWChem format."));
+    const list = node("ul", "", "lang-inputs");
+    for (const name of options.files) list.append(raw("li", name));
+    out.append(options.files.length ? list : say("p", "No files yet. Use Add file."));
+  }
+
+  async function reload() {
+    try { options = await api("language-options"); } catch { return; }
+    saved();
+    reference();
+  }
+
+  function pickFile(accept, fn) {
+    const input = node("input");
+    Object.assign(input, { type: "file", accept });
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      try { await fn(file.name, await file.text()); }
+      catch (e) { explain(tab("check"), e); }
+    };
+    input.click();
+  }
+
+  function build() {
+    const root = $("language");
+    const side = node("section", "", "lang-side");
+    const out = node("section", "", "lang-out");
+    side.setAttribute("aria-label", t("Study"));
+    out.setAttribute("aria-label", t("Answers"));
+    const top = node("div", "", "lang-top");
+    const start = node("select");
+    start.id = "study-template";
+    start.setAttribute("aria-label", t("Start from an example"));
+    start.add(new Option(t("Start from an example"), ""));
+    for (const name of Object.keys(options.templates))
+      start.add(new Option(t(titles[name] || name), name));
+    start.onchange = () => {
+      if (start.value) { parts.text.value = options.templates[start.value]; changed(); reference(); }
+      start.value = "";
+    };
+    top.append(start,
+      btn("Open study", () => pickFile(".study,.txt", (_, text) => { parts.text.value = text; changed(); reference(); })),
+      btn("Save study", () => download("mine.study", parts.text.value)),
+      btn("Add file", () => pickFile(".xyz,.sdf,.mol,.pdb,.nw", async (name, text) => {
+        options.files = (await api("language-file", { name, text })).files;
+        saved();
+        tab("saved");
+      })));
+    const editor = node("div", "", "lang-editor");
+    editor.dir = "ltr";
+    parts.lines = raw("pre", "1");
+    parts.lines.setAttribute("aria-hidden", "true");
+    parts.text = node("textarea", "", "raw");
+    Object.assign(parts.text, { id: "study-text", spellcheck: false, wrap: "off", dir: "ltr", autocapitalize: "off" });
+    parts.text.setAttribute("aria-label", t("Text of the study"));
+    parts.text.setAttribute("aria-describedby", "study-hint");
+    editor.append(parts.lines, parts.text);
+    parts.hint = node("div", "", "lang-hint");
+    parts.hint.id = "study-hint";
+    const actions = node("div", "", "lang-actions");
+    parts.run = btn("Run study", run, "primary");
+    parts.run.id = "study-run";
+    const checkButton = btn("Check", check);
+    checkButton.id = "study-check";
+    const nativeButton = btn("Show native files", native);
+    nativeButton.id = "study-native";
+    actions.append(checkButton, nativeButton, parts.run);
+    side.append(say("h1", "Kidepolku language"),
+      say("p", "Write the study once. It is translated for each engine and checked before it runs."),
+      top, editor, parts.hint, actions);
+    parts.tabs = node("div", "", "lang-tabs");
+    parts.tabs.setAttribute("role", "tablist");
+    parts.panels = node("div", "", "lang-panels");
+    for (const [name, label] of [["check", "Check"], ["native", "Native files"], ["results", "Results"],
+      ["words", "Words"], ["saved", "Saved"]]) {
+      const b = btn(label, () => name === "native" ? native() : tab(name), "");
+      b.setAttribute("role", "tab");
+      b.dataset.tab = name;
+      const p = node("div", "", "lang-panel");
+      p.setAttribute("role", "tabpanel");
+      p.dataset.tab = name;
+      parts.tabs.append(b);
+      parts.panels.append(p);
+    }
+    out.append(parts.tabs, parts.panels);
+    root.replaceChildren(side, out);
+    parts.panels.children[2].append(say("h3", "No results yet"), say("p", "Check the study, then run it."));
+    parts.text.oninput = changed;
+    parts.text.onscroll = () => { parts.lines.scrollTop = parts.text.scrollTop; };
+    for (const name of ["click", "keyup", "focus"]) parts.text.addEventListener(name, hint);
+    parts.text.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.ctrlKey || e.metaKey) {
+        if (e.key === "Enter") { e.preventDefault(); check(); }
+        return;
+      }
+      const at = parts.text.selectionStart;
+      const line = parts.text.value.slice(0, at).split("\n").pop();
+      const indent = line.match(/^\s*/)[0];
+      if (!indent || !line.trim()) return;
+      e.preventDefault();
+      parts.text.setRangeText("\n" + indent, at, parts.text.selectionEnd, "end");
+      changed();
+    });
+    built = true;
+  }
+
+  function first() {
+    try {
+      const kept = sessionStorage.getItem("kidepolku.studio.study");
+      if (kept) return kept;
+    } catch { /* Storage is off. Start from the example. */ }
+    return options.templates.simulation;
+  }
+
+  function close() {
+    $("language").hidden = true;
+    $("language-tab").classList.remove("current");
+    $("work").classList.add("current");
+    document.body.classList.remove("writing");
+  }
+
+  async function open(text) {
+    if ($("modal").open) $("modal").close();
+    $("language").hidden = false;
+    $("language-tab").classList.add("current");
+    $("work").classList.remove("current");
+    document.body.classList.add("writing");
+    if (!built) {
+      if (demo) {
+        $("language").replaceChildren(node("p", "Start the installed app to write a study."), raw("pre", "kidepolku studio"));
+        return;
+      }
+      $("language").replaceChildren(node("p", "Loading…"));
+      try { options = await api("language-options"); }
+      catch (e) { $("language").replaceChildren(failure(e)); return; }
+      build();
+      parts.text.value = typeof text === "string" ? text : first();
+      changed();
+      reference();
+      saved();
+      tab("check").append(say("h3", "Start here"),
+        say("p", "Change the example on the left, or write your own study. Then press Check."),
+        say("p", "Any molecule can be written as a table, as SMILES or as an SDF file. A method that an engine does not have is refused, never replaced."));
+    } else if (typeof text === "string") {
+      parts.text.value = text;
+      changed();
+      reference();
+    }
+  }
+
+  function redraw() {
+    if (!built) return;
+    // The labels hold translated text, so the page is built again in the new language.
+    const text = parts.text.value;
+    const shown = [...parts.tabs.children].find((b) => b.getAttribute("aria-selected") === "true").dataset.tab;
+    const checked = !!parts.panels.children[0].querySelector(".fluid-findings, .error");
+    built = false;
+    build();
+    parts.text.value = text;
+    changed();
+    reference();
+    saved();
+    tab("check").append(say("p", "Change the example on the left, or write your own study. Then press Check."));
+    if (last) results(parts.panels.children[2], last);
+    const next = () => { if (shown === "native") native(); else tab(shown); };
+    if (checked) check().then(next);
+    else next();
+    if (running) follow(running);
+  }
+
+  function init() {
+    $("language-tab").disabled = false;
+    $("language-tab").onclick = () => open();
+    $("work").addEventListener("click", close);
+  }
+  return { init, open, close, redraw };
+})();

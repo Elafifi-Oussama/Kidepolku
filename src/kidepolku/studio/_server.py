@@ -33,6 +33,7 @@ from ._engines import argon_check, argon_inputs, engine_inventory
 from ._fluids import FluidStudies
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
+from ._language import LanguageStudies
 from ._ligand import ligand_preparation
 from ._peptide import PeptideReviews, recorded_startup
 from ._pocket import pocket_report
@@ -64,6 +65,8 @@ _ASSETS = {
     "/gromacs.js": ("gromacs.js", "text/javascript"),
     "/engines.js": ("engines.js", "text/javascript"),
     "/fluids.js": ("fluids.js", "text/javascript"),
+    "/language.js": ("language.js", "text/javascript"),
+    "/arabic.js": ("arabic.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
@@ -108,6 +111,7 @@ class Session:
         self.water_reviews = WaterReviews()
         self.peptide_reviews = PeptideReviews()
         self.fluids = FluidStudies(root)
+        self.language = LanguageStudies(root, offline)
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -118,6 +122,11 @@ class Session:
         for page in _sample_pages():
             item = page.matches[0]
             self.samples[str(item.cid)] = Candidate(page, item, True)
+
+    @property
+    def _studying(self) -> bool:
+        """Report whether a study from either page is using the computer."""
+        return self.fluids.active or self.language.active
 
     def _remember(self, page: CompoundSearch) -> list[Data]:
         rows = []
@@ -155,7 +164,7 @@ class Session:
                 raise ValueError(plan.preview["reason"])
             if (
                 self.check_lock.locked()
-                or self.fluids.active
+                or self._studying
                 or any(not task.done() for task in self.runs.values())
             ):
                 raise ValueError("Another local run is active. Wait for it to finish.")
@@ -239,13 +248,14 @@ class Session:
                 return docking(data, self.root, cache, self.docked)
             finally:
                 self.dock_lock.release()
-        if action.startswith("fluid-"):
-            if action == "fluid-run":
+        if action.startswith(("fluid-", "language-")):
+            if action in ("fluid-run", "language-run"):
                 with self.lock:
                     busy = any(not task.done() for task in self.runs.values())
-                if busy or self.fluids.active or self.check_lock.locked():
+                if busy or self._studying or self.check_lock.locked():
                     raise ValueError("Another local run is active. Wait for it to finish.")
-            return self.fluids.dispatch(action, data, self.pool)
+            pages = self.fluids if action.startswith("fluid-") else self.language
+            return pages.dispatch(action, data, self.pool)
         if action == "engine-inventory" and not data:
             return engine_inventory()
         if action == "argon-inputs":
@@ -258,7 +268,7 @@ class Session:
             try:
                 with self.check_lock:
                     with self.lock:
-                        if self.fluids.active or any(
+                        if self._studying or any(
                             not task.done() for task in self.runs.values()
                         ):
                             raise ValueError("Wait for the current calculation to finish.")
@@ -560,9 +570,15 @@ class _Handler(BaseHTTPRequestHandler):
         limit = 8192
         if self.path in ("/api/import", "/api/project-edit"):
             limit = 24576
-        elif self.path == "/api/peptide-review":
+        elif self.path in ("/api/peptide-review", "/api/language-check") or (
+            self.path == "/api/language-translate"
+        ):
             limit = 196608
-        elif self.path in ("/api/analyze", "/api/prepare-protein"):
+        elif self.path in (
+            "/api/analyze",
+            "/api/prepare-protein",
+            "/api/language-file",
+        ):
             limit = 6 * 1024**2
         length = self.headers.get("Content-Length", "")
         if (
@@ -609,6 +625,7 @@ class Studio(ThreadingHTTPServer):
         """Let an explicitly started calculation finish before exiting."""
         super().server_close()
         self.session.fluids.stop_all()
+        self.session.language.stop_all()
         self.session.pool.shutdown(wait=True)
 
 

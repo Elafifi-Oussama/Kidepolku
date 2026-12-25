@@ -30,6 +30,7 @@ const paths = {
   list: "M4 5h.01M4 12h.01M4 19h.01M9 5h12M9 12h12M9 19h12",
   sliders: "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7ZM13 10h4v4h-4ZM7 16h4v4H7Z",
   monitor: "M2 4h20v13H2ZM12 17v4M8 21h8",
+  code: "M8 6 2 12l6 6m8-12 6 6-6 6M14 4l-4 16",
   close: "M6 6l12 12M6 18 18 6",
   check: "M4 12l5 5L20 6",
 };
@@ -2226,7 +2227,9 @@ async function init() {
   examples();
   await choose(rows[0]);
   StudioModes.init();
+  if (!demo) StudioLanguage.init();
 }
+if (typeof StudioText !== "undefined") StudioText.init();
 init().catch((err) => {
   $("message").textContent = err.message;
   $("status").textContent = "Disconnected";

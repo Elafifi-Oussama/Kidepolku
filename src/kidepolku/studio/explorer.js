@@ -259,7 +259,7 @@ const Explorer = (() => {
       style = next;
       selected = null;
       for (const b of mode.children)
-        b.setAttribute("aria-pressed", b.textContent === style);
+        b.setAttribute("aria-pressed", b.dataset.style === style);
       hydrogen.hidden = style === "Ribbon" || !r.symbols.includes("H");
       hydrogen.setAttribute("aria-pressed", hydrogens);
       note.textContent =
@@ -284,7 +284,9 @@ const Explorer = (() => {
     for (const name of protein
       ? ["Ribbon", "Ball & stick", "Space fill", "Surface"]
       : ["Space fill", "Ball & stick", "Surface"]) {
-      mode.append(btn(name, () => choose(name)));
+      const b = btn(name, () => choose(name));
+      b.dataset.style = name;
+      mode.append(b);
     }
     const plus = btn("+", () => viewer.zoom(1.18));
     const minus = btn("−", () => viewer.zoom(1 / 1.18));

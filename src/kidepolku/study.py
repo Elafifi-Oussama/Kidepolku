@@ -235,6 +235,13 @@ reviewed: no
 }
 
 
+def words() -> dict[str, dict[str, Any]]:
+    """Return every word with an example and its meaning in English and Arabic."""
+    file = Path(__file__).with_name("data") / "words.json"
+    found: dict[str, dict[str, Any]] = json.loads(file.read_text(encoding="utf-8"))
+    return found
+
+
 @dataclass(frozen=True)
 class StudyResult:
     """Named values from one engine, with its original files kept in directory."""
@@ -1199,7 +1206,7 @@ def _check_simulation(study: Study, report: Report) -> None:
         report.passed(
             "molecule",
             f"{n} × {kind.name}, {len(kind.sites)} atoms, {kind.mass:.6g} g/mol, "
-            f"{kind.charge:+.3g} e, {fixed} fixed distances. {kind.source}.",
+            f"{round(kind.charge)} e, {fixed} fixed distances. {kind.source}.",
         )
     sides = " × ".join(f"{x:.4g}" for x in setup.box)
     density = setup.density(math.prod(setup.box))

@@ -1,0 +1,591 @@
+{
+ "study": {
+  "kinds": [
+   "*"
+  ],
+  "place": "study",
+  "example": "simulation",
+  "en": "The kind of study. simulation takes any mixture of molecules. The others are energy, optimize, frequencies, infrared, fluid, solution and protein.",
+  "ar": "نوع الدراسة. simulation يقبل أي خليط من الجزيئات. الأنواع الأخرى: energy وoptimize وfrequencies وinfrared وfluid وsolution وprotein."
+ },
+ "engine": {
+  "kinds": [
+   "*"
+  ],
+  "place": "study",
+  "example": "all",
+  "en": "The program that calculates. Write one name, or all to run every installed engine that can express the study and compare them.",
+  "ar": "البرنامج الذي ينفّذ الحساب. اكتب اسماً واحداً، أو all لتشغيل كل محرك مثبت يستطيع التعبير عن الدراسة ثم مقارنتها."
+ },
+ "seed": {
+  "kinds": [
+   "simulation",
+   "fluid",
+   "solution",
+   "protein"
+  ],
+  "place": "study",
+  "example": "42",
+  "en": "A whole number that fixes the random choices, so a study can be repeated.",
+  "ar": "عدد صحيح يثبّت الاختيارات العشوائية حتى يمكن تكرار الدراسة."
+ },
+ "cores": {
+  "kinds": [
+   "simulation",
+   "fluid",
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "4",
+  "en": "Processor cores for each engine.",
+  "ar": "عدد أنوية المعالج لكل محرك."
+ },
+ "molecule": {
+  "kinds": [
+   "simulation",
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "block",
+  "example": "molecule water: 500",
+  "en": "A molecule with your own name and the number of copies. The indented lines say what it is: model, or smiles, or file, or atoms. In a molecular calculation, a name such as water or a file such as mine.xyz.",
+  "ar": "جزيء باسم تختاره وعدد نسخه. تحدد الأسطر المزاحة ماهيته: model أو smiles أو file أو atoms. وفي الحساب الجزيئي: اسم مثل water أو ملف مثل mine.xyz."
+ },
+ "model": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "molecule",
+  "example": "SPC/E",
+  "en": "A named rigid water: SPC/E, SPC or TIP3P. In a fluid study, the published parameters of the substance.",
+  "ar": "ماء صلب معروف بالاسم: SPC/E أو SPC أو TIP3P. وفي دراسة fluid هو مجموعة المعاملات المنشورة للمادة."
+ },
+ "smiles": {
+  "kinds": [
+   "simulation",
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "molecule",
+  "example": "CCO",
+  "en": "The chemical graph as text. It needs a force field in a simulation. In a molecular calculation it gives a starting shape.",
+  "ar": "البنية الكيميائية مكتوبة نصاً. تحتاج إلى مجال قوة في المحاكاة، وتعطي شكلاً ابتدائياً في الحساب الجزيئي."
+ },
+ "file": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "ligand.sdf",
+  "en": "An SDF file with one molecule and its bonds, beside the study.",
+  "ar": "ملف SDF فيه جزيء واحد مع روابطه، موضوع بجانب الدراسة."
+ },
+ "forcefield": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "openff-2.2.1",
+  "en": "The OpenFF release that supplies every parameter for smiles or file. No default is chosen for you.",
+  "ar": "إصدار OpenFF الذي يعطي كل المعاملات مع smiles أو file. لا يُختار لك أي إصدار تلقائياً."
+ },
+ "charges": {
+  "kinds": [
+   "simulation",
+   "solution"
+  ],
+  "place": "molecule",
+  "example": "AM1-BCC",
+  "en": "How partial charges are made: AM1-BCC, which OpenFF was fitted with, or the faster Gasteiger.",
+  "ar": "طريقة حساب الشحنات الجزئية: AM1-BCC التي ضُبط عليها OpenFF، أو Gasteiger الأسرع."
+ },
+ "atoms": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "molecule",
+  "example": "atoms: element charge[e] sigma[nm] epsilon[kJ/mol]",
+  "en": "In a molecule, a table with one atom per line. Each column has its unit in brackets. In a fluid study, the number of atoms.",
+  "ar": "داخل الجزيء: جدول فيه ذرة في كل سطر، ووحدة كل عمود بين قوسين. وفي دراسة fluid: عدد الذرات."
+ },
+ "bonds": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "bonds: length[nm] k[kJ/mol/nm2]",
+  "en": "Two atom names, a length and a force constant for k/2 (r − r0)². Write fixed for a rigid bond.",
+  "ar": "اسما ذرتين ثم الطول وثابت القوة في k/2 (r − r0)². اكتب fixed لرابطة صلبة."
+ },
+ "angles": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "angles: angle[deg] k[kJ/mol/rad2]",
+  "en": "Three atom names, an angle and a constant for k/2 (θ − θ0)².",
+  "ar": "أسماء ثلاث ذرات ثم الزاوية والثابت في k/2 (θ − θ0)²."
+ },
+ "dihedrals": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "dihedrals: n phase[deg] k[kJ/mol]",
+  "en": "Four atom names and one cosine term k [1 + cos(nφ − phase)]. Repeat the atoms for more terms.",
+  "ar": "أسماء أربع ذرات وحد جيب تمام واحد k [1 + cos(nφ − phase)]. كرر الذرات لإضافة حدود أخرى."
+ },
+ "impropers": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "impropers: n phase[deg] k[kJ/mol]",
+  "en": "The same cosine term for four atoms that are not a chain.",
+  "ar": "حد جيب التمام نفسه لأربع ذرات لا تشكل سلسلة."
+ },
+ "box": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "3 3 6 nm",
+  "en": "One side or three sides of a rectangular periodic box. Give either box or density.",
+  "ar": "ضلع واحد أو ثلاثة أضلاع لصندوق دوري قائم الزوايا. اكتب إما box أو density."
+ },
+ "density": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "study",
+  "example": "0.997 g/cm3",
+  "en": "The starting density. It sets a cubic box from the masses.",
+  "ar": "الكثافة الابتدائية. تُحسب منها أبعاد صندوق مكعب اعتماداً على الكتل."
+ },
+ "coordinates": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "start.xyz",
+  "en": "An XYZ file in ångström with all atoms in the order of the study. Without it, molecules are placed on a grid.",
+  "ar": "ملف XYZ بالأنغستروم فيه كل الذرات بترتيب الدراسة. من دونه توزَّع الجزيئات على شبكة."
+ },
+ "cutoff": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "1 nm",
+  "en": "The distance where direct interactions end. Half the shortest side must be larger.",
+  "ar": "المسافة التي ينتهي عندها التفاعل المباشر. يجب أن يكون نصف أقصر ضلع أكبر منها."
+ },
+ "vdw": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "cut",
+  "en": "cut ends the Lennard-Jones potential at the cutoff. shift also moves it to zero there.",
+  "ar": "‏cut يقطع جهد لينارد-جونز عند المسافة، وshift يزيحه أيضاً حتى يصبح صفراً هناك."
+ },
+ "tail": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "yes",
+  "en": "Adds the average Lennard-Jones energy and pressure beyond the cutoff. The default is yes with cut and no with shift.",
+  "ar": "يضيف متوسط طاقة لينارد-جونز وضغطها بعد مسافة القطع. القيمة التلقائية yes مع cut وno مع shift."
+ },
+ "coulomb": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "pme",
+  "en": "Long-range charges on a mesh. pme is the only choice.",
+  "ar": "الشحنات بعيدة المدى على شبكة. الخيار الوحيد هو pme."
+ },
+ "accuracy": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "1e-5",
+  "en": "The relative error of the Coulomb mesh. Use 1e-5 for production.",
+  "ar": "الخطأ النسبي لشبكة كولوم. استعمل 1e-5 في الحسابات النهائية."
+ },
+ "mixing": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "Lorentz-Berthelot",
+  "en": "The rule for pairs of unlike atoms: Lorentz-Berthelot or geometric.",
+  "ar": "قاعدة أزواج الذرات المختلفة: Lorentz-Berthelot أو geometric."
+ },
+ "pairs14": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "0.5 0.8333",
+  "en": "Factors of Lennard-Jones and Coulomb for atoms three bonds apart. OpenFF brings its own.",
+  "ar": "عاملا لينارد-جونز وكولوم للذرات التي تفصلها ثلاث روابط. يحدد OpenFF عوامله بنفسه."
+ },
+ "ensemble": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "stage",
+  "example": "NPT",
+  "en": "NVE keeps the energy, NVT the temperature, NPT temperature and pressure.",
+  "ar": "‏NVE يثبّت الطاقة، وNVT درجة الحرارة، وNPT درجة الحرارة والضغط."
+ },
+ "temperature": {
+  "kinds": [
+   "simulation",
+   "fluid",
+   "solution",
+   "protein"
+  ],
+  "place": "stage",
+  "example": "300 K",
+  "en": "The temperature of the bath and of the starting velocities.",
+  "ar": "درجة حرارة الحمام الحراري والسرعات الابتدائية."
+ },
+ "pressure": {
+  "kinds": [
+   "simulation",
+   "fluid",
+   "solution",
+   "protein"
+  ],
+  "place": "stage",
+  "example": "1 bar",
+  "en": "The target pressure of an NPT stage.",
+  "ar": "الضغط المطلوب في مرحلة NPT."
+ },
+ "thermostat": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "stage",
+  "example": "nose-hoover",
+  "en": "nose-hoover, v-rescale or langevin. Without this line each engine uses its first choice, which the ledger shows.",
+  "ar": "‏nose-hoover أو v-rescale أو langevin. من دون هذا السطر يستعمل كل محرك خياره الأول، ويظهر ذلك في سجل الترجمة."
+ },
+ "barostat": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "stage",
+  "example": "c-rescale",
+  "en": "nose-hoover for LAMMPS, c-rescale for GROMACS, monte-carlo for OpenMM.",
+  "ar": "‏nose-hoover مع LAMMPS، وc-rescale مع GROMACS، وmonte-carlo مع OpenMM."
+ },
+ "coupling": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "stage",
+  "example": "100 fs",
+  "en": "The relaxation time of the thermostat.",
+  "ar": "زمن الاسترخاء لمنظّم الحرارة."
+ },
+ "pcoupling": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "stage",
+  "example": "2 ps",
+  "en": "The relaxation time of the barostat.",
+  "ar": "زمن الاسترخاء لمنظّم الضغط."
+ },
+ "stage": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "block",
+  "example": "stage run: 50 ps",
+  "en": "One part of the run with its length. Its indented lines replace the words of the study. Stages follow each other.",
+  "ar": "جزء من التشغيل مع مدته. تحل أسطره المزاحة محل كلمات الدراسة، وتتوالى المراحل بالترتيب."
+ },
+ "time": {
+  "kinds": [
+   "simulation",
+   "fluid",
+   "solution",
+   "protein"
+  ],
+  "place": "study",
+  "example": "100 ps",
+  "en": "The length of the run when there are no stages.",
+  "ar": "مدة التشغيل عند عدم وجود مراحل."
+ },
+ "timestep": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "study",
+  "example": "2 fs",
+  "en": "The integration step. Use 1 fs or less when bonds with hydrogen can vibrate.",
+  "ar": "خطوة التكامل الزمني. استعمل 1 fs أو أقل إذا كانت روابط الهيدروجين تهتز."
+ },
+ "minimize": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "1000",
+  "en": "The largest number of minimization steps before the first stage. 0 switches it off.",
+  "ar": "أكبر عدد لخطوات خفض الطاقة قبل المرحلة الأولى. القيمة 0 تلغيه."
+ },
+ "sample": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "20 fs",
+  "en": "The time between two rows of temperature, pressure and energy.",
+  "ar": "الزمن بين سطرين من درجة الحرارة والضغط والطاقة."
+ },
+ "frames": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "100",
+  "en": "The number of saved structures in each stage.",
+  "ar": "عدد البنى المحفوظة في كل مرحلة."
+ },
+ "equilibrate": {
+  "kinds": [
+   "simulation",
+   "fluid"
+  ],
+  "place": "study",
+  "example": "20 ps",
+  "en": "The start of the last stage that is left out of the averages. The default is one fifth.",
+  "ar": "بداية المرحلة الأخيرة التي تُستبعد من المتوسطات. القيمة التلقائية خُمس المدة."
+ },
+ "rdf": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "study",
+  "example": "water.O water.O",
+  "en": "Two atoms, each written as molecule.atom, for the radial distribution function.",
+  "ar": "ذرتان بصيغة molecule.atom لحساب دالة التوزيع القطري."
+ },
+ "method": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "B3LYP",
+  "en": "The electronic method: RHF, UHF, PBE, BLYP, PBE0, B3LYP, GFN1-xTB, GFN2-xTB, PM7 or SCC-DFTB.",
+  "ar": "الطريقة الإلكترونية: RHF أو UHF أو PBE أو BLYP أو PBE0 أو B3LYP أو GFN1-xTB أو GFN2-xTB أو PM7 أو SCC-DFTB."
+ },
+ "basis": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "def2-SVP",
+  "en": "A shipped basis set, or a file in the NWChem format such as my.nw. Every number is written into the native input.",
+  "ar": "مجموعة أساس مرفقة، أو ملف بصيغة NWChem مثل my.nw. تُكتب كل أرقامها داخل ملف الإدخال الأصلي."
+ },
+ "charge": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "-1",
+  "en": "The total charge in units of e.",
+  "ar": "الشحنة الكلية بوحدة e."
+ },
+ "multiplicity": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "2",
+  "en": "One plus the number of unpaired electrons.",
+  "ar": "واحد زائد عدد الإلكترونات غير المزدوجة."
+ },
+ "functions": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "spherical",
+  "en": "spherical uses five d functions, cartesian six. The default follows the basis set.",
+  "ar": "‏spherical يستعمل خمس دوال d وcartesian ستاً. القيمة التلقائية تتبع مجموعة الأساس."
+ },
+ "grid": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "99 590",
+  "en": "Radial and angular points for each atom, for density functionals.",
+  "ar": "عدد النقاط القطرية والزاوية لكل ذرة في دوال الكثافة."
+ },
+ "solvent": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "study",
+  "example": "water",
+  "en": "An implicit ALPB solvent, for GFN2-xTB on XTB only.",
+  "ar": "مذيب ضمني من نوع ALPB، مع GFN2-xTB على XTB فقط."
+ },
+ "geometry": {
+  "kinds": [
+   "energy",
+   "optimize",
+   "frequencies",
+   "infrared"
+  ],
+  "place": "block",
+  "example": "geometry: nm",
+  "en": "The atoms with x y z in nanometre, one per line. It replaces molecule and smiles.",
+  "ar": "الذرات مع x y z بالنانومتر، ذرة في كل سطر. يحل محل molecule وsmiles."
+ },
+ "substance": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "argon",
+  "en": "argon, krypton, xenon or methane.",
+  "ar": "‏argon أو krypton أو xenon أو methane."
+ },
+ "compound": {
+  "kinds": [
+   "solution"
+  ],
+  "place": "study",
+  "example": "2519",
+  "en": "The PubChem number of the solute. Find it with: kidepolku search caffeine",
+  "ar": "رقم المذاب في PubChem. ابحث عنه بالأمر: kidepolku search caffeine"
+ },
+ "concentration": {
+  "kinds": [
+   "solution"
+  ],
+  "place": "study",
+  "example": "0.1 mol/L",
+  "en": "The concentration of the solute.",
+  "ar": "تركيز المذاب."
+ },
+ "salt": {
+  "kinds": [
+   "solution",
+   "protein"
+  ],
+  "place": "study",
+  "example": "0",
+  "en": "Pairs of NaCl in a solution study, or mol/L in a protein study.",
+  "ar": "أزواج NaCl في دراسة solution، أو mol/L في دراسة protein."
+ },
+ "structure": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "protein.pdb",
+  "en": "The PDB file with one protein chain.",
+  "ar": "ملف PDB فيه سلسلة بروتين واحدة."
+ },
+ "altloc": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "A",
+  "en": "Which alternate position to keep where the file has several.",
+  "ar": "الموضع البديل الذي يُحتفظ به عند وجود عدة مواضع في الملف."
+ },
+ "rebuild": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "yes",
+  "en": "Allows missing heavy atoms to be modelled.",
+  "ar": "يسمح ببناء الذرات الثقيلة الناقصة."
+ },
+ "ph": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "7",
+  "en": "The pH that decides which groups carry a proton.",
+  "ar": "الأس الهيدروجيني الذي يحدد المجموعات الحاملة للبروتون."
+ },
+ "padding": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "1 nm",
+  "en": "The water between the protein and the box side.",
+  "ar": "سماكة الماء بين البروتين وحافة الصندوق."
+ },
+ "warmup": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "0.2 ps",
+  "en": "The NVT start before the pressure is controlled.",
+  "ar": "بداية NVT قبل ضبط الضغط."
+ },
+ "reviewed": {
+  "kinds": [
+   "protein"
+  ],
+  "place": "study",
+  "example": "yes",
+  "en": "Your approval of the prepared chain. It stays no until you change it.",
+  "ar": "موافقتك على السلسلة المحضّرة. تبقى no حتى تغيّرها."
+ }
+}

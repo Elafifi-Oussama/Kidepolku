@@ -5,9 +5,11 @@ import io
 import os
 import runpy
 import sys
+from difflib import get_close_matches
 from pathlib import Path
 
 from . import Experiment, Simulation, Study, __version__
+from .study import KINDS
 
 
 def _study(args: argparse.Namespace) -> int:
@@ -59,6 +61,27 @@ def _study(args: argparse.Namespace) -> int:
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"Study stopped. {exc}", file=sys.stderr)
         return 2
+    return 0
+
+
+def _words(args: argparse.Namespace) -> int:
+    """Explain the words of the study language in English or Arabic."""
+    from .study import words
+
+    rows = words()
+    chosen = {
+        w: r
+        for w, r in rows.items()
+        if (args.word is None or w == args.word)
+        and (args.kind is None or r["kinds"] == ["*"] or args.kind in r["kinds"])
+    }
+    if not chosen:
+        near = get_close_matches(args.word or "", rows, 1)
+        hint = f" Did you mean {near[0]}?" if near else ""
+        print(f"{args.word}: not a word of this study.{hint}", file=sys.stderr)
+        return 2
+    for word, row in chosen.items():
+        print(f"{word}  ({row['example']})\n  {row[args.lang]}")
     return 0
 
 
@@ -130,6 +153,10 @@ def main() -> int:
         "--set", action="append", default=[], metavar="WORD=VALUE", help="replace one word"
     )
     native.add_argument("--output", type=Path, help="folder for the native files")
+    words = commands.add_parser("words", help="explain the words of a study file")
+    words.add_argument("word", nargs="?")
+    words.add_argument("--kind", choices=KINDS, help="only the words of one kind of study")
+    words.add_argument("--lang", choices=("en", "ar"), default="en", help="English, Arabic")
     job = commands.add_parser("job", help="write a Slurm script without submitting it")
     job.add_argument("path", type=Path)
     job.add_argument("--account", required=True, help="for example project_2001234")
@@ -192,6 +219,8 @@ def main() -> int:
         found = probe() if args.test else inventory()
         print(found)
         return int(args.test and any(x in found for x in (" BROKEN ", " WRONG ")))
+    if args.command == "words":
+        return _words(args)
     if args.command in ("new", "run", "translate", "job"):
         return _study(args)
     if args.command == "search":

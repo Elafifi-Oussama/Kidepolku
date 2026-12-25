@@ -279,7 +279,7 @@ const StudioPocket = (() => {
       if (change) {
         if (!surface) v.removeAllSurfaces();
         for (const b of modes.children)
-          b.setAttribute("aria-pressed", b.textContent === mode);
+          b.setAttribute("aria-pressed", b.dataset.mode === mode);
         key.replaceChildren();
         for (const [name, color] of [
           ["Protein", "#80cce8"],
@@ -329,13 +329,14 @@ const StudioPocket = (() => {
       previous = mode;
       v.render();
     }
-    for (const name of ["Pocket", "Surface", "Protein"])
-      modes.append(
-        btn(name, () => {
-          mode = name;
-          update(...current);
-        }),
-      );
+    for (const name of ["Pocket", "Surface", "Protein"]) {
+      const b = btn(name, () => {
+        mode = name;
+        update(...current);
+      });
+      b.dataset.mode = name;
+      modes.append(b);
+    }
     const minus = btn("−", () => v.zoom(1 / 1.2));
     const plus = btn("+", () => v.zoom(1.2));
     minus.setAttribute("aria-label", "Reduce structure");

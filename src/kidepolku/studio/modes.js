@@ -107,6 +107,7 @@ const StudioModes = (() => {
   }
   function activate(id, save = true) {
     if (!Object.hasOwn(profiles, id) && id !== "water") return;
+    if (document.body.classList.contains("writing")) StudioLanguage.close();
     if (save) remember(id === "water" ? "dynamics" : id);
     $("workspace-picker").close();
     if (selected === id) return;

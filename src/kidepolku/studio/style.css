@@ -2829,3 +2829,90 @@ dd {
   .fluid-work { grid-template-columns:minmax(0,1fr); padding:14px; }
   .fluid-out { border-left:0; padding:18px 0 0; margin-top:16px; border-top:1px solid var(--rule); min-height:0; }
 }
+
+/* The study language */
+#language { flex:1; min-height:0; display:grid; grid-template-columns:minmax(340px,46%) minmax(0,1fr); background:#fff; }
+#language[hidden] { display:none; }
+.writing main, .writing .mobile, .writing #specialty { display:none; }
+.lang-side { display:flex; flex-direction:column; min-height:0; min-width:0; padding:20px 24px; border-inline-end:1px solid var(--rule); }
+.lang-side h1 { font-size:21px; letter-spacing:-.4px; }
+.lang-side > p { color:var(--dim); margin:3px 0 13px; }
+.lang-top { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:11px; }
+.lang-top select, .lang-panel > select { padding:7px 10px; border:1px solid #c7d5df; border-radius:8px; background:#fff; color:var(--ink); min-width:0; max-width:100%; }
+.lang-editor { flex:1; min-height:220px; display:grid; grid-template-columns:auto minmax(0,1fr); border:1px solid #c7d5df; border-radius:10px; overflow:hidden; background:#fbfdfe; }
+.lang-editor:focus-within { outline:3px solid #4796ec; outline-offset:1px; }
+.lang-editor pre, .lang-editor textarea { margin:0; padding:12px 10px; font:13.5px/1.55 ui-monospace, SFMono-Regular, Consolas, "DejaVu Sans Mono", monospace; }
+.lang-editor pre { text-align:right; color:#8092a2; background:var(--mist); overflow:hidden; user-select:none; min-width:30px; }
+.lang-editor textarea { border:0; outline:0; resize:none; width:100%; height:100%; background:transparent; color:var(--ink); tab-size:2; }
+.lang-hint { min-height:62px; padding:9px 2px 7px; font-size:13px; color:var(--dim); display:flex; flex-wrap:wrap; gap:2px 9px; align-content:flex-start; }
+.lang-hint b { color:var(--deep); }
+.lang-hint span { flex:1 1 220px; }
+.lang-hint code, .lang-words code { color:#4b5d6e; background:var(--mist); border-radius:5px; padding:0 6px; overflow-wrap:anywhere; }
+.lang-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.lang-actions .primary { margin-inline-start:auto; width:auto; padding-inline:22px; }
+.lang-out { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.lang-tabs { display:flex; gap:4px; padding:10px 20px 0; border-bottom:1px solid var(--rule); overflow-x:auto; flex:none; }
+.lang-tabs button { padding:10px 13px 11px; color:var(--dim); border-bottom:3px solid transparent; border-radius:8px 8px 0 0; }
+.lang-tabs button[aria-selected=true] { color:var(--deep); border-color:var(--teal); }
+.lang-panels { flex:1; min-height:0; overflow:auto; }
+.lang-panel { padding:20px 24px 30px; }
+.lang-panel h3 { font-size:18px; letter-spacing:-.2px; text-transform:none; color:var(--ink); margin:0 0 9px; }
+.lang-panel h3:not(:first-child) { margin-top:26px; }
+.lang-panel h4 { margin:18px 0 6px; font-size:14px; }
+.lang-panel p { margin:8px 0; overflow-wrap:anywhere; }
+.lang-panel pre { overflow:auto; max-height:420px; white-space:pre; background:var(--mist); border-radius:9px; padding:12px; font:12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, "DejaVu Sans Mono", monospace; text-align:left; }
+.lang-panel details { border-top:1px solid var(--rule); padding:9px 0; }
+.lang-panel summary { cursor:pointer; }
+.lang-panel details .light { margin-top:8px; }
+.lang-panel .error { overflow-wrap:anywhere; margin:8px 0; }
+.lang-panel .link { display:block; padding:5px 0; white-space:normal; text-align:left; }
+.lang-panel > .fluid-chart, .lang-panel .fluid-chart { max-width:720px; }
+.lang-panel .fluid-findings { list-style:none; }
+.lang-panel .fluid-findings b { min-width:58px; }
+.lang-engines { display:flex; flex-wrap:wrap; gap:7px; margin:8px 0 12px; }
+.lang-engines [aria-pressed=true] { background:var(--teal); color:#fff; }
+.lang-table { overflow-x:auto; }
+.lang-table table { border-collapse:collapse; width:100%; font-size:12.5px; }
+.lang-table th { text-align:start; color:var(--dim); padding:6px 9px; border-bottom:1px solid var(--rule); }
+.lang-table td { padding:6px 9px; border-bottom:1px solid var(--rule); vertical-align:top; overflow-wrap:anywhere; text-align:left; }
+.lang-table td:last-child { font-family:ui-monospace, SFMono-Regular, Consolas, "DejaVu Sans Mono", monospace; min-width:200px; }
+.lang-files summary { display:flex; gap:10px; }
+.lang-files summary span { color:var(--dim); }
+.lang-note { background:var(--mist); border-radius:9px; padding:10px 13px; margin:9px 0; }
+.lang-note p { margin:3px 0 0; }
+.lang-words { margin:14px 0 0; }
+.lang-words dt { display:flex; flex-wrap:wrap; gap:9px; margin-top:13px; }
+.lang-words dt b { color:var(--deep); }
+.lang-words dd { margin:2px 0 0; color:#33475a; }
+.lang-inputs { padding-inline-start:20px; }
+@media (max-width:950px) {
+  body.writing { height:auto; min-height:100dvh; }
+  #language { grid-template-columns:minmax(0,1fr); }
+  .lang-side { border-inline-end:0; border-bottom:1px solid var(--rule); padding:14px; }
+  .lang-editor { min-height:330px; }
+  .lang-panels { overflow:visible; }
+  .lang-panel { padding:16px 14px 26px; }
+  .lang-tabs { padding-inline:10px; }
+}
+@media (min-width:1331px) and (max-width:1560px) {
+  header { padding-inline:18px; }
+  nav i { display:none; }
+  nav { gap:2px; }
+  nav button { padding-inline:8px; }
+  .tools { gap:12px; }
+}
+.brand span { white-space:nowrap; }
+.tools { margin-inline-start:12px; }
+/* Right to left. Text, tables and forms turn, while code, numbers and plots do not. */
+#speech { white-space:nowrap; }
+[dir=rtl] :is(.fluid-table th, .fluid-table td, .specialty-tool, .fluid-saved button) { text-align:right; }
+[dir=rtl] .fluid-table :is(td, th:not(:first-child)) { text-align:left; }
+[dir=rtl] .fluid-out { border-left:0; border-right:1px solid var(--rule); padding:0 26px 0 0; }
+[dir=rtl] :is(h1, h2, h3, h4, .brand) { letter-spacing:0; }
+[dir=rtl] .raw { unicode-bidi:isolate; }
+[dir=rtl] :is(p, small, li, dd, .error, .status, #environment, #measure, .setup-note) { unicode-bidi:plaintext; }
+[dir=rtl] :is(i[data-i=arrow], i[data-i=left], i[data-i=right]) svg { transform:scaleX(-1); }
+[dir=rtl] .brand { direction:ltr; }
+[dir=rtl] .lang-panel .raw.link { text-align:right; direction:rtl; }
+[dir=rtl] .fluid-chart > svg { direction:ltr; }
+@media (max-width:850px) { [dir=rtl] .fluid-out { border-right:0; padding:18px 0 0; } }

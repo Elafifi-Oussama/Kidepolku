@@ -31,7 +31,7 @@ const StudioPreparation = (() => {
         .filter(([i, j]) => index.has(i) && index.has(j))
         .map(([i, j]) => [index.get(i), index.get(j)]);
       for (const b of state.children)
-        b.setAttribute("aria-pressed", prepared === (b.textContent === "Prepared"));
+        b.setAttribute("aria-pressed", prepared === (b.dataset.state === "Prepared"));
       const variant = p.templates[residue.value];
       caption.textContent =
         sites.length +
@@ -58,13 +58,14 @@ const StudioPreparation = (() => {
       );
     }
     residue.onchange = draw;
-    for (const text of ["Deposited", "Prepared"])
-      state.append(
-        btn(text, () => {
-          prepared = text === "Prepared";
-          draw();
-        }),
-      );
+    for (const text of ["Deposited", "Prepared"]) {
+      const b = btn(text, () => {
+        prepared = text === "Prepared";
+        draw();
+      });
+      b.dataset.state = text;
+      state.append(b);
+    }
     tools.append(residue, state);
     panel.append(tools, caption, scene);
     draw();

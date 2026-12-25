@@ -19,7 +19,7 @@ from typing import Any
 from .._discovery import engines
 from .._fluid import Stopped
 from ..fluids import MODELS
-from ..study import FLUID, KINDS, Study, StudyRun
+from ..study import FLUID, Study, StudyRun
 
 Data = dict[str, Any]
 _FOLDER = re.compile(r"[0-9]{3,6}")
@@ -169,7 +169,7 @@ class FluidStudies:
             or not all(isinstance(v, str) and len(v) <= 60 for v in words.values())
         ):
             raise ValueError("Use the listed fluid settings.")
-        study = Study(study=KINDS[0], **words)
+        study = Study(study="fluid", **words)
         report = study.check()
         fluid = study.request()
         names = study.engines()

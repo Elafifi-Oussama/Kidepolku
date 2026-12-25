@@ -348,7 +348,8 @@ const StudioFluids = (() => {
           }, "primary");
           actions.append(run);
         }
-        actions.append(btn("Save study file", () => download("fluid.study", review.text)));
+        actions.append(btn("Save study file", () => download("fluid.study", review.text)),
+          btn("Edit as text", () => StudioLanguage.open(review.text)));
         out.append(actions, node("small", "On Linux: kidepolku run fluid.study"));
       } catch (err) { out.replaceChildren(failure(err)); }
     };
@@ -392,5 +393,5 @@ const StudioFluids = (() => {
         node("p", "Choose the state on the left and check it. The same study then runs on LAMMPS, OpenMM or GROMACS, and you can compare them."),
         node("p", "The model is a Lennard-Jones fluid, cut off and shifted at 2.5 σ. It suits noble gases and methane."));
   }
-  return { open };
+  return { open, lines, plain, colors, dashes };
 })();

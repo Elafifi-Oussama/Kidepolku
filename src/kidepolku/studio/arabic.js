@@ -1,0 +1,255 @@
+"use strict";
+
+// The page is written in English. In Arabic, every text that has a translation here is
+// exchanged as it appears. Results, engine messages and study text are never changed.
+const StudioText = (() => {
+  const key = "kidepolku.studio.language";
+  const ar = {
+    // Frame
+    "Studio": "الاستوديو", "Mode": "الوضع", "General": "عام", "All tools": "كل الأدوات",
+    "Workspace": "مساحة العمل", "Language": "اللغة", "Projects": "المشاريع", "Results": "النتائج",
+    "Analyze": "التحليل", "Learn": "التعلّم", "Classroom": "الصف", "Engines": "المحركات",
+    "Connecting": "جارٍ الاتصال", "Offline session": "جلسة دون إنترنت", "Local session": "جلسة محلية",
+    "Offline preview": "معاينة دون إنترنت", "Disconnected": "انقطع الاتصال", "Quick guide": "دليل سريع",
+    "Close": "إغلاق", "Close dialog": "إغلاق النافذة", "Loading…": "جارٍ التحميل…", "Opening…": "جارٍ الفتح…",
+    "Study language": "لغة الدراسة", "Specialist workspace": "مساحة متخصصة",
+    // Compounds
+    "Compounds": "المركبات", "Structure": "البنية", "Calculate": "الحساب", "Search online": "بحث على الإنترنت",
+    "Compounds · Proteins · Peptides · PDB": "مركبات · بروتينات · ببتيدات · PDB", "Import file": "استيراد ملف",
+    "Name": "الاسم", "Formula": "الصيغة", "Match complete name": "مطابقة الاسم الكامل",
+    "Send prefixes to PubChem": "إرسال بداية الكلمة إلى PubChem", "Example library": "مكتبة الأمثلة",
+    "Examples": "أمثلة", "Local examples from PubChem": "أمثلة محلية من PubChem", "Local only": "محلي فقط",
+    "Search compounds": "البحث عن مركبات", "Search": "بحث", "Search suggestions": "اقتراحات البحث",
+    "Previous page": "الصفحة السابقة", "Next page": "الصفحة التالية", "e.g. methane": "مثال: methane",
+    "e.g. CH4": "مثال: CH4", "e.g. CCO": "مثال: CCO", "Recent": "الأحدث", "Example": "مثال", "Cached": "محفوظ",
+    "Local": "محلي", "Prepared here": "حُضّر هنا", "Local geometry": "بنية محلية", "Local model": "نموذج محلي",
+    "Examples and this tab": "الأمثلة وهذه الصفحة", "Local + cached pages": "الصفحات المحلية والمحفوظة",
+    "Local + public PubChem": "محلي مع PubChem العام", "Searching…": "جارٍ البحث…",
+    "Looking up PubChem records. Busy periods can take longer.": "جارٍ البحث في PubChem. قد يطول ذلك وقت الازدحام.",
+    "PubChem busy": "خدمة PubChem مشغولة", "Try again": "إعادة المحاولة", "Search incomplete": "لم يكتمل البحث",
+    "Search related names": "البحث عن أسماء قريبة",
+    "Try another name, check formula capitalization or use SMILES.": "جرّب اسماً آخر، أو راجع الحروف الكبيرة في الصيغة، أو استعمل SMILES.",
+    // Structure
+    "Molecule": "الجزيء", "Compound details": "تفاصيل المركب", "Loading structures…": "جارٍ تحميل البنى…",
+    "Preparing conformer…": "جارٍ تحضير الشكل الفراغي…", "Prepare 3D": "تحضير البنية ثلاثية الأبعاد",
+    "Explore 3D": "استكشاف ثلاثي الأبعاد", "Drag to rotate": "اسحب للتدوير", "Scroll to zoom": "مرّر للتكبير",
+    "Select atoms to measure": "اختر ذرات للقياس", "Atom selection": "اختيار الذرات", "Clear": "مسح",
+    "Atom list": "قائمة الذرات", "Edit atom": "تعديل ذرة", "Undo": "تراجع", "Save XYZ": "حفظ XYZ",
+    "Zoom in": "تكبير", "Zoom out": "تصغير", "Reset view": "إعادة العرض", "Show hydrogen atoms": "إظهار ذرات الهيدروجين",
+    "Atom labels": "أسماء الذرات", "Select atoms": "اختيار ذرات", "Show measurement": "إظهار القياس",
+    "Choose up to three atoms in order. A fourth starts a new measurement.": "اختر حتى ثلاث ذرات بالترتيب. تبدأ الرابعة قياساً جديداً.",
+    "Rotate the molecule by dragging or using the arrow keys. Select atoms here or use the atom list.": "دوّر الجزيء بالسحب أو بمفاتيح الأسهم. اختر الذرات هنا أو من القائمة.",
+    "Measurements use the displayed conformer. Runs use the whole molecule.": "تعتمد القياسات على الشكل المعروض، ويعتمد الحساب على الجزيء كله.",
+    "Select another atom for distance.": "اختر ذرة أخرى لقياس المسافة.",
+    "Select two atoms for distance or three for an angle.": "اختر ذرتين لقياس المسافة أو ثلاثاً لقياس الزاوية.",
+    "Choose a structure. Check its source and stereochemistry.": "اختر بنية وراجع مصدرها وكيمياءها الفراغية.",
+    "Choose a supported 3D structure.": "اختر بنية ثلاثية الأبعاد مدعومة.",
+    "Checking the selected PubChem record…": "جارٍ فحص سجل PubChem المختار…", "Atom": "ذرة", "Reset": "إعادة",
+    "Apply to copy": "تطبيق على نسخة", "Preview copy": "معاينة النسخة", "Charge": "الشحنة", "Conformer": "الشكل الفراغي",
+    "Prepare ligand": "تحضير الرابط", "Geometry and source history": "البنية وتاريخ المصدر", "Parent": "الأصل", "Geometry": "البنية",
+    // Import
+    "Import a structure": "استيراد بنية", "Choose a length unit": "اختر وحدة الطول", "Nanometre (nm)": "نانومتر (nm)",
+    "File coordinates": "إحداثيات الملف", "Open structure": "فتح البنية",
+    "Choose the length unit declared by the XYZ source.": "اختر وحدة الطول التي يذكرها مصدر ملف XYZ.",
+    "Open a local structure with 2–64 atoms (H, C, N, O, F). Include every hydrogen. Confirm a neutral singlet is appropriate. No database lookup.": "افتح بنية محلية من 2 إلى 64 ذرة (H وC وN وO وF) مع كل ذرات الهيدروجين. تأكد أن الحالة المتعادلة الأحادية مناسبة. لا يجري أي بحث في قواعد البيانات.",
+    // Setup
+    "Simulation setup": "إعداد الحساب", "Molecular preparation": "تحضير الجزيء", "Study": "الدراسة",
+    "Single-point energy": "طاقة عند بنية ثابتة", "Geometry optimization": "تحسين البنية", "Optimize + frequencies": "تحسين البنية ثم الترددات",
+    "Optimize + IR spectrum": "تحسين البنية ثم طيف الأشعة تحت الحمراء", "Dynamics in water": "ديناميكا في الماء", "Pre-optimization": "تحسين أولي",
+    "None · use starting geometry": "لا شيء · استعمل البنية الابتدائية", "MMFF94 · in vacuum": "MMFF94 · في الفراغ", "Solvent": "المذيب",
+    "None · gas phase": "لا شيء · طور غازي", "Implicit solvent · xTB ALPB": "مذيب ضمني · xTB ALPB", "Engine": "المحرك",
+    "Compare engines": "مقارنة المحركات", "Engine tools": "أدوات المحركات", "Method": "الطريقة", "Basis set": "مجموعة الأساس",
+    "Multiplicity": "التعددية", "1 · Singlet": "1 · أحادية", "Temperature (K)": "درجة الحرارة (K)", "Duration (ps)": "المدة (ps)",
+    "Ensemble": "المجموعة الإحصائية", "Pressure (bar)": "الضغط (bar)", "Solute (mol/L)": "المذاب (mol/L)", "NaCl pairs": "أزواج NaCl",
+    "Partial charges": "الشحنات الجزئية", "Conformer seed": "بذرة الشكل الفراغي", "Review calculation": "مراجعة الحساب",
+    "Runs locally on this computer": "يعمل محلياً على هذا الحاسوب", "Checking the selected geometry…": "جارٍ فحص البنية المختارة…",
+    "Compute energy and atomic forces at the displayed geometry. No relaxation.": "حساب الطاقة والقوى على الذرات عند البنية المعروضة دون تحريكها.",
+    "Isolated RHF with a small basis. Check basis convergence before interpretation.": "‏RHF لجزيء معزول بمجموعة أساس صغيرة. راجع تقارب الأساس قبل تفسير النتيجة.",
+    "No solvent · gas phase": "دون مذيب · طور غازي", "Explicit water · TIP3P": "ماء صريح · TIP3P", "A calculation is running. Follow it in Results.": "هناك حساب قيد التنفيذ. تابعه في النتائج.",
+    "Local checks only. Select a model to review it. No calculation will start.": "فحص محلي فقط. اختر نموذجاً لمراجعته. لن يبدأ أي حساب.",
+    "Work estimates count model evaluations. Runtime depends on hardware and convergence. Changing method or basis can change the result.": "تقدير العمل هو عدد مرات حساب النموذج. يعتمد الزمن على الجهاز وعلى التقارب، وقد تتغير النتيجة بتغيير الطريقة أو الأساس.",
+    "Use these settings": "استعمال هذه الإعدادات", "Preview settings": "معاينة الإعدادات",
+    // Review and results
+    "Compound": "المركب", "Environment": "الوسط", "Seed": "البذرة", "Coordinates": "الإحداثيات", "Conditions": "الشروط", "Model": "النموذج",
+    "Composition": "التركيب", "Electronic model": "النموذج الإلكتروني", "State": "الحالة", "Neutral singlet": "متعادل أحادي",
+    "Checking structure and settings…": "جارٍ فحص البنية والإعدادات…", "Python request": "الطلب بلغة Python", "Study file for Linux": "ملف الدراسة لنظام Linux",
+    "Save study file": "حفظ ملف الدراسة", "Run the same request on Linux with: kidepolku run kidepolku.study": "شغّل الطلب نفسه على Linux بالأمر: kidepolku run kidepolku.study",
+    "Engine input": "ملف إدخال المحرك", "Initial gradient input": "إدخال التدرج الأول", "Run calculation": "تشغيل الحساب",
+    "This starts a real local calculation on the whole molecule. Confirm the identity and model. Keep the terminal open.": "يبدأ هذا حساباً حقيقياً على الجزيء كله. تأكد من هوية الجزيء ومن النموذج، وأبقِ نافذة الأوامر مفتوحة.",
+    "Running locally…": "يعمل محلياً…", "Running locally": "يعمل محلياً", "Leave the terminal open. You can close this dialog and return through Results.": "أبقِ نافذة الأوامر مفتوحة. يمكنك إغلاق هذه النافذة والعودة من النتائج.",
+    "Run failed": "فشل التشغيل", "Results ready": "النتائج جاهزة", "Atoms": "الذرات", "Samples": "العينات", "Energy": "الطاقة",
+    "Initial energy": "الطاقة الابتدائية", "Iterations": "التكرارات", "Heat of formation": "حرارة التكوين", "Initial geometry": "البنية الابتدائية",
+    "Optimized geometry": "البنية المحسّنة", "Export CSV": "تصدير CSV", "Result + provenance": "النتيجة مع مصدرها", "Add to project": "إضافة إلى مشروع",
+    "Back to results": "العودة إلى النتائج", "Calculation settings": "إعدادات الحساب", "Local results": "النتائج المحلية", "Recorded examples": "أمثلة مسجلة",
+    "Reading your run folder…": "جارٍ قراءة مجلد النتائج…", "Compound, engine, method or run ID": "مركب أو محرك أو طريقة أو رقم تشغيل", "Find a result": "البحث عن نتيجة",
+    "Refresh": "تحديث", "From your output folder. Opening a result never starts a calculation.": "من مجلد النتائج. فتح نتيجة لا يبدأ أي حساب.",
+    "Failed": "فشل", "Complete": "مكتمل", "Running": "قيد التنفيذ", "No matching results.": "لا توجد نتائج مطابقة.",
+    "No runs here yet. Select a compound and review a calculation.": "لا توجد حسابات بعد. اختر مركباً وراجع حساباً.", "Pause": "إيقاف مؤقت", "Play mode": "تشغيل الاهتزاز",
+    "Wavenumber (cm⁻¹)": "العدد الموجي (cm⁻¹)", "Time (ps)": "الزمن (ps)",
+    // Modes
+    "Choose a Studio mode": "اختر وضع الاستوديو", "Close mode picker": "إغلاق اختيار الوضع",
+    "Start with the tools for your field. Switch back to General for the full workspace.": "ابدأ بأدوات مجالك. عُد إلى الوضع العام لمساحة العمل الكاملة.",
+    "Switching closes the current analysis. Export unsaved results first. Your compound and saved runs stay available.": "يغلق التبديل التحليل الحالي. صدّر النتائج غير المحفوظة أولاً. يبقى المركب والحسابات المحفوظة متاحة.",
+    "Remember my mode on this browser": "تذكّر الوضع في هذا المتصفح", "Browser storage is unavailable. The mode applies to this page only.": "تخزين المتصفح غير متاح. ينطبق الوضع على هذه الصفحة فقط.",
+    "All tools, projects, results and classroom.": "كل الأدوات والمشاريع والنتائج والصف.", "Proteins": "البروتينات",
+    "Explore a fold, prepare a chain and inspect binding sites.": "استكشف الطي، وحضّر سلسلة، وافحص مواقع الارتباط.", "Explore ubiquitin": "استكشاف ubiquitin",
+    "Prepare a protein": "تحضير بروتين", "Protein in water": "بروتين في الماء", "Analyze a trajectory": "تحليل مسار", "Explore the BRD4 pocket": "استكشاف جيب BRD4",
+    "Inspect a complex PDB": "فحص معقد PDB", "Molecular dynamics": "الديناميكا الجزيئية", "Inspect trajectories, thermodynamics and transport.": "افحص المسارات والخواص الحرارية والانتقال.",
+    "Explore argon": "استكشاف الأرغون", "Equilibration & stability": "التوازن والاستقرار", "Diffusion replicas": "نسخ الانتشار", "LAMMPS log": "سجل LAMMPS",
+    "GROMACS energy": "طاقة GROMACS", "LAMMPS trajectory": "مسار LAMMPS", "PDB + DCD trajectory": "مسار PDB + DCD", "OpenMM state CSV": "ملف حالة OpenMM", "Peptides": "الببتيدات",
+    "Study backbone angles, secondary structure and hydrogen bonds.": "ادرس زوايا الهيكل والبنية الثانوية والروابط الهيدروجينية.", "Practice on ubiquitin": "تدريب على ubiquitin",
+    "Open a peptide trajectory": "فتح مسار ببتيد", "Protein–ligand": "بروتين ورابط", "Prepare a ligand, compare poses and follow motion in a pocket.": "حضّر رابطاً، وقارن الوضعيات، وتابع الحركة داخل الجيب.",
+    "Explore BRD4 + JQ1": "استكشاف BRD4 + JQ1", "Open a complex PDB": "فتح معقد PDB", "Prepare a ligand": "تحضير رابط", "Dock and simulate": "إرساء ومحاكاة", "Ligand stability": "استقرار الرابط",
+    "Pocket dynamics": "ديناميكا الجيب", "Interaction map": "خريطة التفاعلات", "Water bridges": "جسور الماء", "Compare replicas": "مقارنة النسخ", "Quantum chemistry": "كيمياء الكم",
+    "Calculate molecular energies, optimize geometry and inspect spectra.": "احسب طاقات الجزيئات، وحسّن البنى، وافحص الأطياف.", "Back to analysis": "العودة إلى التحليل",
+    "Simulate a simple fluid": "محاكاة مائع بسيط", "Simulate in water": "محاكاة في الماء", "Select a database compound in General before running in water.": "اختر مركباً من قاعدة البيانات في الوضع العام قبل المحاكاة في الماء.",
+    // Fluids
+    "Simple fluids": "الموائع البسيطة", "Simple fluid": "مائع بسيط", "Substance": "المادة", "Argon": "أرغون", "Krypton": "كريبتون", "Xenon": "زينون", "Methane": "ميثان",
+    "Density (g/cm³)": "الكثافة (g/cm³)", "Hold fixed": "المقدار المثبّت", "Volume (NVT)": "الحجم (NVT)", "Pressure (NPT)": "الضغط (NPT)", "Energy (NVE)": "الطاقة (NVE)",
+    "Pressure (MPa)": "الضغط (MPa)", "Timestep (fs)": "الخطوة الزمنية (fs)", "Cores": "الأنوية", "All installed engines": "كل المحركات المثبتة", "Check study": "فحص الدراسة",
+    "Install OpenMM, LAMMPS or GROMACS first. See Engines for setup.": "ثبّت OpenMM أو LAMMPS أو GROMACS أولاً. انظر صفحة المحركات.", "Checking…": "جارٍ الفحص…", "Ready to run": "جاهزة للتشغيل",
+    "Change these settings first": "غيّر هذه الإعدادات أولاً", "OK": "سليم", "Note": "ملاحظة", "Problem": "مشكلة", "Box side": "ضلع الصندوق", "Steps": "الخطوات", "Study file": "ملف الدراسة",
+    "Run study": "تشغيل الدراسة", "Edit as text": "تعديل كنص", "On Linux: kidepolku run fluid.study": "على Linux: kidepolku run fluid.study", "Start the installed app to run a fluid simulation.": "شغّل التطبيق المثبت لتنفيذ محاكاة مائع.",
+    "Study and results": "الدراسة والنتائج", "One liquid or gas, three engines": "سائل أو غاز واحد وثلاثة محركات",
+    "Choose the state on the left and check it. The same study then runs on LAMMPS, OpenMM or GROMACS, and you can compare them.": "اختر الحالة في الجانب ثم افحصها. تعمل الدراسة نفسها على LAMMPS أو OpenMM أو GROMACS ويمكنك مقارنتها.",
+    "The model is a Lennard-Jones fluid, cut off and shifted at 2.5 σ. It suits noble gases and methane.": "النموذج مائع لينارد-جونز مقطوع ومزاح عند 2.5 σ. يناسب الغازات النبيلة والميثان.",
+    "Average": "المتوسط", "Unit": "الوحدة", "Temperature": "درجة الحرارة", "Pressure": "الضغط", "Density": "الكثافة", "Potential energy per atom": "طاقة الوضع لكل ذرة", "Potential energy per mole": "طاقة الوضع لكل مول",
+    "Potential energy of the box (kJ/mol)": "طاقة وضع الصندوق (kJ/mol)", "Kinetic energy of the box (kJ/mol)": "الطاقة الحركية للصندوق (kJ/mol)", "Plotted quantity": "المقدار المرسوم",
+    "A value without ± drifted or has too few independent samples. Run longer.": "القيمة التي لا تحمل ± انجرفت أو كانت عيناتها المستقلة قليلة. أطل مدة التشغيل.",
+    "Distance (nm)": "المسافة (nm)", "Radial distribution g(r)": "التوزيع القطري g(r)", "Save results JSON": "حفظ النتائج JSON", "Stopped": "أُوقفت", "Stop": "إيقاف", "Stopping…": "جارٍ الإيقاف…",
+    // Engines
+    "Engines & tools": "المحركات والأدوات", "Check again": "إعادة الفحص", "Find an engine": "البحث عن محرك", "Checking local engines…": "جارٍ فحص المحركات المحلية…",
+    "Browse all supported tools. Detection checks local requirements without starting a calculation.": "تصفّح كل الأدوات المدعومة. يفحص الكشف المتطلبات المحلية دون بدء أي حساب.",
+    "No matching engines. Clear the search to see all tools.": "لا يوجد محرك مطابق. امسح البحث لرؤية كل الأدوات.", "Detected": "موجود", "Not detected": "غير موجود", "not detected": "غير موجود", "Setup": "الإعداد",
+    "Simulation": "المحاكاة", "Docking": "الإرساء", "Analyze data": "تحليل البيانات", "Setup & requirements": "الإعداد والمتطلبات", "Run argon check": "تشغيل فحص الأرغون", "Local engine check": "فحص المحرك محلياً",
+    "Argon, krypton, xenon or methane at your temperature, density or pressure. Compare engines.": "أرغون أو كريبتون أو زينون أو ميثان عند الحرارة والكثافة أو الضغط الذي تختاره، مع مقارنة المحركات.",
+    "Peptide in water": "ببتيد في الماء", "Build the topology, solvate, add ions and minimize. Review before short NVT.": "ابنِ الطوبولوجيا، وأضف الماء والأيونات، واخفض الطاقة. راجع قبل تشغيل NVT قصير.",
+    "Molecular preparation · water dynamics": "تحضير الجزيء · ديناميكا الماء", "Select a fixed form, ions, TIP3P, Sage and NVT or cubic NPT.": "اختر الشكل الثابت والأيونات وTIP3P وSage ثم NVT أو NPT مكعباً.",
+    "Inspect a PDB, choose a chain and review preparation.": "افحص ملف PDB واختر سلسلة وراجع التحضير.", "Explore a saved run. New runs require OpenMM and PDBFixer.": "استكشف تشغيلاً محفوظاً. يحتاج التشغيل الجديد إلى OpenMM وPDBFixer.",
+    "State CSV": "ملف الحالة CSV", "Read time, energy, temperature, density or volume.": "قراءة الزمن والطاقة ودرجة الحرارة والكثافة أو الحجم.", "Energy XVG": "طاقة XVG", "Thermodynamic log": "سجل الخواص الحرارية",
+    "Read a labelled Kidepolku GROMACS energy file.": "قراءة ملف طاقة GROMACS الذي كتبه Kidepolku.", "Read a supported thermo table with explicit units.": "قراءة جدول thermo مدعوم بوحدات صريحة.",
+    "Custom dump trajectory": "مسار dump", "Explore positions, motion and radial distributions.": "استكشف المواضع والحركة والتوزيع القطري.", "Compare independent trajectory files.": "قارن ملفات مسارات مستقلة.",
+    "Inspect windows, drift and uncertainty.": "افحص النوافذ والانجراف والارتياب.", "Choose a form, build 3D and inspect charges.": "اختر الشكل، وابنِ البنية ثلاثية الأبعاد، وافحص الشحنات.", "Dock and inspect poses": "الإرساء وفحص الوضعيات",
+    "Review the BRD4 search box and settings before running Vina.": "راجع صندوق البحث في BRD4 والإعدادات قبل تشغيل Vina.", "Engine version": "إصدار المحرك", "Initial → final": "البداية ← النهاية", "Total energy change": "تغيّر الطاقة الكلية",
+    "Output folder": "مجلد النتائج", "Save series CSV": "حفظ السلسلة CSV", "Save check JSON": "حفظ الفحص JSON", "View input files": "عرض ملفات الإدخال", "Generated locally. No engine was started.": "وُلّدت محلياً. لم يبدأ أي محرك.",
+    "Python packages in this session": "حزم Python في هذه الجلسة",
+    "Restart Studio after changing PATH or Python packages. The portable Windows app uses its own Python environment.": "أعد تشغيل الاستوديو بعد تغيير PATH أو حزم Python. لتطبيق Windows المحمول بيئة Python خاصة به.",
+    // The language page
+    "Kidepolku language": "لغة Kidepolku", "Write the study once. It is translated for each engine and checked before it runs.": "اكتب الدراسة مرة واحدة. تُترجم لكل محرك وتُفحص قبل تشغيلها.",
+    "Any mixture of molecules": "أي خليط من الجزيئات", "Energy and forces of a molecule": "طاقة جزيء والقوى عليه", "Geometry and infrared spectrum": "البنية وطيف الأشعة تحت الحمراء", "One molecule in water": "جزيء واحد في الماء",
+    "Start from an example": "ابدأ من مثال", "Open study": "فتح دراسة", "Save study": "حفظ الدراسة", "Add file": "إضافة ملف", "Text of the study": "نص الدراسة", "Answers": "الأجوبة",
+    "Check": "فحص", "Show native files": "عرض الملفات الأصلية", "Native files": "الملفات الأصلية", "Words": "الكلمات", "Saved": "المحفوظات",
+    "Put the cursor on a line to read what its word means.": "ضع المؤشر على سطر لقراءة معنى كلمته.", "Change the study first": "غيّر الدراسة أولاً", "Go to line {0}": "اذهب إلى السطر {0}",
+    "Not installed": "غير مثبت", "The study with every default written out": "الدراسة مع كتابة كل القيم التلقائية", "Use this text": "استعمال هذا النص",
+    "Native files of one engine": "الملفات الأصلية لمحرك واحد", "Translating…": "جارٍ الترجمة…", "Nothing is replaced silently. Change the study or choose another engine.": "لا يُستبدل شيء دون علمك. غيّر الدراسة أو اختر محركاً آخر.",
+    "Word": "الكلمة", "Value": "القيمة", "File": "الملف", "Native line": "السطر الأصلي", "{0} characters": "{0} حرفاً", "Only the start is shown. The run folder holds the whole file.": "تظهر البداية فقط. الملف الكامل في مجلد التشغيل.",
+    "Save this file": "حفظ هذا الملف", "Each word of the study and the native line that carries it.": "كل كلمة في الدراسة والسطر الأصلي الذي يحملها.", "Files": "الملفات", "Commands": "الأوامر",
+    "Quantity": "المقدار", "did not finish.": "لم يكتمل.", "was left out.": "استُبعد.",
+    "Largest difference between engines: {0} combined standard errors.": "أكبر فرق بين المحركات: {0} من الخطأ المعياري المشترك.", "This is more than chance allows. Do not pool these results.": "هذا أكبر مما تسمح به الصدفة. لا تدمج هذه النتائج.",
+    "Total energies of the engines differ by at most {0} kJ/mol.": "أكبر فرق في الطاقة الكلية بين المحركات هو {0} kJ/mol.", "starting energy against the independent reference (kJ/mol)": "الطاقة الابتدائية مقابل المرجع المستقل (kJ/mol)",
+    "Term": "الحد", "Reference": "المرجع", "Allowed difference": "الفرق المسموح", "bonds": "الروابط", "angles": "الزوايا", "torsions": "زوايا الالتواء", "lennard-jones": "لينارد-جونز", "coulomb": "كولوم",
+    "Stages": "المراحل", "methods and notes": "الطرق والملاحظات", "Open its text in the editor": "فتح نصها في المحرر", "All samples, structures and engine files are in": "كل العينات والبنى وملفات المحرك في",
+    "The run did not finish": "لم يكتمل التشغيل", "{0} s so far. The run continues while Studio is open.": "مضت {0} ثانية. يستمر التشغيل ما دام الاستوديو مفتوحاً.", "Kind of study": "نوع الدراسة",
+    "Words of the language": "كلمات اللغة", "Finished studies": "الدراسات المكتملة", "Nothing has run yet.": "لم يُشغّل شيء بعد.", "Input files": "ملفات الإدخال",
+    "A study can name these files: XYZ, SDF, MOL, PDB, or a basis set in the NWChem format.": "يمكن للدراسة أن تذكر هذه الملفات: XYZ أو SDF أو MOL أو PDB، أو مجموعة أساس بصيغة NWChem.", "No files yet. Use Add file.": "لا توجد ملفات بعد. استعمل زر إضافة ملف.",
+    "No results yet": "لا نتائج بعد", "Check the study, then run it.": "افحص الدراسة ثم شغّلها.", "Start here": "ابدأ من هنا", "Start the installed app to write a study.": "شغّل التطبيق المثبت لكتابة دراسة.",
+    "Change the example on the left, or write your own study. Then press Check.": "غيّر المثال في المحرر أو اكتب دراستك، ثم اضغط فحص.",
+    "Any molecule can be written as a table, as SMILES or as an SDF file. A method that an engine does not have is refused, never replaced.": "يمكن كتابة أي جزيء كجدول أو بصيغة SMILES أو كملف SDF. الطريقة التي لا يملكها المحرك تُرفض ولا تُستبدل أبداً.",
+    "Showing the seeded 3D model. No minimization applied.": "يظهر النموذج المولّد من البذرة. لم تُخفض طاقته.",
+    "Showing the MMFF94 starting geometry. Select None to restore the seed geometry.": "تظهر البنية الابتدائية من MMFF94. اختر لا شيء للعودة إلى بنية البذرة.",
+    "Select an implicit solvent for xTB. For a water box, choose Dynamics in water.": "اختر مذيباً ضمنياً مع xTB. لصندوق ماء اختر ديناميكا في الماء.",
+    "Spectra require a separate geometry optimization in vacuum.": "تحتاج الأطياف إلى تحسين مستقل للبنية في الفراغ.",
+    "Native tight optimization.": "تحسين دقيق داخل المحرك.", "Recheck the final forces. A local minimum is not guaranteed.": "أعد فحص القوى النهائية. لا يُضمن الوصول إلى نهاية صغرى محلية.",
+    "No verified database identity. Check charge, multiplicity and stereochemistry.": "لا توجد هوية مؤكدة في قاعدة بيانات. راجع الشحنة والتعددية والكيمياء الفراغية.",
+    "PM7 heat of formation and forces. Do not compare with total electronic energies.": "حرارة التكوين والقوى من PM7. لا تقارنها بالطاقات الإلكترونية الكلية.",
+    "Optimize a neutral molecule with 2–12 atoms, then evaluate six gradients per atom. Unscaled harmonic wavenumbers in cm⁻¹.": "حسّن جزيئاً متعادلاً من 2 إلى 12 ذرة، ثم احسب ستة تدرجات لكل ذرة. أعداد موجية توافقية دون معامل تصحيح، بوحدة cm⁻¹.",
+    "Optimize 2–12 atoms, then compute intensities from dipole changes at six displacements per atom.": "حسّن بنية من 2 إلى 12 ذرة، ثم احسب الشدات من تغيّر عزم ثنائي القطب عند ست إزاحات لكل ذرة.",
+    "Using Studio": "استعمال الاستوديو", "Practice without code": "تدريب دون كتابة شيفرة", "1   Find a structure": "1   ابحث عن بنية", "2   Inspect the conformer": "2   افحص الشكل الفراغي", "3   Review before running": "3   راجع قبل التشغيل",
+    "Total energy": "الطاقة الكلية", "Largest force": "أكبر قوة", "Dipole": "عزم ثنائي القطب", "Energy change": "تغيّر الطاقة",
+  };
+  const skip = "pre, code, textarea, script, style, svg.keep, .raw, #list .row, #suggestions, #name, #metadata";
+  const english = new WeakMap();
+  let current = "en";
+  let watching = null;
+
+  function t(text, ...values) {
+    const found = (current === "ar" && ar[text]) || text;
+    return found.replace(/\{(\d)\}/g, (_, i) => values[i]);
+  }
+
+  function swap(text) {
+    const inner = text.trim();
+    const found = Object.hasOwn(ar, inner) ? ar[inner] : null;
+    return found === null || found.includes("{") ? null : text.replace(inner, () => found);
+  }
+
+  function each(root, fn) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      if (!root.parentElement?.closest(skip)) fn(root, null);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = root; n; n = walk.nextNode()) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        if (!n.parentElement?.closest(skip)) fn(n, null);
+      } else
+        for (const name of ["title", "aria-label", "placeholder", "label"])
+          if (n.hasAttribute?.(name)) fn(n, name);
+    }
+  }
+
+  function change(item, name) {
+    const text = name ? item.getAttribute(name) : item.data;
+    const next = swap(text);
+    if (next === null || next === text) return;
+    const kept = english.get(item) || {};
+    kept[name || "text"] = text;
+    english.set(item, kept);
+    if (name) item.setAttribute(name, next);
+    else item.data = next;
+  }
+
+  function restore(item, name) {
+    const kept = english.get(item)?.[name || "text"];
+    if (kept === undefined) return;
+    if (name) item.setAttribute(name, kept);
+    else item.data = kept;
+    delete english.get(item)[name || "text"];
+  }
+
+  function set(lang, save = true) {
+    if (lang === current) return;
+    current = lang;
+    const arabic = lang === "ar";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = arabic ? "rtl" : "ltr";
+    watching?.disconnect();
+    watching = null;
+    each(document.body, arabic ? change : restore);
+    if (arabic) {
+      watching = new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === "childList") r.addedNodes.forEach((n) => each(n, change));
+          else if (r.type === "characterData") each(r.target, change);
+          else change(r.target, r.attributeName);
+        }
+      });
+      watching.observe(document.body, { subtree: true, childList: true, characterData: true,
+        attributes: true, attributeFilter: ["title", "aria-label", "placeholder", "label"] });
+    }
+    const button = document.getElementById("speech");
+    button.textContent = arabic ? "English" : "العربية";
+    button.lang = arabic ? "en" : "ar";
+    if (save) try { localStorage.setItem(key, lang); } catch { /* The choice lasts for this page. */ }
+    if (typeof StudioLanguage !== "undefined") StudioLanguage.redraw();
+  }
+
+  function init() {
+    document.getElementById("speech").onclick = () => set(current === "ar" ? "en" : "ar");
+    let kept = null;
+    try { kept = localStorage.getItem(key); } catch { /* English stays. */ }
+    if (kept === "ar") set("ar", false);
+  }
+  return { t, set, init, lang: () => current, size: Object.keys(ar).length };
+})();
