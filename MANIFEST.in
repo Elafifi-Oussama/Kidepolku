@@ -20,3 +20,4 @@ include docs/NEON_PRESSURE_PILOT.csv
 recursive-include tests/fixtures/gromacs *.mdp *.top
 include tests/fixtures/ligand/butanol.sdf
 include tests/fixtures/ligand/reference.json
+recursive-include docs/validation/mvp *.json *.jsonl

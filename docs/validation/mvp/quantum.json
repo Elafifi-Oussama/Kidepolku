@@ -1,0 +1,50 @@
+[
+ {
+  "molecule": "water STO-3G",
+  "engine": "NWChem",
+  "hartree": -74.942079928417,
+  "published": -74.942079928192,
+  "difference": -2.2500046270579332e-10,
+  "passed": true
+ },
+ {
+  "molecule": "water STO-3G",
+  "engine": "Psi4",
+  "hartree": -74.94207992819226,
+  "published": -74.942079928192,
+  "difference": -2.5579538487363607e-13,
+  "passed": true
+ },
+ {
+  "molecule": "water STO-3G",
+  "engine": "PySCF",
+  "hartree": -74.94207992819238,
+  "published": -74.942079928192,
+  "difference": -3.836930773104541e-13,
+  "passed": true
+ },
+ {
+  "molecule": "H2 STO-3G",
+  "engine": "NWChem",
+  "hartree": -1.116714325072,
+  "published": -1.1167,
+  "difference": -1.4325071999943262e-05,
+  "passed": true
+ },
+ {
+  "molecule": "H2 STO-3G",
+  "engine": "Psi4",
+  "hartree": -1.1167143250625702,
+  "published": -1.1167,
+  "difference": -1.432506257015298e-05,
+  "passed": true
+ },
+ {
+  "molecule": "H2 STO-3G",
+  "engine": "PySCF",
+  "hartree": -1.1167143250625517,
+  "published": -1.1167,
+  "difference": -1.4325062551723278e-05,
+  "passed": true
+ }
+]

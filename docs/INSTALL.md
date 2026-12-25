@@ -87,4 +87,6 @@ python -m build --wheel
 python developer/windows/build.py dist/kidepolku-*.whl Kidepolku-Setup.exe --cache cache --stage stage
 ```
 
-This runs on Linux with `makensis` 3.09. The same wheel gives the same bytes.
+This runs on Linux with `makensis` 3.09. The same source gives the same setup
+program, byte for byte. The wheel has the same content each time, but its
+compressed bytes also depend on the zlib library of the Python that builds it.

@@ -1,0 +1,194 @@
+[
+ {
+  "system": "bound pair",
+  "engine": "LAMMPS",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 9.464255154769193e-06,
+  "drift_kJ_mol_per_atom_ns": 2.6378166196174335e-06
+ },
+ {
+  "system": "bound pair",
+  "engine": "LAMMPS",
+  "timestep_fs": 16,
+  "rms_kJ_mol": 3.7884954968422345e-05,
+  "drift_kJ_mol_per_atom_ns": 2.027309162682663e-07
+ },
+ {
+  "system": "bound pair",
+  "engine": "LAMMPS",
+  "timestep_fs": 32,
+  "rms_kJ_mol": 0.00015346250059486197,
+  "drift_kJ_mol_per_atom_ns": -0.0001924604628069468
+ },
+ {
+  "system": "bound pair",
+  "engine": "LAMMPS",
+  "order": 2.009626694475556,
+  "passed": true
+ },
+ {
+  "system": "bound pair",
+  "engine": "OpenMM",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 9.465739940896197e-06,
+  "drift_kJ_mol_per_atom_ns": -1.1598368003226155e-05
+ },
+ {
+  "system": "bound pair",
+  "engine": "OpenMM",
+  "timestep_fs": 16,
+  "rms_kJ_mol": 3.789171421574732e-05,
+  "drift_kJ_mol_per_atom_ns": -1.9815884591120134e-05
+ },
+ {
+  "system": "bound pair",
+  "engine": "OpenMM",
+  "timestep_fs": 32,
+  "rms_kJ_mol": 0.0001534850123828014,
+  "drift_kJ_mol_per_atom_ns": -0.00020786287430203204
+ },
+ {
+  "system": "bound pair",
+  "engine": "OpenMM",
+  "order": 2.009619344242178,
+  "passed": true
+ },
+ {
+  "system": "bound pair",
+  "engine": "GROMACS",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 1.0144369984469197e-05,
+  "drift_kJ_mol_per_atom_ns": 8.996682858702153e-05
+ },
+ {
+  "system": "bound pair",
+  "engine": "GROMACS",
+  "timestep_fs": 16,
+  "rms_kJ_mol": 3.821549936789987e-05,
+  "drift_kJ_mol_per_atom_ns": 0.00019441589416934984
+ },
+ {
+  "system": "bound pair",
+  "engine": "GROMACS",
+  "timestep_fs": 32,
+  "rms_kJ_mol": 0.0001534246251030734,
+  "drift_kJ_mol_per_atom_ns": -2.749273229100009e-05
+ },
+ {
+  "system": "bound pair",
+  "engine": "GROMACS",
+  "order": 1.9593894418618318,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "LAMMPS",
+  "timestep_fs": 1,
+  "rms_kJ_mol": 0.0007992663372858986,
+  "drift_kJ_mol_per_atom_ns": -0.00020735213352443787,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "LAMMPS",
+  "timestep_fs": 2,
+  "rms_kJ_mol": 0.001982865347047375,
+  "drift_kJ_mol_per_atom_ns": 0.0007113512078081745,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "LAMMPS",
+  "timestep_fs": 4,
+  "rms_kJ_mol": 0.004757535632882152,
+  "drift_kJ_mol_per_atom_ns": -0.0008731765675860643,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "LAMMPS",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 0.017446871981540952,
+  "drift_kJ_mol_per_atom_ns": -0.00018057841132440426,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "LAMMPS",
+  "order": 1.460707254007019
+ },
+ {
+  "system": "liquid",
+  "engine": "OpenMM",
+  "timestep_fs": 1,
+  "rms_kJ_mol": 0.0006551559795402892,
+  "drift_kJ_mol_per_atom_ns": 0.00015581877393101395,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "OpenMM",
+  "timestep_fs": 2,
+  "rms_kJ_mol": 0.00207751821922765,
+  "drift_kJ_mol_per_atom_ns": -0.0005224834321141264,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "OpenMM",
+  "timestep_fs": 4,
+  "rms_kJ_mol": 0.005501897726955534,
+  "drift_kJ_mol_per_atom_ns": -0.0016315235868926221,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "OpenMM",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 0.018419558146380084,
+  "drift_kJ_mol_per_atom_ns": 0.004335877112579731,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "OpenMM",
+  "order": 1.5844836851380923
+ },
+ {
+  "system": "liquid",
+  "engine": "GROMACS",
+  "timestep_fs": 1,
+  "rms_kJ_mol": 0.002343824962022138,
+  "drift_kJ_mol_per_atom_ns": 0.001089522845016416,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "GROMACS",
+  "timestep_fs": 2,
+  "rms_kJ_mol": 0.0037047076077643673,
+  "drift_kJ_mol_per_atom_ns": -0.0007615123574148102,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "GROMACS",
+  "timestep_fs": 4,
+  "rms_kJ_mol": 0.006067667836092888,
+  "drift_kJ_mol_per_atom_ns": -0.0020669495311688114,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "GROMACS",
+  "timestep_fs": 8,
+  "rms_kJ_mol": 0.01673330814602337,
+  "drift_kJ_mol_per_atom_ns": -0.0009616124653985978,
+  "passed": true
+ },
+ {
+  "system": "liquid",
+  "engine": "GROMACS",
+  "order": 0.9219140289340952
+ }
+]
