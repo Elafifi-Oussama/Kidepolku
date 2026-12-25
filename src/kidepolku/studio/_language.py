@@ -19,6 +19,7 @@ from .._fluid import Stopped
 from ..engine_choice import BACKENDS
 from ..study import FLUID, KINDS, TEMPLATES, Study, StudyRun, words
 from ._fluids import _FOLDER, _LIMIT, _POINTS, _Job, _rdf
+from ._toolbox import attach
 
 Data = dict[str, Any]
 _TEXT = 60_000  # characters in one study
@@ -87,7 +88,38 @@ def _open(root: Path, name: object) -> Data:
         if check.is_file() and not check.is_symlink():
             checks[engine] = json.loads(check.read_text(encoding="utf-8"))
     text = (folder / "request.study").read_text(encoding="utf-8")
+    attach(data, folder)
     return dict(id=name, folder=str(folder), text=text, plots=plots, checks=checks, **data)
+
+
+def _advance(study: Study, folder: Path, number: int, engines: int) -> Data:
+    """Compare the last step in the newest file of a run with the steps it needs."""
+    setup = study.setup()
+    whole = sum(s.steps for s in setup.stages)
+    before = 0
+    stage, fraction = "prepare", 0.0
+    for i, item in enumerate(setup.stages, 1):
+        name = f"stage-{i}-{item.name}"
+        for ending in ("csv", "log"):
+            path = folder / f"{name}.{ending}"
+            if not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                stream.seek(max(0, path.stat().st_size - 6000))
+                text = stream.read().decode("utf-8", "replace")
+            # LAMMPS and OpenMM begin a row with the step. GROMACS writes 'step time'.
+            steps = re.findall(r"(?m)^ *(\d+)(?:,| +-?\d)", text)
+            last = min(int(steps[-1]), item.steps) if steps else 0
+            stage, fraction = item.name, (before + last) / whole
+            break
+        before += item.steps
+    return dict(
+        engine=folder.name,
+        number=number,
+        engines=engines,
+        stage=stage,
+        fraction=round(min(fraction, 0.99), 3),
+    )
 
 
 class LanguageStudies:
@@ -246,12 +278,27 @@ class LanguageStudies:
 
     def _result(self, job: _Job) -> Data:
         if not job.future.done():
-            return dict(running=True, seconds=round(time.monotonic() - job.started))
+            seconds = round(time.monotonic() - job.started)
+            return dict(running=True, seconds=seconds, progress=self._progress(job))
         try:
             run = job.future.result()
         except Stopped as exc:
             return dict(stopped=True, message=str(exc))
         return _open(self.root, run.directory.name)
+
+    def _progress(self, job: _Job) -> Data | None:
+        """Read how far the engine of a running simulation has come from its own files."""
+        study = job.study
+        if not isinstance(study, Study) or study.kind != "simulation":
+            return None
+        try:
+            names = study.engines()
+            folders = [p for p in self.root.iterdir() if _FOLDER.fullmatch(p.name)]
+            root = max(folders, key=lambda p: p.name)
+            begun = [n for n in names if (root / n).is_dir()]
+            return _advance(study, root / begun[-1], len(begun), len(names))
+        except (OSError, ValueError, IndexError):
+            return None  # The run has only just started.
 
     def _saved(self) -> list[Data]:
         rows: list[Data] = []

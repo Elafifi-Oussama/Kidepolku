@@ -269,6 +269,49 @@ const StudioLanguage = (() => {
         out.append(box);
       }
     }
+    const moving = drawn.filter((n) => data.plots[n].series.columns.potential_kJ_mol);
+    if (moving.length && /^study: simulation$/m.test(data.text)) {
+      const row = node("div", "", "lang-engines"), glass = node("div");
+      for (const name of moving) {
+        const b = raw("button", name, "light");
+        b.type = "button";
+        b.onclick = () => {
+          for (const x of row.children) x.setAttribute("aria-pressed", x === b);
+          StudioBox.mount(glass, data.id, name);
+        };
+        row.append(b);
+      }
+      out.append(say("h3", "The box in 3D"), say("p", "Choose an engine to see its saved structures move."), row, glass);
+    }
+    const asked = Math.max(0, ...data.results.map((r) => (r.tools || []).length));
+    for (let i = 0; i < asked; i++) {
+      const made = data.results.filter((r) => r.tools?.[i]).map((r) => ({ engine: r.engine, ...r.tools[i] }));
+      const same = made.filter((m) => m.name === made[0].name);
+      const part = node("div");
+      part.append(node("h3", t("{0}, by GROMACS, not checked", made[0].name)));
+      const told = same.filter((m) => m.reported.length);
+      if (told.length)
+        part.append(raw("pre", told.map((m) => m.engine + "\n  " + m.reported.join("\n  ")).join("\n")));
+      // One curve from each engine shares a graph. Several curves get a graph for each engine.
+      if (same.every((m) => (m.plots || []).every((p) => p.names.length === 1))) {
+        for (let k = 0; k < (same[0].plots || []).length; k++) {
+          const p = same[0].plots[k];
+          const rows = same.filter((m) => m.plots[k]?.columns[0].length > 1);
+          if (!rows.length) continue;
+          const box = node("div");
+          box.dir = "ltr";
+          box.append(StudioFluids.lines(rows.map((m) => ({ name: m.engine, color: StudioFluids.colors[m.engine],
+            dash: StudioFluids.dashes[m.engine], xs: m.plots[k].columns[0], ys: m.plots[k].columns[1] })),
+            p.x || " ", (p.title || p.file) + (p.y ? " · " + p.y : "")));
+          part.append(box);
+        }
+      } else
+        for (const m of same) {
+          part.append(raw("h4", m.engine));
+          StudioToolbox.draw(part, m.plots || []);
+        }
+      out.append(part);
+    }
     for (const r of data.results) {
       const item = node("details");
       const head = node("summary");
@@ -300,7 +343,11 @@ const StudioLanguage = (() => {
       stop.textContent = t("Stopping…");
       try { await api("language-stop", { job }); } catch (e) { out.append(failure(e)); }
     });
-    box.append(say("h3", "Running locally"), clock, stop);
+    const bar = node("progress"), now = raw("p", "", "lang-now");
+    bar.max = 1;
+    bar.value = 0;
+    bar.setAttribute("aria-label", t("Progress of the run"));
+    box.append(say("h3", "Running locally"), bar, now, clock, stop);
     out.replaceChildren(box);
     while (watcher === me) {
       let data;
@@ -322,6 +369,11 @@ const StudioLanguage = (() => {
         break;
       }
       clock.textContent = t("{0} s so far. The run continues while Studio is open.", data.seconds);
+      if (data.progress) {
+        const p = data.progress;
+        bar.value = p.fraction;
+        now.textContent = `${p.engine} (${p.number}/${p.engines}) · ${p.stage} · ${Math.round(100 * p.fraction)}%`;
+      }
       await new Promise((r) => setTimeout(r, 800));
     }
     parts.run.disabled = !ticket;
@@ -489,18 +541,40 @@ const StudioLanguage = (() => {
   }
 
   function close() {
-    $("language").hidden = true;
-    $("language-tab").classList.remove("current");
-    $("work").classList.add("current");
-    document.body.classList.remove("writing");
+    StudioPages.show("work");
   }
 
-  async function open(text) {
+  // Put native lines or a tool into the text, before the line that names the engine.
+  async function insert(block) {
+    await open();
+    if (!parts.text) return;
+    const rows = parts.text.value.replace(/\s+$/, "").split("\n");
+    const at = rows.findIndex((r) => /^\s*engine\s*:/i.test(r));
+    const name = (block.match(/^native (\w+):/) || [])[1];
+    const there = name ? rows.findIndex((r) => r.trim() === `native ${name}:`) : -1;
+    let place = at < 0 ? rows.length : at;
+    let lines = block.split("\n");
+    if (there >= 0 && /^\S/.test(rows[there])) { place = there + 1; lines = lines.slice(1); }
+    rows.splice(place, 0, ...lines);
+    parts.text.value = rows.join("\n") + "\n";
+    changed();
+    const start = rows.slice(0, place).join("\n").length + (place ? 1 : 0);
+    parts.text.focus();
+    parts.text.setSelectionRange(start, start + lines.join("\n").length);
+    hint();
+  }
+
+  async function load(id) {
+    await open();
+    try {
+      const data = await api("language-open", { id });
+      results(tab("results"), data);
+    } catch (e) { explain(tab("check"), e); }
+  }
+
+  async function open(text, test = false) {
     if ($("modal").open) $("modal").close();
-    $("language").hidden = false;
-    $("language-tab").classList.add("current");
-    $("work").classList.remove("current");
-    document.body.classList.add("writing");
+    StudioPages.show("language");
     if (!built) {
       if (demo) {
         $("language").replaceChildren(node("p", "Start the installed app to write a study."), raw("pre", "kidepolku studio"));
@@ -522,6 +596,7 @@ const StudioLanguage = (() => {
       changed();
       reference();
     }
+    if (test) check();
   }
 
   function redraw() {
@@ -549,5 +624,5 @@ const StudioLanguage = (() => {
     $("language-tab").onclick = () => open();
     $("work").addEventListener("click", close);
   }
-  return { init, open, close, redraw };
+  return { init, open, close, redraw, insert, load };
 })();

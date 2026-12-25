@@ -103,7 +103,9 @@ def _lammps(number: int, line: str) -> str:
     if {"mliappy", "unified"} & set(words):
         raise StudyError(f"Line {number}: this model file can hold code and is not loaded.")
     if any(w.strip("\"'").endswith(_PACKED) for w in words) or "movie" in words[:4]:
-        raise StudyError(f"Line {number}: compressed files and movies start other programs.")
+        raise StudyError(
+            f"Line {number}: compressed files and movies start other programs."
+        )
     _inside(number, words)
     kind = {"unfix": "fix", "fix_modify": "fix", "undump": "dump", "dump_modify": "dump"}
     owner = kind.get(command, command)
@@ -224,7 +226,9 @@ def _python(rows: list[tuple[int, str]]) -> None:
     owned = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and node.id == "mm" and id(node) not in owned:
-            raise stop(node, "write mm only before a force, such as mm.CustomExternalForce.")
+            raise stop(
+                node, "write mm only before a force, such as mm.CustomExternalForce."
+            )
 
 
 def _attribute(node: ast.Attribute, stop: Any) -> None:

@@ -2228,6 +2228,7 @@ async function init() {
   await choose(rows[0]);
   StudioModes.init();
   if (!demo) StudioLanguage.init();
+  StudioHome.init();
 }
 if (typeof StudioText !== "undefined") StudioText.init();
 init().catch((err) => {

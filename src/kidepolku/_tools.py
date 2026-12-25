@@ -163,9 +163,7 @@ def options(name: str) -> tuple[Option, ...]:
             line,
         ):
             types = tuple(re.findall(r"\.\w+", match[2] or ""))
-            rows.append(
-                Option(match[1], kind, types, match[3] or "", bool(match[4]), "")
-            )
+            rows.append(Option(match[1], kind, types, match[3] or "", bool(match[4]), ""))
         elif rows and line.startswith(" " * 11):
             about = f"{rows[-1].about} {line.strip()}".strip()
             rows[-1] = replace(rows[-1], about=about)
@@ -236,7 +234,8 @@ def _write_trr(path: Path, frames: Iterator[tuple[int, float, list[float], Any]]
     """Write positions in the GROMACS TRR format, in single precision."""
     number = 0
     with path.open("xb") as out:
-        for number, (step, now, box, x) in enumerate(frames, 1):
+        for step, now, box, x in frames:
+            number += 1
             n = len(x)
             out.write(struct.pack(">3i", 1993, 13, 12) + b"GMX_trn_file")
             sizes = (0, 0, 36, 0, 0, 0, 0, 12 * n, 0, 0, n, step, 0)
@@ -260,7 +259,7 @@ def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path
     name = label(last, setup.stages[-1])
     notes: dict[str, Any] = dict(stage=setup.stages[-1].name, engine=engine)
     if engine == "GROMACS":
-        for ending in ("trr", "tpr", "edr"):
+        for ending in ("trr", "edr"):
             shutil.copyfile(folder / f"{name}.{ending}", home / f"run.{ending}")
     else:
         source = folder / "trajectory.xyz"
@@ -270,18 +269,19 @@ def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path
         if not count:
             raise ValueError(f"{engine}: the last stage has no saved structures.")
         notes["frames"] = count
-        if problems := limits(plain, "GROMACS"):
-            notes["no_tpr"] = " ".join(problems)
-            text = structure(plain)
-            (home / "run.gro").write_text(text, encoding="ascii", newline="\n")
-        else:
-            files = translate(plain, "GROMACS").files
-            for item in ("system.top", "system.gro", f"{name}.mdp"):
-                (home / item).write_text(files[item], encoding="utf-8", newline="\n")
-            (gmx,) = find("GROMACS")
-            args = [gmx, "grompp", "-f", f"{name}.mdp", "-p", "system.top"]
-            args += ["-c", "system.gro", "-o", "run.tpr", "-po", "out.mdp"]
-            _run("GROMACS", [*args, "-maxwarn", "20"], home, "grompp.txt", stop)
+    if problems := limits(plain, "GROMACS"):
+        notes["no_tpr"] = " ".join(problems)
+        text = structure(plain)
+        (home / "run.gro").write_text(text, encoding="ascii", newline="\n")
+    else:
+        # The same run input for every engine, so a tool sees the same molecules each time.
+        files = translate(plain, "GROMACS").files
+        for item in ("system.top", "system.gro", f"{name}.mdp"):
+            (home / item).write_text(files[item], encoding="utf-8", newline="\n")
+        (gmx,) = find("GROMACS")
+        args = [gmx, "grompp", "-f", f"{name}.mdp", "-p", "system.top"]
+        args += ["-c", "system.gro", "-o", "run.tpr", "-po", "out.mdp"]
+        _run("GROMACS", [*args, "-maxwarn", "20"], home, "grompp.txt", stop)
     (home / "index.ndx").write_text(_index(setup), encoding="ascii", newline="\n")
     (home / "ready.json").write_text(json.dumps(notes, indent=1) + "\n", encoding="utf-8")
     return home
@@ -408,7 +408,8 @@ def _reported(here: Path, made: Sequence[str]) -> list[str]:
         value = re.fullmatch(r"\s*\S[^=]{0,50}?\s+=\s+-?\d.*", line)
         # The table of gmx energy ends each row with the unit in brackets.
         row = re.fullmatch(r"\S.*?\s{2,}-?\d\S*(\s+\S+){3}\s+\(.+\)", line)
-        if value or row:
+        # A count of zero acceptors explains an empty result better than the result does.
+        if value or row or re.match(r"Selection '.+' has \d+", line):
             found.append(line)
     for name in made:
         if name.endswith(".xvg"):
@@ -448,9 +449,7 @@ def read_xvg(path: Path) -> list[Plot]:
             for i in range(len(columns) - 1)
         )
         first += len(columns) - 1
-        plots.append(
-            Plot(path.name, _plain(title), _plain(x), _plain(y), labels, columns)
-        )
+        plots.append(Plot(path.name, _plain(title), _plain(x), _plain(y), labels, columns))
     return plots
 
 

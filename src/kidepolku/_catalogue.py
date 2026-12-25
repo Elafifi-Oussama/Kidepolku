@@ -305,9 +305,7 @@ def _gromacs() -> tuple[str, list[Row]]:
 
 def _smallest(folder: Path, extra: str) -> None:
     """Write two argon atoms, enough for grompp to print the options that it knows."""
-    (folder / "a.mdp").write_text(
-        f"integrator = md\nnsteps = 0\n{extra}", encoding="ascii"
-    )
+    (folder / "a.mdp").write_text(f"integrator = md\nnsteps = 0\n{extra}", encoding="ascii")
     (folder / "a.gro").write_text(
         "Ar\n2\n"
         "    1Ar     Ar    1   1.000   1.000   1.000\n"

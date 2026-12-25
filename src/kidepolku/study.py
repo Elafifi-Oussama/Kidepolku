@@ -1305,7 +1305,9 @@ def _check_simulation(study: Study, report: Report) -> None:
         try:
             _fluid.find("GROMACS")
         except FileNotFoundError as exc:
-            report.error("tool", f"These tools belong to GROMACS. {exc}", "Remove the tools.")
+            report.error(
+                "tool", f"These tools belong to GROMACS. {exc}", "Remove the tools."
+            )
         else:
             titles = ", ".join(t.name for t in study.tools)
             report.passed("tool", f"GROMACS will run {titles} on each result.")

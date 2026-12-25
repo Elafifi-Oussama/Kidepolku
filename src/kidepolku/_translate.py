@@ -591,6 +591,18 @@ def _gromacs_structure(setup: Setup) -> str:
     return "\n".join(rows) + "\n"
 
 
+_TABLE = (
+    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge "
+    "As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm "
+    "Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn"
+).split()
+
+
+def _number(element: str) -> int:
+    """Return the atomic number, or zero for a site that is not an atom."""
+    return _TABLE.index(element) + 1 if element in _TABLE else 0
+
+
 def _residues(setup: Setup) -> dict[str, str]:
     return {kind.name: f"M{i}" for i, (kind, _) in enumerate(setup.contents, 1)}
 
@@ -602,8 +614,10 @@ def _gromacs_topology(setup: Setup) -> str:
     # Every pair is written out, so no mixing rule of the engine is ever used.
     rows = ["; Kidepolku. Pairs, exclusions and mixing are explicit", "[ defaults ]"]
     rows += [f"1 2 no 1 {_g(f.q14)}", "[ atomtypes ]"]
+    # Tools such as gmx hbond know an element by its atomic number only.
     rows += [
-        f"{index[type_key(s)]} {_g(s.mass)} 0 A {_g(s.sigma)} {_g(s.epsilon)} ; {s.element}"
+        f"{index[type_key(s)]} {_number(s.element)} {_g(s.mass)} 0 A {_g(s.sigma)} "
+        f"{_g(s.epsilon)} ; {s.element}"
         for s in types
     ]
     rows.append("[ nonbond_params ]")

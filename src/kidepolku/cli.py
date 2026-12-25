@@ -138,7 +138,9 @@ def _tool(args: argparse.Namespace, rest: list[str]) -> int:
         folder: Path = args.on
         request = folder.parent / "request.study"
         if not request.is_file():
-            raise ValueError(f"{folder}: name the engine folder of a run, such as 001/LAMMPS.")
+            raise ValueError(
+                f"{folder}: name the engine folder of a run, such as 001/LAMMPS."
+            )
         asked = tools.Request(args.name, tuple(rest), tuple(args.groups))
         study = Study.read(request)
         run = tools.analyze(

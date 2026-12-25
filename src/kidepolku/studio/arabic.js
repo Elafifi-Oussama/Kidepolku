@@ -13,6 +13,49 @@ const StudioText = (() => {
     "Offline preview": "معاينة دون إنترنت", "Disconnected": "انقطع الاتصال", "Quick guide": "دليل سريع",
     "Close": "إغلاق", "Close dialog": "إغلاق النافذة", "Loading…": "جارٍ التحميل…", "Opening…": "جارٍ الفتح…",
     "Study language": "لغة الدراسة", "Specialist workspace": "مساحة متخصصة",
+    // First page, tools of the engines and the box in 3D
+    "Add a molecule": "إضافة جزيء", "All": "الكل", "All tools of the engines": "كل أدوات المحركات",
+    "Asking the engines for their tools…": "أسأل المحركات عن أدواتها…",
+    "Box of {0} atoms. Drag to rotate, scroll to zoom.": "صندوق من {0} ذرة. اسحب للتدوير ومرّر للتكبير.", "Build a simulation": "ابنِ محاكاة",
+    "Calculated by GROMACS. Kidepolku passed the files and did not check the result.": "حسبها GROMACS. مرّر Kidepolku الملفات ولم يتحقق من النتيجة.",
+    "Check and open": "فحص وفتح", "Choose a tool": "اختر أداة",
+    "Choose an engine to see its saved structures move.": "اختر محركاً لترى حركة البنى المحفوظة.", "Chosen tool": "الأداة المختارة",
+    "Command, files and messages": "الأمر والملفات والرسائل",
+    "Complete the line with the manual. Press Check before you run.": "أكمل السطر بمساعدة الدليل، ثم اضغط فحص قبل التشغيل.",
+    "Cutoff (nm)": "مسافة القطع (nm)", "Description by GROMACS": "شرح GROMACS للأداة",
+    "Each engine describes its own tools. Choose one to read what it does and how to use it here.": "كل محرك يصف أدواته بنفسه. اختر أداة لتقرأ عملها وطريقة استعمالها هنا.",
+    "Engine that ran it": "المحرك الذي شغّلها", "Engines on this computer": "المحركات على هذا الحاسوب",
+    "Every tool that the engines offer.": "كل أداة توفرها المحركات.",
+    "Find a compound, look at it in 3D and calculate its energy or spectrum.": "ابحث عن مركب، وشاهده بشكل ثلاثي الأبعاد، واحسب طاقته أو طيفه.",
+    "Finished simulations": "المحاكاة المنتهية", "Finished study": "الدراسة المنتهية", "First page": "الصفحة الأولى",
+    "Fixed pressure (NPT)": "ضغط ثابت (NPT)", "Fixed volume (NVT)": "حجم ثابت (NVT)", "Groups of this study": "مجموعات هذه الدراسة",
+    "Groups, in the order the tool asks": "المجموعات بالترتيب الذي تطلبه الأداة", "Installed": "مثبّت", "Manual of the engine": "دليل المحرك",
+    "Molecules and energies": "الجزيئات والطاقات", "Name of the molecule": "اسم الجزيء",
+    "None yet. Build one above.": "لا يوجد شيء بعد. ابنِ محاكاة في الأعلى.", "Not installed on this computer": "غير مثبّت على هذا الحاسوب",
+    "Nothing matches. Try another word, in English or Arabic, or choose a topic.": "لا توجد نتائج. جرّب كلمة أخرى بالعربية أو الإنجليزية، أو اختر موضوعاً.",
+    "Number of molecules": "عدد الجزيئات", "Open the simulation page": "افتح صفحة المحاكاة", "Options": "الخيارات", "Play": "تشغيل الحركة",
+    "Progress of the run": "تقدم التشغيل", "Put it into my study": "أضفها إلى دراستي", "Remove": "إزالة", "Result of {0}": "نتيجة {0}",
+    "Run tool": "تشغيل الأداة", "Running…": "جارٍ التشغيل…", "Saved in": "محفوظ في", "Saved structure": "البنية المحفوظة",
+    "Search the tools": "البحث في الأدوات", "Search, for example viscosity or msd": "ابحث، مثلاً: لزوجة أو msd", "Show more": "عرض المزيد",
+    "Simulation language": "لغة المحاكاة", "The box in 3D": "الصندوق بشكل ثلاثي الأبعاد",
+    "The list comes from another computer, so you can read it here and use it where the engine is installed.": "القائمة مأخوذة من حاسوب آخر، فيمكنك قراءتها هنا واستعمال الأداة حيث يكون المحرك مثبّتاً.",
+    "The same study as text": "الدراسة نفسها كنص", "This browser cannot show 3D.": "هذا المتصفح لا يعرض الشكل ثلاثي الأبعاد.",
+    "This tool reads a finished simulation. Run one first, then come back.": "تقرأ هذه الأداة محاكاة منتهية. شغّل محاكاة أولاً ثم عد إلى هنا.",
+    "Time after warming (ps)": "المدة بعد التسخين (ps)", "What do you want to calculate?": "ماذا تريد أن تحسب؟",
+    "What do you want to do?": "ماذا تريد أن تفعل؟", "Word of the study": "الكلمة في الدراسة",
+    "Write any mixture once and run it on LAMMPS, OpenMM and GROMACS.": "اكتب أي خليط مرة واحدة وشغّله على LAMMPS وOpenMM وGROMACS.",
+    "{0} is not installed on this computer.": "{0} غير مثبّت على هذا الحاسوب.",
+    "{0}, by GROMACS, not checked": "{0}، من GROMACS، غير متحقق منها", "{0} tools": "{0} أداة",
+    "{0} tools of {1} engines, with search, description and use.": "{0} أداة من {1} محركاً، مع البحث والشرح وطريقة الاستعمال.", "Tools": "الأدوات",
+    "Checked": "متحقق منها", "Runs here": "تعمل هنا", "Python": "بايثون", "Input file": "ملف إدخال",
+    "Kidepolku writes this itself and checks it.": "يكتبها Kidepolku بنفسه ويتحقق منها.",
+    "Kidepolku starts it and keeps its files. It does not check the result.": "يشغّلها Kidepolku ويحفظ ملفاتها، ولا يتحقق من نتيجتها.",
+    "Write it in a study. The line reaches the engine unchanged and is not checked.": "اكتبها في دراستك. يصل السطر إلى المحرك كما هو دون تحقق.",
+    "Use it in your own Python script.": "استعملها في برنامج بايثون خاص بك.",
+    "Write it in the engine's own input file, then start the engine with: kidepolku tool": "اكتبها في ملف إدخال المحرك، ثم شغّل المحرك بالأمر: kidepolku tool",
+    "Diffusion": "الانتشار", "Hydrogen bonds": "الروابط الهيدروجينية", "Water (SPC/E)": "ماء (SPC/E)", "Methanol": "ميثانول", "Ethanol": "إيثانول",
+    "Acetone": "أسيتون", "Benzene": "بنزين حلقي", "Your own molecule (SMILES)": "جزيء من عندك (SMILES)", "Open the editor": "افتح المحرر",
+    "Open the tools": "افتح الأدوات", "Open the workspace": "افتح مساحة العمل", "Description": "الوصف",
     // Compounds
     "Compounds": "المركبات", "Structure": "البنية", "Calculate": "الحساب", "Search online": "بحث على الإنترنت",
     "Compounds · Proteins · Peptides · PDB": "مركبات · بروتينات · ببتيدات · PDB", "Import file": "استيراد ملف",
@@ -243,6 +286,8 @@ const StudioText = (() => {
     button.lang = arabic ? "en" : "ar";
     if (save) try { localStorage.setItem(key, lang); } catch { /* The choice lasts for this page. */ }
     if (typeof StudioLanguage !== "undefined") StudioLanguage.redraw();
+    if (typeof StudioToolbox !== "undefined") StudioToolbox.redraw();
+    if (typeof StudioHome !== "undefined") StudioHome.redraw();
   }
 
   function init() {

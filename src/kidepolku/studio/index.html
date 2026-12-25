@@ -37,6 +37,9 @@
 <script src="gromacs.js" defer></script>
 <script src="fluids.js" defer></script>
 <script src="language.js" defer></script>
+<script src="boxview.js" defer></script>
+<script src="toolbox.js" defer></script>
+<script src="home.js" defer></script>
 <script src="engines.js" defer></script>
 <script src="studio.js" defer></script>
 </head>
@@ -56,7 +59,7 @@
   <i data-i="layers"></i><b>Mode</b><span>General</span><i data-i="down"></i>
  </button>
  <button type="button" class="link" id="all-tools" hidden>All tools</button>
- <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="language-tab" disabled><i data-i="code"></i>Language</button><button id="projects"><i data-i="folder"></i>Projects</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button><button id="analyze"><i data-i="pulse"></i>Analyze</button><button id="learn"><i data-i="book"></i>Learn</button><button id="classroom"><i data-i="school"></i>Classroom</button></nav>
+ <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="language-tab" disabled><i data-i="code"></i>Language</button><button id="toolbox-tab" disabled><i data-i="sliders"></i>Tools</button><button id="projects"><i data-i="folder"></i>Projects</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button><button id="analyze"><i data-i="pulse"></i>Analyze</button><button id="learn"><i data-i="book"></i>Learn</button><button id="classroom"><i data-i="school"></i>Classroom</button></nav>
  <button type="button" class="light" id="open-engines" aria-haspopup="dialog" disabled><i data-i="sliders"></i>Engines</button>
  <div class="tools"><button type="button" class="link" id="speech" lang="ar">العربية</button><span class="status" id="status">Connecting</span><button class="icon" title="Quick guide" aria-label="Quick guide" id="help"><i data-i="help"></i></button></div>
 </header>
@@ -160,6 +163,8 @@
  </aside>
 </main>
 <section id="language" hidden aria-label="Study language"></section>
+<section id="toolbox" hidden aria-label="Tools"></section>
+<section id="first-page" hidden aria-label="First page"></section>
 <section id="specialty" hidden aria-label="Specialist workspace"></section>
 <dialog id="workspace-picker" aria-labelledby="workspace-title">
  <div class="line"><h2 id="workspace-title">Choose a Studio mode</h2><button class="icon" aria-label="Close mode picker" id="cancel-mode"><i data-i="close"></i></button></div>

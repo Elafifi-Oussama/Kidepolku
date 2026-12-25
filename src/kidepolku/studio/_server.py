@@ -52,6 +52,7 @@ from ._science import (
     providers,
 )
 from ._stability import stability
+from ._toolbox import Toolbox
 from ._water_protocol import protocol_file, review_solution
 
 _ASSETS = {
@@ -65,7 +66,11 @@ _ASSETS = {
     "/gromacs.js": ("gromacs.js", "text/javascript"),
     "/engines.js": ("engines.js", "text/javascript"),
     "/fluids.js": ("fluids.js", "text/javascript"),
+    "/home": ("index.html", "text/html"),
     "/language.js": ("language.js", "text/javascript"),
+    "/toolbox.js": ("toolbox.js", "text/javascript"),
+    "/boxview.js": ("boxview.js", "text/javascript"),
+    "/home.js": ("home.js", "text/javascript"),
     "/arabic.js": ("arabic.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
@@ -112,6 +117,7 @@ class Session:
         self.peptide_reviews = PeptideReviews()
         self.fluids = FluidStudies(root)
         self.language = LanguageStudies(root, offline)
+        self.toolbox = Toolbox(root)
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -256,6 +262,10 @@ class Session:
                     raise ValueError("Another local run is active. Wait for it to finish.")
             pages = self.fluids if action.startswith("fluid-") else self.language
             return pages.dispatch(action, data, self.pool)
+        if action.startswith("tools-"):
+            if action == "tools-run" and self._studying:
+                raise ValueError("Wait for the running study to finish.")
+            return self.toolbox.dispatch(action, data)
         if action == "engine-inventory" and not data:
             return engine_inventory()
         if action == "argon-inputs":
@@ -644,7 +654,7 @@ def serve(
         print(f"http://{server.address}/#{server.token}", flush=True)
         print(f"Results are saved in {root.resolve()}. Press Ctrl+C to stop.", flush=True)
         if browser:
-            webbrowser.open(f"http://{server.address}/#{server.token}")
+            webbrowser.open(f"http://{server.address}/home#{server.token}")
         # A closed terminal or a service manager sends SIGTERM. Treat it like Ctrl+C.
         previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:

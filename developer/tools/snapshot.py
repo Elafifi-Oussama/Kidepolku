@@ -22,7 +22,9 @@ def main() -> None:
             "   " + json.dumps(row, ensure_ascii=False) for row in shelf["tools"]
         )
         head = json.dumps(shelf["version"])
-        engines.append(f'  {json.dumps(name)}: {{"version": {head}, "tools": [\n{rows}\n  ]}}')
+        engines.append(
+            f'  {json.dumps(name)}: {{"version": {head}, "tools": [\n{rows}\n  ]}}'
+        )
         print(name, shelf["version"], len(shelf["tools"]))
     text = f'{{\n "note": {json.dumps(data["note"])},\n "engines": {{\n'
     text += ",\n".join(engines) + "\n }\n}\n"
