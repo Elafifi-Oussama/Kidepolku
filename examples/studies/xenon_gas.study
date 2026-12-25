@@ -1,0 +1,8 @@
+# A dilute gas needs a longer start, because its atoms begin on a grid.
+study: fluid
+substance: xenon
+density: 0.071 g/cm3
+temperature: 398.67 K
+time: 400 ps
+equilibrate: 80 ps
+engine: LAMMPS

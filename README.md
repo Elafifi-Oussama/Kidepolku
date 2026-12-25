@@ -6,6 +6,11 @@ Kidepolku helps researchers describe a molecular simulation in Python,
 check units and geometry, and trace results back to the inputs and engine.
 Start with a local plan or choose an installed engine to run a small study.
 
+## Install
+
+The [Linux installer and the Windows setup program](docs/INSTALL.md) include
+the engines. Then run `kidepolku doctor --test`.
+
 ## Start Kidepolku Studio
 
 From a checkout, use Python 3.11+ and open the private local link printed
@@ -36,16 +41,21 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
-## Run a study file on Linux
+## Run a study file
 
 ```bash
 kidepolku new fluid argon.study
 kidepolku run argon.study --engine all
 ```
 
-One short text file runs on LAMMPS, OpenMM or GROMACS, or on a quantum
-engine. Studio can save a molecular calculation as the same kind of file.
-[Words, Slurm and limits](docs/STUDY_FILES.md)
+One short text file runs a liquid on LAMMPS, OpenMM and GROMACS, or a molecule
+on a quantum engine. Studio reads and saves the same files under
+**Engines → Simple fluid**.
+[Words, results, Slurm and limits](docs/STUDY_FILES.md) ·
+[بالعربية](docs/STUDY_FILES_AR.md)
+
+The engines were compared with an independent Monte Carlo program in four
+states. [Validation report](docs/MVP_VALIDATION.md)
 
 ## Analyze a trajectory
 
@@ -398,7 +408,7 @@ external and is neither bundled nor relicensed.
 
 Follow the [English language guide](docs/LANGUAGE_GUIDE.md) or [دليل اللغة بالعربية](docs/LANGUAGE_GUIDE_AR.md). Try `LennardJones.for_substance("argon")` and inspect its [parameters, source and overrides](docs/PRESETS.md). **Downloaded records require scientific review before simulation.** See the [examples, limits and planned integrations](docs/research/INTEGRATION_ROADMAP.md).
 
-The development version `0.3.0.dev0` distinguishes the new APIs and recorded provenance from the 0.2.0 pilot. See the [3A verification results](docs/MILESTONE_3A_VERIFICATION.md), [language study design](docs/research/LANGUAGE_USABILITY.md) and [researcher priorities](docs/research/RESEARCHER_PROBLEMS_AND_SOLUTIONS.md).
+The candidate `0.3.0rc1` distinguishes the new APIs and recorded provenance from the 0.2.0 pilot. [Changes](CHANGELOG.md) See the [3A verification results](docs/MILESTONE_3A_VERIFICATION.md), [language study design](docs/research/LANGUAGE_USABILITY.md) and [researcher priorities](docs/research/RESEARCHER_PROBLEMS_AND_SOLUTIONS.md).
 
 ## Researcher pilot (0.2.0)
 

@@ -83,6 +83,24 @@ from compound results in `engine-checks/<id>` inside the output folder.
 in K, pressure in MPa and whole-cell energies in kJ/mol. **Save check
 JSON** includes the CSV, engine version and native provenance hash.
 
+### Simulate a simple fluid
+
+Open **Engines → Simple fluid**. Choose argon, krypton, xenon or
+methane, a density, a temperature and what to hold fixed. **Check study**
+reviews the setup without running it. **Run study** starts the chosen engine,
+or every installed one. You may close the panel or press **Stop**.
+
+The result shows averages with errors, the largest difference between engines,
+time series and the radial distribution. **Save study file** gives the same
+study for Linux: `kidepolku run fluid.study`. Finished studies are listed under
+**Saved studies** and kept in `fluids/<number>` inside the output folder.
+
+### Windows
+
+The [setup program](INSTALL.md#windows) installs Studio with LAMMPS, OpenMM,
+xTB, MOPAC, TBLite and PySCF. The next section describes the older portable
+archive, which has no engines.
+
 ### Windows portable OpenMM add-on
 
 1. Extract the complete Windows x64 archive into a fresh writable folder.

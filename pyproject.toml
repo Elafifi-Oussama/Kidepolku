@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kidepolku"
-version = "0.3.0.dev0"
-description = "Check molecular setups and translate local dynamics and quantum calculations"
+version = "0.3.0rc1"
+description = "One simple language for LAMMPS, GROMACS, OpenMM and quantum chemistry engines"
 license = "Apache-2.0 AND CC-BY-4.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"

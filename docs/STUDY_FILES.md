@@ -20,60 +20,98 @@ density: 1.35 g/cm3
 ensemble: NVT
 temperature: 85 K
 timestep: 2 fs
-time: 40 ps
+time: 100 ps
 seed: 42
 engine: LAMMPS
 ```
+
+More files are in [examples/studies](../examples/studies).
+
+## Kinds of study
 
 | study | Engines | Needs |
 | --- | --- | --- |
 | `fluid` | LAMMPS, OpenMM, GROMACS | substance, density, temperature, time |
 | `energy` | PySCF, NWChem, Psi4, ORCA, xTB, TBLite, MOPAC, DFTB+, CP2K, Quantum ESPRESSO | molecule or geometry, method |
 | `optimize`, `frequencies`, `infrared` | Those supporting the task | molecule or geometry, method |
+| `solution` | OpenMM, GROMACS | compound (PubChem number) |
+| `protein` | OpenMM | structure (PDB file), then `reviewed: yes` |
 
 - Every value carries its unit. A misspelled word stops the study.
 - `--check` prints all defaults before any computer time is used.
-- Results go to a new numbered folder with `request.study`, `results.json`
-  and the original engine files. Nothing is replaced.
-- `engine: all` runs each installed engine that accepts the request.
 - `--set basis=` removes a word.
+- A protein study first shows what was changed in the structure. It runs only
+  after you set `reviewed: yes`.
+
+## Words for a fluid
+
+| Word | Default | Meaning |
+| --- | --- | --- |
+| `substance` | | argon, krypton, xenon or methane |
+| `model` | the first one | argon has `Ishiyama-2004` and `Vrabec-2006` |
+| `atoms` | 216 | any number that fits twice the cutoff |
+| `density` | | sets the box. In NPT it is only the start |
+| `ensemble` | NVT | `NVE`, `NVT` or `NPT` |
+| `pressure` | | needed for NPT, for example `10 MPa` or `1 bar` |
+| `coupling` | 100 fs | thermostat time |
+| `equilibrate` | a fifth of `time` | the part left out of the averages |
+| `cores` | 1 | threads for one engine |
+
+All fluids use the truncated and shifted Lennard-Jones potential with a
+cutoff of 2.5 σ. The source of the parameters is printed with the result.
+
+## Results
+
+Each run gets a new numbered folder. Nothing is replaced.
+
+| File | Content |
+| --- | --- |
+| `request.study` | every word, including defaults |
+| `results.json` | values, errors, failures and the comparison of engines |
+| `<engine>/series.csv` | temperature, pressure and energies every ten steps |
+| `<engine>/trajectory.xyz` | about 100 frames, readable by OVITO, ASE and VMD |
+| `<engine>/rdf.csv` | radial distribution function |
+| `<engine>/provenance.json` | versions, commands and SHA-256 of all files |
+
+The original engine files stay in the same folder. With `engine: all`, one
+failed engine is reported and the others still finish. The command then
+returns 1.
+
+A value without ± drifted or has too few independent samples. Run longer.
 
 In Python, `Study(study="fluid", ...)` takes the same words. `study.run()`
-returns one result per engine.
+returns one result per engine, `run.comparison()` compares them.
 
 ## Slurm
 
 ```bash
-kidepolku job argon.study --account project_2001234 --setup "source $HOME/kp/bin/activate"
+kidepolku job argon.study --account project_2001234 --setup "export PATH=$HOME/kidepolku/bin:\$PATH"
 sbatch argon.sbatch
 ```
 
-The script requests one core. Review the partition and limits first.
-It has not been tested on Roihu.
+The script asks for one node and the number of `cores` in the study. Review
+the partition and limits first. It has not been tested on Roihu.
 
-## Agreement check
+## How well the engines agree
 
-The fluid example ran for 100 ps with seeds 101–112 on each engine
-(LAMMPS 7 Feb 2024, OpenMM 8.6, GROMACS 2023.3). Mean ± standard error over
-the twelve runs.
+Each engine was compared with an independent Monte Carlo program for the same
+model, with 16 seeds in four states. All 36 comparisons agree. See the
+[validation report](MVP_VALIDATION.md) for numbers, method and limits.
 
-| Engine | Temperature (K) | Pressure (MPa) | Potential energy (kJ/mol) |
-| --- | --- | --- | --- |
-| LAMMPS | 84.945 ± 0.037 | 10.06 ± 0.26 | −1070.98 ± 0.19 |
-| OpenMM | 84.973 ± 0.045 | 10.12 ± 0.57 | −1070.79 ± 0.40 |
-| GROMACS | 85.127 ± 0.036 | 10.13 ± 0.23 | −1070.95 ± 0.24 |
-
-Pressure and energy agree within error. The GROMACS temperature is 0.13 K
-above target, about 3.5 standard errors. The cause is not resolved.
-A single 100 ps run can differ from another by several of its own errors.
+An earlier version of this page reported that GROMACS ran 0.13 K too hot.
+That was wrong. It came from only twelve seeds with an underestimated error.
+With 256 new seeds GROMACS gives 84.993 ± 0.015 K for a target of 85 K.
 
 ## Limits
 
-- `fluid` supports argon in a fixed box, NVE or NVT. No NPT or mixtures.
-- For NVT, LAMMPS uses Nose–Hoover, OpenMM uses Langevin middle and GROMACS
-  uses v-rescale. Averages can be compared. Trajectories cannot.
-- The first 20% is discarded. The error is corrected for correlation, and is
-  withheld when the window drifts. This cannot prove equilibration.
-- GROMACS needs a thread-MPI build named `gmx`. External MPI builds such as
-  `gmx_mpi` are not supported yet.
-- Proteins, docking and water boxes still use their own Python calls.
+- One substance at a time. No mixtures, charges or molecules with bonds.
+- A start from a grid must melt or spread first. Dilute gases need the
+  longest `equilibrate`.
+- For NVT, LAMMPS and OpenMM use a Nose–Hoover chain and GROMACS uses
+  v-rescale. Averages can be compared. Trajectories cannot.
+- The quoted error comes from one run. In short runs it can be up to two
+  times too small. For a publication use several seeds.
+- One node with threads. No MPI launch, no GPU and no restart of a fluid.
+- A `protein` study is a start of at most 2 ps for each stage. A `solution`
+  study defaults to 5 ps and may be longer. Such short runs show that a system
+  can start. They cannot show equilibrium or stability.

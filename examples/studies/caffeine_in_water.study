@@ -1,0 +1,6 @@
+# Caffeine in explicit water. PubChem is asked once and the record is then kept locally.
+study: solution
+compound: 2519
+concentration: 0.1 mol/L
+time: 5 ps
+engine: OpenMM

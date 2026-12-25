@@ -1,0 +1,6 @@
+# Harmonic infrared spectrum of one water molecule.
+study: infrared
+molecule: water
+method: RHF
+basis: 6-31G
+engine: PySCF

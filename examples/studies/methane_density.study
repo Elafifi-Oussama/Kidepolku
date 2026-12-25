@@ -1,0 +1,10 @@
+# Find the density of liquid methane at 10 MPa. Compare it with a measured value.
+study: fluid
+substance: methane
+atoms: 500
+density: 0.38 g/cm3
+ensemble: NPT
+temperature: 140 K
+pressure: 10 MPa
+time: 200 ps
+engine: GROMACS

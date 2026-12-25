@@ -92,3 +92,23 @@ For B complete blocks use the sample standard deviation of the B block means div
 ## 12. Allow one small text format beside Python
 
 Python remains the complete interface. A `.study` file holds only `word: value` lines and an optional geometry, so a cluster user can change an engine without programming and Studio can hand a request to Linux. It has no variables, loops or expressions. `Study` in Python takes the same words. Anything beyond them belongs in a Python script. NVT selects each engine's verified thermostat and names it in the result.
+
+## 13. Give every engine one request and one estimator
+
+A `fluid` study becomes one `Fluid` value with plain numbers, positions and velocities. Each engine writes its own files, samples every ten steps and returns the same series. One function calculates means and errors for all of them. The older adapters stay as they were, because pinned evidence depends on them.
+
+## 14. Use a Nose–Hoover chain for OpenMM fluids
+
+Langevin friction of 10/ps slows diffusion. A dilute xenon gas then kept the even density of its starting grid, and its energy was 9% too high after 80 ps. Weaker friction removed the error. The chain leaves the motion almost free, gives `coupling` the same meaning as in LAMMPS and needs about six times fewer samples in a liquid. A centre-of-mass remover tells OpenMM that three modes are fixed. Without it the temperature would be 0.5% high for 216 atoms.
+
+## 15. Judge an engine by many seeds and an independent program
+
+An offset of 0.13 K was once reported for GROMACS from twelve seeds. It was chance. Claims about an engine now need independent seeds, a reference that shares no code with the engines, rules written before the run and a correction for many comparisons. See [the report](MVP_VALIDATION.md).
+
+## 16. Treat a run folder as untrusted
+
+OpenMM saves a Python function as a pickle inside XML. Reading it runs code. Kidepolku reads OpenMM files only through `read_openmm`, which accepts the object types it writes and nothing else. Hashes inside the same folder prove no origin.
+
+## 17. Build installers from a list of files
+
+Both installers take exact addresses and hashes. The Windows setup is unpacked by a short script instead of a package solver, so its content is a pure function of the list and the Kidepolku wheel.

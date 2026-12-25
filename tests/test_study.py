@@ -65,6 +65,18 @@ def test_clear_errors(change: dict[str, Any], message: str) -> None:
         Study.parse(FLUID, **change)
 
 
+def test_shipped_files_are_valid() -> None:
+    files = sorted((Path(__file__).parents[1] / "examples/studies").glob("*.study"))
+    assert len(files) >= 5
+    for path in files:
+        study = Study.read(path)
+        if study.kind == "fluid":
+            assert study.check().ok, path.name
+        elif study.kind not in ("solution", "protein"):
+            assert study.quantum()
+    assert set(TEMPLATES) == {"fluid", "energy", "infrared", "solution", "protein"}
+
+
 def test_text_errors() -> None:
     with pytest.raises(StudyError, match="Line 2: write"):
         Study.parse("study: fluid\nargon\n")
