@@ -83,6 +83,9 @@ const StudioEngines = (() => {
     if (md) {
       if (key !== "LAMMPS") {
         panel.append(node("h3", "Simulation"));
+        if (key === "GROMACS")
+          task("peptide", "Peptide in water", "Build the topology, solvate, add ions and minimize. Review before short NVT.",
+            () => StudioGromacs.open());
         task("water", "Molecular preparation · water dynamics",
           provider.reason ? "Prepare and review now. See Setup for the missing water requirements." :
           "Select a fixed form, ions, TIP3P, Sage and NVT or cubic NPT.",
@@ -131,7 +134,9 @@ const StudioEngines = (() => {
         "Close Studio, run Install OpenMM.cmd beside Start Studio.cmd, then reopen. This optional download enables the argon check. Water simulations need a separate environment." :
         guidance[key]));
     if (md && key !== "LAMMPS") {
-      if (provider.reason) setup.append(node("p", provider.reason, "engine-reason"));
+      if (key === "GROMACS")
+        setup.append(node("p","Peptide in water uses the native CPU tools. Use a thread-MPI build with amber99sb-ildn.ff and spc216.gro. The recorded example works without gmx."));
+      if (provider.reason) setup.append(node("p", "Small-molecule water dynamics · " + provider.reason, "engine-reason"));
       setup.append(node("p", "For small molecules in water use Python 3.12 and the pinned OpenFF environment. From a Kidepolku source checkout, run"),
         node("pre",'python -m pip install ".[openff' + (key === "GROMACS" ? ",mdanalysis" : "") + ']"\nkidepolku studio'));
     } else if (["PySCF", "TBLite", "Vina"].includes(key)) {

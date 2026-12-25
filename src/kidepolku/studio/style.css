@@ -2752,3 +2752,32 @@ dd {
   #open-engines {padding:7px 4px;}
   header {padding-inline:5px;}
 }
+
+/* Native GROMACS peptide setup and inspected startup. */
+#modal:has(.gp-tool) { width:min(940px,96vw); }
+.gp-bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-bottom:16px; }
+.gp-progress { display:grid; grid-template-columns:repeat(4,1fr); list-style:none; padding:0; margin:0 0 20px; }
+.gp-progress li { color:var(--dim); border-bottom:3px solid var(--rule); padding:4px 2px 8px; text-align:center; font-weight:600; }
+.gp-progress li[aria-current=step] { color:var(--teal); border-color:currentColor; }
+.gp-page { display:grid; grid-template-columns: 2fr 3fr; align-items:start; gap:26px; }
+.gp-page > *, .gp-page label, .gp-page dd, .gp-page dt { min-width:0; }
+.gp-page h2 { display:block; font-size:19px; margin:0 0 12px; }
+.gp-card { padding:18px; border-radius:12px; background:var(--mist); }
+.gp-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.gp-page label { display:block; font-size:13px; font-weight:600; margin-bottom:13px; }
+.gp-page select, .gp-page input { margin-top:5px; width:100%; min-width:0; background-color:white; color:var(--ink); padding:10px; border:1px solid #bdcdd8; border-radius:7px; font-size:14px; font-weight:400; }
+.gp-page .primary { display:block; width:100%; }
+.gp-step { display:grid; grid-template-columns:122px minmax(0,1fr); border-top:1px solid var(--rule); padding:10px 0; gap:8px; }
+.gp-step code { color:var(--deep); font-weight:600; font-size:13px; }
+.gp-info { margin-top:12px; background:var(--aqua); padding:12px; color:var(--deep); border-radius:8px; font-size:13px; }
+.gp-page dt { flex:0 1 auto; }
+.gp-page pre { max-height:250px; overflow:auto; }
+@media (max-width:740px) {
+  #body:has(.gp-tool) { padding:14px; }
+  .gp-page { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .gp-progress { font-size:12px; }
+  .gp-step { grid-template-columns:1fr; gap:2px; }
+  .gp-result { grid-row:1; }
+  .gp-card { padding:13px; }
+  .gp-page label { font-size:12px; }
+}

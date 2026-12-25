@@ -31,6 +31,7 @@ from ._engines import argon_check, argon_inputs, engine_inventory
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._ligand import ligand_preparation
+from ._peptide import PeptideReviews, recorded_startup
 from ._pocket import pocket_report
 from ._preparation import protein_preparation
 from ._projects import Projects, restore, snapshot
@@ -57,6 +58,7 @@ _ASSETS = {
     "/learn.js": ("learn.js", "text/javascript"),
     "/3Dmol.js": ("3Dmol.js.gz", "text/javascript"),
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
+    "/gromacs.js": ("gromacs.js", "text/javascript"),
     "/engines.js": ("engines.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
@@ -100,6 +102,7 @@ class Session:
         self.dock_lock = Lock()
         self.check_lock = Lock()
         self.water_reviews = WaterReviews()
+        self.peptide_reviews = PeptideReviews()
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -233,7 +236,9 @@ class Session:
             return engine_inventory()
         if action == "argon-inputs":
             return argon_inputs(data)
-        if action == "argon-check":
+        if action == "peptide-example" and not data:
+            return recorded_startup()
+        if action in ("argon-check", "peptide-review", "peptide-minimize", "peptide-nvt"):
             if not self.dock_lock.acquire(blocking=False):
                 raise ValueError("Wait for the current local calculation to finish.")
             try:
@@ -241,7 +246,9 @@ class Session:
                     with self.lock:
                         if any(not task.done() for task in self.runs.values()):
                             raise ValueError("Wait for the current calculation to finish.")
-                    return argon_check(self.root, data)
+                    if action == "argon-check":
+                        return argon_check(self.root, data)
+                    return self.peptide_reviews.dispatch(self.root, action, data)
             finally:
                 self.dock_lock.release()
         if action == "water-protocol":
@@ -534,6 +541,8 @@ class _Handler(BaseHTTPRequestHandler):
         limit = 8192
         if self.path in ("/api/import", "/api/project-edit"):
             limit = 24576
+        elif self.path == "/api/peptide-review":
+            limit = 196608
         elif self.path in ("/api/analyze", "/api/prepare-protein"):
             limit = 6 * 1024**2
         length = self.headers.get("Content-Length", "")

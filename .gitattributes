@@ -1,2 +1,4 @@
 src/kidepolku/data/Ne_Hellmann2021_FH2_T30.2600K.table -text
 src/kidepolku/data/*.sdf -text
+src/kidepolku/data/GAG.pdb -text
+src/kidepolku/data/GKG.pdb -text

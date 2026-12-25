@@ -1,5 +1,6 @@
 # A periodic argon comparison in GROMACS
 
+For a complete single peptide, see [native peptide preparation and short NVT](GROMACS_PEPTIDE.md).
 For a neutral organic molecule in explicit TIP3P water, use the separate
 [solution workflow](SOLUTION.md). It prepares a shared OpenFF system with
 OpenMM and checks GROMACS forces and energies at two snapshots.

@@ -20,6 +20,7 @@ from .units import K, Pa, Quantity, bar, kg, kJ_per_mol, m, nm, ps
 if TYPE_CHECKING:
     from ._continuation import NVECheckpoint
     from ._distance import DistanceReading
+    from ._gmx_peptide import PeptidePlan
     from .simulation import Simulation
 
 _TERMS = ("Potential", "Kinetic En.", "Total Energy", "Temperature", "Pressure")
@@ -205,6 +206,21 @@ class GROMACS:
     executable: str = "gmx"
     directory: Path | str | None = None
 
+    def peptide_in_water(
+        self,
+        pdb: bytes,
+        *,
+        padding: Quantity,
+        nacl_pairs: int,
+        temperature: Quantity,
+        steps: int,
+        seed: int,
+    ) -> PeptidePlan:
+        """Review one complete heavy-atom peptide before native preparation."""
+        from ._gmx_peptide import review
+
+        return review(self, pdb, padding, nacl_pairs, temperature, steps, seed)
+
     def restrain_distance(
         self, *, separation: Quantity, target: Quantity, spring: Quantity
     ) -> DistanceReading:
@@ -364,10 +380,10 @@ def _call(
             raise RuntimeError(f"GROMACS {command[0]} failed. Inspect {log}.")
 
 
-def _processed(directory: Path, expected: dict[str, str], dof: int) -> None:
-    """Check GROMACS's echoed MDP and its independent group DOF calculation."""
+def _processed_options(path: Path, expected: dict[str, str]) -> None:
+    """Check GROMACS's echoed MDP entries."""
     actual: dict[str, str] = {}
-    for line in (directory / "mdout.mdp").read_text().splitlines():
+    for line in path.read_text().splitlines():
         key, sep, value = line.partition(";")[0].partition("=")
         key = key.strip().lower().replace("_", "-")
         if sep and key in expected:
@@ -384,6 +400,11 @@ def _processed(directory: Path, expected: dict[str, str], dof: int) -> None:
         except ValueError:
             pass
         raise ValueError(f"Processed {key} differs: expected {value}, got {found!r}")
+
+
+def _processed(directory: Path, expected: dict[str, str], dof: int) -> None:
+    """Check GROMACS's echoed MDP and its independent group DOF calculation."""
+    _processed_options(directory / "mdout.mdp", expected)
     log = (directory / "grompp.txt").read_text()
     groups = re.findall(r"degrees of freedom in T-Coupling group (\S+) is (\S+)", log)
     if len(groups) != 1 or groups[0][0] != "System" or float(groups[0][1]) != dof:

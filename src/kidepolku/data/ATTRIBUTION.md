@@ -122,3 +122,13 @@ Each block contains its own trajectory digest and structural analysis
 linked to that exact DCD. The [OpenMM guide](../../../docs/OPENMM_TOOLS.md#protein-stability)
 describes the regeneration, checks and limits. No native trajectory
 or executable checkpoint is bundled.
+
+## Synthetic peptide controls
+
+Kidepolku generated `GAG.pdb` and `GKG.pdb` locally from the two
+tripeptide sequences using RDKit 2025.09.6. See the [recipe and
+recording](../../../docs/GROMACS_PEPTIDE.md#measured-startup-checks).
+The structures and the derived observables in `studio/peptide-startup.json`
+are project examples under Apache-2.0. No external PDB entry, force-field
+files, solvent coordinates or GROMACS binaries are distributed with these
+controls.

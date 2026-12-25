@@ -24,7 +24,7 @@ inspect the local computer.
 | Choose | Studio tools and limits |
 | --- | --- |
 | OpenMM | Inspect state CSVs, prepare a chain, review protein or solute water setups, test argon |
-| GROMACS | Inspect supported labelled energy XVG, review a solute water setup, preview argon files or run the check with `gmx` |
+| GROMACS | Review and minimize a peptide in water, inspect NVT startup, analyze supported XVG, review a separate small-molecule water setup or test argon |
 | LAMMPS | Inspect thermo logs, custom dumps or diffusion replicas, preview argon files or run the check with `lmp` |
 | AutoDock Vina | Review the BRD4 example and prepare a ligand. Execution requires the docking environment |
 | xTB, tblite, PySCF, Psi4, NWChem, CP2K, DFTB+, Quantum ESPRESSO, MOPAC, ORCA 6 | Open the supported study for the current compound. Only selected providers have optimization, harmonic or IR profiles. ORCA is experimental |
@@ -34,6 +34,36 @@ A PDB + DCD analysis also needs MDAnalysis and a trusted atom map.
 Opening a preparation form does not install software or submit a job.
 The available tools cover selected Kidepolku profiles. Native engines
 provide additional commands outside Studio.
+
+### Try a peptide in water
+
+Open **Engines → GROMACS → Peptide in water**. You can do this in any
+mode. The compound in the workspace stays unchanged. Select **View
+recorded example** to explore 101 real Gly–Ala–Gly startup samples without
+installing GROMACS. Change **Observable** to switch between temperature,
+pressure, potential, kinetic and total energy. **Save CSV** exports all
+five series. **Save report** includes settings and original file hashes.
+
+1. Choose neutral Gly–Ala–Gly, positive Gly–Lys–Gly or **My local PDB**.
+   Use one complete heavy-atom peptide with charged termini. Read the
+   [input restrictions and protocol](GROMACS_PEPTIDE.md) first.
+2. Select the cubic padding, extra salt pairs, target temperature, number
+   of steps and seed. **Review setup** checks the chain locally. Expand the
+   commands and individual files. **Save plan** includes coordinates.
+3. For a live run use a thread-MPI build of GROMACS with `gmx` on PATH and
+   the standard force-field and solvent files. Check `gmx --version` and
+   restart Studio. The peptide tool needs no OpenFF, OpenMM or MDAnalysis.
+   **Build & minimize** stops for review before dynamics.
+4. Inspect the water and ion counts, net charge, potential and maximum force.
+   **Start NVT** requests one short trajectory using the reviewed files.
+   Keep the dialog open until it finishes. The local output folder appears
+   in the dialog under `gromacs-peptide/` in the Studio output directory.
+   Closing the dialog does not cancel a running process. Review tickets
+   belong to the current session. Preserve the folder for later inspection.
+
+This check cannot establish equilibrium or a stability trend. Its constrained
+peptide series uses the dedicated chart here. The argon XVG reader assumes
+a different number of degrees of freedom.
 
 ### Check the local dynamics engine
 
@@ -68,8 +98,8 @@ JSON** includes the CSV, engine version and native provenance hash.
 3. Reopen Studio and select **Engines → OpenMM → Run argon check**.
    This optional package supplies OpenMM only. Protein preparation needs
    PDBFixer. For [small molecules in water](SOLUTION.md) launch Studio
-   from the pinned scientific environment with OpenFF. GROMACS water runs
-   also need `gmx` and MDAnalysis. If GROMACS is installed inside WSL,
+   from the pinned scientific environment with OpenFF. This small-molecule GROMACS route
+   also needs `gmx` and MDAnalysis. If GROMACS is installed inside WSL,
    run Studio inside that same environment.
 4. To remove the add-on, close Studio and move only the
    `runtime/optional-openmm` directory out of the installation. Keep
@@ -920,7 +950,7 @@ alone never establishes a suitable model.
 | [Molecular preparation](SOLUTION.md#reuse-a-water-preparation) | OpenMM or GROMACS | One fixed form, separate counterion and added salt, reusable water settings |
 | [Dynamics in water](SOLUTION.md) | OpenMM or GROMACS | One organic solute, Sage, TIP3P, NVT or NPT, Gasteiger or AM1-BCC |
 
-Install engines separately. For PySCF use the `pyscf` extra. Water-box
+Install engines separately. For PySCF use the `pyscf` extra. Small-molecule water-box
 preparation requires the `openff` extra including OpenMM, even with GROMACS.
 GROMACS also requires `gmx` and the `mdanalysis` extra. AM1-BCC needs
 AmberTools. Detection is a presence check. Missing or incompatible
