@@ -155,6 +155,23 @@ def _check(fluid: Fluid, series: Series) -> None:
                 f"Temperature and kinetic energy disagree at step {step}. "
                 "Check the degrees of freedom."
             )
+    # OpenMM can finish after the atoms have flown apart, with a temperature of 1e32 K.
+    unstable = "The run became unstable{}. Use a smaller timestep or check the start."
+    hot = next(
+        (i for i, t in enumerate(series.temperature) if t > 100 * fluid.temperature), None
+    )
+    if hot is not None:
+        raise ValueError(unstable.format(f" at step {series.step[hot]}"))
+    if fluid.ensemble == "NVE":
+        start = series.potential[0] + series.kinetic[0]
+        change = max(
+            abs(u + k - start)
+            for u, k in zip(series.potential, series.kinetic, strict=True)
+        )
+        if change > 0.05 * fluid.degrees * R * fluid.temperature / 2:
+            raise ValueError(
+                unstable.format(f". Its total energy changed by {change:.3g} kJ/mol")
+            )
     smallest = min(series.volume) ** (1 / 3)
     if smallest <= 2 * fluid.cutoff:
         raise ValueError(
@@ -671,6 +688,19 @@ def run_openmm(fluid: Fluid, directory: Path, stop: Event | None = None) -> Flui
         raise FileNotFoundError(
             "OpenMM was not found. Run: python -m pip install 'kidepolku[openmm]'"
         ) from exc
+    try:
+        return _propagate(mm, fluid, directory, stop)
+    except mm.OpenMMException as exc:
+        # Its own class is not a RuntimeError, so callers would miss a failed run.
+        hint = ""
+        if "no registered Platform" in str(exc):
+            hint = (
+                " Install it in a folder with plain English letters, such as C:\\Kidepolku."
+            )
+        raise RuntimeError(f"OpenMM stopped. {exc}{hint}") from exc
+
+
+def _propagate(mm: Any, fluid: Fluid, directory: Path, stop: Event | None) -> FluidRun:
     u = mm.unit
     system = mm.System()
     side = fluid.side

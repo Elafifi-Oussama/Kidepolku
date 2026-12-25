@@ -37,7 +37,7 @@ UNUSED = (
     "Library/include", "Library/lib", "Library/mingw-w64", "Library/share/doc",
     "Library/share/man", "Library/etc", "conda-meta", "etc", "include", "libs", "Tools",
     "Lib/test", "Lib/idlelib", "Lib/ensurepip", "Lib/tkinter", "Lib/turtledemo",
-    f"{SITE}/lammps/share", f"{SITE}/lammps/include", f"{SITE}/lammps/examples",
+    f"{SITE}/OpenMM.libs/include", f"{SITE}/lammps/share", f"{SITE}/lammps/include", f"{SITE}/lammps/examples",
 )  # fmt: skip
 UNUSED_FILES = (
     "*.pdb", "*.lib", "mkl_scalapack*", "mkl_blacs*", "mkl_cdft*", "mkl_pgi*",
@@ -140,6 +140,10 @@ def launchers(root: Path, version: str, lock: list[tuple[str, str]]) -> None:
         '@set "KP=%~dp0"\n'
         '@set "PATH=%KP%;%KP%Library\\bin;%KP%Scripts;'
         '%KP%Lib\\site-packages\\lammps;%PATH%"\n'
+        # OpenMM reads its plugin folder with the old character set. A short name has only
+        # plain letters, also when the user name has others.
+        '@for %%I in ("%KP%Lib\\site-packages\\OpenMM.libs\\lib\\plugins") do '
+        '@set "OPENMM_PLUGIN_DIR=%%~sI"\n'
         '@set "PYTHONNOUSERSITE=1"\n@set "PYTHONUTF8=1"\n@set "PYTHONHOME="\n'
         '@set "PYTHONPATH="\n@set "KP="\n',
     )

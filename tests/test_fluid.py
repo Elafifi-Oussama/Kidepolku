@@ -183,6 +183,15 @@ def test_stop_ends_the_engine(engine: str, tmp_path: Path) -> None:
         ENGINES[engine](f, tmp_path, stop)
 
 
+@each_engine
+def test_an_exploding_run_is_an_ordinary_error(engine: str, tmp_path: Path) -> None:
+    """OpenMM raises its own class here. It must not escape from a comparison."""
+    base = argon()
+    close = ((1.0, 1.0, 1.0), (1.0 + 0.02, 1.0, 1.0), (1.0, 1.0, 1.02))
+    with pytest.raises((RuntimeError, ValueError)):
+        ENGINES[engine](replace(base, positions=close, timestep=0.02), tmp_path)
+
+
 @pytest.mark.parametrize("name", ["lmp", "gmx"])
 def test_engine_errors_reach_the_researcher(name: str, tmp_path: Path) -> None:
     engine = {"lmp": "LAMMPS", "gmx": "GROMACS"}[name]
@@ -351,6 +360,22 @@ def test_openmm_chain_controls_the_right_modes(tmp_path: Path) -> None:
     f = replace(argon(40, 1.8), ensemble="NVT", steps=50_000, frame_stride=50_000)
     t = ENGINES["OpenMM"](f, tmp_path).series.temperature[500:]
     assert math.fsum(t) / len(t) == pytest.approx(85, abs=1)
+
+
+@pytest.mark.parametrize("change, passes", [(0.04, True), (0.06, False), (-0.06, False)])
+def test_nve_energy_must_be_conserved(change: float, passes: bool) -> None:
+    f = replace(argon(), steps=20)
+    k = f.degrees * R * 85 / 2
+    series = Series.empty()
+    for step, u in ((0, -1000.0), (10, -1000 + change * k), (20, -1000.0)):
+        series.add(step, 85.0, 1.0, u, k, f.side**3)
+    if passes:
+        _fluid._check(f, series)
+    else:
+        with pytest.raises(ValueError, match="total energy changed"):
+            _fluid._check(f, series)
+    # A thermostat exchanges energy, so the rule is for NVE alone.
+    _fluid._check(replace(f, ensemble="NVT"), series)
 
 
 def test_models_reproduce_the_critical_temperature() -> None:

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from ._engine import native_text
 from .quantum import ElectronicOutput, QuantumStudy, Vector
 
 ALPB_SOLVENTS = {
@@ -127,13 +128,13 @@ class XTB:
             or "FAILED TO CONVERGE" in text
         ):
             raise RuntimeError(f"xTB optimisation did not converge. Inspect {log}.")
-        version, energy = _summary(study, text, (out / "xtbout.json").read_text())
+        version, energy = _summary(study, text, native_text(out / "xtbout.json"))
         return text, version, energy
 
     def evaluate(self, study: QuantumStudy, out: Path) -> ElectronicOutput:
         """Cross-check the converged energy, coordinates and derivative rows."""
         _, version, energy = self._invoke(study, out)
-        gradient = _gradient(study, energy, (out / "gradient").read_text())
+        gradient = _gradient(study, energy, native_text(out / "gradient"))
         _check_torque(study, gradient)
         return ElectronicOutput(version, energy, gradient)
 

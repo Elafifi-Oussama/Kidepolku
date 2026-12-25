@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from kidepolku import XTB, DFTBPlus, NWChem, Substance
-from kidepolku._engine import native_error
+from kidepolku._engine import native_error, native_text
 from kidepolku.dftbplus import parse as parse_dftb
 from kidepolku.quantum import QuantumStudy
 from kidepolku.xtb import _gradient, _summary
@@ -57,6 +57,12 @@ def test_xtb_json_from_windows(tmp_path: Path) -> None:
     )
     assert windows != raw
     assert _summary(study, log, windows) == _summary(study, log, raw)
+
+
+def test_native_text_with_a_local_character_set(tmp_path: Path) -> None:
+    path = tmp_path / "xtb.log"
+    path.write_bytes(b"C:\\Users\\K\xe4ytt\xe4j\xe4\\xtb.exe\n| TOTAL ENERGY -5.07 Eh |\n")
+    assert "TOTAL ENERGY -5.07" in native_text(path)
 
 
 def test_dftb_26_energy_tag() -> None:

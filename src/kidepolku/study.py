@@ -702,10 +702,13 @@ class Study:
                 results.append(action(name, root / name))
             except _fluid.Stopped:
                 raise
-            except (ValueError, RuntimeError, OSError) as exc:
+            except Exception as exc:
+                # Engines raise their own classes. None may lose the finished results.
                 if len(names) == 1:
-                    raise
-                failures.append((name, str(exc)))
+                    if isinstance(exc, (ValueError, RuntimeError, OSError)):
+                        raise
+                    raise RuntimeError(f"{name} stopped. {exc}") from exc
+                failures.append((name, f"{type(exc).__name__}: {exc}"))
         run = StudyRun(root, tuple(results), tuple(failures))
         (root / "results.json").write_text(
             json.dumps(run.record(), indent=2, allow_nan=False) + "\n", encoding="utf-8"

@@ -111,6 +111,27 @@ def test_one_broken_engine_does_not_lose_the_others(tmp_path: Path) -> None:
     assert record["failures"][0]["engine"] == "GROMACS"
 
 
+def test_an_unknown_error_class_keeps_the_other_results(tmp_path: Path) -> None:
+    class Strange(Exception):
+        pass
+
+    good = StudyResult("LAMMPS", tmp_path, (("temperature", 85 * K, None),))
+
+    def fluid(name: str, *_: object) -> StudyResult:
+        if name == "LAMMPS":
+            return good
+        raise Strange("Particle coordinate is NaN")
+
+    study = Study.parse(FLUID, engine="all")
+    with patch.object(Study, "_fluid", side_effect=fluid):
+        with patch.object(Study, "engines", return_value=("OpenMM", "LAMMPS")):
+            run = study.run(output=tmp_path)
+        assert run.results == (good,)
+        assert run.failures == (("OpenMM", "Strange: Particle coordinate is NaN"),)
+        with pytest.raises(RuntimeError, match="OpenMM stopped. Particle"):
+            Study.parse(FLUID, engine="OpenMM").run(output=tmp_path)
+
+
 def test_comparison_uses_both_errors() -> None:
     def one(engine: str, value: float, error: float | None) -> StudyResult:
         u = error * K if error is not None else None

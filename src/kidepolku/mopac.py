@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from ._electronic_io import check_centers, invoke, number, vectors
+from ._engine import native_text
 from .quantum import BOHR_NM, HARTREE_KJ_MOL, ElectronicOutput, QuantumStudy
 
 
@@ -44,9 +45,7 @@ class MOPAC:
     def evaluate(self, study: QuantumStudy, out: Path) -> ElectronicOutput:
         """Retain the native AUX and check termination separately from the exit code."""
         invoke(self.require(), self.input_name, out)
-        return parse(
-            study, (out / "point.out").read_text(), (out / "point.aux").read_text()
-        )
+        return parse(study, native_text(out / "point.out"), native_text(out / "point.aux"))
 
 
 def parse(study: QuantumStudy, log: str, aux: str) -> ElectronicOutput:

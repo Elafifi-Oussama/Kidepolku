@@ -33,6 +33,11 @@ def fresh(directory: str | Path | None, engine: str) -> Path:
     return path
 
 
+def native_text(path: Path) -> str:
+    """Read an engine's own text. A Windows path in it may use the local character set."""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
 def native_error(log: Path) -> str:
     """Quote the engine's own first error line, so a researcher need not open the log."""
     try:
@@ -49,7 +54,10 @@ def native_error(log: Path) -> str:
             continue
         clean = "".join(c for c in text if c.isprintable())
         return f" Engine message: {clean[:300]}"
-    return ""
+    # Without a marked error, the last line often names a missing library.
+    last = next((x.strip() for x in reversed(lines) if x.strip()), "")
+    clean = "".join(c for c in last if c.isprintable())
+    return f" Last line: {clean[:300]}" if clean else ""
 
 
 # Every OpenMM object that Kidepolku saves. A number is a step kind in a CustomIntegrator.
