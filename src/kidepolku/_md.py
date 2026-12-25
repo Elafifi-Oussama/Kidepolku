@@ -81,21 +81,29 @@ class SimulationRun:
 def tolerances(setup: Setup) -> dict[str, float]:
     """State how far an engine may differ from the reference, term by term, in kJ/mol.
 
-    Bonded terms allow single precision. The mesh error of the check grows with the self
-    energy of the charges and with the number of atoms. Engines count pairs of equal atoms
-    differently in the tail.
+    Bonded terms allow single precision. Engines count pairs of equal atoms differently in
+    the tail. The Coulomb energy is a small rest of large numbers: the self energy and the
+    energies of excluded pairs, 250 000 kJ/mol for 216 waters. Single precision leaves up
+    to 7e-7 of them, measured with GROMACS over many starts, so 1e-6 is allowed.
     """
+    np = import_module("numpy")
     counts: dict[tuple[object, ...], int] = {}
+    large = 0.0
     for kind, n in setup.contents:
         for s in kind.sites:
             if s.epsilon:
                 counts[type_key(s)] = counts.get(type_key(s), 0) + n
-    squares = math.fsum(n * s.charge**2 for kind, n in setup.contents for s in kind.sites)
-    own = 3 * COULOMB / math.sqrt(math.pi) * squares
+            large += n * COULOMB / math.sqrt(math.pi) * 5 * s.charge**2
+        shape = np.array(kind.shape)
+        for i, j in kind.separations():
+            pair = abs(kind.sites[i].charge * kind.sites[j].charge)
+            if pair:
+                large += n * COULOMB * pair / float(np.linalg.norm(shape[i] - shape[j]))
     few = min(counts.values(), default=1)
+    mesh = 5e-5 * setup.atoms if setup.interactions.pme else 0.0
     return {
         "lennard-jones": abs(tail(setup)) * (1.0 / few + 1e-3),
-        "coulomb": 2e-6 * own + (5e-5 * setup.atoms if setup.interactions.pme else 0.0),
+        "coulomb": 1e-6 * large + mesh,
     }
 
 

@@ -232,6 +232,22 @@ def test_wrong_translation_is_caught(engine: str, tmp_path: Path) -> None:
     assert [r.term for r in rows if not r.ok] == ["angles"]
 
 
+@pytest.mark.parametrize("engine", ENGINES)
+def test_small_error_in_a_charge_is_caught(engine: str, tmp_path: Path) -> None:
+    """One part in five hundred on every charge is far above the numerical noise."""
+    study = Study.parse(HEAD + "density: 0.997 g/cm3\ncutoff: 0.9 nm\n" + WATER)
+    good = translate(study.setup(), engine)
+    wrong = {
+        name: text.replace("-0.8476", "-0.8494").replace("0.4238", "0.4247")
+        for name, text in good.files.items()
+    }
+    assert wrong != good.files
+    _md.write(type(good)(good.engine, wrong, good.commands, good.ledger), tmp_path)
+    found = _md._verify(study.setup(), engine, tmp_path, None)
+    rows = _md.compare(study.setup(), found, energies(study.setup()))
+    assert [r.term for r in rows if not r.ok] == ["coulomb"]
+
+
 SHORT = """\
 study: simulation
 density: 0.997 g/cm3
