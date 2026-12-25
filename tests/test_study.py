@@ -15,6 +15,7 @@ import pytest
 from kidepolku import NPT, NVT, K, MPa, Study, StudyError, nm
 from kidepolku._discovery import probe
 from kidepolku.bio.complex import brd4_source
+from kidepolku.cli import main
 from kidepolku.study import TEMPLATES, StudyResult, StudyRun, from_quantum, job_script
 
 FLUID = TEMPLATES["fluid"]
@@ -298,3 +299,26 @@ def test_broken_engine_is_reported(tmp_path: Path) -> None:
     with patch.dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}"):
         line = next(x for x in probe().splitlines() if x.startswith("LAMMPS"))
     assert "BROKEN" in line and "missing library" in line
+
+
+def test_translate_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "h2.study"
+    path.write_text(
+        "study: energy\nmethod: PBE\nbasis: def2-SVP\ngeometry: nm\n  H 0 0 0\n  H 0 0 0.074\n"
+    )
+    with patch.object(sys, "argv", ["kidepolku", "translate", str(path)]):
+        assert main() == 0
+    shown = capsys.readouterr().out
+    assert "xc xpbe96 cpbe96" in shown and "dft.RKS" in shown
+    assert (tmp_path / "h2.native" / "Psi4" / "input.dat").is_file()
+    path.write_text(FLUID)
+    with patch.object(
+        sys, "argv", ["kidepolku", "translate", str(path), "--engine", "OpenMM"]
+    ):
+        assert main() == 1
+    for words in (["words", "cutoff", "--lang", "ar"], ["words", "--kind", "protein"]):
+        with patch.object(sys, "argv", ["kidepolku", *words]):
+            assert main() == 0
+    with patch.object(sys, "argv", ["kidepolku", "words", "cutof"]):
+        assert main() == 2
+    assert "Did you mean cutoff" in capsys.readouterr().err

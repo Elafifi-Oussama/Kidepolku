@@ -87,14 +87,18 @@ def _words(args: argparse.Namespace) -> int:
 
 def _translate(study: Study, args: argparse.Namespace) -> int:
     """Write the native files of one or all engines and print the ledger."""
+    from . import _electrons
     from ._md import write
     from .study import FLUID
 
     names = [study.words["engine"]]
     if names == ["all"]:
-        if study.kind not in ("simulation", "fluid"):
+        if study.electrons() is not None:
+            names = list(_electrons.ENGINES)
+        elif study.kind in ("simulation", "fluid"):
+            names = list(FLUID)
+        else:
             raise ValueError("engine: name one engine with --engine.")
-        names = list(FLUID)
     done = 0
     for name in names:
         try:

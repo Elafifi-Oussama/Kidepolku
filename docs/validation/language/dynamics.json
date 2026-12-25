@@ -1,0 +1,93 @@
+{
+ "water": {
+  "GROMACS": {
+   "kept_ps": 160.0,
+   "temperature_K": [
+    297.98208,
+    0.33917
+   ],
+   "density_g_cm3": [
+    1.00029,
+    0.00216
+   ],
+   "potential_kJ_mol": [
+    -46.73468,
+    0.0288
+   ],
+   "first_peak": [
+    0.271586,
+    2.96888
+   ],
+   "first_minimum": [
+    0.334563,
+    0.805286
+   ]
+  },
+  "LAMMPS": {
+   "kept_ps": 64.0,
+   "temperature_K": [
+    298.03026,
+    0.22661
+   ],
+   "density_g_cm3": [
+    1.00166,
+    0.00087
+   ],
+   "potential_kJ_mol": [
+    -46.72272,
+    0.04865
+   ],
+   "first_peak": [
+    0.271586,
+    2.92782
+   ],
+   "first_minimum": [
+    0.32669,
+    0.802077
+   ]
+  },
+  "OpenMM": {
+   "kept_ps": 64.0,
+   "temperature_K": [
+    297.93427,
+    0.33
+   ],
+   "density_g_cm3": [
+    0.99875,
+    0.00245
+   ],
+   "potential_kJ_mol": [
+    -46.89138,
+    0.04731
+   ],
+   "first_peak": [
+    0.271586,
+    3.00287
+   ],
+   "first_minimum": [
+    0.32669,
+    0.790518
+   ]
+  }
+ },
+ "energy_conservation": {
+  "GROMACS": {
+   "length_ps": 50,
+   "drift_kJ_mol": 1.8383,
+   "fluctuation_total_kJ_mol": 0.721,
+   "fluctuation_kinetic_kJ_mol": 55.8
+  },
+  "LAMMPS": {
+   "length_ps": 50,
+   "drift_kJ_mol": 0.0739,
+   "fluctuation_total_kJ_mol": 0.632,
+   "fluctuation_kinetic_kJ_mol": 52.8
+  },
+  "OpenMM": {
+   "length_ps": 50,
+   "drift_kJ_mol": -0.3374,
+   "fluctuation_total_kJ_mol": 0.823,
+   "fluctuation_kinetic_kJ_mol": 54.7
+  }
+ }
+}

@@ -135,6 +135,22 @@ def test_run_and_reopen(session: Session) -> None:
     session.pool.shutdown()
 
 
+@pytest.mark.skipif(not find_spec("pyscf"), reason="pyscf")
+def test_molecular_study_from_the_page(session: Session) -> None:
+    text = "study: energy\nsmiles: O\nmethod: B3LYP\nbasis: 6-31G*\nengine: PySCF\n"
+    pytest.importorskip("rdkit")
+    review = session.dispatch("language-check", {"text": text})
+    job = session.dispatch("language-run", {"ticket": review["ticket"]})
+    data: dict[str, Any] = {"running": True}
+    while data.get("running"):
+        time.sleep(0.2)
+        data = session.dispatch("language-result", job)
+    (result,) = data["results"]
+    assert result["values"][0]["name"] == "total energy"
+    assert data["plots"] == {} and data["checks"] == {}
+    session.pool.shutdown()
+
+
 def test_older_fluid_page_still_writes_a_fluid_study(session: Session) -> None:
     settings = dict(
         substance="argon", density="1.35 g/cm3", temperature="85 K", time="1 ps"
