@@ -142,3 +142,21 @@ One set of words keeps studies readable for everyone and stable in archives. The
 Molecules are placed on a grid, turned, and then pushed apart by their sizes alone. Every engine receives these positions. Most water models have hydrogen without a repulsive core, so a close contact can trap or crash a minimizer.
 
 A survey of many seeds showed two problems that single runs had hidden. GROMACS crashed for 3 of 24 starts, because steepest descent lengthens its step without a limit and the exact solution for rigid water then fails. LAMMPS stopped far above the minimum, because its default restraint is so stiff that molecules cannot turn, and conjugate gradients need an energy that this restraint does not report. Both engines now hold the fixed distances with springs of 836 800 kJ/mol/nm² while they minimize, and LAMMPS uses FIRE. OpenMM keeps its own method. In the next survey all 164 runs passed, with 50 seeds on GROMACS and 16 on the others for each of two systems. LAMMPS also needs about a fifth of the time.
+
+## 25. Ask the engines for their tools
+
+The list of tools comes from each installed engine: its help, its classes or its input reference. A list written by hand would be wrong with the next release. A copy made in the same way is shipped for engines that are not installed, and it says so. Each entry states how it can be reached and whether Kidepolku checks it.
+
+## 26. Pass native lines through and say that they are not checked
+
+Wrapping every tool in a word of our own would take years and add errors. A native block gives access to all of them today. The price is that nothing checks these lines, so the check, the ledger and the results all say so, and the starting energy is verified without them. A native line may add to a study but may not contradict one of its words.
+
+A study can come from someone else. LAMMPS can start programs, and OpenMM lines are Python. Only commands on a list are passed to LAMMPS, paths may not leave the run folder, and OpenMM lines are read as a syntax tree that allows creating forces and nothing else.
+
+## 27. Analyse every engine with the tools of one
+
+GROMACS has the widest set of analyses. Kidepolku writes the last stage of every run as a GROMACS trajectory and prepares one run input from the same setup, so a tool gives comparable results for all engines. The conversion is tested against calculations with NumPy. The tools are not.
+
+## 28. Give each further engine a folder of its own
+
+AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and DFTB+ need libraries that conflict with each other or change the OpenMP library of the tested engines. Each gets its own environment below `more`, with fixed packages, and only its programs are linked into `bin`.

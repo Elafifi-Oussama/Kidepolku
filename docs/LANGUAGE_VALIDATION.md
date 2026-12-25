@@ -129,7 +129,36 @@ molecules under a Langevin bath, 304.0 K for a target of 300 K. After the correc
 same study gives 300.6 ± 0.6 K. The cause is described in
 [decision 22](DECISIONS.md).
 
-## 4. Software
+## 4. Tools and native lines
+
+GROMACS tools read the runs of every engine through a trajectory that Kidepolku writes.
+The question is whether they receive the right atoms, box, charges and elements. For 200
+SPC/E waters and 6 ethanol molecules, 101 saved structures of 10 ps on each engine, a
+separate NumPy calculation gave the same numbers:
+
+| Tool | Compared | LAMMPS | OpenMM | GROMACS |
+| --- | --- | --- | --- | --- |
+| `msd` | largest difference of the curve, nm² | 5e-7 of 0.18 | 5e-7 of 0.12 | 5e-7 of 0.16 |
+| `hbond` | difference in the number of bonds, 11 structures | 0 of about 350 | 0 | 0 |
+| `rdf` | largest difference of g(r) | < 0.0005 of 3.0 | < 0.0005 | < 0.0005 |
+| `dipoles` | largest difference, debye | < 0.001 of 106 | < 0.001 of 88 | 0.001 of 74 |
+| `density` | mean, kg/m³, expected 950.0 | 950.0 | 950.0 | 950.0 |
+
+The first version of this route counted **no** hydrogen bonds in water. GROMACS knows an
+element by its atomic number, and the topology did not name it. The number is written now,
+and the test suite repeats three of these comparisons on each engine. The tools themselves
+are not validated here, only what they are given. Other tools were run but not compared.
+
+Native lines were checked for reaching the engine. `pair_style mie/cut` with exponents 12
+and 6 repeats the energies, temperatures and pressures of the checked Lennard-Jones run
+over 200 steps to 1e-6. A native OpenMM spring holds the atom that it names. Kidepolku
+does not check what any other native line does.
+
+`install/linux.sh` and `install/more.sh all` were run in an empty folder. B3LYP/def2-SVP
+water gave the same energy on PySCF, Psi4 and NWChem from that folder within
+0.0002 kJ/mol. Quantum ESPRESSO and DFTB+ start there, but were not run without their data.
+
+## 5. Software
 
 - 2073 tests pass with all engines above and 16 are skipped, because they need data or
   programs that were not installed. Ruff and mypy in strict mode report nothing.
@@ -142,7 +171,9 @@ same study gives 300.6 ± 0.6 K. The cause is described in
 
 ## Not tested
 
-- The Windows package was tested with Wine only. A real Windows computer is still needed.
+- The Windows package of version 0.4.0.dev0 ran one mixture on LAMMPS and OpenMM from Studio
+  on a real Windows 11 computer. The rest was tested with Wine only.
+- GROMACS tools other than the five above, and native lines other than those named.
 - Roihu, Mahti and Puhti, MPI and GPUs.
 - Runs longer than 200 ps, more than 2000 atoms, and mixtures against experiment.
 - OpenFF itself. The numbers show that the engines receive the same force field, not that

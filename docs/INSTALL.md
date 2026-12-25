@@ -31,8 +31,17 @@ Every package is fixed by address and hash in `linux-64.lock` and
 `requirements.txt`. Nothing outside the chosen folder is changed. Delete the
 folder to remove Kidepolku.
 
-DFTB+, Psi4, NWChem, CP2K and Quantum ESPRESSO need other package versions.
-Install them in their own environments and put their programs on `PATH`.
+AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and DFTB+ need other package
+versions. One more command adds all or some of them, each in its own folder:
+
+```bash
+bash install/more.sh $HOME/kidepolku all
+bash install/more.sh $HOME/kidepolku ambertools nwchem
+```
+
+All six download about 2.3 GB and need 7.5 GB. AmberTools provides AM1-BCC charges.
+DFTB+ also needs a parameter set and Quantum ESPRESSO needs pseudopotentials,
+which you download yourself. `kidepolku doctor` names the settings.
 `KIDEPOLKU_LMP` and `KIDEPOLKU_GMX` select a special LAMMPS or GROMACS build,
 for example one compiled for your cluster. `gmx_mpi` works for a fluid.
 

@@ -58,6 +58,19 @@ collects the results in one form. A method that an engine lacks is refused.
 [بالعربية](docs/KIDEPOLKU_LANGUAGE_AR.md) ·
 [validation](docs/LANGUAGE_VALIDATION.md)
 
+## Reach every tool of every engine
+
+```bash
+kidepolku tools viscosity                                        # or: kidepolku tools لزوجة
+kidepolku tool msd --on simulation-runs/001/LAMMPS -- -sel water_O
+kidepolku tool pw.x -- -i silicon.in
+```
+
+The installed engines are asked for their own tools. GROMACS analyses run on the
+result of any engine, and native lines can be written inside a study. Kidepolku
+says clearly which results it checked and which it only passed on.
+[All tools](docs/TOOLS.md) · [كل الأدوات](docs/TOOLS_AR.md)
+
 In Studio open **Language** to write, check, translate and run the same text.
 **العربية** turns the interface to Arabic.
 

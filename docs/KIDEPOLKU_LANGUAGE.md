@@ -239,17 +239,25 @@ print(native.files["input.nw"])
 `study.run()` returns one result for each engine. `Study.read("mine.study")`
 opens a file, and `study.save("copy.study")` writes one.
 
+## Beyond the words
+
+`native LAMMPS`, `native GROMACS` and `native OpenMM` pass lines in the engine's
+own language through, unchecked. `tool msd: -sel water_O` runs a GROMACS
+analysis on the result of every engine. `kidepolku tools` finds each tool of
+each engine. See [every tool of every engine](TOOLS.md).
+
 ## In Studio
 
+The first page builds a mixture with a form and writes the text for you.
 Open **Language**. The editor explains the word under the cursor, checks the
 text, shows the native files with the ledger, runs the study and opens saved
-ones. **العربية** turns the page to Arabic. Studio reads input files only from
+ones, with graphs and the box in 3D. **العربية** turns the page to Arabic. Studio reads input files only from
 its own folder, so add them with **Add file**.
 
 ## Limits
 
-- Boxes are rectangular. There are no virtual sites, so no TIP4P, and no
-  polarizable, reactive or coarse-grained potentials beyond Lennard-Jones sites.
+- Boxes are rectangular. There are no virtual sites, so no TIP4P. Polarizable,
+  reactive and other potentials can only be reached with native lines.
 - Up to 20 000 atoms the starting energy is verified. Larger systems run with
   a warning.
 - One computer with threads. No GPU and no MPI launch.

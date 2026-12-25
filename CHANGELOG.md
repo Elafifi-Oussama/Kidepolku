@@ -1,5 +1,36 @@
 # Changes
 
+## 0.5.0.dev0
+
+Every tool of every engine can be found and used from one place. See
+[the guide](docs/TOOLS.md), also [in Arabic](docs/TOOLS_AR.md).
+
+### New
+
+- `kidepolku tools` lists and searches 2878 tools of 13 engines, in English and
+  Arabic. The installed engines describe themselves.
+- `tool msd: -sel water_O` in a study, or `kidepolku tool msd --on FOLDER`, runs
+  any GROMACS analysis on the result of LAMMPS, OpenMM or GROMACS.
+- `native LAMMPS`, `native GROMACS` and `native OpenMM` pass lines through to the
+  engine. They are marked as not checked, and lines that could start a program or
+  leave the run folder are refused.
+- `kidepolku tool pw.x -- -i mine.in` starts any engine program and keeps a record.
+- `install/more.sh` adds AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and
+  DFTB+ on Linux.
+- Studio opens on a first page with a form that builds a mixture. New **Tools**
+  page. A running study shows its engine, stage and percentage. Results show the
+  box in 3D and the graphs of the tools.
+
+### Fixed
+
+- The native files in Studio were shown in almost white text and could hardly be read.
+- GROMACS topologies now name the element of each atom. Energies do not change, but
+  tools such as `hbond` found no acceptors without it.
+- The shipped ethanol example stopped after a normal Linux installation, because
+  AmberTools was missing. The message now names the command that adds it.
+- Both automatic test jobs on GitHub failed: on Linux for the same reason, on
+  Windows because `tblite` has no package there.
+
 ## 0.4.0.dev0
 
 The study text becomes the main way to use all engines. See the

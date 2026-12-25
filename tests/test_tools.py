@@ -402,7 +402,9 @@ def test_studio_lists_searches_and_guards(tmp_path: Path) -> None:
     ):
         with pytest.raises(ValueError):
             session.dispatch("tools-search", bad)
-    run = dict(study="../../etc", engine="LAMMPS", name="msd", options="", groups="")
+    run: dict[str, object] = dict(
+        study="../../etc", engine="LAMMPS", name="msd", options="", groups=""
+    )
     for bad in (run, run | {"study": "001"}, run | {"engine": "/x", "study": "001"}):
         with pytest.raises(ValueError):
             session.dispatch("tools-run", bad)
