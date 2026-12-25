@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: PATH="$CONDA/bin:$PATH" bash install/linux.sh "$RUNNER_TEMP/kidepolku"
+      # One of the shipped examples uses AM1-BCC charges.
+      - run: PATH="$CONDA/bin:$PATH" bash install/more.sh "$RUNNER_TEMP/kidepolku" ambertools
       - run: |
           echo "$RUNNER_TEMP/kidepolku/bin" >> "$GITHUB_PATH"
           echo "PYTHONNOUSERSITE=1" >> "$GITHUB_ENV"
@@ -25,8 +27,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[dev,rdkit,tblite,openmm,vibrations]"
+      # tblite has no Windows package on PyPI. Its tests are skipped here.
+      - run: python -m pip install -e ".[dev,rdkit,openmm,vibrations]"
       - run: >-
           python -m pytest -q -rs tests/test_study.py tests/test_fluid.py
           tests/test_shared_files.py tests/test_simulation.py tests/test_studio.py
           tests/test_studio_fluids.py tests/test_protein_water.py tests/test_vibrations.py
+          tests/test_simulation_language.py tests/test_tools.py tests/test_studio_language.py

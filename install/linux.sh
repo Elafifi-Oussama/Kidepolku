@@ -59,4 +59,8 @@ Installed. Start each session with:
     kidepolku new fluid argon.study
     kidepolku run argon.study
 
+Add AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and DFTB+ when you need them:
+
+    bash $here/more.sh $target all
+
 EOF

@@ -389,7 +389,7 @@ def test_studio_lists_searches_and_guards(tmp_path: Path) -> None:
     session = Session(tmp_path, None, True)
     data = session.dispatch("tools-shelves", {})
     assert sum(e["count"] for e in data["engines"]) > 2500 and data["studies"] == []
-    ask = dict(text="", engine="", topic="freeenergy", start=0)
+    ask: dict[str, object] = dict(text="", engine="", topic="freeenergy", start=0)
     rows = session.dispatch("tools-search", ask)["rows"]
     assert {"wham", "Metadynamics", "colvars"} <= {r["name"] for r in rows}
     page = session.dispatch("tools-search", ask | {"topic": "", "engine": "LAMMPS"})

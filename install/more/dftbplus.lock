@@ -1,0 +1,44 @@
+# Exact packages for install/more.sh on 64-bit Linux with AVX2.
+# Create again: CONDA_OVERRIDE_ARCHSPEC=x86_64_v3 micromamba create -p ENV -c conda-forge SPEC
+#               micromamba env export -p ENV --explicit
+# SPEC is dftbplus=26.1
+# platform: linux-64
+@EXPLICIT
+https://conda.anaconda.org/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda#d4e8083ef7b6e5076f3dbead7ba9a790
+https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda#b4d1b93dd1dab4eea23395fd5e5b357d
+https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda#dbef2e45329b079f4d861b667eb59146
+https://conda.anaconda.org/conda-forge/linux-64/libgfortran5-16.2.0-h6b99dfc_10.conda#31d37ca7806267e740d5a790f25a80c2
+https://conda.anaconda.org/conda-forge/linux-64/libgfortran-16.2.0-h69a702a_10.conda#5da6cfe2a2aa1d9c20456bcbdd64ccf1
+https://conda.anaconda.org/conda-forge/linux-64/libopenblas-0.3.34-openmp_h156ec52_2.conda#85d0ace74af50f6eea7010679eacb59a
+https://conda.anaconda.org/conda-forge/linux-64/libblas-3.11.0-12_h4a7cf45_openblas.conda#d718330824f78deef9ca46fe62a33820
+https://conda.anaconda.org/conda-forge/linux-64/liblapack-3.11.0-12_h47877c9_openblas.conda#fdb860223496082e2b4922f00fd9233f
+https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda#0052466f2ef18ecca8cc7957861bd732
+https://conda.anaconda.org/conda-forge/linux-64/arpack-3.9.1-nompi_hf03ea27_102.conda#e09af397232ef1070e0b6cbf4c64aacb
+https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-16.2.0-h69a702a_10.conda#2f69a342ca50e665d9ddf2c8d4b3adc8
+https://conda.anaconda.org/conda-forge/linux-64/libgfortran-ng-16.2.0-h69a702a_10.conda#a5f13f9d3b7763f532d7b1a53a70df82
+https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-ng-16.2.0-hdf11a46_10.conda#ca54fad21282ffc017adacbe39a2c87f
+https://conda.anaconda.org/conda-forge/linux-64/chimes-calculator-1.0.2-h0c14de7_0.tar.bz2#1402afc9e753f8bcb34f82613789b4cf
+https://conda.anaconda.org/conda-forge/linux-64/libmbd-0.16.0-nompi_hd06020d_100.conda#95b1d84329d41031334459c4239cb8d5
+https://conda.anaconda.org/conda-forge/linux-64/libnegf-1.1.3-nompi_h461851a_103.conda#58cc1428199f8130d1d446a3670c9950
+https://conda.anaconda.org/conda-forge/linux-64/toml-f-0.5.2-gfortran_h956d735_0.conda#0e7c1fba9c117ff1b71eff6418cbfb18
+https://conda.anaconda.org/conda-forge/linux-64/jonquil-0.3.2-gfortran_h956d735_0.conda#1fabe35a1947d6d27d774ac67e9de881
+https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.7.0-gfortran_h75e9a63_0.conda#cd4355d25b372ffb0faa4664a214b05b
+https://conda.anaconda.org/conda-forge/linux-64/fftw-3.3.11-nompi_ha3e756b_102.conda#d5f0e394e977aa051fc1ea5f063fc46a
+https://conda.anaconda.org/conda-forge/linux-64/gmp-6.3.0-hfd2156b_3.conda#576e32739f323438bf69ab006c21be7b
+https://conda.anaconda.org/conda-forge/linux-64/libasprintf-1.0-h0e23cf9_1.conda#ea259f7807b7b9691e3b75201ae1f81d
+https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda#f92233bf33e24a25668bb2119e2c51f9
+https://conda.anaconda.org/conda-forge/linux-64/libgettextpo-1.0-h0e23cf9_1.conda#fe7c5ca444198a8bd92726461f390b1f
+https://conda.anaconda.org/conda-forge/linux-64/mpfr-4.2.2-ha2cb11d_1.conda#7dcc10f6c0bc3596d5519a710a84dfd4
+https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda#ee6c0cd80a60961a1f48aa3e0b91f986
+https://conda.anaconda.org/conda-forge/linux-64/readline-8.3-h45f7bd0_2.conda#2a6fecc9661378a6a5d79e8df9e2ed19
+https://conda.anaconda.org/conda-forge/linux-64/gawk-5.4.2-h3da4d68_0.conda#c647b9f35daa207b46d57abeb11b393b
+https://conda.anaconda.org/conda-forge/linux-64/libcblas-3.11.0-12_h0358290_openblas.conda#074ad2000c240d26e791e6aa9d055e30
+https://conda.anaconda.org/conda-forge/linux-64/gsl-2.9-h3cd6761_0.conda#a1266b0a8ade9db513b4f9daea79e2a7
+https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda#81a4f5e446f547da7bdf1f5317e48c1b
+https://conda.anaconda.org/conda-forge/linux-64/zlib-1.3.2-hc0fcb76_4.conda#b119e723a3f6f0843b6456be51d5b4b2
+https://conda.anaconda.org/conda-forge/linux-64/plumed-2.10.3-nompi_hc139f64_100.conda#e64b1adca8942d4747e3546571160574
+https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.7.0-gfortran_h75e9a63_0.conda#490118f48c5e3bd6fe6b72e6f902ef78
+https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.6.0-gfortran_hdf8bc47_0.conda#7295163e1e48fe953275a6bcd94dc695
+https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.3.1-gfortran_hdf8bc47_1.conda#1f830fea657626c77cb842fa0b620976
+https://conda.anaconda.org/conda-forge/linux-64/tblite-0.8.0-gfortran_hdf8bc47_0.conda#a9ad95a9e9d913a7fa97e94a63b419a2
+https://conda.anaconda.org/conda-forge/linux-64/dftbplus-26.1-nompi_hec51605_101.conda#6b8623961327cd91624686c6a5f46fe4
