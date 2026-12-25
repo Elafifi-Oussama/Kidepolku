@@ -52,6 +52,7 @@ from ..bio.search import (
 )
 from ..engine_choice import BACKENDS as _BACKENDS
 from ..engine_choice import MODELS as _MODELS
+from ..study import StudyError, from_quantum
 from ..xtb import ALPB_CONTROL, ALPB_SOLVENTS
 from ._geometry import LocalGeometry, atom_limit, extended_study, geometry
 from ._history import save_result
@@ -558,6 +559,12 @@ def prepare_plan(
         reason=reason,
         identity=identity,
     )
+    if isinstance(study, QuantumStudy):
+        try:
+            preview["study_file"] = from_quantum(study, kind, engine).text()
+        except StudyError:
+            # Isotope masses stay in the Python request, never silently dropped.
+            pass
     if isinstance(study, QuantumStudy) and study.solvent:
         preview["solvation"] = dict(
             solvent=study.solvent,

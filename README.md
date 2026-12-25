@@ -36,6 +36,17 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Run a study file on Linux
+
+```bash
+kidepolku new fluid argon.study
+kidepolku run argon.study --engine all
+```
+
+One short text file runs on LAMMPS, OpenMM or GROMACS, or on a quantum
+engine. Studio can save a molecular calculation as the same kind of file.
+[Words, Slurm and limits](docs/STUDY_FILES.md)
+
 ## Analyze a trajectory
 
 Open **Analyze** for a recorded 4 ps argon run. Move the cursor to inspect a

@@ -79,7 +79,7 @@ function fold(title, content) {
 }
 function download(name, data) {
   const blob = new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
-    type: /\.(gro|mdp|top|lammps|data)$/.test(name) ? "text/plain;charset=utf-8" : name.endsWith(".html")
+    type: /\.(gro|mdp|top|lammps|data|study)$/.test(name) ? "text/plain;charset=utf-8" : name.endsWith(".html")
       ? "text/html;charset=utf-8"
       : name.endsWith(".sdf")
         ? "chemical/x-mdl-sdfile"
@@ -1475,6 +1475,12 @@ async function reviewRun(title, cid, s, action, payload) {
     const plan = await api(action, payload);
     if (!box.isConnected || !$("modal").open) return;
     box.replaceChildren(fold("Python request", plan.code));
+    if (plan.study_file)
+      box.append(
+        fold("Study file for Linux", plan.study_file),
+        btn("Save study file", () => download("kidepolku.study", plan.study_file)),
+        node("p", "Run the same request on Linux with: kidepolku run kidepolku.study"),
+      );
     if (plan.solvation)
       box.append(
         node("p", "ALPB adds a continuum solvent term to the model energy. This calculation does not measure solubility or a solvation free energy."),

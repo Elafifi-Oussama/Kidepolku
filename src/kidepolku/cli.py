@@ -8,12 +8,86 @@ from pathlib import Path
 from . import Experiment, Simulation, __version__
 
 
+def _study(args: argparse.Namespace) -> int:
+    """Create, review, run or schedule one study file."""
+    from .study import TEMPLATES, Study, job_script
+
+    try:
+        if args.command == "new":
+            with args.path.open("x", encoding="utf-8", newline="\n") as out:
+                out.write(TEMPLATES[args.kind])
+            print(f"Saved {args.path}. Edit it, then: kidepolku run {args.path}")
+            return 0
+        changes: dict[str, object] = {}
+        for item in getattr(args, "set", []):
+            word, equals, value = item.partition("=")
+            if not equals or word.strip() == "geometry":
+                raise ValueError(f"Write --set word=value, not {item!r}.")
+            changes[word.strip()] = value
+        if getattr(args, "engine", None):
+            changes["engine"] = args.engine
+        study = Study.read(args.path, **changes)
+        if args.command == "job":
+            if args.path.parent != Path("."):
+                raise ValueError("Change to the folder that holds the study file first.")
+            script = job_script(
+                args.path.name,
+                account=args.account,
+                partition=args.partition,
+                time=args.time,
+                setup=tuple(args.setup),
+            )
+            target = args.path.with_suffix(".sbatch")
+            with target.open("x", encoding="utf-8", newline="\n") as out:
+                out.write(script)
+            print(f"Saved {target}. Review it, then: sbatch {target}")
+            return 0
+        if args.check:
+            print(study.text())
+            report = study.check()
+            print(report)
+            return 0 if report.ok else 1
+        for result in study.run(output=args.output):
+            print(result)
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Study stopped. {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main() -> int:
     """Check a trusted script defining experiment or simulation and return a status."""
     parser = argparse.ArgumentParser(prog="kidepolku")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("doctor", help="list local providers without starting any engines")
+    doctor = commands.add_parser(
+        "doctor", help="list local providers without starting any engines"
+    )
+    doctor.add_argument(
+        "--test", action="store_true", help="start each detected engine once"
+    )
+    new = commands.add_parser("new", help="write a small study file to edit")
+    new.add_argument("kind", choices=("fluid", "energy", "infrared"))
+    new.add_argument("path", type=Path, help="new file such as argon.study")
+    run = commands.add_parser("run", help="run a study file on an installed engine")
+    run.add_argument("path", type=Path)
+    run.add_argument("--engine", help="replace the engine, or use all")
+    run.add_argument(
+        "--set", action="append", default=[], metavar="WORD=VALUE", help="replace one word"
+    )
+    run.add_argument("--check", action="store_true", help="review without running")
+    run.add_argument("--output", type=Path, help="folder that collects numbered runs")
+    job = commands.add_parser("job", help="write a Slurm script without submitting it")
+    job.add_argument("path", type=Path)
+    job.add_argument("--account", required=True, help="for example project_2001234")
+    job.add_argument("--partition", default="small")
+    job.add_argument("--time", default="01:00:00")
+    job.add_argument(
+        "--setup",
+        action="append",
+        default=[],
+        help="command that loads your engines, repeat as needed",
+    )
     studio = commands.add_parser("studio", help="open the local 3D research workspace")
     studio.add_argument("--offline", action="store_true", help="never contact PubChem")
     studio.add_argument("--cache-dir", type=Path)
@@ -57,10 +131,12 @@ def main() -> int:
             print(f"Studio could not start. {exc}", file=sys.stderr)
             return 2
     if args.command == "doctor":
-        from ._discovery import inventory
+        from ._discovery import inventory, probe
 
-        print(inventory())
+        print(probe() if args.test else inventory())
         return 0
+    if args.command in ("new", "run", "job"):
+        return _study(args)
     if args.command == "search":
         from .bio import BioError, Ligand
 

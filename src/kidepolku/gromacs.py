@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -375,6 +376,8 @@ def _call(
                 stdout=out,
                 stderr=subprocess.STDOUT,
                 check=False,
+                # -nt 1 conflicts with an inherited OpenMP thread count above one.
+                env=dict(os.environ, OMP_NUM_THREADS="1"),
             )
         if completed.returncode:
             raise RuntimeError(f"GROMACS {command[0]} failed. Inspect {log}.")

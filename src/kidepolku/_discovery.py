@@ -1,6 +1,8 @@
 """Discover local providers without starting executables or importing optional packages."""
 
 import shutil
+import subprocess
+import sys
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
@@ -79,6 +81,45 @@ def engines() -> tuple[EngineInfo, ...]:
             "pw.x on PATH and KIDEPOLKU_QE_PSEUDO for PBE/PAW",
         ),
     )
+
+
+_PROBES = {
+    "LAMMPS": ("lmp", "-h"),
+    "GROMACS": ("gmx", "--version"),
+    "XTB": ("xtb", "--version"),
+    "Psi4": ("psi4", "--version"),
+    "OpenMM": (sys.executable, "-c", "import openmm"),
+    "PySCF": (sys.executable, "-c", "import pyscf"),
+    "TBLite": (sys.executable, "-c", "import tblite.interface"),
+}
+
+
+def probe() -> str:
+    """Start each detected engine once, without a calculation, and report failures."""
+    lines = ["Each detected engine was started once. No calculation was run."]
+    for info in engines():
+        if not info.detected:
+            state, detail = "MISSING", info.requirement
+        elif info.name not in _PROBES:
+            state, detail = "UNTESTED", "found, but has no safe start check"
+        else:
+            try:
+                done = subprocess.run(
+                    _PROBES[info.name],
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                    timeout=60,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                state, detail = "BROKEN", str(exc)
+            else:
+                state = "BROKEN" if done.returncode else "STARTS"
+                errors = done.stderr.strip().splitlines()
+                detail = errors[-1] if done.returncode and errors else ""
+        lines.append(f"{info.name:<16} {state:<9} {detail}".rstrip())
+    return "\n".join(lines)
 
 
 def inventory() -> str:

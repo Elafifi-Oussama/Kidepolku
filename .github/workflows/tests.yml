@@ -1,0 +1,28 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y lammps gromacs
+      - run: python -m pip install -e ".[dev,rdkit,tblite,pyscf,vibrations,openmm,mdanalysis,mdtraj]"
+      - run: ruff check . && ruff format --check .
+      - run: mypy
+      - run: python -m pytest -q
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev,rdkit]"
+      - run: python -m pytest -q tests/test_study.py tests/test_simulation.py tests/test_studio.py

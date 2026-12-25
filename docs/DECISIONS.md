@@ -88,3 +88,7 @@ The default pair calculation truncates the potential, setting both energy and fo
 By default exclude steps through floor(0.20 × total steps), including step zero. Retain regular samples only, drop any partial final block, and estimate the mean and standard error from the same complete blocks. The default block has 100 samples at a stride of 10 steps. Require at least 5 blocks covering at least 50 samples. If insufficient, show a descriptive mean of remaining regular samples, or the final observation if none are regular. Warn and leave uncertainty unset. Identical block means also leave uncertainty unresolved.
 
 For B complete blocks use the sample standard deviation of the B block means divided by √B. This estimator assumes stationarity and sufficiently independent block means. The minimum counts are guardrails. They do not establish adequate sampling. Inspect trends, repeat with multiple seeds and check sensitivity to burn-in and block size. Sampling error excludes model bias, finite-size effects, cutoff artifacts and integration error.
+
+## 12. Allow one small text format beside Python
+
+Python remains the complete interface. A `.study` file holds only `word: value` lines and an optional geometry, so a cluster user can change an engine without programming and Studio can hand a request to Linux. It has no variables, loops or expressions. `Study` in Python takes the same words. Anything beyond them belongs in a Python script. NVT selects each engine's verified thermostat and names it in the result.

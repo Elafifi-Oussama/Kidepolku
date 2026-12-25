@@ -330,7 +330,7 @@ def _execute(binary: Path, folder: Path, plan: PeptidePlan, stage: str) -> None:
                 stderr=subprocess.STDOUT,
                 timeout=120,
                 check=False,
-                env=dict(os.environ, GMX_MAXBACKUP="-1"),
+                env=dict(os.environ, GMX_MAXBACKUP="-1", OMP_NUM_THREADS="1"),
             )
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"gmx {args[0]} timed out. Inspect {stage}.txt.") from exc
