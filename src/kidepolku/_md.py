@@ -1,0 +1,594 @@
+"""Verify a translation, run it on one engine and bring the results into one format."""
+
+from __future__ import annotations
+
+import csv
+import json
+import math
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
+from importlib import import_module
+from pathlib import Path
+from threading import Event
+from typing import Any
+
+from ._engine import record
+from ._fluid import _run, find, trr_frames
+from ._reference import MAX_ATOMS as MAX_ATOMS
+from ._reference import energies, tail
+from ._setup import COULOMB, R, Setup, Stage, type_key
+from ._translate import _ATM, _KCAL, Translation, label, methods, translate
+
+COLUMNS = (
+    "temperature_K",
+    "pressure_MPa",
+    "potential_kJ_mol",
+    "kinetic_kJ_mol",
+    "volume_nm3",
+)
+# Messages that GROMACS always gives for these inputs. Any other warning stops the run.
+_EXPECTED = (
+    r"should not be used without",
+    r"You are using a plain Coulomb cut-off",
+    r"With Verlet lists the optimal nstlist is >= 10",
+    r"verlet-buffer-tolerance = -1",
+    r"The Berendsen barostat",
+    r"nstcomm < nstcalcenergy",
+    r"You are using geometric combination rules",
+    r"With Nose-Hoover T-coupling",
+)
+
+
+@dataclass(frozen=True)
+class Check:
+    """One energy term of the starting structure on the engine and in the reference."""
+
+    term: str
+    engine: float
+    reference: float
+    tolerance: float
+
+    @property
+    def ok(self) -> bool:
+        """Report agreement within the stated tolerance."""
+        return abs(self.engine - self.reference) <= self.tolerance
+
+
+@dataclass(frozen=True)
+class Table:
+    """Samples of one stage, with one list for each of COLUMNS."""
+
+    stage: str
+    step: list[int]
+    columns: dict[str, list[float]]
+
+
+@dataclass(frozen=True)
+class SimulationRun:
+    """Checked output of one engine in the shared format."""
+
+    engine: str
+    version: str
+    directory: Path
+    setup: Setup
+    tables: tuple[Table, ...]
+    checks: tuple[Check, ...]
+    methods: str
+
+
+def tolerances(setup: Setup) -> dict[str, float]:
+    """State how far an engine may differ from the reference, term by term, in kJ/mol.
+
+    Bonded terms allow single precision. The mesh error of the check grows with the self
+    energy of the charges and with the number of atoms. Engines count pairs of equal atoms
+    differently in the tail.
+    """
+    counts: dict[tuple[object, ...], int] = {}
+    for kind, n in setup.contents:
+        for s in kind.sites:
+            if s.epsilon:
+                counts[type_key(s)] = counts.get(type_key(s), 0) + n
+    squares = math.fsum(n * s.charge**2 for kind, n in setup.contents for s in kind.sites)
+    own = 3 * COULOMB / math.sqrt(math.pi) * squares
+    few = min(counts.values(), default=1)
+    return {
+        "lennard-jones": abs(tail(setup)) * (1.0 / few + 1e-3),
+        "coulomb": 2e-6 * own + (5e-5 * setup.atoms if setup.interactions.pme else 0.0),
+    }
+
+
+def compare(setup: Setup, found: dict[str, float], exact: dict[str, float]) -> list[Check]:
+    """Set each term beside the reference with its tolerance."""
+    allowed = tolerances(setup)
+    rows = []
+    for term, value in exact.items():
+        rough = 2e-5 * abs(value) + 1e-3
+        rows.append(Check(term, found[term], value, rough + allowed.get(term, 0.0)))
+    return rows
+
+
+# Reading native results
+
+
+def _lammps_check(folder: Path) -> dict[str, float]:
+    text = (folder / "verify.log").read_text(encoding="utf-8", errors="replace")
+    match = re.search(r"(?m)^KIDEPOLKU (.+)$", text)
+    if not match:
+        raise ValueError("LAMMPS did not report the starting energy. Inspect verify.log.")
+    bond, angle, torsion, lj, short, long, _ = (float(v) * _KCAL for v in match[1].split())
+    return {
+        "bonds": bond,
+        "angles": angle,
+        "torsions": torsion,
+        "lennard-jones": lj,
+        "coulomb": short + long,
+    }
+
+
+def _lammps_table(folder: Path, name: str) -> Table:
+    table = Table(name, [], {c: [] for c in COLUMNS})
+    scale = (1.0, _ATM, _KCAL, _KCAL, 1e-3)
+    with (folder / f"{name}.log").open(encoding="utf-8", errors="replace") as lines:
+        header = ["Step", "Temp", "Press", "PotEng", "KinEng", "Volume"]
+        if not any(line.split() == header for line in lines):
+            raise ValueError(f"LAMMPS wrote no samples for {name}. Inspect {name}.log.")
+        for line in lines:
+            if line.startswith("Loop time"):
+                return table
+            cells = line.split()
+            if not cells or not re.fullmatch(r"\d+", cells[0]):
+                continue
+            _add(
+                table,
+                int(cells[0]),
+                [float(v) * f for v, f in zip(cells[1:], scale, strict=True)],
+            )
+    raise ValueError(f"LAMMPS did not finish {name}. Inspect {name}.log.")
+
+
+def _lammps_frames(np: Any, folder: Path, name: str) -> Iterator[tuple[int, Any, Any]]:
+    with (folder / f"{name}.dump").open(encoding="utf-8") as lines:
+        for head in lines:
+            if head.strip() != "ITEM: TIMESTEP":
+                raise ValueError("Unexpected line in the LAMMPS trajectory.")
+            step = int(next(lines))
+            next(lines)
+            count = int(next(lines))
+            next(lines)
+            low, high = np.array(
+                [[float(v) for v in next(lines).split()] for _ in range(3)]
+            ).T
+            next(lines)
+            rows = np.array(
+                [[float(v) for v in next(lines).split()[1:]] for _ in range(count)]
+            )
+            yield step, (high - low) / 10, (rows - low) / 10
+
+
+def _gromacs_terms(
+    folder: Path, binary: str, name: str, terms: list[str], stop: Any
+) -> Any:
+    args = [binary, "energy", "-f", f"{name}.edr", "-o", f"{name}.xvg", "-dp"]
+    args += ["-xvg", "xmgrace"]
+    _run("GROMACS", args, folder, f"{name}.energy.txt", stop, "\n".join(terms) + "\n0\n")
+    legends: list[str] = []
+    rows = []
+    with (folder / f"{name}.xvg").open(encoding="utf-8") as lines:
+        for line in lines:
+            if match := re.match(r'@\s+s\d+\s+legend\s+"([^"]+)"', line):
+                legends.append(match[1])
+            elif line[0] not in "@#":
+                rows.append([float(v) for v in line.split()])
+    plain = [t.replace("-", " ") for t in terms]
+    if [x.replace("-", " ") for x in legends] != plain:
+        raise ValueError(f"GROMACS reported {legends} instead of {terms}.")
+    return rows
+
+
+def _gromacs_check(setup: Setup, folder: Path, binary: str, stop: Any) -> dict[str, float]:
+    f = setup.interactions
+    kinds = [kind for kind, _ in setup.contents]
+    close = any(d == 3 for kind in kinds for d in kind.separations().values())
+    parts = {
+        "bonds": ["Bond"] if any(b[3] for k in kinds for b in k.bonds) else [],
+        "angles": ["Angle"] if any(a[4] for k in kinds for a in k.angles) else [],
+        "torsions": (["Proper-Dih."] if any(k.torsions for k in kinds) else [])
+        + (["Per.-Imp.-Dih."] if any(k.impropers for k in kinds) else []),
+        "lennard-jones": ["LJ-(SR)"]
+        + (["Disper.-corr."] if f.tail else [])
+        + (["LJ-14"] if close and (f.lj14 or f.q14) else []),
+        "coulomb": ["Coulomb-(SR)"]
+        + (["Coul.-recip."] if f.pme else [])
+        + (["Coulomb-14"] if close and (f.lj14 or f.q14) else []),
+    }
+    order = (
+        "Bond Angle Proper-Dih. Per.-Imp.-Dih. LJ-14 Coulomb-14 LJ-(SR) Disper.-corr. "
+        "Coulomb-(SR) Coul.-recip."
+    ).split()
+    terms = [t for t in order if any(t in names for names in parts.values())]
+    row = _gromacs_terms(folder, binary, "verify", terms, stop)[0]
+    values = dict(zip(terms, row[1:], strict=True))
+    return {k: math.fsum(values[t] for t in names) for k, names in parts.items()}
+
+
+def _gromacs_table(
+    setup: Setup, stage: Stage, folder: Path, binary: str, name: str, stop: Any
+) -> Table:
+    terms = ["Potential", "Kinetic-En.", "Temperature", "Pressure"]
+    terms += ["Volume"] if stage.ensemble == "NPT" else []
+    table = Table(name, [], {c: [] for c in COLUMNS})
+    fixed = _gro_volume(folder / f"{name}.gro")
+    for row in _gromacs_terms(folder, binary, name, terms, stop):
+        time, u, k, t, p, *v = row
+        step = round(time / setup.timestep)
+        _add(table, step, [t, p / 10, u, k, v[0] if v else fixed])
+    return table
+
+
+def _gro_volume(path: Path) -> float:
+    last = path.read_text(encoding="utf-8").splitlines()[-1].split()
+    return math.prod(float(v) for v in last[:3])
+
+
+def _openmm_table(folder: Path, name: str) -> Table:
+    table = Table(name, [], {c: [] for c in COLUMNS})
+    with (folder / f"{name}.csv").open(newline="", encoding="ascii") as stream:
+        rows = csv.reader(stream)
+        next(rows)
+        for step, t, p, u, k, v in rows:
+            _add(table, int(step), [float(t), float(p) / 10, float(u), float(k), float(v)])
+    return table
+
+
+def _openmm_frames(np: Any, folder: Path, name: str) -> Iterator[tuple[int, Any, Any]]:
+    with (folder / f"{name}.xyz").open(encoding="ascii") as lines:
+        for head in lines:
+            info = next(lines)
+            step = int(re.search(r"step=(\d+)", info)[1])  # type: ignore[index]
+            box = np.array(json.loads(info.partition("box_nm=")[2]))
+            rows = [next(lines).split()[1:] for _ in range(int(head))]
+            yield step, box, np.array(rows, dtype=float) / 10
+
+
+def _add(table: Table, step: int, values: list[float]) -> None:
+    if not all(map(math.isfinite, values)):
+        raise ValueError(
+            f"The engine reported a nonfinite value in {table.stage}, step {step}."
+        )
+    table.step.append(step)
+    for name, value in zip(COLUMNS, values, strict=True):
+        table.columns[name].append(value)
+
+
+def _grompp_warnings(path: Path) -> None:
+    """Stop on any warning that is not known to be harmless for these inputs."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for match in re.finditer(r"(?ms)^WARNING \d+ [^\n]*\n(.*?)\n\n", text + "\n\n"):
+        message = " ".join(match[1].split())
+        if not any(re.search(p, message) for p in _EXPECTED):
+            raise ValueError(f"GROMACS warns: {message[:400]}")
+
+
+# Running
+
+
+def _verify(
+    setup: Setup, engine: str, folder: Path, stop: Event | None
+) -> dict[str, float]:
+    if engine == "LAMMPS":
+        args = [*find("LAMMPS"), "-in", "in.verify", "-log", "verify.log"]
+        _run("LAMMPS", args, folder, "verify.txt", stop)
+        return _lammps_check(folder)
+    if engine == "GROMACS":
+        (binary,) = find("GROMACS")
+        _gromacs_step(setup, binary, folder, "verify", "system.gro", stop, ["-nsteps", "0"])
+        return _gromacs_check(setup, folder, binary, stop)
+    _run("OpenMM", [sys.executable, "run.py", "verify"], folder, "verify.txt", stop)
+    data = json.loads((folder / "verify.json").read_text(encoding="utf-8"))
+    return {k: float(v) for k, v in data.items() if k != "version"}
+
+
+def _gromacs_step(
+    setup: Setup,
+    binary: str,
+    folder: Path,
+    name: str,
+    start: str,
+    stop: Event | None,
+    extra: list[str] | None = None,
+    state: str = "",
+) -> None:
+    grompp = ["grompp", "-f", f"{name}.mdp", "-p", "system.top", "-c", start]
+    grompp += ["-t", state] if state else []
+    grompp += ["-o", f"{name}.tpr", "-po", f"{name}.out.mdp", "-maxwarn", "20"]
+    _run("GROMACS", [binary, *grompp], folder, f"{name}.grompp.txt", stop)
+    _grompp_warnings(folder / f"{name}.grompp.txt")
+    mdrun = ["mdrun", "-deffnm", name, "-ntomp", str(setup.cores), "-nb", "cpu"]
+    if not Path(binary).name.startswith("gmx_mpi"):
+        mdrun += ["-ntmpi", "1"]
+    _run("GROMACS", [binary, *mdrun, *(extra or [])], folder, f"{name}.mdrun.txt", stop)
+
+
+def _execute(
+    setup: Setup, engine: str, folder: Path, stop: Event | None
+) -> tuple[str, list[Table], Any]:
+    np = import_module("numpy")
+    names = [label(i, s) for i, s in enumerate(setup.stages, 1)]
+    if engine == "LAMMPS":
+        args = [*find("LAMMPS"), "-in", "in.lammps", "-log", "log.lammps"]
+        if setup.cores > 1:
+            args += ["-sf", "omp", "-pk", "omp", str(setup.cores)]
+        _run("LAMMPS", args, folder, "screen.txt", stop)
+        with (folder / "log.lammps").open(encoding="utf-8", errors="replace") as log:
+            version = next(log, "").strip()
+        tables = [_lammps_table(folder, n) for n in names]
+        return version, tables, [_lammps_frames(np, folder, n) for n in names]
+    if engine == "GROMACS":
+        (binary,) = find("GROMACS")
+        start, state = "system.gro", ""
+        if setup.minimize:
+            _gromacs_step(setup, binary, folder, "minimize", start, stop)
+            start = "minimize.gro"
+        tables = []
+        for name, stage in zip(names, setup.stages, strict=True):
+            _gromacs_step(setup, binary, folder, name, start, stop, state=state)
+            tables.append(_gromacs_table(setup, stage, folder, binary, name, stop))
+            start, state = f"{name}.gro", f"{name}.cpt"
+        log_text = (folder / f"{names[-1]}.log").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        found = re.search(r"(?m)^GROMACS version:\s*(\S+)", log_text)
+        precision = re.search(r"(?m)^Precision:\s*(\S+)", log_text)
+        if not found or not precision or "Finished mdrun" not in log_text:
+            raise ValueError("The GROMACS run did not finish. Inspect the stage log.")
+        version = f"{found[1]} ({precision[1]} precision)"
+        frames = [_gromacs_frames(np, folder, n) for n in names]
+        return version, tables, frames
+    _run("OpenMM", [sys.executable, "run.py"], folder, "screen.txt", stop)
+    version = json.loads((folder / "verify.json").read_text(encoding="utf-8"))["version"]
+    tables = [_openmm_table(folder, n) for n in names]
+    return version, tables, [_openmm_frames(np, folder, n) for n in names]
+
+
+def _gromacs_frames(np: Any, folder: Path, name: str) -> Iterator[tuple[int, Any, Any]]:
+    for step, box, rows in trr_frames(folder / f"{name}.trr", sides=True):
+        yield step, np.array(box), np.array(rows)
+
+
+def _review(setup: Setup, tables: list[Table]) -> None:
+    """Refuse a run that is incomplete, unstable or physically inconsistent."""
+    factor = 2 / (setup.degrees * R)
+    for stage, table in zip(setup.stages, tables, strict=True):
+        expected = list(range(0, stage.steps + 1, setup.stride))
+        if table.step != expected:
+            raise ValueError(f"{table.stage}: the engine did not report every sample.")
+        c = table.columns
+        for step, t, k in zip(
+            table.step, c["temperature_K"], c["kinetic_kJ_mol"], strict=True
+        ):
+            if abs(factor * k - t) > 2e-4 * max(1.0, t):
+                raise ValueError(
+                    f"{table.stage}: temperature and kinetic energy disagree at step {step}. "
+                    "The engine counts other degrees of freedom."
+                )
+            if t > 100 * stage.temperature:
+                raise ValueError(
+                    f"{table.stage} became unstable at step {step}. Use a smaller timestep, "
+                    "minimize first or start with a larger box."
+                )
+        if stage.ensemble == "NVE":
+            total = [
+                u + k
+                for u, k in zip(c["potential_kJ_mol"], c["kinetic_kJ_mol"], strict=True)
+            ]
+            change = max(abs(e - total[0]) for e in total)
+            if change > 0.05 * setup.degrees * R * stage.temperature / 2:
+                raise ValueError(
+                    f"{table.stage}: the total energy changed by {change:.3g} kJ/mol. Use a "
+                    "smaller timestep."
+                )
+        smallest = min(c["volume_nm3"]) / math.prod(setup.box)
+        if min(setup.box) * smallest ** (1 / 3) <= 2 * setup.interactions.cutoff:
+            raise ValueError(f"{table.stage}: the box shrank below twice the cutoff.")
+
+
+def _whole(np: Any, setup: Setup, box: Any, x: Any) -> Any:
+    """Join molecules that the box cut and put their centres inside the box."""
+    x = x.copy()
+    first = 0
+    for kind, n in setup.contents:
+        size = len(kind.sites)
+        mol = x[first : first + n * size].reshape(n, size, 3)
+        placed = {0}
+        links = [b[:2] for b in kind.bonds]
+        while len(placed) < size:
+            for i, j in links:
+                if (i in placed) == (j in placed):
+                    continue
+                a, b = (i, j) if i in placed else (j, i)
+                d = mol[:, b] - mol[:, a]
+                mol[:, b] = mol[:, a] + d - box * np.rint(d / box)
+                placed.add(b)
+        centre = mol.mean(axis=1, keepdims=True)
+        mol -= box * np.floor(centre / box)
+        first += n * size
+    return x
+
+
+def _histogram(
+    np: Any, setup: Setup, pair: tuple[str, str], bins: int = 150
+) -> tuple[Any, Any]:
+    """Prepare the two atom selections of a radial distribution."""
+    chosen = []
+    owners = np.repeat(
+        np.arange(len(setup.molecules)), [len(k.sites) for k, _ in setup.molecules]
+    )
+    for item in pair:
+        name, _, site = item.partition(".")
+        rows, first = [], 0
+        for kind, n in setup.contents:
+            names = [s.name for s in kind.sites]
+            if kind.name == name and site in names:
+                rows = [first + m * len(names) + names.index(site) for m in range(n)]
+            first += n * len(kind.sites)
+        if not rows:
+            raise ValueError(
+                f"rdf: no atom {item!r}. Write molecule.atom, such as water.O."
+            )
+        chosen.append(np.array(rows))
+    return chosen, owners
+
+
+def run(
+    setup: Setup,
+    engine: str,
+    folder: Path,
+    *,
+    exact: dict[str, float] | None = None,
+    rdf: tuple[str, str] | None = None,
+    discard: int = 0,
+    stop: Event | None = None,
+) -> SimulationRun:
+    """Translate, verify the starting energy, run every stage and write shared files."""
+    np = import_module("numpy")
+    translation = translate(setup, engine)
+    write(translation, folder)
+    checks = []
+    if exact is not None:
+        checks = compare(setup, _verify(setup, engine, folder, stop), exact)
+        (folder / "verification.json").write_text(
+            json.dumps([dict(asdict(c), ok=c.ok) for c in checks], indent=1) + "\n",
+            encoding="utf-8",
+        )
+        if bad := [c for c in checks if not c.ok]:
+            c = bad[0]
+            raise ValueError(
+                f"{engine} gives {c.engine:.6g} kJ/mol for {c.term}, but the independent "
+                f"reference gives {c.reference:.6g}. The translation is wrong or the engine "
+                "is broken. Nothing was simulated."
+            )
+    version, tables, trajectories = _execute(setup, engine, folder, stop)
+    _review(setup, tables)
+    _write_series(setup, tables, folder)
+    _write_frames(np, setup, tables, trajectories, folder, rdf, discard)
+    used = []
+    for stage in setup.stages:
+        named = [m for m in methods(stage, engine) if m]
+        used.append(f"{stage.name}: {', '.join(named) or 'velocity Verlet'}")
+    record(
+        folder,
+        dict(
+            engine=engine,
+            version=version,
+            commands=[list(c) for c in translation.commands],
+            methods=used,
+            degrees_of_freedom=setup.degrees,
+            fixed_distances=setup.fixed,
+            molecules=[
+                dict(name=k.name, count=n, atoms=len(k.sites), source=k.source)
+                for k, n in setup.contents
+            ],
+            verified=bool(checks),
+        ),
+        (),
+    )
+    return SimulationRun(
+        engine, version, folder, setup, tuple(tables), tuple(checks), "; ".join(used)
+    )
+
+
+def reference(setup: Setup) -> dict[str, float] | None:
+    """Return the independent energy, or None where the box is too large for it."""
+    return energies(setup) if setup.atoms <= MAX_ATOMS else None
+
+
+def write(translation: Translation, folder: Path) -> None:
+    """Write the native files and the ledger without replacing anything."""
+    for name, text in translation.files.items():
+        with (folder / name).open("x", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+    rows = dict(
+        engine=translation.engine,
+        commands=[" ".join(c) for c in translation.commands],
+        ledger=[asdict(e) for e in translation.ledger],
+    )
+    (folder / "translation.json").write_text(
+        json.dumps(rows, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def _write_series(setup: Setup, tables: list[Table], folder: Path) -> None:
+    with (folder / "series.csv").open("x", newline="", encoding="utf-8") as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(("stage", "step", "time_ps", *COLUMNS, "density_g_cm3"))
+        for stage, table in zip(setup.stages, tables, strict=True):
+            for i, step in enumerate(table.step):
+                values = [table.columns[c][i] for c in COLUMNS]
+                time = round(step * setup.timestep, 9)
+                writer.writerow(
+                    (stage.name, step, time, *values, setup.density(values[-1]))
+                )
+
+
+def _write_frames(
+    np: Any,
+    setup: Setup,
+    tables: list[Table],
+    trajectories: list[Any],
+    folder: Path,
+    pair: tuple[str, str] | None,
+    discard: int,
+) -> None:
+    symbols = [s.element for s in setup.sites]
+    bins, counts, used = 150, None, 0
+    if pair:
+        (a, b), owners = _histogram(np, setup, pair)
+        counts = np.zeros(bins)
+        reach = 0.95 * min(setup.box) / 2
+    last = len(tables) - 1
+    with (folder / "trajectory.xyz").open("x", encoding="ascii") as out:
+        for number, (stage, frames) in enumerate(
+            zip(setup.stages, trajectories, strict=True)
+        ):
+            for step, box, raw in frames:
+                x = _whole(np, setup, box, raw)
+                sides = 10 * box
+                out.write(
+                    f'{len(symbols)}\nLattice="{sides[0]:.6f} 0 0 0 {sides[1]:.6f} 0 0 0 '
+                    f'{sides[2]:.6f}" Properties=species:S:1:pos:R:3 pbc="T T T" '
+                    f"stage={stage.name} step={step} time_ps={step * setup.timestep:.6g}\n"
+                )
+                out.writelines(
+                    f"{s} {p[0]:.5f} {p[1]:.5f} {p[2]:.5f}\n"
+                    for s, p in zip(symbols, 10 * x, strict=True)
+                )
+                if counts is not None and number == last and step >= discard:
+                    counts += _pair_counts(np, x, box, a, b, owners, reach, bins)
+                    used += 1
+    if counts is not None and used:
+        edges = np.linspace(0, reach, bins + 1)
+        shells = 4 / 3 * math.pi * (edges[1:] ** 3 - edges[:-1] ** 3)
+        g = counts / shells / used
+        rows = zip((edges[1:] + edges[:-1]) / 2, g, strict=True)
+        (folder / "rdf.csv").write_text(
+            "r_nm,g\n" + "".join(f"{r:.6g},{v:.6g}\n" for r, v in rows), encoding="ascii"
+        )
+
+
+def _pair_counts(
+    np: Any, x: Any, box: Any, a: Any, b: Any, owners: Any, reach: float, bins: int
+) -> Any:
+    """Count pairs of different molecules, divided by those of an ideal gas."""
+    found = np.zeros(bins)
+    pairs = 0
+    for begin in range(0, len(a), 500):
+        part = a[begin : begin + 500]
+        d = x[part][:, None] - x[b][None]
+        d -= box * np.rint(d / box)
+        r = np.sqrt((d * d).sum(-1))
+        other = owners[part][:, None] != owners[b][None]
+        pairs += int(other.sum())
+        found += np.histogram(r[other], bins=bins, range=(0, reach))[0]
+    return found * float(box.prod()) / pairs

@@ -75,7 +75,14 @@ def test_shipped_files_are_valid() -> None:
             assert study.check().ok, path.name
         elif study.kind not in ("solution", "protein"):
             assert study.quantum()
-    assert set(TEMPLATES) == {"fluid", "energy", "infrared", "solution", "protein"}
+    assert set(TEMPLATES) == {
+        "simulation",
+        "fluid",
+        "energy",
+        "infrared",
+        "solution",
+        "protein",
+    }
 
 
 def test_text_errors() -> None:

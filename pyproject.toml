@@ -32,7 +32,7 @@ kidepolku = "kidepolku.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-kidepolku = ["studio/*.json", "studio/*.html", "studio/*.css", "studio/*.js", "studio/*.gz", "studio/THIRD_PARTY.txt", "py.typed", "data/*.table", "data/3MXF.pdb.gz", "data/3MXF-donors.json", "data/JQ1-bcc.json", "data/*.sdf", "data/GAG.pdb", "data/GKG.pdb", "data/ATTRIBUTION.md", "data/candidate.json"]
+kidepolku = ["studio/*.json", "studio/*.html", "studio/*.css", "studio/*.js", "studio/*.gz", "studio/THIRD_PARTY.txt", "py.typed", "data/*.table", "data/3MXF.pdb.gz", "data/3MXF-donors.json", "data/JQ1-bcc.json", "data/*.sdf", "data/GAG.pdb", "data/GKG.pdb", "data/ATTRIBUTION.md", "data/candidate.json", "data/basis/*.nw"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

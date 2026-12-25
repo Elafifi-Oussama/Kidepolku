@@ -7,7 +7,7 @@ import runpy
 import sys
 from pathlib import Path
 
-from . import Experiment, Simulation, __version__
+from . import Experiment, Simulation, Study, __version__
 
 
 def _study(args: argparse.Namespace) -> int:
@@ -45,6 +45,8 @@ def _study(args: argparse.Namespace) -> int:
                 out.write(script)
             print(f"Saved {target}. Review it, then: sbatch {target}")
             return 0
+        if args.command == "translate":
+            return _translate(study, args)
         if args.check:
             print(study.text())
             report = study.check()
@@ -58,6 +60,34 @@ def _study(args: argparse.Namespace) -> int:
         print(f"Study stopped. {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+def _translate(study: Study, args: argparse.Namespace) -> int:
+    """Write the native files of one or all engines and print the ledger."""
+    from ._md import write
+    from .study import FLUID
+
+    names = [study.words["engine"]]
+    if names == ["all"]:
+        if study.kind not in ("simulation", "fluid"):
+            raise ValueError("engine: name one engine with --engine.")
+        names = list(FLUID)
+    done = 0
+    for name in names:
+        try:
+            result = study.translate(name)
+        except ValueError as exc:
+            print(f"{name}: not translated. {exc}\n")
+            continue
+        folder = (args.output or args.path.with_suffix(".native")) / name
+        folder.mkdir(parents=True)
+        write(result, folder)
+        done += 1
+        print(f"{name} in {folder}\n{result.table()}\n")
+        for command in result.commands:
+            print("  $ " + " ".join(command))
+        print()
+    return 0 if done == len(names) else 1
 
 
 def main() -> int:
@@ -79,7 +109,9 @@ def main() -> int:
         "--test", action="store_true", help="start each detected engine once"
     )
     new = commands.add_parser("new", help="write a small study file to edit")
-    new.add_argument("kind", choices=("fluid", "energy", "infrared", "solution", "protein"))
+    new.add_argument(
+        "kind", choices=("simulation", "fluid", "energy", "infrared", "solution", "protein")
+    )
     new.add_argument("path", type=Path, help="new file such as argon.study")
     run = commands.add_parser("run", help="run a study file on an installed engine")
     run.add_argument("path", type=Path)
@@ -89,6 +121,15 @@ def main() -> int:
     )
     run.add_argument("--check", action="store_true", help="review without running")
     run.add_argument("--output", type=Path, help="folder that collects numbered runs")
+    native = commands.add_parser(
+        "translate", help="write native engine files from a study without running them"
+    )
+    native.add_argument("path", type=Path)
+    native.add_argument("--engine", help="LAMMPS, OpenMM, GROMACS or a quantum engine")
+    native.add_argument(
+        "--set", action="append", default=[], metavar="WORD=VALUE", help="replace one word"
+    )
+    native.add_argument("--output", type=Path, help="folder for the native files")
     job = commands.add_parser("job", help="write a Slurm script without submitting it")
     job.add_argument("path", type=Path)
     job.add_argument("--account", required=True, help="for example project_2001234")
@@ -151,7 +192,7 @@ def main() -> int:
         found = probe() if args.test else inventory()
         print(found)
         return int(args.test and any(x in found for x in (" BROKEN ", " WRONG ")))
-    if args.command in ("new", "run", "job"):
+    if args.command in ("new", "run", "translate", "job"):
         return _study(args)
     if args.command == "search":
         from .bio import BioError, Ligand

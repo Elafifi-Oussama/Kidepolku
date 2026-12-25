@@ -132,3 +132,18 @@ The structures and the derived observables in `studio/peptide-startup.json`
 are project examples under Apache-2.0. No external PDB entry, force-field
 files, solvent coordinates or GROMACS binaries are distributed with these
 controls.
+
+## Gaussian basis sets
+
+The files in `basis/` hold the numbers of the
+[Basis Set Exchange](https://www.basissetexchange.org), version 0.12 of its data, for
+elements up to krypton. They were written by `developer/basis_sets.py`, which changes the
+spacing and nothing else. Copyright © 2020 The Molecular Sciences Software Institute,
+Virginia Tech, BSD-3-Clause. The first lines of each file name the original publications.
+Please cite B. P. Pritchard et al., J. Chem. Inf. Model. 2019, 59, 4814,
+[doi:10.1021/acs.jcim.9b00725](https://doi.org/10.1021/acs.jcim.9b00725).
+
+The file says whether d functions are Cartesian (six) or spherical (five). For 6-311G**
+the exchange marks Na to Ar as Cartesian and the other elements as spherical. Kidepolku
+uses five functions for all of them. Scandium to zinc are left out of 6-31G* and 6-31G**,
+because those sets mix Cartesian d with spherical f functions.

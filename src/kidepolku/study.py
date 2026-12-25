@@ -5,15 +5,26 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+import shutil
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
 from itertools import product
 from pathlib import Path
 from threading import Event
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from . import _fluid
+from . import _electrons, _fluid, _md
+from ._blocks import Block, blocks, local_file, number_lines
+from ._blocks import StudyError as StudyError
+from ._blocks import pick as _pick
+from ._blocks import quantity as _quantity
+from ._blocks import whole as _whole
+from ._blocks import whole_steps as _steps
+from ._build import SETUP_DEFAULTS, SETUP_WORDS, build
+from ._md import reference
+from ._setup import Setup
+from ._translate import Entry, Translation, limits, translate
 from .diagnostics import diagnose
 from .engine_choice import BACKENDS, MODELS
 from .ensembles import NPT, NVE, NVT, Barostat, Thermostat
@@ -22,7 +33,7 @@ from .fluids import models as fluid_models
 from .gromacs import GROMACS
 from .molecule import Atom, Molecule
 from .openmm_backend import OpenMM
-from .quantum import QuantumStudy
+from .quantum import BOHR_NM, HARTREE_KJ_MOL, QuantumStudy
 from .report import Report
 from .simulation import Simulation
 from .system import Box, System
@@ -36,9 +47,12 @@ from .units import (
     fs,
     g_per_cm3,
     g_per_mol,
+    inverse_cm,
     kJ_per_mol,
+    km_per_mol,
     mol_per_liter,
     nm,
+    one,
     ps,
 )
 
@@ -53,10 +67,24 @@ _ELECTRONIC = {
     "frequencies": "frequencies",
     "infrared": "infrared",
 }
-KINDS = ("fluid", *_ELECTRONIC, "solution", "protein")
+SAME_ENERGY = 0.05  # kJ/mol, above the grid noise between engines for one state
+KINDS = ("simulation", "fluid", *_ELECTRONIC, "solution", "protein")
 _COMMON = ("study", "engine", "seed")
-_QUANTUM_KEYS = (*_COMMON, "molecule", "method", "basis", "charge", "solvent")
+_QUANTUM_KEYS = (
+    *_COMMON,
+    "molecule",
+    "smiles",
+    "method",
+    "basis",
+    "charge",
+    "multiplicity",
+    "functions",
+    "grid",
+    "cores",
+    "solvent",
+)
 _KEYS: dict[str, tuple[str, ...]] = {
+    "simulation": (*_COMMON, *SETUP_WORDS),
     "fluid": (
         *_COMMON,
         "substance",
@@ -99,6 +127,7 @@ _KEYS: dict[str, tuple[str, ...]] = {
     ),
 }
 _DEFAULTS: dict[str, dict[str, str]] = {
+    "simulation": SETUP_DEFAULTS,
     "fluid": {"atoms": "216", "ensemble": "NVT", "timestep": "2 fs", "seed": "42"},
     "solution": {
         "concentration": "0.1 mol/L",
@@ -121,19 +150,6 @@ _DEFAULTS: dict[str, dict[str, str]] = {
         "reviewed": "no",
     },
 }
-_UNITS: dict[str, Unit] = {
-    "K": K,
-    "fs": fs,
-    "ps": ps,
-    "ns": Unit("ns", ps.dimensions, -9),
-    "nm": nm,
-    "bar": bar,
-    "MPa": MPa,
-    "mol/L": mol_per_liter,
-    "g/cm3": g_per_cm3,
-    "g/cm^3": g_per_cm3,
-    "kg/m3": Unit("kg/m^3", g_per_cm3.dimensions, 0),
-}
 # Every engine is reduced to the same clock before means and errors are compared.
 STRIDE = 10
 FRAMES = 100
@@ -141,6 +157,31 @@ _OBSERVABLES = ("temperature", "pressure", "potential energy per mole")
 _PLANCK, _BOLTZMANN, _AVOGADRO = 6.62607015e-34, 1.380649e-23, 6.02214076e23
 
 TEMPLATES = {
+    "simulation": """\
+# Your own molecules on LAMMPS, OpenMM or GROMACS. Every number has its unit.
+study: simulation
+
+molecule water: 300
+  model: SPC/E
+
+molecule methanol: 10
+  smiles: CO
+  forcefield: openff-2.2.1
+  charges: Gasteiger
+
+density: 0.95 g/cm3
+cutoff: 0.8 nm
+temperature: 300 K
+
+stage warm: 5 ps
+  ensemble: NVT
+stage run: 20 ps
+  ensemble: NPT
+  pressure: 1 bar
+
+rdf: water.O water.O
+engine: all
+""",
     "fluid": """\
 # Liquid argon. Change the engine and keep everything else.
 study: fluid
@@ -194,42 +235,6 @@ reviewed: no
 }
 
 
-class StudyError(ValueError):
-    """A study that cannot be understood, with the word to change."""
-
-
-def _pick(value: str, choices: tuple[str, ...], key: str) -> str:
-    """Match a word without regard to case, and suggest the closest one."""
-    found = {c.casefold(): c for c in choices}
-    if value.casefold() in found:
-        return found[value.casefold()]
-    near = get_close_matches(value.casefold(), found, 1, 0.5)
-    hint = f" Did you mean {found[near[0]]}?" if near else ""
-    raise StudyError(f"{key}: {value!r} is unknown.{hint} Choose {', '.join(choices)}.")
-
-
-def _quantity(text: str, unit: Unit, key: str, *, zero: bool = False) -> Quantity:
-    match = re.fullmatch(r"([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*([A-Za-z]\S*)", text)
-    if not match:
-        raise StudyError(f"{key}: write a number and its unit, for example 1 {unit}.")
-    if match[2] not in _UNITS:
-        raise StudyError(f"{key}: unknown unit {match[2]!r}. Use {unit}.")
-    try:
-        value = float(match[1]) * _UNITS[match[2]]
-        value.to(unit)
-    except ValueError as exc:
-        raise StudyError(f"{key}: {exc}") from exc
-    if value.value < 0 or (value.value == 0 and not zero):
-        raise StudyError(f"{key}: use a positive value.")
-    return value
-
-
-def _whole(text: str, key: str) -> int:
-    if not re.fullmatch(r"[-+]?[0-9]+", text):
-        raise StudyError(f"{key}: use a whole number.")
-    return int(text)
-
-
 @dataclass(frozen=True)
 class StudyResult:
     """Named values from one engine, with its original files kept in directory."""
@@ -255,7 +260,8 @@ class StudyResult:
                 # Show two digits of the error and round the value to the same place.
                 places = max(0, 1 - math.floor(math.log10(size)))
                 text = f"{value.value:.{places}f} ± {size:.{places}f}"
-            lines.append(f"  {name:<26} {text} {value.unit}")
+            unit = "" if value.unit == one else f" {value.unit}"
+            lines.append(f"  {name:<26} {text}{unit}")
         return "\n".join([*lines, *(f"  note: {n}" for n in self.notes)])
 
 
@@ -266,7 +272,14 @@ class Study:
           temperature="85 K", time="100 ps", engine="LAMMPS")
     """
 
-    def __init__(self, *, geometry: Molecule | None = None, **words: object) -> None:
+    def __init__(
+        self,
+        *,
+        geometry: Molecule | None = None,
+        blocks: tuple[Block, ...] = (),
+        folder: Path | None = None,
+        **words: object,
+    ) -> None:
         given = {k: str(v).strip() for k, v in words.items()}
         if "study" not in given:
             raise StudyError(f"study: missing. Choose {', '.join(KINDS)}.")
@@ -282,12 +295,22 @@ class Study:
             if not given[key]:
                 raise StudyError(f"{key}: missing value.")
         self.geometry = geometry
+        self.blocks = blocks
+        self.folder = folder
+        self._setup: Setup | None = None
+        self._electrons: _electrons.Electrons | None = None
+        if blocks and self.kind != "simulation":
+            raise StudyError(
+                f"Line {blocks[0].line}: a {self.kind} study has no {blocks[0].word} block. "
+                "Write study: simulation."
+            )
         if geometry is not None and self.kind not in _ELECTRONIC:
             raise StudyError(f"geometry: not used by a {self.kind} study.")
         self.words: dict[str, str] = (
             _DEFAULTS.get(self.kind, {}) | given | {"study": self.kind}
         )
         {
+            "simulation": self._simulation_words,
             "fluid": self._fluid_words,
             "solution": self._solution_words,
             "protein": self._protein_words,
@@ -297,6 +320,23 @@ class Study:
         for key in keys:
             if key not in self.words:
                 raise StudyError(f"{key}: missing from this {self.kind} study.")
+
+    def _simulation_words(self) -> None:
+        w = self.words
+        w["engine"] = _pick(w.get("engine", "all"), (*FLUID, "all"), "engine")
+        # Molecules on a grid touch in places. Given coordinates are not changed.
+        w.setdefault("minimize", "0" if "coordinates" in w else "1000")
+        if "rdf" in w and len(w["rdf"].split()) != 2:
+            raise StudyError("rdf: write two atoms, for example 'rdf: water.O water.O'.")
+        self.setup()
+
+    def setup(self) -> Setup:
+        """Return the engine-neutral model of a simulation study."""
+        if self.kind != "simulation":
+            raise StudyError(f"setup: not used by a {self.kind} study.")
+        if self._setup is None:
+            self._setup = build(self.words, self.blocks, self.folder)
+        return self._setup
 
     def _fluid_words(self) -> None:
         w = self.words
@@ -362,17 +402,61 @@ class Study:
         w = self.words
         if "seed" in w:
             raise StudyError("seed: a fixed molecular geometry takes no seed.")
-        if self.geometry is None and "molecule" not in w:
-            raise StudyError("molecule: missing. Give a name, a file or a geometry block.")
-        if self.geometry is not None and "molecule" in w:
-            raise StudyError("molecule: give a name or a geometry block, never both.")
+        sources = [self.geometry is not None, "molecule" in w, "smiles" in w]
+        if not any(sources):
+            raise StudyError(
+                "molecule: missing. Give a name, a file, a smiles line or a geometry block."
+            )
+        if sum(sources) > 1:
+            raise StudyError("molecule: give the geometry once, not in two ways.")
         w["engine"] = _pick(w.get("engine", "all"), (*BACKENDS, "all"), "engine")
-        methods = tuple(dict.fromkeys(m for x in MODELS.values() for m in x))
+        fixed = (m for x in MODELS.values() for m in x)
+        methods = tuple(dict.fromkeys((*fixed, *_electrons.METHODS)))
         if "method" not in w:
             raise StudyError(f"method: missing. Choose {', '.join(methods)}.")
         w["method"] = _pick(w["method"], methods, "method")
-        w.setdefault("charge", "0")
+        if "smiles" in w:
+            molecule, charge = _electrons.from_smiles(w["smiles"])
+            if _whole(w.setdefault("charge", str(charge)), "charge") != charge:
+                raise StudyError(f"charge: the smiles line says {charge}.")
+            self._shape: Molecule | None = molecule
+        else:
+            self._shape = self.geometry
+            w.setdefault("charge", "0")
         _whole(w["charge"], "charge")
+        self.electrons()
+
+    def _molecule(self) -> Molecule:
+        """Return the nuclei from the block, the smiles line, the file or the name."""
+        if self._shape is None:
+            name = self.words["molecule"]
+            if Path(name).suffix:
+                self._shape = Molecule.from_file(name)
+            else:
+                from ._geometries import TEMPLATES as named
+                from ._geometries import template
+
+                self._shape = template(_pick(name, tuple(named), "molecule"))
+        return self._shape
+
+    def electrons(self) -> _electrons.Electrons | None:
+        """Return the general request, or None when an older fixed profile covers it."""
+        if self.kind not in _ELECTRONIC:
+            return None
+        if self._electrons is None:
+            symbols: tuple[str, ...] = ()
+            wide = _electrons.needed(self.words, ())
+            if not wide:
+                try:
+                    symbols = tuple(a.symbol for a in self._molecule().atoms)
+                except (OSError, ValueError):
+                    return None  # The file is reported by name when it is used.
+                wide = _electrons.needed(self.words, symbols)
+            if wide:
+                self._electrons = _electrons.build(
+                    self.words, self._molecule(), self.folder
+                )
+        return self._electrons
 
     @classmethod
     def read(cls, path: str | Path, **changes: object) -> Study:
@@ -385,36 +469,20 @@ class Study:
         """Read 'word: value' lines, comments and one optional geometry block in nm."""
         words: dict[str, object] = {}
         atoms: list[Atom] | None = None
-        for number, raw in enumerate(text.splitlines(), 1):
-            line = raw.partition("#")[0].rstrip()
-            if not line:
-                continue
-            if atoms is not None and line[0].isspace():
-                try:
-                    symbol, *xyz = line.split()
-                    x, y, z = (float(v) * nm for v in xyz)
-                    atoms.append(Atom(symbol, (x, y, z)))
-                except ValueError as exc:
-                    raise StudyError(
-                        f"Line {number}: write an element and x y z in nm."
-                    ) from exc
-                continue
-            key, colon, value = line.partition(":")
-            key, value = key.strip().casefold(), value.strip()
-            if not colon:
-                raise StudyError(f"Line {number}: write 'word: value'.")
-            if key in words or (key == "geometry" and atoms is not None):
-                raise StudyError(f"Line {number}: {key} appears twice.")
+        parts: list[Block] = []
+        for block in blocks(number_lines(text)):
+            repeated = block.word in ("molecule", "stage") and bool(block.label)
+            key = block.word if repeated else block.title.casefold()
+            if not repeated and (key in words or (key == "geometry" and atoms is not None)):
+                raise StudyError(f"Line {block.line}: {key} appears twice.")
             if key == "geometry":
-                if value != "nm":
-                    raise StudyError(
-                        f"Line {number}: write 'geometry: nm', then the atoms."
-                    )
-                atoms = []
-                continue
-            words[key] = value
-        if atoms == []:
-            raise StudyError("geometry: list one atom per indented line.")
+                atoms = _geometry(block)
+            elif repeated:
+                parts.append(block)
+            elif block.body:
+                raise StudyError(f"Line {block.body[0][0]}: {key} takes no indented lines.")
+            else:
+                words[key] = block.value
         for word, change in changes.items():
             # An empty change removes a word, for example basis when the method has its own.
             if str(change).strip():
@@ -423,18 +491,21 @@ class Study:
                 words.pop(word, None)
         for key in ("molecule", "structure"):
             name = words.get(key)
-            if isinstance(name, str) and re.match(r"[\\/]{2}", name):
-                # Windows would send the reader's login to the server named in the path.
-                raise StudyError(
-                    f"{key}: copy the file here first. Network paths are not read."
-                )
-            if folder and isinstance(name, str) and Path(name).suffix:
-                words[key] = str(folder / name)
-        return cls(geometry=Molecule(atoms) if atoms else None, **words)
+            if isinstance(name, str):
+                path = local_file(name, folder, key)
+                if folder and path.suffix:
+                    words[key] = str(path)
+        return cls(
+            geometry=Molecule(atoms) if atoms else None,
+            blocks=tuple(parts),
+            folder=folder,
+            **words,
+        )
 
     def text(self) -> str:
         """Write every resolved word, so defaults are visible and can be shared."""
         lines = [f"{k}: {v}" for k, v in self.words.items()]
+        lines += [f"\n{block.text()}" for block in self.blocks]
         if self.geometry is not None:
             lines.append("geometry: nm")
             for a in self.geometry.atoms:
@@ -582,16 +653,7 @@ class Study:
     def quantum(self) -> QuantumStudy:
         """Expose the electronic request behind a molecular study."""
         w = self.words
-        molecule = self.geometry
-        if molecule is None:
-            name = w["molecule"]
-            if Path(name).suffix:
-                molecule = Molecule.from_file(name)
-            else:
-                from ._geometries import TEMPLATES as named
-                from ._geometries import template
-
-                molecule = template(_pick(name, tuple(named), "molecule"))
+        molecule = self._molecule()
         if "basis" in w and w["method"] not in ("RHF", "PBE0", "PBE"):
             raise StudyError(
                 f"basis: {w['method']} has its own basis. Remove the line or use --set basis="
@@ -608,25 +670,50 @@ class Study:
         """Name the engines this study will use, expanding all to the installed ones."""
         if self.words["engine"] != "all":
             return (self.words["engine"],)
-        if self.kind in _ELECTRONIC:
+        if self.electrons() is not None:
+            from ._discovery import engines
+
+            found = {x.name for x in engines() if x.detected}
+            names = tuple(
+                n for n in _electrons.ENGINES if n in found and n not in self.left_out()
+            )
+        elif self.kind in _ELECTRONIC:
             rows = self.quantum().engines_for(_ELECTRONIC[self.kind])
             names = tuple(r.engine for r in rows if r.available and not r.experimental)
         else:
             from ._discovery import engines
 
             found = {x.name for x in engines() if x.detected}
-            choices = FLUID if self.kind == "fluid" else ("OpenMM", "GROMACS")
-            names = tuple(n for n in choices if n in found)
+            wide = self.kind in ("fluid", "simulation")
+            choices = FLUID if wide else ("OpenMM", "GROMACS")
+            names = tuple(n for n in choices if n in found and n not in self.left_out())
         if not names:
             raise StudyError(
                 "engine: no installed engine can run this study. Run kidepolku doctor."
             )
         return names
 
+    def left_out(self) -> dict[str, str]:
+        """Name the engines that engine: all skips, each with the word it cannot express."""
+        if self.words["engine"] != "all":
+            return {}
+        if self.kind == "simulation":
+            found = {name: limits(self.setup(), name) for name in FLUID}
+        elif request := self.electrons():
+            found = {
+                name: _electrons.limits(request, name, self.kind)
+                for name in _electrons.ENGINES
+            }
+        else:
+            return {}
+        return {name: " ".join(problems) for name, problems in found.items() if problems}
+
     def check(self) -> Report:
         """Review the setup without running an engine."""
         report = Report()
-        if self.kind == "fluid":
+        if self.kind == "simulation":
+            _check_simulation(self, report)
+        elif self.kind == "fluid":
             fluid = self.request()
             report = self.simulation().check()
             wave = _PLANCK / math.sqrt(
@@ -667,6 +754,8 @@ class Study:
                     "The prepared system has not been approved.",
                     "Read the lines above, then set reviewed: yes.",
                 )
+        elif request := self.electrons():
+            _check_electrons(self, request, report)
         else:
             study = self.quantum()
             for name in self.engines():
@@ -690,13 +779,22 @@ class Study:
         parent = Path(output) if output is not None else Path(f"{self.kind}-runs")
         root = _numbered(parent)
         self.save(root / "request.study")
+        for name in self._inputs():
+            shutil.copyfile((self.folder or Path()) / name, root / name)
+        exact = reference(self.setup()) if self.kind == "simulation" else None
         actions: dict[str, Callable[[str, Path], StudyResult]] = {
+            "simulation": lambda name, folder: self._simulate(name, folder, exact, stop),
             "fluid": lambda name, folder: self._fluid(name, folder, stop),
             "solution": self._solution,
             "protein": self._protein,
         }
+        if request := self.electrons():
+            actions[self.kind] = lambda name, folder: self._general(
+                request, name, folder, stop
+            )
         action = actions.get(self.kind, self._electronic)
-        results, failures = [], []
+        results: list[StudyResult] = []
+        failures: list[tuple[str, str]] = []
         for name in names:
             try:
                 results.append(action(name, root / name))
@@ -709,11 +807,167 @@ class Study:
                         raise
                     raise RuntimeError(f"{name} stopped. {exc}") from exc
                 failures.append((name, f"{type(exc).__name__}: {exc}"))
-        run = StudyRun(root, tuple(results), tuple(failures))
+        skipped = tuple(self.left_out().items())
+        run = StudyRun(root, tuple(results), tuple(failures), skipped)
         (root / "results.json").write_text(
             json.dumps(run.record(), indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
         return run
+
+    def _inputs(self) -> list[str]:
+        """List the files beside the study, so the saved request can be run again."""
+        words = [self.words.get(k, "") for k in ("coordinates", "basis", "molecule")]
+        for block in self.blocks:
+            words += [b.value for b in block.children() if b.word == "file"]
+        folder = self.folder or Path()
+        plain = [w for w in dict.fromkeys(words) if w and Path(w).name == w]
+        return [w for w in plain if Path(w).suffix and (folder / w).is_file()]
+
+    def translate(self, engine: str | None = None) -> Translation:
+        """Return native input files, commands and a ledger without running anything."""
+        name = engine or self.words["engine"]
+        if name == "all":
+            raise StudyError("engine: name one engine to translate for.")
+        name = _pick(
+            name, FLUID if self.kind in ("simulation", "fluid") else (*BACKENDS,), "engine"
+        )
+        if request := self.electrons():
+            if problems := _electrons.limits(request, name, self.kind):
+                raise StudyError(" ".join(problems))
+            return _electrons.translate(request, name)
+        if self.kind == "simulation":
+            try:
+                return translate(self.setup(), name)
+            except StudyError:
+                raise
+            except ValueError as exc:
+                raise StudyError(str(exc)) from exc
+        if self.kind == "fluid":
+            return _translate_fluid(self, name)
+        if self.kind in _ELECTRONIC:
+            return _translate_quantum(self, name)
+        raise StudyError(
+            f"translate: a {self.kind} study is prepared step by step. Its native files are "
+            "kept in the run folder."
+        )
+
+    def _simulate(
+        self,
+        name: str,
+        directory: Path,
+        exact: dict[str, float] | None,
+        stop: Event | None,
+    ) -> StudyResult:
+        """Verify, run and reduce one engine with the estimator shared by all."""
+        setup = self.setup()
+        directory.mkdir()
+        last = setup.stages[-1]
+        first = last.steps // 5
+        if "equilibrate" in self.words:
+            first = _steps(self.words["equilibrate"], setup.timestep, "equilibrate")
+            if first >= last.steps:
+                raise StudyError("equilibrate: must be shorter than the last stage.")
+        pair = self.words.get("rdf", "").split()
+        run = _md.run(
+            setup,
+            name,
+            directory,
+            exact=exact,
+            rdf=(pair[0], pair[1]) if pair else None,
+            discard=first,
+            stop=stop,
+        )
+        start = -(-first // setup.stride)
+        c = run.tables[-1].columns
+        count = sum(n for _, n in setup.contents)
+        columns: list[tuple[str, list[float], Unit]] = [
+            ("temperature", c["temperature_K"], K),
+            ("pressure", c["pressure_MPa"], MPa),
+            (_OBSERVABLES[2], [u / count for u in c["potential_kJ_mol"]], kJ_per_mol),
+        ]
+        if last.ensemble == "NPT":
+            density = [setup.density(v) for v in c["volume_nm3"]]
+            columns.append(("density", density, g_per_cm3))
+        values, unresolved = [], []
+        for title, column, unit in columns:
+            kept = [x * unit for x in column[start:]]
+            mean, error = _mean(kept, setup.stride * setup.timestep * ps)
+            values.append((title, mean, error))
+            if error is None:
+                unresolved.append(title)
+        notes = [f"{run.methods}. {run.version}"]
+        if run.checks:
+            worst = max(run.checks, key=lambda x: abs(x.engine - x.reference))
+            notes.append(
+                "starting energy verified term by term, largest difference "
+                f"{abs(worst.engine - worst.reference):.2g} kJ/mol ({worst.term})"
+            )
+        else:
+            notes.append("NOT verified, the box is too large for the reference energy")
+        notes.append(
+            f"stage {last.name}: first {first * setup.timestep:g} ps discarded, "
+            f"{len(kept)} samples kept"
+        )
+        if unresolved:
+            notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
+        return StudyResult(name, directory, tuple(values), tuple(notes))
+
+    def _general(
+        self,
+        request: _electrons.Electrons,
+        name: str,
+        directory: Path,
+        stop: Event | None,
+    ) -> StudyResult:
+        """Run one task of the general electronic structure route."""
+        values: list[_Value] = []
+
+        def add(title: str, value: float, unit: Unit) -> None:
+            values.append((title, value * unit, None))
+
+        def summary(point: _electrons.Point) -> None:
+            add("total energy", point.energy * HARTREE_KJ_MOL, kJ_per_mol)
+            force = max(math.hypot(*row) for row in point.gradient)
+            add("largest force", force * HARTREE_KJ_MOL / BOHR_NM, kJ_per_mol / nm)
+            if point.dipole:
+                add("dipole", math.hypot(*point.dipole) * BOHR_NM, e * nm)
+            if not request.paired:
+                add("S squared", point.spin_square, one)
+
+        if self.kind == "energy":
+            point = _electrons.point(request, name, directory, stop)
+            summary(point)
+            notes = []
+        else:
+            directory.mkdir()
+            wide = self.kind != "optimize"
+            relaxed = _electrons.relax(
+                request, name, directory / "optimize", stop, fine=wide
+            )
+            point = relaxed.end
+            summary(point)
+            change = point.energy - relaxed.start.energy
+            add("energy change", change * HARTREE_KJ_MOL, kJ_per_mol)
+            notes = [
+                f"{relaxed.evaluations} geometries, the last is in optimize/optimized.xyz"
+            ]
+            if wide:
+                infrared = self.kind == "infrared"
+                modes = _electrons.modes(
+                    relaxed, directory / "modes", stop, infrared=infrared
+                )
+                for i, wave in enumerate(modes.wavenumbers, 1):
+                    add(f"mode {i}", wave, inverse_cm)
+                for i, height in enumerate(modes.intensities, 1):
+                    add(f"intensity {i}", height, km_per_mol)
+                notes += modes.notes
+        notes = [
+            f"{name} {point.version}, {request.method} {request.basis}, "
+            f"{request.functions} functions, {point.energy:.8f} hartree",
+            "nuclear repulsion, functions and electrons agree with the study",
+            *notes,
+        ]
+        return StudyResult(name, directory, tuple(values), tuple(notes))
 
     def _electronic(self, name: str, directory: Path) -> StudyResult:
         study = self.quantum()
@@ -836,6 +1090,7 @@ class StudyRun(Sequence[StudyResult]):
     directory: Path
     results: tuple[StudyResult, ...]
     failures: tuple[tuple[str, str], ...] = ()
+    left_out: tuple[tuple[str, str], ...] = ()
 
     def __len__(self) -> int:
         """Count the engines that finished."""
@@ -883,6 +1138,7 @@ class StudyRun(Sequence[StudyResult]):
                 for r in self.results
             ],
             failures=[dict(engine=e, message=m) for e, m in self.failures],
+            left_out=[dict(engine=e, reason=m) for e, m in self.left_out],
             comparison=[
                 dict(name=n, engines=[a, b], combined_errors=z)
                 for n, a, b, z in self.comparison()
@@ -893,6 +1149,22 @@ class StudyRun(Sequence[StudyResult]):
         """Print each engine, any failure and the largest disagreement."""
         lines = [str(r) for r in self.results]
         lines += [f"{name} · FAILED\n  {message}" for name, message in self.failures]
+        lines += [f"{name} · LEFT OUT\n  {why}" for name, why in self.left_out]
+        energies = [
+            (r["total energy"].to(kJ_per_mol).value, r.engine)
+            for r in self.results
+            if any(n == "total energy" and u is None for n, _, u in r.values)
+        ]
+        if len(energies) > 1:
+            (low, a), (high, b) = min(energies), max(energies)
+            lines.append(
+                f"Total energies differ by at most {high - low:.2g} kJ/mol, {a} and {b}."
+            )
+            if high - low > SAME_ENERGY:
+                lines.append(
+                    "This is more than numerical noise. The engines found different "
+                    "electronic states or geometries. Do not mix these results."
+                )
         if rows := self.comparison():
             name, a, b, z = max(rows, key=lambda r: abs(r[3]))
             lines.append(
@@ -904,13 +1176,192 @@ class StudyRun(Sequence[StudyResult]):
         return "\n".join(lines)
 
 
-def _steps(text: str, dt: float, key: str) -> int:
-    """Convert a time to whole steps of dt in ps."""
-    exact = _quantity(text, ps, key).to(ps).value / dt
-    steps = round(exact)
-    if steps < 1 or not math.isclose(exact, steps, rel_tol=1e-9):
-        raise StudyError(f"{key}: use a whole number of timesteps.")
-    return steps
+def _geometry(block: Block) -> list[Atom]:
+    """Read one atom per indented line, in nm."""
+    if block.value != "nm":
+        raise StudyError(f"Line {block.line}: write 'geometry: nm', then the atoms.")
+    atoms = []
+    for number, line in block.body:
+        try:
+            symbol, *xyz = line.split()
+            x, y, z = (float(v) * nm for v in xyz)
+            atoms.append(Atom(symbol, (x, y, z)))
+        except ValueError as exc:
+            raise StudyError(f"Line {number}: write an element and x y z in nm.") from exc
+    return atoms
+
+
+def _check_simulation(study: Study, report: Report) -> None:
+    """Describe the resolved model and what each engine can do with it."""
+    setup = study.setup()
+    for kind, n in setup.contents:
+        fixed = len(kind.constraints())
+        report.passed(
+            "molecule",
+            f"{n} × {kind.name}, {len(kind.sites)} atoms, {kind.mass:.6g} g/mol, "
+            f"{kind.charge:+.3g} e, {fixed} fixed distances. {kind.source}.",
+        )
+    sides = " × ".join(f"{x:.4g}" for x in setup.box)
+    density = setup.density(math.prod(setup.box))
+    report.passed(
+        "box", f"{setup.atoms} atoms in {sides} nm, {density:.4g} g/cm3 at the start."
+    )
+    fastest = 1000 * setup.timestep
+    loose = [
+        kind.name
+        for kind, _ in setup.contents
+        for i, j, _, k in kind.bonds
+        if k is not None and "H" in (kind.sites[i].element, kind.sites[j].element)
+    ]
+    if loose and fastest > 1.01:
+        report.error(
+            "timestep",
+            f"{fastest:g} fs is too long for the vibrating hydrogen bonds in {loose[0]}.",
+            "Use 1 fs or less, or write 'fixed' for these bonds.",
+        )
+    if setup.interactions.accuracy > 1e-4 and setup.interactions.pme:
+        report.warn(
+            "accuracy", "The Coulomb mesh is coarse.", "Use accuracy: 1e-5 for production."
+        )
+    if any("Gasteiger" in kind.source for kind, _ in setup.contents):
+        report.warn(
+            "charges",
+            "OpenFF was fitted with AM1-BCC charges, not with Gasteiger charges.",
+            "Use charges: AM1-BCC for results that you compare with experiment.",
+        )
+    names = study.words["engine"]
+    refused = {e: limits(setup, e) for e in (FLUID if names == "all" else (names,))}
+    _report_engines(report, refused)
+    if setup.atoms > _md.MAX_ATOMS:
+        report.warn(
+            "verification",
+            f"More than {_md.MAX_ATOMS} atoms. The starting energy is not verified.",
+            "Verify the same molecules in a smaller box first.",
+        )
+
+
+def _check_electrons(study: Study, request: _electrons.Electrons, report: Report) -> None:
+    """Describe the resolved request and what each engine can do with it."""
+    names: dict[str, int] = {}
+    for symbol in request.symbols:
+        names[symbol] = names.get(symbol, 0) + 1
+    formula = " ".join(f"{s}{n if n > 1 else ''}" for s, n in names.items())
+    report.passed(
+        "molecule",
+        f"{formula}, charge {request.charge:+d}, multiplicity {request.multiplicity}, "
+        f"{request.alpha} and {request.beta} electrons of each spin.",
+    )
+    report.passed("method", f"{request.method}: {_electrons.METHODS[request.method][3]}.")
+    kind = "spherical" if request.spherical else "cartesian"
+    report.passed(
+        "basis", f"{request.basis}, {request.functions} {kind} functions, written in full."
+    )
+    if request.functions > 400:
+        report.warn(
+            "basis",
+            f"{request.functions} functions are slow with exact integrals.",
+            "Start with a smaller basis or use more cores.",
+        )
+    if not request.paired:
+        report.warn(
+            "state",
+            "Separate orbitals can converge to an excited state.",
+            "Compare S squared and the energy between engines.",
+        )
+    if "smiles" in study.words and study.kind == "energy":
+        report.warn(
+            "geometry",
+            "The shape comes from the MMFF94 force field.",
+            "Use study: optimize for a geometry of this method.",
+        )
+    word = study.words["engine"]
+    if word != "all" and word not in _electrons.ENGINES:
+        report.error(
+            "engine",
+            f"{word} cannot run this method and basis.",
+            f"Use {', '.join(_electrons.ENGINES)}, or a fixed profile of {word}.",
+        )
+        return
+    _report_engines(
+        report,
+        {
+            name: _electrons.limits(request, name, study.kind)
+            for name in (_electrons.ENGINES if word == "all" else (word,))
+        },
+    )
+
+
+def _report_engines(report: Report, refused: dict[str, list[str]]) -> None:
+    for name, problems in refused.items():
+        for problem in problems:
+            if len(refused) == 1 or all(refused.values()):
+                report.error("engine", problem, "Change the study or the engine.")
+            else:
+                report.warn("engine", f"{name} is left out. {problem}", "Others will run.")
+        if not problems:
+            report.passed("engine", f"{name} can express every word of this study.")
+
+
+def _translate_fluid(study: Study, name: str) -> Translation:
+    """Show the native files of a simple fluid."""
+    fluid = study.request()
+    if name == "OpenMM":
+        raise StudyError(
+            "translate: a fluid study drives OpenMM directly. Write the same atoms as "
+            "'study: simulation' for a script, or translate for LAMMPS or GROMACS."
+        )
+    if name == "LAMMPS":
+        files = _fluid.lammps_files(fluid)
+        commands: tuple[tuple[str, ...], ...] = (("lmp", "-in", "in.lammps"),)
+    else:
+        files = _fluid.gromacs_files(fluid)
+        commands = (
+            ("gmx", "grompp", "-f", "run.mdp", "-p", "system.top", "-c", "system.gro")
+            + ("-o", "run.tpr"),
+            ("gmx", "mdrun", "-deffnm", "run"),
+        )
+    target = "in.lammps" if name == "LAMMPS" else "run.mdp"
+    ledger = tuple(
+        Entry(word, study.words[word], target, _native_line(files[target], pattern))
+        for word, pattern in _FLUID_LINES[name].items()
+        if word in study.words
+    )
+    return Translation(name, files, commands, ledger)
+
+
+_FLUID_LINES = {
+    "LAMMPS": {
+        "model": "pair_coeff",
+        "ensemble": "fix integrate",
+        "timestep": "timestep",
+        "time": "run",
+    },
+    "GROMACS": {
+        "ensemble": "tcoupl",
+        "pressure": "ref-p",
+        "temperature": "ref-t",
+        "timestep": "dt",
+        "time": "nsteps",
+    },
+}
+
+
+def _native_line(text: str, start: str) -> str:
+    return next((x for x in text.splitlines() if x.startswith(f"{start} ")), "")
+
+
+def _translate_quantum(study: Study, name: str) -> Translation:
+    """Show the native input of a molecular calculation."""
+    request = study.quantum()
+    backend = BACKENDS[name]()
+    text = request.translate(backend=backend)
+    file = getattr(backend, "input_name", "input")
+    ledger = tuple(
+        Entry(word, study.words[word], file, "see file")
+        for word in ("method", "basis", "charge", "solvent")
+        if word in study.words
+    )
+    return Translation(name, {file: text}, ((name.lower(), file),), ledger)
 
 
 def _grid(count: int, side: float) -> tuple[tuple[float, float, float], ...]:
@@ -1000,7 +1451,7 @@ def from_quantum(study: QuantumStudy, task: str, engine: str) -> Study:
     """Carry a reviewed Studio calculation to Linux with its exact coordinates."""
     if any(a.mass is not None for a in study.molecule.atoms):
         raise StudyError("geometry: study files cannot hold explicit isotope masses.")
-    words: Mapping[str, object] = {
+    words: dict[str, Any] = {
         "study": {v: k for k, v in _ELECTRONIC.items()}[task],
         "method": study.method,
         **({"basis": study.basis} if study.basis else {}),
