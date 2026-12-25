@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import secrets
+import signal
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ from ._conformer import build_conformer, conformer_options
 from ._databases import discover, inspect_record
 from ._docking import complex_dynamics, docking, remember
 from ._engines import argon_check, argon_inputs, engine_inventory
+from ._fluids import FluidStudies
 from ._geometry import LocalGeometry, geometry, import_file, move_atom
 from ._history import history, reopen
 from ._ligand import ligand_preparation
@@ -60,6 +62,7 @@ _ASSETS = {
     "/THIRD_PARTY.txt": ("THIRD_PARTY.txt", "text/plain"),
     "/gromacs.js": ("gromacs.js", "text/javascript"),
     "/engines.js": ("engines.js", "text/javascript"),
+    "/fluids.js": ("fluids.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
     "/interaction-map.js": ("interaction-map.js", "text/javascript"),
@@ -103,6 +106,7 @@ class Session:
         self.check_lock = Lock()
         self.water_reviews = WaterReviews()
         self.peptide_reviews = PeptideReviews()
+        self.fluids = FluidStudies(root)
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -148,8 +152,10 @@ class Session:
                 raise ValueError("Confirm the reviewed CID.")
             if plan.preview["reason"]:
                 raise ValueError(plan.preview["reason"])
-            if self.check_lock.locked() or any(
-                not task.done() for task in self.runs.values()
+            if (
+                self.check_lock.locked()
+                or self.fluids.active
+                or any(not task.done() for task in self.runs.values())
             ):
                 raise ValueError("Another local run is active. Wait for it to finish.")
             del self.pending[ticket]
@@ -232,6 +238,13 @@ class Session:
                 return docking(data, self.root, cache, self.docked)
             finally:
                 self.dock_lock.release()
+        if action.startswith("fluid-"):
+            if action == "fluid-run":
+                with self.lock:
+                    busy = any(not task.done() for task in self.runs.values())
+                if busy or self.fluids.active or self.check_lock.locked():
+                    raise ValueError("Another local run is active. Wait for it to finish.")
+            return self.fluids.dispatch(action, data, self.pool)
         if action == "engine-inventory" and not data:
             return engine_inventory()
         if action == "argon-inputs":
@@ -244,7 +257,9 @@ class Session:
             try:
                 with self.check_lock:
                     with self.lock:
-                        if any(not task.done() for task in self.runs.values()):
+                        if self.fluids.active or any(
+                            not task.done() for task in self.runs.values()
+                        ):
                             raise ValueError("Wait for the current calculation to finish.")
                     if action == "argon-check":
                         return argon_check(self.root, data)
@@ -459,6 +474,9 @@ class Session:
 
 
 class _Handler(BaseHTTPRequestHandler):
+    # Another local account must not hold a thread open by sending nothing.
+    timeout = 30
+
     def log_message(self, format: str, *args: Any) -> None:
         # Keep browser queries and credentials out of the terminal.
         pass
@@ -589,6 +607,7 @@ class Studio(ThreadingHTTPServer):
     def server_close(self) -> None:
         """Let an explicitly started calculation finish before exiting."""
         super().server_close()
+        self.session.fluids.stop_all()
         self.session.pool.shutdown(wait=True)
 
 
@@ -604,8 +623,12 @@ def serve(root: Path, cache: Path | None, offline: bool, port: int) -> int:
         print("Open this private URL in a browser on the same computer.")
         print(f"http://{server.address}/#{server.token}", flush=True)
         print(f"Results are saved in {root.resolve()}. Press Ctrl+C to stop.", flush=True)
+        # A closed terminal or a service manager sends SIGTERM. Treat it like Ctrl+C.
+        previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             print("Closing Studio after any active calculation.")
+        finally:
+            signal.signal(signal.SIGTERM, previous)
     return 0

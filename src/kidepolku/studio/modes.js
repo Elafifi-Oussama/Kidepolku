@@ -228,6 +228,7 @@ const StudioModes = (() => {
       menu.prepend(online);
     }
     if (profile === profiles.dynamics) {
+      form.append(btn("Simulate a simple fluid", () => StudioFluids.open(), "light start-fluid"));
       const water = btn("Simulate in water", () => activate("water"), "light start-water");
       water.disabled = !!active?.local;
       form.append(water);

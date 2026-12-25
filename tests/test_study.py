@@ -11,9 +11,10 @@ from unittest.mock import patch
 
 import pytest
 
-from kidepolku import NVT, K, Study, StudyError, nm
+from kidepolku import NPT, NVT, K, MPa, Study, StudyError, nm
 from kidepolku._discovery import probe
-from kidepolku.study import TEMPLATES, from_quantum, job_script
+from kidepolku.bio.complex import brd4_source
+from kidepolku.study import TEMPLATES, StudyResult, StudyRun, from_quantum, job_script
 
 FLUID = TEMPLATES["fluid"]
 ENGINES = [
@@ -46,8 +47,16 @@ def test_words_and_units() -> None:
         ({"temperature": "90"}, "number and its unit"),
         ({"temperature": "90 fs"}, "Incompatible units"),
         ({"temperature": "-1 K"}, "positive"),
-        ({"atoms": "200"}, "216"),
+        ({"atoms": "20"}, "Use more atoms"),
+        ({"atoms": "2e2"}, "whole number"),
         ({"substance": "water"}, "Choose argon"),
+        ({"model": "Vrabec"}, "Did you mean Vrabec-2006"),
+        ({"ensemble": "NPT"}, "pressure: missing"),
+        ({"pressure": "1 MPa"}, "only NPT controls pressure"),
+        ({"time": "1.001 ps"}, "whole number of timesteps"),
+        ({"time": "0.012 ps"}, "whole multiple of 10"),
+        ({"equilibrate": "100 ps"}, "shorter than time"),
+        ({"cores": "0"}, "cores"),
         ({"ensemble": "NVE", "coupling": "100 fs"}, "no thermostat"),
     ],
 )
@@ -79,10 +88,109 @@ def test_same_words_on_each_engine(engine: str, ensemble: str, tmp_path: Path) -
     assert 40 < result["temperature"].value < 130
     folder = tmp_path / "001"
     assert Study.read(folder / "request.study").words == study.words
-    (row,) = json.loads((folder / "results.json").read_text())
-    assert (
-        row["values"][0]["unit"] == "K" and (result.directory / "provenance.json").is_file()
+    record = json.loads((folder / "results.json").read_text())
+    assert record["results"][0]["values"][0]["unit"] == "K" and not record["failures"]
+    for name in ("provenance.json", "series.csv", "trajectory.xyz", "rdf.csv"):
+        assert (result.directory / name).stat().st_size
+
+
+@pytest.mark.skipif(
+    not (shutil.which("lmp") and find_spec("openmm")), reason="Needs two engines"
+)
+def test_one_broken_engine_does_not_lose_the_others(tmp_path: Path) -> None:
+    study = Study.parse(FLUID, engine="all", time="20 ps")
+    with (
+        patch.dict(os.environ, KIDEPOLKU_GMX="/no/such/gmx"),
+        patch.object(Study, "engines", return_value=("LAMMPS", "OpenMM", "GROMACS")),
+    ):
+        run = study.run(output=tmp_path)
+    assert [r.engine for r in run] == ["LAMMPS", "OpenMM"]
+    assert run.failures[0][0] == "GROMACS" and "/no/such/gmx" in run.failures[0][1]
+    assert "GROMACS · FAILED" in str(run)
+    record = json.loads((run.directory / "results.json").read_text())
+    assert record["failures"][0]["engine"] == "GROMACS"
+
+
+def test_comparison_uses_both_errors() -> None:
+    def one(engine: str, value: float, error: float | None) -> StudyResult:
+        u = error * K if error is not None else None
+        return StudyResult(engine, Path(engine), (("temperature", value * K, u),))
+
+    a, b = one("LAMMPS", 85.0, 0.3), one("OpenMM", 87.5, 0.4)
+    run = StudyRun(Path("x"), (a, b, one("GROMACS", 99.0, None)))
+    ((*names, z),) = run.comparison()
+    assert names == ["temperature", "LAMMPS", "OpenMM"] and z == pytest.approx(-5)
+    assert "Do not pool" in str(run)
+
+
+def test_other_substances_and_pressure() -> None:
+    study = Study(
+        study="fluid",
+        substance="methane",
+        atoms=300,
+        density="0.38 g/cm3",
+        temperature="140 K",
+        ensemble="NPT",
+        pressure="100 bar",
+        time="10 ps",
     )
+    assert study.words["model"] == "Vrabec-2006"
+    f = study.request()
+    assert len(f.positions) == 300 and f.pressure == pytest.approx(10)
+    assert f.density(f.side**3) == pytest.approx(0.38, rel=1e-12)
+    ensemble = study.simulation().ensemble
+    assert isinstance(ensemble, NPT) and ensemble.pressure is not None
+    assert ensemble.pressure.to(MPa).value == pytest.approx(10)
+    assert study.check().ok
+    # A box this close to twice the cutoff cannot shrink during NPT.
+    tight = Study.parse(study.text(), atoms=110)
+    assert not tight.check().ok and "fluid.box" in str(tight.check())
+
+
+@pytest.mark.skipif(not find_spec("openmm"), reason="mm")
+def test_solution_study(tmp_path: Path) -> None:
+    pytest.importorskip("rdkit")
+    from test_solution import compound
+
+    study = Study.parse(TEMPLATES["solution"], time="0.5 ps", concentration="0.2 mol/L")
+    with patch("kidepolku.bio.Ligand.from_pubchem", return_value=compound(tmp_path / "c")):
+        assert "PubChem 2519" in str(study.check())
+        (result,) = study.run(output=tmp_path / "out")
+    assert 100 < result["temperature"].value < 500
+    assert any("waters" in n for n in result.notes)
+    with pytest.raises(StudyError, match="kidepolku search caffeine"):
+        Study.parse(TEMPLATES["solution"], compound="caffeine")
+
+
+@pytest.mark.skipif(not find_spec("openmm"), reason="mm")
+def test_protein_study_waits_for_the_review(tmp_path: Path) -> None:
+    pytest.importorskip("pdbfixer")
+    lines = brd4_source().splitlines()
+    chain = [x for x in lines if x[:6] == b"ATOM  " and 42 <= int(x[22:26]) <= 45]
+    (tmp_path / "protein.pdb").write_bytes(b"\n".join(chain) + b"\nEND\n")
+    (tmp_path / "p.study").write_text(TEMPLATES["protein"])
+    short = dict(warmup="0.01 ps", time="0.05 ps", salt="0 mol/L")
+    with pytest.raises(StudyError, match="rebuild: 1 heavy atoms? (is|are) missing"):
+        Study.read(tmp_path / "p.study", **short).check()
+    study = Study.read(tmp_path / "p.study", **short, rebuild="yes")
+    report = study.check()
+    assert not report.ok and "set reviewed: yes" in str(report)
+    with pytest.raises(StudyError, match="Fix the study"):
+        study.run(output=tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    approved = Study.read(tmp_path / "p.study", **short, rebuild="yes", reviewed="yes")
+    (result,) = approved.run(output=tmp_path / "out")
+    assert result["temperature"].value > 0 and "no claim" in result.notes[0]
+
+
+@pytest.mark.skipif(not find_spec("pyscf"), reason="pyscf")
+def test_infrared_study(tmp_path: Path) -> None:
+    (result,) = Study.parse(TEMPLATES["infrared"]).run(output=tmp_path)
+    names = [n for n, _, _ in result.values]
+    assert names[2:] == [
+        *(f"mode {i}" for i in (1, 2, 3)),
+        *(f"intensity {i}" for i in (1, 2, 3)),
+    ]
 
 
 @pytest.mark.skipif(not find_spec("tblite"), reason="tblite")
@@ -96,7 +204,12 @@ def test_geometry_survives_the_handoff(tmp_path: Path) -> None:
 
 def test_job_script() -> None:
     script = job_script("a.study", account="project_1", partition="small", time="01:00:00")
-    assert "srun kidepolku run a.study" in script and "DRY RUN" not in script
+    assert "srun --cpus-per-task=1 kidepolku run a.study" in script
+    assert "DRY RUN" not in script
+    wide = job_script(
+        "a.study", account="project_1", partition="small", time="01:00:00", cores=8
+    )
+    assert "#SBATCH --cpus-per-task=8" in wide and "srun --cpus-per-task=8" in wide
     with pytest.raises(StudyError):
         job_script("a;rm.study", account="project_1", partition="small", time="01:00:00")
     with pytest.raises(StudyError):

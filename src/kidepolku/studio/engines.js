@@ -81,8 +81,10 @@ const StudioEngines = (() => {
       task(id, label, detail, () => StudioAnalysis.open(undefined, undefined, id));
 
     if (md) {
+      panel.append(node("h3", "Simulation"));
+      task("fluid", "Simple fluid", "Argon, krypton, xenon or methane at your temperature, density or pressure. Compare engines.",
+        () => StudioFluids.open());
       if (key !== "LAMMPS") {
-        panel.append(node("h3", "Simulation"));
         if (key === "GROMACS")
           task("peptide", "Peptide in water", "Build the topology, solvate, add ions and minimize. Review before short NVT.",
             () => StudioGromacs.open());

@@ -143,6 +143,22 @@ def validate(sim: Simulation, report: Report, *, langevin: bool = False) -> None
         )
 
 
+def shared_velocities(n: int, mass: float, temp: float, seed: int) -> tuple[Vector, ...]:
+    """Draw one Gaussian set in nm/ps with zero momentum and exactly 3N-3 modes at temp."""
+    rng = random.Random(seed)
+    axes = []
+    for _ in range(3):
+        axis = [rng.gauss(0, 1) for _ in range(n)]
+        mean = math.fsum(axis) / n
+        axes.append([v - mean for v in axis])
+    factor = math.sqrt(
+        (3 * n - 3) * R * temp / (mass * math.fsum(v * v for axis in axes for v in axis))
+    )
+    return tuple(
+        (x * factor, y * factor, z * factor) for x, y, z in zip(*axes, strict=True)
+    )
+
+
 def initial_state(
     sim: Simulation, steps: int, *, bath: OpenMMLangevin | None = None
 ) -> State:
@@ -170,19 +186,8 @@ def initial_state(
     assert target is not None
     mass = atoms[0].mass.to(g_per_mol).value
     temp = target.to(K).value
-    rng = random.Random(sim.seed)
-    n = len(atoms)
-    axes = []
-    for _ in range(3):
-        axis = [rng.gauss(0, 1) for _ in atoms]
-        mean = math.fsum(axis) / n
-        axes.append([v - mean for v in axis])
-    factor = math.sqrt(
-        (3 * n - 3) * R * temp / (mass * math.fsum(v * v for axis in axes for v in axis))
-    )
-    velocities = tuple(
-        (x * factor, y * factor, z * factor) for x, y, z in zip(*axes, strict=True)
-    )
+    assert type(sim.seed) is int
+    velocities = shared_velocities(len(atoms), mass, temp, sim.seed)
     return State(
         tuple(a.coordinates_nm() for a in atoms),
         velocities,
@@ -199,7 +204,7 @@ def initial_state(
             steps=steps,
             initial_velocities_nm_ps=velocities,
             check=str(report),
-            degrees_of_freedom=3 * n - 3,
+            degrees_of_freedom=3 * len(atoms) - 3,
             mode="local-execution",
         ),
     )

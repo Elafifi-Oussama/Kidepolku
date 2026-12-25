@@ -49,7 +49,7 @@ from .replicas import Replica, ReplicaResult, combine_replicas
 from .report import Finding, Report, Severity
 from .simulation import Potential, Simulation
 from .solution import Solution, SolutionRun
-from .study import Study, StudyError, StudyResult
+from .study import Study, StudyError, StudyResult, StudyRun
 from .substance import SinglePoint, Substance
 from .system import Box, Inspection, Overlap, System
 from .tblite_backend import TBLite
@@ -118,6 +118,7 @@ __all__ = [
     "Study",
     "StudyError",
     "StudyResult",
+    "StudyRun",
     "Substance",
     "Replica",
     "ReplicaResult",

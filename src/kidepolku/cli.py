@@ -1,6 +1,7 @@
 """Inspect local providers or check trusted Python setup files."""
 
 import argparse
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -36,6 +37,7 @@ def _study(args: argparse.Namespace) -> int:
                 partition=args.partition,
                 time=args.time,
                 setup=tuple(args.setup),
+                cores=int(study.words.get("cores", "1")),
             )
             target = args.path.with_suffix(".sbatch")
             with target.open("x", encoding="utf-8", newline="\n") as out:
@@ -47,8 +49,10 @@ def _study(args: argparse.Namespace) -> int:
             report = study.check()
             print(report)
             return 0 if report.ok else 1
-        for result in study.run(output=args.output):
-            print(result)
+        run = study.run(output=args.output)
+        print(run)
+        print(f"Saved in {run.directory}")
+        return 1 if run.failures else 0
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"Study stopped. {exc}", file=sys.stderr)
         return 2
@@ -57,6 +61,9 @@ def _study(args: argparse.Namespace) -> int:
 
 def main() -> int:
     """Check a trusted script defining experiment or simulation and return a status."""
+    # Windows also looks for programs in the current folder. A shared folder could hold its
+    # own gmx.exe, so ask Python and Windows to use the search path alone.
+    os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
     parser = argparse.ArgumentParser(prog="kidepolku")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -67,7 +74,7 @@ def main() -> int:
         "--test", action="store_true", help="start each detected engine once"
     )
     new = commands.add_parser("new", help="write a small study file to edit")
-    new.add_argument("kind", choices=("fluid", "energy", "infrared"))
+    new.add_argument("kind", choices=("fluid", "energy", "infrared", "solution", "protein"))
     new.add_argument("path", type=Path, help="new file such as argon.study")
     run = commands.add_parser("run", help="run a study file on an installed engine")
     run.add_argument("path", type=Path)
