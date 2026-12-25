@@ -88,6 +88,8 @@ engine: all
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 1, width + " px overflows by " + over);
       if (width === 360) await snap("language-phone-ar");
+      assert.ok(await p.isVisible("#work"), "no way back at " + width);
+      assert.ok(await p.isVisible("#speech"), "no language switch at " + width);
     }
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.click("#work");

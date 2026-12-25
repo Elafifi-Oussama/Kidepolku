@@ -25,14 +25,16 @@ of 160 to 1500 atoms.
 | angles | < 0.0001 | < 0.0001 | 0.0070 |
 | torsions | < 0.0001 | < 0.0001 | 0.017 |
 | Lennard-Jones | < 0.0001 | 0.13 | 0.17 |
-| Coulomb | 0.023 | 0.0051 | 0.069 |
+| Coulomb | 0.021 | 0.0049 | 0.073 |
 
 - OpenMM and GROMACS count the pairs of equal atoms in the tail correction in another
   way. This explains their Lennard-Jones difference.
 - LAMMPS refused rigid methane, because its SHAKE cannot fix four bonds at one atom.
 - The reference reproduces the Madelung constant of rock salt to 2 × 10⁻⁸.
-- A test changes one angle constant by 0.2% in the native file of each engine. Only the
-  angle term is reported, and the run is refused.
+- Tests change one angle constant, or every charge of water, by 0.2% in the native file of
+  each engine. Exactly that term is reported, and the run is refused.
+- In 126 more starts of water and of acetamide in water, the Coulomb energy of GROMACS
+  differed by up to 7 × 10⁻⁷ of the numbers that cancel in it. The tolerance is 10⁻⁶.
 
 The check uses a finer Coulomb mesh than the run. At `accuracy: 1e-5` the mesh of a run
 adds up to 3 kJ/mol to the energy of 500 water molecules, which is 0.01%.
@@ -98,7 +100,28 @@ correction. The errors come from eight blocks of one run.
 [Sanz and others](https://doi.org/10.1103/PhysRevLett.92.255701) published 1.000 g/cm³ for
 this model at 300 K.
 
-SEEDS
+**Averages from independent seeds.** 216 rigid SPC/E molecules at 0.997 g/cm³ and 298.15 K,
+90 ps of NVT for each seed. The error is the standard error over seeds.
+
+| Engine | Timestep | Seeds | Temperature (K) | Potential energy (kJ/mol) |
+| --- | --- | --- | --- | --- |
+| LAMMPS | 2 fs | 3 | 298.06 ± 0.33 | −46.714 ± 0.028 |
+| GROMACS | 2 fs | 8 | 298.42 ± 0.31 | −46.695 ± 0.018 |
+| OpenMM | 2 fs | 6 | 298.37 ± 0.27 | −46.840 ± 0.028 |
+| GROMACS | 0.5 fs | 11 | 298.02 ± 0.25 | −46.801 ± 0.016 |
+
+At 2 fs OpenMM lies 0.145 ± 0.033 kJ/mol below GROMACS, 0.3% of the energy and more than
+chance allows. With a timestep of 0.5 fs GROMACS moves down by 0.106 ± 0.024 and agrees
+with OpenMM. The translation is the same in all runs, so the difference comes from the
+timestep. LAMMPS and GROMACS use velocity Verlet and measure the temperature at full steps.
+OpenMM uses another scheme. [Asthagiri and Beck](https://doi.org/10.1021/acs.jctc.3c01153)
+describe the cause for this very model: rigid water at 2 fs shares its energy unevenly
+between translation and rotation. Use 0.5 to 1 fs when differences of 0.3% matter.
+
+**Starting structures.** Runs from many seeds showed that GROMACS crashed for 3 of 24 starts
+and that LAMMPS stopped far above the minimum. Both are corrected. Afterwards all 164 runs
+passed, 100 on GROMACS and 32 on each other engine, with pure water and with acetamide in
+water. See [decision 24](DECISIONS.md).
 
 **Thermostats.** Each thermostat of each engine was run once with NVT and once with NPT on
 216 waters and 10 methanol molecules for 24 ps. This found that LAMMPS heated rigid
@@ -108,7 +131,14 @@ same study gives 300.6 ± 0.6 K. The cause is described in
 
 ## 4. Software
 
-SUITE
+- 2073 tests pass with all engines above and 16 are skipped, because they need data or
+  programs that were not installed. Ruff and mypy in strict mode report nothing.
+- 80 of the tests are new for the language, among them wrong translations that must be
+  caught, refusals, stopped runs and file names that try to leave the folder of Studio.
+- The language page was run in Chromium in English and Arabic at four window widths, with a
+  real run on three engines.
+- The Windows setup was built and installed with Wine. `doctor --test`, a mixture on LAMMPS
+  and OpenMM, and a radical on PySCF gave the expected results there.
 
 ## Not tested
 

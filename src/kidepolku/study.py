@@ -1209,7 +1209,8 @@ def _check_simulation(study: Study, report: Report) -> None:
         fixed = len(kind.constraints())
         report.passed(
             "molecule",
-            f"{n} × {kind.name}, {len(kind.sites)} atoms, {kind.mass:.6g} g/mol, "
+            f"{n} × {kind.name}, {len(kind.sites)} {'atom' if len(kind.sites) == 1 else 'atoms'}, "
+            f"{kind.mass:.6g} g/mol, "
             f"{round(kind.charge)} e, {fixed} fixed distances. {kind.source}.",
         )
     sides = " × ".join(f"{x:.4g}" for x in setup.box)

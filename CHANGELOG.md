@@ -23,10 +23,6 @@ The study text becomes the main way to use all engines. See the
 - **Language** page in Studio, and an Arabic interface with **العربية**.
 - An engine that cannot express a study is left out of `engine: all` and listed.
 
-### Fixed
-
-- LAMMPS Langevin baths no longer heat molecules with rigid bonds.
-
 ### Changed
 
 - `request.study` can be run again from its folder, because the named input files

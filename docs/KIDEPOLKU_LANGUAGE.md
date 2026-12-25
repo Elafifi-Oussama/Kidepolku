@@ -255,6 +255,8 @@ its own folder, so add them with **Add file**.
   are in the run folder, and `translate` does not show them in advance.
 - A `fluid` study drives OpenMM directly. Use `study: simulation` for a script.
 - Engine checks, warnings and error messages are in English.
+- With rigid water and 2 fs, the average energy of OpenMM differs from LAMMPS and GROMACS by
+  0.3%. The timestep causes it. Use 0.5 to 1 fs when this matters.
 - UHF and unrestricted density functionals can converge to an excited state.
   Compare the energy and S squared between engines.
 
