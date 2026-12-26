@@ -160,20 +160,26 @@ water gave the same energy on PySCF, Psi4 and NWChem from that folder within
 
 ## 5. Software
 
-- 2073 tests pass with all engines above and 16 are skipped, because they need data or
-  programs that were not installed. Ruff and mypy in strict mode report nothing.
+- 2120 tests pass with all engines above and 17 are skipped, because they need data or
+  programs that were not installed. Ruff and mypy in strict mode report nothing. In a fresh
+  installation made by `linux.sh` and `more.sh all`, 2068 pass and 69 are skipped.
 - 134 of the tests are new for the language, among them wrong translations that must be
   caught, refusals, stopped runs and file names that try to leave the folder of Studio.
 - The language page was run in Chromium in English and Arabic at four window widths, with a
   real run on three engines.
-- The Windows setup was built and installed with Wine. `doctor --test`, a mixture on LAMMPS
-  and OpenMM, and a radical on PySCF gave the expected results there.
+- The Windows setup of version 0.4.0.dev0 was installed with Wine. `doctor --test`, a mixture
+  on LAMMPS and OpenMM, and a radical on PySCF gave the expected results there.
+- The setup of version 0.5.0.dev0 was installed with Wine as well. `doctor --test`, the list of
+  tools, the Studio server and a xenon run with a native Mie potential worked.
+- The first page and the tools page were run in Chromium in both languages at five widths.
+  The test also measures the contrast of all visible text.
 
 ## Not tested
 
 - The Windows package of version 0.4.0.dev0 ran one mixture on LAMMPS and OpenMM from Studio
   on a real Windows 11 computer. The rest was tested with Wine only.
 - GROMACS tools other than the five above, and native lines other than those named.
+- The automatic test on Windows had not finished once when this was written.
 - Roihu, Mahti and Puhti, MPI and GPUs.
 - Runs longer than 200 ps, more than 2000 atoms, and mixtures against experiment.
 - OpenFF itself. The numbers show that the engines receive the same force field, not that
