@@ -135,6 +135,23 @@ const faint = () => {
         if (width === 360) await snap("phone" + page.replace(/\W/g, ""));
       }
     }
+    // A three-body term that is cut too early is found before the run and shown after it.
+    const xenon = (reach) => "study: simulation\nmolecule xe: 108\n  atoms: element sigma[nm] epsilon[K]\n" +
+      "    Xe 0.396 228\ndensity: 2.8 g/cm3\ncutoff: 0.95 nm\ntail: no\ntemperature: 170 K\ntimestep: 5 fs\n" +
+      "ensemble: NVE\ntime: 1 ps\nengine: LAMMPS\nnative LAMMPS:\n  pair_style hybrid/overlay lj/cut 9.5 atm 9.5 " + reach +
+      "\n  pair_coeff 1 1 lj/cut 0.45307 3.96\n  pair_coeff * * atm 1 80000\n";
+    await p.click("#language-tab");
+    for (const [reach, box, words] of [["9.5", ".lang-note", "القوى متوافقة مع الطاقة"], ["6.0", ".error", "القوى لا تتوافق مع الطاقة"]]) {
+      await p.fill("#study-text", xenon(reach));
+      await p.click("#study-check");
+      await p.click("text=افحص الأسطر الأصلية");
+      await p.waitForSelector(".lang-panel[data-tab='check'] " + box + ":has-text('" + words + "')", { timeout: 60000 });
+      await clear("the general check");
+      await snap("effect-" + reach);
+    }
+    await p.click("#study-run");
+    await p.waitForSelector(".lang-panel[data-tab='results'] .error:has-text('" + "القوى لا تتوافق مع الطاقة" + "')", { timeout: 120000 });
+    await snap("effect-results");
     await p.click("#work");
     assert.ok(await p.isVisible("main"));
     assert.deepEqual(errors, []);

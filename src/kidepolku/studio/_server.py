@@ -580,8 +580,11 @@ class _Handler(BaseHTTPRequestHandler):
         limit = 8192
         if self.path in ("/api/import", "/api/project-edit"):
             limit = 24576
-        elif self.path in ("/api/peptide-review", "/api/language-check") or (
-            self.path == "/api/language-translate"
+        elif self.path in (
+            "/api/peptide-review",
+            "/api/language-check",
+            "/api/language-translate",
+            "/api/language-effects",
         ):
             limit = 196608
         elif self.path in (

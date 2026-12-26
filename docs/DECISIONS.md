@@ -153,6 +153,8 @@ Wrapping every tool in a word of our own would take years and add errors. A nati
 
 A study can come from someone else. LAMMPS can start programs, and OpenMM lines are Python. Only commands on a list are passed to LAMMPS, paths may not leave the run folder, and OpenMM lines are read as a syntax tree that allows creating forces and nothing else.
 
+The last part changed in version 0.5.0.dev2, see decision 29.
+
 ## 27. Analyse every engine with the tools of one
 
 GROMACS has the widest set of analyses. Kidepolku writes the last stage of every run as a GROMACS trajectory and prepares one run input from the same setup, so a tool gives comparable results for all engines. The conversion is tested against calculations with NumPy. The tools are not.
@@ -160,3 +162,9 @@ GROMACS has the widest set of analyses. Kidepolku writes the last stage of every
 ## 28. Give each further engine a folder of its own
 
 AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and DFTB+ need libraries that conflict with each other or change the OpenMP library of the tested engines. Each gets its own environment below `more`, with fixed packages, and only its programs are linked into `bin`.
+
+## 29. Measure native lines without understanding them
+
+Two properties hold for every sound potential, whatever it means: its energy is of a sensible size, and its forces are the derivative of its energy. Both can be measured with six calculations of one structure, so this check covers thousands of styles at once. It warns and does not stop the run, because friction and random forces break the second rule for good reasons.
+
+The first version compared two steps of opposite sign from the starting structure. It gave a false alarm for silicon on a perfect cubic lattice, where every force is zero by symmetry and nothing is left to compare. The atoms are now moved at random first. New interactions are also judged no harder than the plain cutoff of the checked model that they replace.

@@ -2,6 +2,8 @@
 
 python run.py          all stages of model.json
 python run.py verify   the energy of the starting structure, term by term
+python run.py forces FILE [STAGE]
+                       its energy and forces, with the native lines of a stage if named
 """
 
 import copy
@@ -116,6 +118,24 @@ def verify() -> None:
     (HERE / "verify.json").write_text(json.dumps(result, indent=1) + "\n")
 
 
+def forces(file: str, stage: str = "") -> None:
+    """Write the energy and the forces of the starting structure in kJ/mol and nm."""
+    MODEL["nonbonded"]["accuracy"] = 1e-6
+    system = build()
+    if stage:
+        sys.path.insert(0, str(HERE))
+        import_module("native").add(mm, system, stage)
+    context = context_for(system, mm.VerletIntegrator(0.001))
+    context.setPositions(START["positions"])
+    context.setVelocities(START["velocities"])
+    state = context.getState(getEnergy=True, getForces=True)
+    result = {
+        "energy": state.getPotentialEnergy()._value,
+        "forces": state.getForces(asNumpy=True)._value.tolist(),
+    }
+    (HERE / file).write_text(json.dumps(result) + "\n")
+
+
 def integrator_for(stage: dict[str, Any]) -> Any:
     """Create the integrator that the stage names."""
     step = MODEL["timestep_ps"]
@@ -226,4 +246,7 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    verify() if sys.argv[1:] == ["verify"] else run()
+    if sys.argv[1:2] == ["forces"]:
+        forces(*sys.argv[2:])
+    else:
+        verify() if sys.argv[1:] == ["verify"] else run()

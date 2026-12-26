@@ -603,9 +603,9 @@ def _gromacs_series(path: Path, fluid: Fluid) -> Series:
 
 
 def trr_frames(
-    path: Path, *, sides: bool = False
+    path: Path, *, sides: bool = False, forces: bool = False
 ) -> Iterator[tuple[int, Any, list[Vector]]]:
-    """Read positions from a GROMACS TRR file, a plain big-endian XDR format.
+    """Read positions or forces from a GROMACS TRR file, a plain big-endian XDR format.
 
     The second item is the side of a cube, or all three sides if requested.
     """
@@ -623,11 +623,15 @@ def trr_frames(
             stream.read(2 * width)
             cell = struct.unpack(f">9{code}", stream.read(box))
             stream.read(sum(sizes[3:7]))
-            raw = stream.read(x_size)
-            if len(raw) != x_size or x_size != 3 * width * count:
+            if forces:
+                stream.read(x_size + v_size)
+            size = f_size if forces else x_size
+            raw = stream.read(size)
+            if len(raw) != size or size != 3 * width * count:
                 raise ValueError("Truncated GROMACS trajectory.")
             flat = struct.unpack(f">{3 * count}{code}", raw)
-            stream.read(v_size + f_size)
+            if not forces:
+                stream.read(v_size + f_size)
             box_sides = (cell[0], cell[4], cell[8]) if sides else cell[0]
             yield step, box_sides, [flat[i : i + 3] for i in range(0, 3 * count, 3)]
 

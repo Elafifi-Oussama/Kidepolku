@@ -6,6 +6,7 @@ import json
 import math
 import re
 import shutil
+import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
@@ -22,6 +23,7 @@ from ._blocks import quantity as _quantity
 from ._blocks import whole as _whole
 from ._blocks import whole_steps as _steps
 from ._build import SETUP_DEFAULTS, SETUP_WORDS, build
+from ._effect import Effect, measure
 from ._md import reference
 from ._native import files as native_files
 from ._setup import Setup
@@ -859,6 +861,22 @@ class Study:
                 raise StudyError(f"native: {name} loads its own program code. Remove LOAD.")
         return found
 
+    def effects(self, *, stop: Event | None = None) -> dict[str, tuple[Effect, ...]]:
+        """Calculate the starting structure with and without the native lines.
+
+        This takes a few seconds and simulates nothing. Every run does the same first.
+        """
+        if self.kind != "simulation" or not self.setup().native:
+            return {}
+        setup = self.setup()
+        files = [(self.folder or Path()) / name for name in self._native_files()]
+        found = {}
+        for name in self.engines():
+            if setup.lines_for(name):
+                with tempfile.TemporaryDirectory(prefix="kidepolku-") as home:
+                    found[name] = tuple(measure(setup, name, Path(home), files, stop))
+        return found
+
     def translate(self, engine: str | None = None) -> Translation:
         """Return native input files, commands and a ledger without running anything."""
         name = engine or self.words["engine"]
@@ -950,9 +968,11 @@ class Study:
             notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
         if extra := [line for n in setup.lines_for(name) for line in n.lines]:
             notes.append(
-                f"{len(extra)} native lines went to {name} unchanged. Kidepolku did NOT check "
-                "what they do"
+                f"{len(extra)} native lines went to {name} unchanged. They were NOT compared "
+                "with an independent result"
             )
+            notes += [str(effect) for effect in run.effects]
+        notes += [f"WARNING: {text}" for text in run.warnings]
         done: list[_tools.ToolRun] = []
         for request in self.tools:
             # A tool that fails must not lose the finished simulation.
@@ -1299,8 +1319,10 @@ def _check_simulation(study: Study, report: Report) -> None:
         lines = sum(len(n.lines) for n in setup.native)
         report.warn(
             "native",
-            f"{lines} native lines go to the engine unchanged. Kidepolku does not check them.",
-            "The starting energy is verified without them. Test their effect yourself.",
+            f"{lines} native lines go to the engine unchanged. They are not compared with an "
+            "independent result.",
+            "Before the run, a general check measures how they change the starting energy and "
+            "the forces. Read it before you use the results.",
         )
     if study.tools:
         try:

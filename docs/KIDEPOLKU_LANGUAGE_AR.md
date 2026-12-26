@@ -169,7 +169,7 @@ kidepolku words cutoff --lang ar
 | `frames` | `100` | عدد البنى المحفوظة في كل مرحلة. |
 | `equilibrate` | `20 ps` | بداية المرحلة الأخيرة التي تُستبعد من المتوسطات. القيمة التلقائية خُمس المدة. |
 | `rdf` | `water.O water.O` | ذرتان بصيغة molecule.atom لحساب دالة التوزيع القطري. |
-| `native` | `native LAMMPS: compute vacf all vacf` | أسطر بلغة المحرك نفسه، تكتب مزاحة تحت native LAMMPS أو native GROMACS أو native OpenMM. تصل إلى المحرك كما هي ولا يتحقق منها البرنامج. بهذه الطريقة تستعمل أي أداة من أدوات المحرك. |
+| `native` | `native LAMMPS: compute vacf all vacf` | أسطر بلغة المحرك نفسه، تكتب مزاحة تحت native LAMMPS أو native GROMACS أو native OpenMM. تصل إلى المحرك كما هي، ويقيس فحص عام أثرها في البنية الابتدائية. بهذه الطريقة تستعمل أي أداة من أدوات المحرك. |
 | `tool` | `tool msd: -sel water_O` | أداة تحليل من GROMACS تعمل على نتيجة أي محرك بخياراتها الأصلية. المجموعات هي System أو جزيء مثل water أو ذرة مثل water_O. ابحث عن الأدوات بالأمر: kidepolku tools |
 | `groups` | `groups: ethanol ethanol` | تحت كلمة tool: المجموعات التي تطلبها الأداة بالترتيب. أدوات مثل rms تطلب مجموعتين. |
 
@@ -251,8 +251,8 @@ print(native.files["input.nw"])
 
 ## ما بعد الكلمات
 
-تمرّر `native LAMMPS` و`native GROMACS` و`native OpenMM` أسطراً بلغة المحرك نفسه
-دون تحقق. ويشغّل السطر `tool msd: -sel water_O` تحليلاً من GROMACS على نتيجة كل
+تمرّر `native LAMMPS` و`native GROMACS` و`native OpenMM` أسطراً بلغة المحرك نفسه،
+ويقيس الفحص العام أثرها. ويشغّل السطر `tool msd: -sel water_O` تحليلاً من GROMACS على نتيجة كل
 محرك. ويبحث الأمر `kidepolku tools` في أدوات كل المحركات. اقرأ
 [كل أدوات المحركات](TOOLS_AR.md).
 

@@ -72,18 +72,58 @@ native OpenMM:
   system.addForce(wall)
 ```
 
-- The lines reach the engine unchanged. **Kidepolku does not check them** and
-  says so in the results. The starting energy is verified without them.
+- The lines reach the engine unchanged. The starting energy is verified without
+  them. What they add gets the [general check](#the-general-check-of-native-lines),
+  which is **not** a comparison with an independent result.
 - Lines for the whole study are given to every stage and removed after it. A
   file that they write holds the last stage.
 - LAMMPS interactions such as `pair_style mie/cut` belong to the whole study.
   Parameter files beside the study are copied into the run.
+- GROMACS lines can name the groups of the study, such as `water` or `water_O`.
 - An option that a word already sets is refused, and the word is named.
 - With `engine: all`, engines without native lines are left out, because they
   would calculate something else.
 - Lines that start other programs, run Python in LAMMPS, or read and write
   outside the run folder are refused. OpenMM lines may only create forces.
   A study from someone else cannot run a program this way.
+
+## The general check of native lines
+
+Kidepolku cannot know the physics behind a line in another language. It can
+calculate the starting structure with and without your lines and compare. Every
+run does this first. To do only this, which takes a few seconds:
+
+```bash
+kidepolku run mine.study --check
+```
+
+In Studio press **Check** and then **Test the native lines**. You get:
+
+- **The starting energy** without and with your lines, and the largest change of a
+  force. A wrong unit shows here. LAMMPS reads kcal/mol and Å, OpenMM and GROMACS
+  read kJ/mol and nm.
+- **Whether the forces follow from the energy.** Kidepolku moves the atoms a
+  little and compares the change of the energy with the work of the forces.
+
+| Answer | Meaning |
+| --- | --- |
+| The forces follow from the energy | Good. The lines act as one consistent potential |
+| They add forces but no energy | Right for friction, random forces and a constant push. If a LAMMPS fix has an energy, add `fix_modify NAME energy yes` |
+| **The forces do not follow from the energy** | A mistake in most cases: a wrong table, one wrong unit, or a potential that is cut where it is not zero |
+| They change neither | Right for output lines, and for lines that act only with time |
+| Too small to compare | The change is below what the engine resolves |
+
+After the run you are also told if a file that your lines asked for is missing,
+empty or all zero, if a GROMACS tool returned only zeros, and if the total energy
+changed in an NVE stage.
+
+An example with xenon shows the use. The three-body term `atm` with a reach of
+9.5 Å agrees with its energy to 0.1%. With a reach of 6 Å the energy jumps when
+three atoms come near the edge, the difference is 25 to 40%, and the check warns.
+
+**What it cannot find:** a wrong but consistent parameter, such as a depth that
+is 10% too large, a wrong pressure of a fix, or a line that acts only later. For
+these you need an independent result.
 
 ## Start any engine program
 

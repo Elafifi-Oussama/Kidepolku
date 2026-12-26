@@ -33,4 +33,5 @@ jobs:
           python -m pytest -q -rs tests/test_study.py tests/test_fluid.py
           tests/test_shared_files.py tests/test_simulation.py tests/test_studio.py
           tests/test_studio_fluids.py tests/test_protein_water.py tests/test_vibrations.py
-          tests/test_simulation_language.py tests/test_tools.py tests/test_studio_language.py
+          tests/test_simulation_language.py tests/test_tools.py tests/test_effect.py
+          tests/test_studio_language.py

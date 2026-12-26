@@ -12,6 +12,7 @@ import pytest
 from kidepolku import Study, StudyError
 from kidepolku import _catalogue as catalogue
 from kidepolku import _tools as runner
+from kidepolku._translate import groups_of
 from kidepolku.studio._server import _ASSETS, Session
 
 np: Any = pytest.importorskip("numpy")
@@ -189,7 +190,7 @@ def test_engines_without_native_lines_are_left_out() -> None:
     study = Study.parse(f"{WATER}native LAMMPS:\n  compute v all vacf\n")
     assert set(study.left_out()) == {"OpenMM", "GROMACS"}
     report = study.check()
-    assert report.ok and any("does not check them" in f.message for f in report.findings)
+    assert report.ok and any("not compared with an" in f.message for f in report.findings)
     deck = study.translate("LAMMPS").files["in.lammps"]
     assert deck.count("compute v all vacf") == deck.count("uncompute v") == 2
     assert "vacf" not in study.translate("LAMMPS").files["in.verify"]
@@ -249,7 +250,8 @@ def test_a_native_mie_potential_repeats_lennard_jones(tmp_path: Path) -> None:
         for r in (plain, mie)
     ]
     assert np.allclose(rows[0], rows[1], rtol=1e-6)
-    assert any("did NOT check" in n.replace("Kidepolku ", "") for n in mie.notes)
+    assert any("NOT compared" in n for n in mie.notes)
+    assert any("neither the energy nor the forces" in n for n in mie.notes)
     assert "mie/cut" in (mie.directory / "in.lammps").read_text()
 
 
@@ -324,7 +326,7 @@ def test_tools_agree_with_calculations_made_here(finished: Path, engine: str) ->
     frames = list(runner._frames(folder / "trajectory.xyz", "run"))
     x = np.array([f[3] for f in frames])
     box = np.array([[f[2][0], f[2][4], f[2][8]] for f in frames])
-    groups = {k: np.array(v) for k, v in runner.groups_of(setup).items()}
+    groups = {k: np.array(v) for k, v in groups_of(setup).items()}
     oxygen = groups["water_O"]
 
     # Mean squared displacement after removing the jumps through the walls.

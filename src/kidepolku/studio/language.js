@@ -104,11 +104,69 @@ const StudioLanguage = (() => {
         line.append(say("span", "Not installed"), document.createTextNode(": "), raw("b", review.missing.join(", ")));
         out.append(line);
       }
+      if (review.native && review.engines.length && !review.missing.length) {
+        const box = node("div");
+        const test = btn("Test the native lines", async () => {
+          test.disabled = true;
+          box.replaceChildren(say("p", "Calculating the starting structure…"));
+          try { box.replaceChildren(effects((await api("language-effects", { text: sent })).effects)); }
+          catch (e) { explain(box, e); }
+          test.disabled = false;
+        });
+        out.append(test, box);
+      }
       const full = node("details");
       full.append(say("summary", "The study with every default written out"), raw("pre", review.text),
         btn("Use this text", () => { parts.text.value = review.text; changed(); }));
       out.append(full);
     } catch (e) { explain(out, e); }
+  }
+
+  // What native lines do to the starting structure. The numbers come first, then their meaning.
+  const meanings = {
+    nothing: "They change neither the energy nor the forces of the starting structure.",
+    agree: "The forces follow from the energy.",
+    "no energy": "They add forces but no energy. This is right for friction, random forces and a constant push, and wrong for anything else.",
+    disagree: "The forces do not follow from the energy. Common reasons are a wrong table, one wrong unit, or a potential that is cut where it is not zero. Find the reason before you use these results.",
+    unclear: "The effect is too small to compare the forces with the energy."
+  };
+  const units = { LAMMPS: "kcal/mol, Å, fs, atm", OpenMM: "kJ/mol, nm, ps", GROMACS: "kJ/mol, nm, ps, bar" };
+  // Marks that keep a minus sign before its number in Arabic text.
+  const number = (v) => "\u2066" + Number(v.toPrecision(3)) + "\u2069";
+  function effects(rows) {
+    const out = node("div");
+    out.append(say("h3", "General check of the native lines"));
+    for (const e of rows) {
+      const box = node("div", "", e.ok ? "lang-note" : "error");
+      const head = node("p");
+      head.append(raw("b", e.engine + (e.stage ? " · " + e.stage : "")));
+      const table = node("table");
+      const row = (name, ...cells) => {
+        const line = node("tr");
+        line.append(say("th", name), ...cells.map((c) => raw("td", c)));
+        table.append(line);
+      };
+      const top = node("tr");
+      top.append(say("th", "Starting structure"), say("th", "without them"), say("th", "with them"));
+      table.append(top);
+      row("Potential energy (kJ/mol)", ...[e.before, e.after].map((v) => "\u2066" + v.toFixed(3) + "\u2069"));
+      const scroll = node("div", "", "fluid-table");
+      scroll.append(table);
+      box.append(head, scroll);
+      if (e.verdict !== "nothing")
+        box.append(node("p", t("The force changes on {0} of {1} atoms, by {2} kJ/mol/nm at most.",
+          e.changed, e.atoms, number(e.force))));
+      if (e.strong) box.append(node("p", t("This is very strong. Check the units. {0} reads {1} here.", e.engine, units[e.engine])));
+      if (e.verdict === "disagree")
+        box.append(node("p", t("A small displacement changes the energy by {0} kJ/mol. The forces say {1}.",
+          number(e.found), number(e.expected))));
+      box.append(say("p", meanings[e.verdict]));
+      if (e.verdict === "no energy" && e.engine === "LAMMPS")
+        box.append(node("p", t("If a fix has an energy, this line adds it to the potential energy: {0}", "fix_modify NAME energy yes")));
+      out.append(box);
+    }
+    out.append(say("p", "This finds common mistakes. It is not a comparison with an independent result."));
+    return out;
   }
 
   function engines() {
@@ -205,6 +263,13 @@ const StudioLanguage = (() => {
       box.append(raw("b", f.engine), document.createTextNode(" "), say("span", "was left out."), raw("p", f.reason));
       out.append(box);
     }
+    for (const r of data.results)
+      for (const text of r.notes.filter((n) => n.startsWith("WARNING: "))) {
+        const box = node("div", "", "error");
+        box.append(raw("b", r.engine), raw("p", text.slice(9)));
+        out.append(box);
+      }
+    if (data.effects?.length) out.append(effects(data.effects));
     const compared = data.comparison || [];
     if (compared.length) {
       const worst = compared.reduce((a, b) => Math.abs(b.combined_errors) > Math.abs(a.combined_errors) ? b : a);
@@ -425,7 +490,8 @@ const StudioLanguage = (() => {
       out.append(b);
     }
     out.append(say("h3", "Input files"),
-      say("p", "A study can name these files: XYZ, SDF, MOL, PDB, or a basis set in the NWChem format."));
+      say("p", "A study can name these files: XYZ, SDF, MOL, PDB, or a basis set in the NWChem format."),
+      say("p", "Native LAMMPS lines can read parameter files, such as Si.tersoff, Si.sw or a table."));
     const list = node("ul", "", "lang-inputs");
     for (const name of options.files) list.append(raw("li", name));
     out.append(options.files.length ? list : say("p", "No files yet. Use Add file."));
@@ -469,7 +535,7 @@ const StudioLanguage = (() => {
     top.append(start,
       btn("Open study", () => pickFile(".study,.txt", (_, text) => { parts.text.value = text; changed(); reference(); })),
       btn("Save study", () => download("mine.study", parts.text.value)),
-      btn("Add file", () => pickFile(".xyz,.sdf,.mol,.pdb,.nw", async (name, text) => {
+      btn("Add file", () => pickFile(".xyz,.sdf,.mol,.pdb,.nw,.tersoff,.sw,.table,.eam,.alloy,.fs,.meam,.dat,.txt", async (name, text) => {
         options.files = (await api("language-file", { name, text })).files;
         saved();
         tab("saved");

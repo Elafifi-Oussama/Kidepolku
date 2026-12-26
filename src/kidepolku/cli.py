@@ -53,7 +53,12 @@ def _study(args: argparse.Namespace) -> int:
             print(study.text())
             report = study.check()
             print(report)
-            return 0 if report.ok else 1
+            if not report.ok:
+                return 1
+            effects = [e for found in study.effects().values() for e in found]
+            for effect in effects:
+                print(f"{effect.engine}, {effect}")
+            return 0 if all(e.ok for e in effects) else 1
         run = study.run(output=args.output)
         print(run)
         print(f"Saved in {run.directory}")

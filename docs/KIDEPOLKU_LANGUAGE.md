@@ -163,7 +163,7 @@ Arabic.
 | `frames` | `100` | The number of saved structures in each stage. |
 | `equilibrate` | `20 ps` | The start of the last stage that is left out of the averages. The default is one fifth. |
 | `rdf` | `water.O water.O` | Two atoms, each written as molecule.atom, for the radial distribution function. |
-| `native` | `native LAMMPS: compute vacf all vacf` | Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged and are not checked. Every tool of the engine can be used this way. |
+| `native` | `native LAMMPS: compute vacf all vacf` | Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged. A general check measures what they do to the starting structure. Every tool of the engine can be used this way. |
 | `tool` | `tool msd: -sel water_O` | A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, or an atom such as water_O. Find tools with: kidepolku tools |
 | `groups` | `groups: ethanol ethanol` | Below a tool: the groups that it asks for, in order. Tools such as rms ask for two. |
 
@@ -242,7 +242,8 @@ opens a file, and `study.save("copy.study")` writes one.
 ## Beyond the words
 
 `native LAMMPS`, `native GROMACS` and `native OpenMM` pass lines in the engine's
-own language through, unchecked. `tool msd: -sel water_O` runs a GROMACS
+own language through. A [general check](TOOLS.md#the-general-check-of-native-lines)
+measures what they do. `tool msd: -sel water_O` runs a GROMACS
 analysis on the result of every engine. `kidepolku tools` finds each tool of
 each engine. See [every tool of every engine](TOOLS.md).
 

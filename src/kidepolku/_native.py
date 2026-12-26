@@ -1,7 +1,7 @@
 """Pass lines in an engine's own language through to that engine, inside safe limits.
 
-Kidepolku cannot know what such a line does to the physics, so it says that these lines are
-not checked. It does refuse lines that would run other programs, reach other folders or
+Kidepolku cannot know what such a line does to the physics. It measures the effect on the
+starting structure and says that nothing was compared. It does refuse lines that would run other programs, reach other folders or
 silently contradict a word of the study. A study file may come from someone else.
 """
 
@@ -252,7 +252,7 @@ def _attribute(node: ast.Attribute, stop: Any) -> None:
 def openmm_module(native: list[Native], atoms: Mapping[str, list[int]]) -> str:
     """Write native.py with one function for each stage, or for all of them."""
     rows = [
-        '"""Lines of the study that go to OpenMM unchanged. Kidepolku did not check them."""',
+        '"""Lines of the study that go to OpenMM unchanged. Nothing here was compared."""',
         "",
         "ATOMS = {",
         *(f"    {k!r}: {v}," for k, v in atoms.items()),

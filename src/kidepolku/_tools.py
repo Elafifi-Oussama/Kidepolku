@@ -26,11 +26,13 @@ from threading import Event
 from typing import Any
 
 from ._blocks import Block, StudyError
+from ._effect import hollow
 from ._engine import native_text
 from ._fluid import _run, find
 from ._setup import Setup
+from ._translate import _gromacs_index as index
 from ._translate import _gromacs_structure as structure
-from ._translate import label, limits, translate
+from ._translate import groups_of, label, limits, translate
 
 INPUTS = "tools/input"
 # These start or prepare a simulation. The words of the study do that.
@@ -189,27 +191,6 @@ def describe(name: str) -> str:
 # Preparing the files that the tools read
 
 
-def groups_of(setup: Setup) -> dict[str, list[int]]:
-    """Name every group: all atoms, each molecule and each atom of a molecule."""
-    found: dict[str, list[int]] = {"System": list(range(setup.atoms))}
-    for kind, first in setup.molecules:
-        for i, site in enumerate(kind.sites):
-            found.setdefault(kind.name, []).append(first + i)
-            found.setdefault(f"{kind.name}_{site.name}", []).append(first + i)
-    return found
-
-
-def _index(setup: Setup) -> str:
-    rows = []
-    for name, atoms in groups_of(setup).items():
-        rows.append(f"[ {name} ]")
-        rows += [
-            " ".join(str(a + 1) for a in atoms[i : i + 15])
-            for i in range(0, len(atoms), 15)
-        ]
-    return "\n".join(rows) + "\n"
-
-
 def _frames(path: Path, stage: str) -> Iterator[tuple[int, float, list[float], Any]]:
     """Read one stage of trajectory.xyz in nm."""
     import numpy as np
@@ -290,7 +271,7 @@ def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path
         args = [gmx, "grompp", "-f", f"{name}.mdp", "-p", "system.top"]
         args += ["-c", "system.gro", "-o", "run.tpr", "-po", "out.mdp"]
         _run("GROMACS", [*args, "-maxwarn", "20"], home, "grompp.txt", stop)
-    (home / "index.ndx").write_text(_index(setup), encoding="ascii", newline="\n")
+    (home / "index.ndx").write_text(index(setup), encoding="ascii", newline="\n")
     (home / "ready.json").write_text(json.dumps(notes, indent=1) + "\n", encoding="utf-8")
     return home
 
@@ -383,6 +364,9 @@ def _collect(
     # gmx msd writes the diffusion coefficient into the legend of its graph.
     told = [n for p in plots for n in p.names if re.search(r"\] = -?\d", n)]
     lines = [" ".join(x.split()) for x in told] + _reported(here, made)
+    # An empty graph is more often a wrong group than a result.
+    empty = [(n, hollow(native_text(here / n))) for n in made if n.endswith(".xvg")]
+    lines += [f"WARNING: {n} {why}. Check the groups" for n, why in empty if why]
     record = dict(
         tool=request.name,
         request=request.text(),

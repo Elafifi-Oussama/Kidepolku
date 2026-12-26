@@ -11,6 +11,7 @@ from .. import _catalogue as catalogue
 from .. import _tools as runner
 from .._engine import native_text
 from .._fluid import Stopped, find
+from .._translate import groups_of
 from ..study import FLUID, Study
 from ._fluids import _FOLDER
 
@@ -107,7 +108,7 @@ class Toolbox:
                 study = Study.read(request)
                 if study.kind != "simulation":
                     continue
-                groups = list(runner.groups_of(study.setup()))
+                groups = list(groups_of(study.setup()))
             except (ValueError, OSError):
                 continue
             title = " + ".join(f"{n} {k.name}" for k, n in study.setup().contents)

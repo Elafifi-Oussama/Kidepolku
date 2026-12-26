@@ -594,8 +594,8 @@
   ],
   "place": "block",
   "example": "native LAMMPS: compute vacf all vacf",
-  "en": "Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged and are not checked. Every tool of the engine can be used this way.",
-  "ar": "أسطر بلغة المحرك نفسه، تكتب مزاحة تحت native LAMMPS أو native GROMACS أو native OpenMM. تصل إلى المحرك كما هي ولا يتحقق منها البرنامج. بهذه الطريقة تستعمل أي أداة من أدوات المحرك."
+  "en": "Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged. A general check measures what they do to the starting structure. Every tool of the engine can be used this way.",
+  "ar": "أسطر بلغة المحرك نفسه، تكتب مزاحة تحت native LAMMPS أو native GROMACS أو native OpenMM. تصل إلى المحرك كما هي، ويقيس فحص عام أثرها في البنية الابتدائية. بهذه الطريقة تستعمل أي أداة من أدوات المحرك."
  },
  "tool": {
   "kinds": [

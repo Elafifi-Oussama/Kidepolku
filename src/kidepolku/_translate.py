@@ -244,7 +244,7 @@ def lammps(setup: Setup) -> Translation:
         if shake:
             deck += ["run 0", f"velocity all scale {_g(setup.stages[0].temperature)}"]
     model_lines = [
-        note("native", "not checked", line)
+        note("native", "unchanged", line)
         for part in setup.lines_for("LAMMPS")
         for line in lammps_parts(part)[0]
     ]
@@ -375,7 +375,7 @@ def _native_lammps(setup: Setup, stage: str, note: Any) -> tuple[list[str], list
     Lines for the whole study are therefore given to every stage anew.
     """
     rows = [
-        note(f"stage {stage}, native", "not checked", line)
+        note(f"stage {stage}, native", "unchanged", line)
         for part in setup.lines_for("LAMMPS", "") + setup.lines_for("LAMMPS", stage)
         for line in lammps_parts(part)[1]
     ]
@@ -472,6 +472,9 @@ def gromacs(setup: Setup) -> Translation:
         )
     )
     files = {"system.gro": _gromacs_structure(setup), "system.top": top}
+    if setup.lines_for("GROMACS"):
+        # Native lines can then name water or water_O, as the tools do.
+        files["index.ndx"] = _gromacs_index(setup)
     base = _gromacs_base(setup)
     files["verify.mdp"] = _mdp(
         base
@@ -500,6 +503,7 @@ def gromacs(setup: Setup) -> Translation:
         nonlocal start, state
         grompp: tuple[str, ...] = ("gmx", "grompp", "-f", f"{name}.mdp")
         grompp += ("-p", "system.top", "-c", start)
+        grompp += ("-n", "index.ndx") if "index.ndx" in files else ()
         if state:
             grompp += ("-t", state)
         commands.append((*grompp, "-o", f"{name}.tpr", "-po", f"{name}.out.mdp"))
@@ -535,7 +539,7 @@ def gromacs(setup: Setup) -> Translation:
         files[f"{name}.mdp"] = _mdp(base | controls | extra)
         for key, value in extra.items():
             native = f"{key} = {value}"
-            ledger.append(Entry("native", "not checked", f"{name}.mdp", native))
+            ledger.append(Entry("native", "unchanged", f"{name}.mdp", native))
         bath, piston = methods(stage, "GROMACS")
         what = f"{stage.ensemble} {stage.temperature:g} K {_pressure(stage)}".strip()
         chosen = ", ".join(x for x in (bath, piston) if x) or "velocity Verlet"
@@ -588,6 +592,27 @@ def _gromacs_structure(setup: Setup) -> str:
                 + "".join(fields)
             )
     rows.append(" ".join(f"{side:.12f}" for side in setup.box))
+    return "\n".join(rows) + "\n"
+
+
+def groups_of(setup: Setup) -> dict[str, list[int]]:
+    """Name every group: all atoms, each molecule and each atom of a molecule."""
+    found: dict[str, list[int]] = {"System": list(range(setup.atoms))}
+    for kind, first in setup.molecules:
+        for i, site in enumerate(kind.sites):
+            found.setdefault(kind.name, []).append(first + i)
+            found.setdefault(f"{kind.name}_{site.name}", []).append(first + i)
+    return found
+
+
+def _gromacs_index(setup: Setup) -> str:
+    rows = []
+    for name, atoms in groups_of(setup).items():
+        rows.append(f"[ {name} ]")
+        rows += [
+            " ".join(str(a + 1) for a in atoms[i : i + 15])
+            for i in range(0, len(atoms), 15)
+        ]
     return "\n".join(rows) + "\n"
 
 
@@ -913,7 +938,7 @@ def openmm(setup: Setup) -> Translation:
         for part in parts:
             for line in part.lines:
                 where = f"stage {part.stage}, native" if part.stage else "native"
-                ledger.append(Entry(where, "not checked", "native.py", line.strip()))
+                ledger.append(Entry(where, "unchanged", "native.py", line.strip()))
     return Translation("OpenMM", files, (("python", "run.py"),), tuple(ledger))
 
 

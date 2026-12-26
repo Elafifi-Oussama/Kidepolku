@@ -1,5 +1,19 @@
 # Changes
 
+## 0.5.0.dev2
+
+### New
+
+- A general check of native lines. Before each run Kidepolku calculates the starting
+  structure with and without them, shows the change of energy and force, and warns if
+  the forces do not follow from the energy. See
+  [the guide](docs/TOOLS.md#the-general-check-of-native-lines).
+- `kidepolku run mine.study --check` and **Test the native lines** in Studio do this
+  alone, without a simulation.
+- Results warn of files and graphs that are missing, empty or all zero.
+- Native GROMACS lines can name the groups of the study, such as `water_O`.
+- Studio accepts parameter files such as `Si.tersoff`, `Si.sw` and tables.
+
 ## 0.5.0.dev1
 
 Every tool of every engine can be found and used from one place. See

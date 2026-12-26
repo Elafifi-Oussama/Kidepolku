@@ -14,8 +14,9 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
+from ._effect import Effect, measure, written
 from ._engine import record
-from ._fluid import _run, find, trr_frames
+from ._fluid import Stopped, _run, find, trr_frames
 from ._reference import MAX_ATOMS as MAX_ATOMS
 from ._reference import energies, tail
 from ._setup import COULOMB, R, Setup, Stage, type_key
@@ -76,6 +77,8 @@ class SimulationRun:
     tables: tuple[Table, ...]
     checks: tuple[Check, ...]
     methods: str
+    effects: tuple[Effect, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 def tolerances(setup: Setup) -> dict[str, float]:
@@ -270,13 +273,15 @@ def _add(table: Table, step: int, values: list[float]) -> None:
         table.columns[name].append(value)
 
 
-def _grompp_warnings(path: Path) -> None:
-    """Stop on any warning that is not known to be harmless for these inputs."""
+def _grompp_warnings(path: Path) -> list[str]:
+    """List every warning that is not known to be harmless for these inputs."""
     text = path.read_text(encoding="utf-8", errors="replace")
+    found = []
     for match in re.finditer(r"(?ms)^WARNING \d+ [^\n]*\n(.*?)\n\n", text + "\n\n"):
         message = " ".join(match[1].split())
         if not any(re.search(p, message) for p in _EXPECTED):
-            raise ValueError(f"GROMACS warns: {message[:400]}")
+            found.append(f"GROMACS warns: {message[:400]}")
+    return found
 
 
 # Running
@@ -310,9 +315,13 @@ def _gromacs_step(
 ) -> None:
     grompp = ["grompp", "-f", f"{name}.mdp", "-p", "system.top", "-c", start]
     grompp += ["-t", state] if state else []
+    grompp += ["-n", "index.ndx"] if (folder / "index.ndx").is_file() else []
     grompp += ["-o", f"{name}.tpr", "-po", f"{name}.out.mdp", "-maxwarn", "20"]
     _run("GROMACS", [binary, *grompp], folder, f"{name}.grompp.txt", stop)
-    _grompp_warnings(folder / f"{name}.grompp.txt")
+    # Lines that the researcher wrote may cause a warning on purpose. It is shown at the end.
+    unknown = _grompp_warnings(folder / f"{name}.grompp.txt")
+    if unknown and not setup.lines_for("GROMACS"):
+        raise ValueError(unknown[0])
     mdrun = ["mdrun", "-deffnm", name, "-ntomp", str(setup.cores), "-nb", "cpu"]
     if not Path(binary).name.startswith("gmx_mpi"):
         mdrun += ["-ntmpi", "1"]
@@ -365,8 +374,12 @@ def _gromacs_frames(np: Any, folder: Path, name: str) -> Iterator[tuple[int, Any
         yield step, np.array(box), np.array(rows)
 
 
-def _review(setup: Setup, tables: list[Table]) -> None:
-    """Refuse a run that is incomplete, unstable or physically inconsistent."""
+def _review(setup: Setup, tables: list[Table]) -> list[str]:
+    """Refuse a run that is incomplete, unstable or physically inconsistent.
+
+    Return what native lines may explain, but may also have caused by mistake.
+    """
+    doubts = []
     factor = 2 / (setup.degrees * R)
     for stage, table in zip(setup.stages, tables, strict=True):
         expected = list(range(0, stage.steps + 1, setup.stride))
@@ -386,21 +399,21 @@ def _review(setup: Setup, tables: list[Table]) -> None:
                     f"{table.stage} became unstable at step {step}. Use a smaller timestep, "
                     "minimize first or start with a larger box."
                 )
-        # Native lines may do work on the system, so its energy need not stay constant.
-        if stage.ensemble == "NVE" and not setup.native:
+        if stage.ensemble == "NVE":
             total = [
                 u + k
                 for u, k in zip(c["potential_kJ_mol"], c["kinetic_kJ_mol"], strict=True)
             ]
             change = max(abs(e - total[0]) for e in total)
             if change > 0.05 * setup.degrees * R * stage.temperature / 2:
-                raise ValueError(
-                    f"{table.stage}: the total energy changed by {change:.3g} kJ/mol. Use a "
-                    "smaller timestep."
-                )
+                text = f"{table.stage}: the total energy changed by {change:.3g} kJ/mol"
+                if not setup.native:
+                    raise ValueError(f"{text}. Use a smaller timestep.")
+                doubts.append(f"{text}. A native line does work, or the timestep is long")
         smallest = min(c["volume_nm3"]) / math.prod(setup.box)
         if min(setup.box) * smallest ** (1 / 3) <= 2 * setup.interactions.cutoff:
             raise ValueError(f"{table.stage}: the box shrank below twice the cutoff.")
+    return doubts
 
 
 def _whole(np: Any, setup: Setup, box: Any, x: Any) -> Any:
@@ -462,6 +475,7 @@ def run(
 ) -> SimulationRun:
     """Translate, verify the starting energy, run every stage and write shared files."""
     np = import_module("numpy")
+    given = [p for p in folder.iterdir() if p.is_file()]  # read by native lines
     translation = translate(setup, engine)
     write(translation, folder)
     checks = []
@@ -478,8 +492,13 @@ def run(
                 f"reference gives {c.reference:.6g}. The translation is wrong or the engine "
                 "is broken. Nothing was simulated."
             )
+    effects, doubts = _native_effects(setup, engine, folder, given, stop)
+    known = {p.name for p in folder.iterdir()}
     version, tables, trajectories = _execute(setup, engine, folder, stop)
-    _review(setup, tables)
+    doubts += _review(setup, tables) + written(setup, engine, folder, known)
+    if engine == "GROMACS":
+        notes = [x for p in folder.glob("*.grompp.txt") for x in _grompp_warnings(p)]
+        doubts += dict.fromkeys(notes)
     _write_series(setup, tables, folder)
     _write_frames(np, setup, tables, trajectories, folder, rdf, discard)
     used = []
@@ -500,12 +519,36 @@ def run(
                 for k, n in setup.contents
             ],
             verified=bool(checks),
+            native_lines=[dict(asdict(e), ok=e.ok) for e in effects],
+            warnings=doubts,
         ),
         (),
     )
     return SimulationRun(
-        engine, version, folder, setup, tuple(tables), tuple(checks), "; ".join(used)
+        engine,
+        version,
+        folder,
+        setup,
+        tuple(tables),
+        tuple(checks),
+        "; ".join(used),
+        tuple(effects),
+        tuple(doubts),
     )
+
+
+def _native_effects(
+    setup: Setup, engine: str, folder: Path, given: list[Path], stop: Event | None
+) -> tuple[list[Effect], list[str]]:
+    """Measure the native lines. A check that fails must not stop a run that may work."""
+    if not setup.lines_for(engine):
+        return [], []
+    try:
+        return measure(setup, engine, folder, given, stop), []
+    except Stopped:
+        raise
+    except (ValueError, RuntimeError, OSError) as exc:
+        return [], [f"the general check of the native lines was not possible. {exc}"]
 
 
 def reference(setup: Setup) -> dict[str, float] | None:

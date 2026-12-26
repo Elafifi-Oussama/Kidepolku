@@ -10,11 +10,14 @@ import secrets
 import statistics
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
 from threading import Event, Lock
 from typing import Any
 
 from .._discovery import engines
+from .._effect import FOLDER as EFFECTS
+from .._effect import Effect
 from .._fluid import Stopped
 from ..engine_choice import BACKENDS
 from ..study import FLUID, KINDS, TEMPLATES, Study, StudyRun, words
@@ -25,7 +28,11 @@ Data = dict[str, Any]
 _TEXT = 60_000  # characters in one study
 _SHOWN = 200_000  # characters of one native file sent to the browser
 _FILE = 2 * 1024**2  # bytes of one uploaded input file
-_KEPT = (".xyz", ".sdf", ".mol", ".pdb", ".nw")
+# The second row holds parameters of potentials that native LAMMPS lines read.
+_KEPT = (
+    *(".xyz", ".sdf", ".mol", ".pdb", ".nw"),
+    *(".tersoff", ".sw", ".table", ".eam", ".alloy", ".fs", ".meam", ".dat", ".txt"),
+)
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.+-]{0,79}")
 _READ = ("molecule", "structure", "coordinates", "basis")
 
@@ -78,6 +85,7 @@ def _open(root: Path, name: object) -> Data:
         raise ValueError("Unsupported result file.")
     data: Data = json.loads(record.read_text(encoding="utf-8"))
     plots, checks = {}, {}
+    effects: list[Data] = []
     for result in data["results"]:
         engine = result["engine"]
         if engine not in FLUID and engine not in BACKENDS:
@@ -87,9 +95,17 @@ def _open(root: Path, name: object) -> Data:
         check = folder / engine / "verification.json"
         if check.is_file() and not check.is_symlink():
             checks[engine] = json.loads(check.read_text(encoding="utf-8"))
+        effect = folder / engine / EFFECTS / "effect.json"
+        if effect.is_file() and not effect.is_symlink():
+            effects += json.loads(effect.read_text(encoding="utf-8"))
     text = (folder / "request.study").read_text(encoding="utf-8")
     attach(data, folder)
-    return dict(id=name, folder=str(folder), text=text, plots=plots, checks=checks, **data)
+    shown = dict(plots=plots, checks=checks, effects=effects)
+    return dict(id=name, folder=str(folder), text=text, **shown, **data)
+
+
+def _effect(effect: Effect) -> Data:
+    return dict(asdict(effect), ok=effect.ok, says=str(effect))
 
 
 def _advance(study: Study, folder: Path, number: int, engines: int) -> Data:
@@ -146,7 +162,7 @@ class LanguageStudies:
                 job.stop.set()
 
     def dispatch(self, action: str, data: Data, pool: ThreadPoolExecutor) -> Data:
-        """Route the language requests. Only language-run starts an engine."""
+        """Route the language requests. Only language-run starts a simulation."""
         if action == "language-options" and not data:
             found = {x.name: x.detected for x in engines()}
             return dict(
@@ -159,6 +175,9 @@ class LanguageStudies:
             )
         if action == "language-check" and set(data) == {"text"}:
             return self._check(self._read(data["text"]))
+        if action == "language-effects" and set(data) == {"text"}:
+            measured = self._read(data["text"]).effects()
+            return dict(effects=[_effect(e) for rows in measured.values() for e in rows])
         if action == "language-translate" and set(data) == {"text", "engine"}:
             return self._translate(self._read(data["text"]), data["engine"])
         if action == "language-file" and set(data) == {"name", "text"}:
@@ -209,6 +228,7 @@ class LanguageStudies:
             ticket=ticket if ready else None,
             text=study.text(),
             kind=study.kind,
+            native=study.kind == "simulation" and bool(study.setup().native),
             findings=[
                 dict(severity=f.severity, message=f.message, fix=f.fix)
                 for f in report.findings

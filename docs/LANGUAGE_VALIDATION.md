@@ -151,8 +151,27 @@ are not validated here, only what they are given. Other tools were run but not c
 
 Native lines were checked for reaching the engine. `pair_style mie/cut` with exponents 12
 and 6 repeats the energies, temperatures and pressures of the checked Lennard-Jones run
-over 200 steps to 1e-6. A native OpenMM spring holds the atom that it names. Kidepolku
-does not check what any other native line does.
+over 200 steps to 1e-6. A native OpenMM spring holds the atom that it names.
+
+All other native lines get a general check of the starting structure, which compares
+energies with forces. It was tried on right and wrong lines:
+
+| Lines | Answer |
+| --- | --- |
+| Mie 14-6 for xenon | agree. The energy equals a separate NumPy sum to 1e-9 |
+| Mie with the depth in kelvin instead of kcal/mol | warns: very strong, check the units |
+| A table of Lennard-Jones | no alarm |
+| The same table with forces × 4.184, × −1 or × 1.1 | warns in all three cases |
+| Stillinger-Weber and Tersoff silicon on a perfect cubic lattice | agree |
+| Axilrod-Teller-Muto for xenon, reach 9.5 Å | agree, to 0.1% |
+| The same with a reach of 6 Å | warns, 25 to 40% difference for three starts |
+| Water with a plain Coulomb cutoff, and with `coul/wolf` | warns. Both are known not to conserve energy exactly |
+| Water with the shifted force `coul/dsf` | agree |
+| `spring`, `restrain` and `efield` with `energy yes` | agree |
+| `spring` without it, `langevin`, `addforce`, a GROMACS field | forces without energy |
+
+The check cannot find a wrong parameter that is consistent. It is not a validation of
+the method behind a line.
 
 `install/linux.sh` and `install/more.sh all` were run in an empty folder. B3LYP/def2-SVP
 water gave the same energy on PySCF, Psi4 and NWChem from that folder within
@@ -160,7 +179,7 @@ water gave the same energy on PySCF, Psi4 and NWChem from that folder within
 
 ## 5. Software
 
-- 2120 tests pass with all engines above and 17 are skipped, because they need data or
+- 2142 tests pass with all engines above and 17 are skipped, because they need data or
   programs that were not installed. Ruff and mypy in strict mode report nothing. In a fresh
   installation made by `linux.sh` and `more.sh all`, 2068 pass and 69 are skipped.
 - 134 of the tests are new for the language, among them wrong translations that must be
@@ -178,8 +197,10 @@ water gave the same energy on PySCF, Psi4 and NWChem from that folder within
 
 - The Windows package of version 0.4.0.dev0 ran one mixture on LAMMPS and OpenMM from Studio
   on a real Windows 11 computer. The rest was tested with Wine only.
-- GROMACS tools other than the five above, and native lines other than those named.
-- The automatic test on Windows had not finished once when this was written.
+- GROMACS tools other than the five above, and native lines beyond the general check of section 4.
+- The automatic test on GitHub passes on Linux. On Windows it failed on commit e662201,
+  because two tests assumed optional packages. The same files now pass under Wine with
+  these packages removed. The corrected test has not run on GitHub yet.
 - Roihu, Mahti and Puhti, MPI and GPUs.
 - Runs longer than 200 ps, more than 2000 atoms, and mixtures against experiment.
 - OpenFF itself. The numbers show that the engines receive the same force field, not that
