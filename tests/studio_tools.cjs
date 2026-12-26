@@ -144,7 +144,7 @@ const faint = () => {
     console.error(e);
   } finally {
     await browser?.close();
-    server.kill("SIGINT");
+    server.kill("SIGTERM");
     process.exit(failed);
   }
 })();
