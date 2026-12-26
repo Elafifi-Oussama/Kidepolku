@@ -326,6 +326,14 @@ def test_tools_agree_with_calculations_made_here(finished: Path, engine: str) ->
     for i in range(0, len(x), 10):
         assert count.plots[0].columns[1][i] == _bonds(x[i], box[i], groups)
 
+    # Inputs that another version left behind are not used. These lack the elements.
+    ready = folder / "tools/input/ready.json"
+    top = folder / "tools/input/system.top"
+    ready.write_text(ready.read_text().replace('"kidepolku": "', '"kidepolku": "0.0-'))
+    top.write_text("")
+    assert runner.analyze(request, setup, engine, folder).lines == count.lines
+    assert top.read_text() and "0.0-" not in ready.read_text()
+
     # Dipole of the box, which needs the charges of every atom in the right order.
     charge = np.array([s.charge for s in setup.sites])
     total = np.einsum("fai,a->fi", x, charge) * 48.0320471

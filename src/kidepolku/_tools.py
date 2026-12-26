@@ -24,6 +24,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
+from . import __version__
 from ._blocks import Block, StudyError
 from ._engine import native_text
 from ._fluid import _run, find
@@ -248,8 +249,13 @@ def _write_trr(path: Path, frames: Iterator[tuple[int, float, list[float], Any]]
 def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path:
     """Write trajectory, run input and index for the tools, once for each run."""
     home = folder / INPUTS
-    if (home / "ready.json").is_file():
-        return home
+    # Inputs from another version may lack what this one writes, so they are made again.
+    made_by = __version__
+    try:
+        if json.loads(native_text(home / "ready.json")).get("kidepolku") == made_by:
+            return home
+    except (OSError, ValueError):
+        pass
     if home.exists():
         shutil.rmtree(home)
     home.mkdir(parents=True)
@@ -257,7 +263,9 @@ def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path
     plain = replace(setup, native=())
     last = len(setup.stages)
     name = label(last, setup.stages[-1])
-    notes: dict[str, Any] = dict(stage=setup.stages[-1].name, engine=engine)
+    notes: dict[str, Any] = dict(
+        stage=setup.stages[-1].name, engine=engine, kidepolku=made_by
+    )
     if engine == "GROMACS":
         for ending in ("trr", "edr"):
             shutil.copyfile(folder / f"{name}.{ending}", home / f"run.{ending}")
