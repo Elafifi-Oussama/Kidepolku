@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -71,11 +72,22 @@ def test_shipped_files_are_valid() -> None:
     files = sorted((Path(__file__).parents[1] / "examples/studies").glob("*.study"))
     assert len(files) >= 5
     for path in files:
-        study = Study.read(path)
+        try:
+            study = Study.read(path)
+        except StudyError as exc:
+            # OpenFF is optional and AmberTools does not exist for Windows. Nothing else
+            # may be missing, and the message has to say how to go on.
+            assert path.name == "ethanol_water.study", path.name
+            assert re.search(
+                r"OpenFF is not installed. Run|AmberTools, which was not", str(exc)
+            )
+            continue
         if study.kind in ("fluid", "simulation") or study.electrons():
             assert study.check().ok, path.name
+            # Files can be written for an engine that is not installed.
             named = study.words["engine"]
-            engine = study.engines()[0] if named == "all" else named
+            first = "PySCF" if study.electrons() else "LAMMPS"
+            engine = first if named == "all" else named
             assert engine == "OpenMM" or study.translate(engine).files
         elif study.kind not in ("solution", "protein"):
             assert study.quantum()
@@ -204,7 +216,8 @@ def test_other_substances_and_pressure() -> None:
 
 @pytest.mark.skipif(not find_spec("openmm"), reason="mm")
 def test_solution_study(tmp_path: Path) -> None:
-    pytest.importorskip("rdkit")
+    for module in ("rdkit", "openff.toolkit", "openff.interchange"):
+        pytest.importorskip(module)
     from test_solution import compound
 
     study = Study.parse(TEMPLATES["solution"], time="0.5 ps", concentration="0.2 mol/L")
