@@ -169,7 +169,7 @@ water gave the same energy on PySCF, Psi4 and NWChem from that folder within
   real run on three engines.
 - The Windows setup of version 0.4.0.dev0 was installed with Wine. `doctor --test`, a mixture
   on LAMMPS and OpenMM, and a radical on PySCF gave the expected results there.
-- The setup of version 0.5.0.dev0 was installed with Wine as well. `doctor --test`, the list of
+- The setup of version 0.5.0.dev1 was installed with Wine as well. `doctor --test`, the list of
   tools, the Studio server and a xenon run with a native Mie potential worked.
 - The first page and the tools page were run in Chromium in both languages at five widths.
   The test also measures the contrast of all visible text.

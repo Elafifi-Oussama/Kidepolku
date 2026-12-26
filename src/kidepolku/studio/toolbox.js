@@ -6,6 +6,7 @@ const StudioToolbox = (() => {
   const t = (text, ...values) => StudioText.t(text, ...values);
   const routes = {
     word: ["Checked", "Kidepolku writes this itself and checks it."],
+    written: ["Written", "Kidepolku writes this itself. It was never compared with an independent result."],
     program: ["Runs here", "Kidepolku starts it and keeps its files. It does not check the result."],
     native: ["Native line", "Write it in a study. The line reaches the engine unchanged and is not checked."],
     script: ["Python", "Use it in your own Python script."],

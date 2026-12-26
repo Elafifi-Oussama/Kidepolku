@@ -19,6 +19,7 @@ In Studio open **Tools**. The label of a tool says how you use it:
 | Label | Meaning |
 | --- | --- |
 | Checked | Kidepolku writes it for a word of the study and compares it with an independent result |
+| Written | Kidepolku writes it, but it was never compared with an independent result. The force may have been compared with the derivative of the same engine's energy |
 | Runs here | A GROMACS command, a Quantum ESPRESSO program or an xTB option that Kidepolku can start |
 | Native line | Written in a study below `native`, for LAMMPS, GROMACS and OpenMM |
 | Python | A class or module for your own script |

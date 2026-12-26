@@ -80,7 +80,7 @@ class Toolbox:
                     installed=shelf.installed,
                     version=shelf.version,
                     count=len(shelf.tools),
-                    checked=sum(bool(t.words) for t in shelf.tools),
+                    checked=sum(t.route == "word" for t in shelf.tools),
                 )
             )
         return dict(

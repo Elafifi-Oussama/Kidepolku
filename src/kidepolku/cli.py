@@ -100,6 +100,7 @@ def _tools(args: argparse.Namespace) -> int:
         return 2
     how = {
         "word": "written and checked by Kidepolku",
+        "written": "written by Kidepolku, never compared with an independent result",
         "program": "kidepolku tool",
         "native": "native line in a study",
         "script": "Python script",

@@ -48,6 +48,7 @@ const StudioText = (() => {
     "{0}, by GROMACS, not checked": "{0}، من GROMACS، غير متحقق منها", "{0} tools": "{0} أداة",
     "{0} tools of {1} engines, with search, description and use.": "{0} أداة من {1} محركاً، مع البحث والشرح وطريقة الاستعمال.", "Tools": "الأدوات",
     "Checked": "متحقق منها", "Runs here": "تعمل هنا", "Python": "بايثون", "Input file": "ملف إدخال",
+    "Written": "يكتبها البرنامج", "Kidepolku writes this itself. It was never compared with an independent result.": "يكتبها Kidepolku بنفسه، ولم تُقارن بنتيجة مستقلة.",
     "Kidepolku writes this itself and checks it.": "يكتبها Kidepolku بنفسه ويتحقق منها.",
     "Kidepolku starts it and keeps its files. It does not check the result.": "يشغّلها Kidepolku ويحفظ ملفاتها، ولا يتحقق من نتيجتها.",
     "Write it in a study. The line reaches the engine unchanged and is not checked.": "اكتبها في دراستك. يصل السطر إلى المحرك كما هو دون تحقق.",

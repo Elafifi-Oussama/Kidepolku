@@ -67,6 +67,8 @@ def test_every_engine_is_listed_and_every_reference_exists() -> None:
     assert sum(k == "command" and e == "GROMACS" for e, k, _ in shipped) == 101
     for (engine, kind), names in catalogue.CHECKED.items():
         assert {(engine, kind, n) for n in names} <= shipped
+    named = {(e, k, n) for (e, k), names in catalogue.CHECKED.items() for n in names}
+    assert named >= catalogue.WRITTEN
     for key, names in catalogue._about().items():
         engine, kind = key.split(" ", 1)
         assert {(engine, kind, n) for n in names} <= shipped
@@ -108,6 +110,7 @@ def test_the_installed_gromacs_describes_itself() -> None:
     shelf = catalogue.shelf("GROMACS")
     kinds = {t.name: t for t in shelf.tools}
     assert shelf.installed and kinds["bar"].route == "program"
+    assert kinds["pdb2gmx"].route == "written"
     assert kinds["mdrun"].route == "word" and kinds["free-energy"].route == "native"
     flags = {o.flag: o for o in runner.options("covar")}
     assert flags["-v"].kind == "output" and flags["-f"].types[:2] == (".xtc", ".trr")

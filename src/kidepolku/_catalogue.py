@@ -38,8 +38,8 @@ ENGINES = (
 )
 Row = tuple[str, str, str]  # kind, name, summary
 
-# What Kidepolku writes itself, and the study words that lead there. These translations are
-# compared with an independent energy or a second engine. Every other tool is only passed on.
+# What Kidepolku writes itself, and the study words that lead there. Except for those in
+# WRITTEN, these are compared with an independent calculation or with another engine.
 CHECKED: dict[tuple[str, str], dict[str, str]] = {
     ("GROMACS", "command"): {
         "grompp": "every GROMACS study",
@@ -137,6 +137,24 @@ CHECKED: dict[tuple[str, str], dict[str, str]] = {
     ("ORCA", "program"): {"orca": "study: energy, not tested with a real ORCA"},
     ("TBLite", "library"): {"tblite": "study: energy, GFN1-xTB and GFN2-xTB"},
 }
+# Written by Kidepolku, but never compared with an independent result. For most of them the
+# force was compared with the derivative of the engine's own energy, which finds a wrong sign
+# or unit and nothing else.
+WRITTEN = frozenset(
+    {
+        ("GROMACS", "command", "pdb2gmx"),
+        ("GROMACS", "command", "editconf"),
+        ("GROMACS", "command", "solvate"),
+        ("GROMACS", "command", "genion"),
+        ("CP2K", "run type", "ENERGY_FORCE"),
+        ("QuantumEspresso", "program", "pw.x"),
+        ("XTB", "option", "--opt"),
+        ("XTB", "option", "--alpb"),
+        ("DFTBPlus", "program", "dftb+"),
+        ("MOPAC", "program", "mopac"),
+        ("ORCA", "program", "orca"),
+    }
+)
 # How a researcher reaches a tool that has no word of its own.
 _ROUTES = {
     ("GROMACS", "command"): "program",
@@ -214,7 +232,7 @@ class Tool:
     kind: str
     name: str
     summary: str
-    route: str  # word, program, native, script or input
+    route: str  # word, written, program, native, script or input
     words: str = ""
 
     @property
@@ -578,7 +596,9 @@ def _tool(engine: str, row: Iterable[str]) -> Tool:
     route = _ROUTES.get((engine, kind)) or _ROUTES.get((engine, ""), "input")
     if engine == "OpenMM" and kind == "application":
         route = "script"
-    if words and (engine, kind, name) != ("GROMACS", "command", "energy"):
+    if (engine, kind, name) in WRITTEN:
+        route = "written"
+    elif words and (engine, kind, name) != ("GROMACS", "command", "energy"):
         route = "word"
     return Tool(engine, kind, name, summary, route, words)
 
