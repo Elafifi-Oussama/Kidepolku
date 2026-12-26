@@ -20,11 +20,11 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from difflib import get_close_matches
 from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 from threading import Event
 from typing import Any
 
-from . import __version__
 from ._blocks import Block, StudyError
 from ._engine import native_text
 from ._fluid import _run, find
@@ -250,7 +250,7 @@ def prepare(setup: Setup, engine: str, folder: Path, stop: Event | None) -> Path
     """Write trajectory, run input and index for the tools, once for each run."""
     home = folder / INPUTS
     # Inputs from another version may lack what this one writes, so they are made again.
-    made_by = __version__
+    made_by = version("kidepolku")
     try:
         if json.loads(native_text(home / "ready.json")).get("kidepolku") == made_by:
             return home
