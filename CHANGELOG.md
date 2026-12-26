@@ -28,6 +28,9 @@ Every tool of every engine can be found and used from one place. See
   tools such as `hbond` found no acceptors without it.
 - The shipped ethanol example stopped after a normal Linux installation, because
   AmberTools was missing. The message now names the command that adds it.
+- Studio refused every study with native lines. The command line accepted them.
+- A PLUMED file that loads its own program code was refused only if its name contained
+  `plumed`. It is now refused under any name.
 - Both automatic test jobs on GitHub failed: on Linux for the same reason, on
   Windows because `tblite` has no package there.
 

@@ -339,8 +339,10 @@ class _Guarded(Study):
             for key in _READ
             if key in words and Path(str(words[key])).suffix
         ]
+        # Native lines are no words of the study. They read plain names in this folder only.
         for block in words.get("blocks", ()):
-            named += [("file", b.value) for b in block.children() if b.word == "file"]
+            if block.word == "molecule":
+                named += [("file", b.value) for b in block.children() if b.word == "file"]
         for key, value in named:
             name = value.removeprefix(str(folder)).lstrip("/\\")
             if key == "basis" and not value.casefold().endswith(".nw"):

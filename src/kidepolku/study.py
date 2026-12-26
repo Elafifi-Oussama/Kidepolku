@@ -852,9 +852,10 @@ class Study:
         folder = self.folder or Path()
         names = [w for n in self.setup().native for w in native_files(n)]
         found = [w for w in dict.fromkeys(names) if (folder / w).is_file()]
+        plumed = any("plumed" in x for n in self.setup().native for x in n.lines)
         for name in found:
             text = (folder / name).read_text(encoding="utf-8", errors="replace")
-            if "plumed" in name.casefold() and re.search(r"(?m)^\s*(\S+:\s*)?LOAD\b", text):
+            if plumed and re.search(r"(?m)^\s*(\S+:\s*)?LOAD\b", text):
                 raise StudyError(f"native: {name} loads its own program code. Remove LOAD.")
         return found
 

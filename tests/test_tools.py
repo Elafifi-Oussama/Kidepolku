@@ -205,6 +205,31 @@ def test_a_plumed_file_with_its_own_code_is_refused(tmp_path: Path) -> None:
         study.run(output=tmp_path / "runs")
 
 
+def test_a_plumed_file_is_read_under_any_name(tmp_path: Path) -> None:
+    (tmp_path / "bias.dat").write_text("LOAD FILE=mine.cpp\n", encoding="ascii")
+    text = f"{XENON}native LAMMPS:\n  fix p all plumed plumedfile bias.dat outfile p.log\n"
+    with pytest.raises(StudyError, match="own program code"):
+        Study.parse(text, tmp_path).run(output=tmp_path / "runs")
+
+
+@lmp
+def test_studio_accepts_native_lines(tmp_path: Path) -> None:
+    session = Session(tmp_path, None, True)
+    try:
+        for native in ("native LAMMPS:\n  fix p all addforce 1 0 0\n", ""):
+            stage = "stage late: 1 ps\n  ensemble: NVE\n  native LAMMPS:\n    compute v all vacf\n"
+            review = session.dispatch(
+                "language-check",
+                {"text": XENON.replace("time: 1 ps\n", "") + stage + native},
+            )
+            assert review["ticket"] and review["engines"] == ("LAMMPS",)
+        outside = f"{XENON}molecule a: 1\n  file: ../a.sdf\n"
+        with pytest.raises(ValueError, match="Add file"):
+            session.dispatch("language-check", {"text": outside})
+    finally:
+        session.pool.shutdown()
+
+
 @lmp
 def test_a_native_mie_potential_repeats_lennard_jones(tmp_path: Path) -> None:
     # Mie 12-6 is Lennard-Jones, so the whole trajectory must be the same. LAMMPS draws new
