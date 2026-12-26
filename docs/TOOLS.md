@@ -120,6 +120,9 @@ changed in an NVE stage.
 An example with xenon shows the use. The three-body term `atm` with a reach of
 9.5 Å agrees with its energy to 0.1%. With a reach of 6 Å the energy jumps when
 three atoms come near the edge, the difference is 25 to 40%, and the check warns.
+In an NVE run of 2 ps the total energy of 108 atoms then changes by 26 kJ/mol, and by
+13 with a reach of 9.5 Å. Both are the same with timesteps of 5, 2.5 and 1 fs. So the
+cutoffs are the reason and a shorter timestep does not help.
 
 **What it cannot find:** a wrong but consistent parameter, such as a depth that
 is 10% too large, a wrong pressure of a fix, or a line that acts only later. For

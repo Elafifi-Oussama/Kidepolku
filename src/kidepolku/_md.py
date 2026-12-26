@@ -408,8 +408,18 @@ def _review(setup: Setup, tables: list[Table]) -> list[str]:
             if change > 0.05 * setup.degrees * R * stage.temperature / 2:
                 text = f"{table.stage}: the total energy changed by {change:.3g} kJ/mol"
                 if not setup.native:
-                    raise ValueError(f"{text}. Use a smaller timestep.")
-                doubts.append(f"{text}. A native line does work, or the timestep is long")
+                    hint = (
+                        ""
+                        if setup.interactions.shift
+                        else (
+                            " If that changes nothing, the plain cutoff is the reason. Use vdw: shift."
+                        )
+                    )
+                    raise ValueError(f"{text}. Use a smaller timestep.{hint}")
+                doubts.append(
+                    f"{text}. Repeat it with half the timestep. If the change stays the same, a "
+                    "native line does work or a potential is cut where it is not zero"
+                )
         smallest = min(c["volume_nm3"]) / math.prod(setup.box)
         if min(setup.box) * smallest ** (1 / 3) <= 2 * setup.interactions.cutoff:
             raise ValueError(f"{table.stage}: the box shrank below twice the cutoff.")

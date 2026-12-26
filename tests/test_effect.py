@@ -240,7 +240,7 @@ def test_a_run_keeps_the_check_and_warns_of_empty_files(tmp_path: Path) -> None:
     notes = "\n".join(result.notes)
     assert "They add forces but no energy" in notes
     assert "WARNING: zero.dat holds nothing but zeros" in notes
-    assert "the total energy changed by" in notes
+    assert "the total energy changed by" in notes and "half the timestep" in notes
     shown = _open(tmp_path, run.directory.name)
     assert [e["verdict"] for e in shown["effects"]] == ["no energy"]
     record = json.loads((result.directory / "provenance.json").read_text())
