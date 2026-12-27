@@ -616,7 +616,7 @@ const StudioDatabases = (() => {
     form.setAttribute("role", "search");
     const field = node("input");
     Object.assign(field, { type: "search", autocomplete: "off", spellcheck: false, maxLength: 256,
-      value, placeholder: t("Name, formula, SMILES, PDB or UniProt number") });
+      value, placeholder: t("Name, formula, SMILES or PDB ID") });
     // An empty field shows its hint in the direction of the page, a text in its own.
     field.oninput = () => { field.dir = field.value ? "auto" : ""; };
     field.oninput();

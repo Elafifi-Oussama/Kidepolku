@@ -235,7 +235,7 @@ const StudioText = (() => {
     "Find a molecule or a protein": "ابحث عن جزيء أو بروتين",
     "Recent results": "آخر النتائج",
     "Engines and topics": "المحركات والمواضيع",
-    "Name, formula, SMILES, PDB or UniProt number": "اسم أو صيغة أو SMILES أو رقم PDB أو UniProt",
+    "Name, formula, SMILES or PDB ID": "اسم أو صيغة أو SMILES أو رقم PDB",
     "For example": "مثلاً",
     "Open": "افتح",
     "Open a file": "افتح ملفاً",

@@ -2955,7 +2955,8 @@ li > .sim-control:first-child { flex:1 1 100%; }
 .sim-times .sum :is(th, td) { font-weight:650; border-bottom:0; }
 .sim-check pre { background:var(--mist); color:var(--ink); max-height:300px; overflow:auto; white-space:pre; font-size:12.5px; line-height:1.5; }
 /* Run stays in sight on a small screen while the checks are read. */
-.sim-go { position:sticky; bottom:0; margin:0 -4px; padding:6px 4px 2px; background:#fff; }
+/* The page has 36 px of padding below, which the button may cover. */
+.sim-go { position:sticky; bottom:-36px; margin:0 -4px; padding:6px 4px 2px; background:#fff; }
 .sim-wait { background:#fff; border:1px solid var(--rule); border-radius:12px; padding:26px; }
 .sim-wait progress { width:100%; accent-color:var(--teal); margin-bottom:10px; }
 .sim-after[hidden] { display:none; }
@@ -2979,10 +2980,13 @@ li > .sim-control:first-child { flex:1 1 100%; }
   .sim-pair { grid-template-columns:minmax(0,1fr); }
   .sim-view .box-glass { height:230px; }
   .sim-control { flex:1 1 100%; }
-  .db-row { flex-wrap:wrap; justify-content:flex-end; }
-  .db-row .db-hit { flex:1 1 100%; }
+  .find-line .primary { font-size:0; gap:0; }
+  .home-molecule select { flex:1 1 150px; }
+  .db-structure { justify-content:flex-end; }
   .result-line { flex-wrap:wrap; gap:2px 12px; }
-  .result-more { flex:1 0 60%; order:1; }
+  .result-what { flex:1 1 55%; }
+  .result-more { flex:1 0 100%; order:1; }
+  .sim-go { bottom:-30px; }
 }
 /* In Arabic, English words keep their own direction and stand on the right like the rest. */
 [dir=rtl] :is(.page, .db-dialog) :is(p, small, strong, span, b, h1, div, li, legend, th).raw { text-align:right; }
