@@ -47,14 +47,19 @@ const faint = () => {
     p.on("console", (m) => { if (m.type() === "error" && !/400/.test(m.text())) errors.push(m.text()); });
     const snap = async (name) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, name + ".png") }); };
     const clear = async (where) => assert.deepEqual(await p.evaluate(faint), [], "faint text on " + where);
+    // Everything but the four pages is in the More menu.
+    const more = async (id) => { await p.click("#more"); await p.click(id); };
     // The Start menu opens the first page. The printed link still opens the workspace.
     await p.goto(url);
-    await p.waitForSelector("#toolbox-tab:not([disabled])");
+    await p.waitForSelector("#toolbox-tab:not([disabled])", { state: "attached" });
     assert.ok(await p.isVisible("main"));
     await p.goto(url.replace("/#", "/home#"));
-    await p.waitForSelector(".home-engines");
+    await p.waitForSelector(".home-more");
     assert.ok(!(await p.isVisible("main")));
-    assert.match(await p.textContent(".home-card.strong"), /2,\d\d\d tools of 13 engines/);
+    // The search field and the form come first. Engines and topics are folded below.
+    assert.ok(await p.isVisible(".find-line input") && await p.isVisible("#build-go"));
+    assert.ok(!(await p.isVisible(".home-engines")));
+    assert.match(await p.textContent(".home-engines"), /GROMACS/);
     await clear("the first page");
     await snap("home");
     // The form writes the study and has it checked.
@@ -92,10 +97,10 @@ const faint = () => {
     await clear("the results");
     await snap("results");
     // The list answers in both languages and says how each tool is used.
-    await p.click("#toolbox-tab");
+    await more("#toolbox-tab");
     await p.fill("#tool-search", "لزوجة");
     await p.waitForSelector(".tool-row:has-text('tcaf')");
-    await p.click(".tool-chip:has-text('Free energy')");
+    await p.click("#toolbox .tool-chip:has-text('Free energy')");
     await p.waitForSelector(".tool-row:has-text('wham')");
     await clear("the tools");
     await p.fill("#tool-search", "mie/cut");
@@ -105,7 +110,7 @@ const faint = () => {
     await p.waitForSelector("#study-text:visible");
     assert.match(await p.inputValue("#study-text"), /native LAMMPS:\n {2}pair_style mie\/cut \nengine: all\n$/);
     if (msd) {
-      await p.click("#toolbox-tab");
+      await more("#toolbox-tab");
       await p.fill("#tool-search", "hbond");
       await p.click(".tool-row:has-text('GROMACS · command') >> nth=0");
       await p.waitForSelector("#tool-run");
@@ -123,11 +128,12 @@ const faint = () => {
     await p.waitForSelector("h1:has-text('كل أدوات المحركات')");
     await clear("the tools in Arabic");
     await p.click(".brand");
-    await p.waitForSelector("h1:has-text('ماذا تريد أن تفعل؟')");
-    await p.click(".home-last .link");
+    await p.waitForSelector("h1:has-text('ابحث عن جزيء أو بروتين')");
+    await p.click(".home-last .result-line");
     await p.waitForSelector("h3:has-text('الصندوق بشكل ثلاثي الأبعاد')");
     for (const page of ["#toolbox-tab", ".brand"]) {
-      await p.click(page);
+      if (page === "#toolbox-tab") await more(page);
+      else await p.click(page);
       for (const width of [360, 768, 1024, 1280, 1440]) {
         await p.setViewportSize({ width, height: 850 });
         const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -140,7 +146,7 @@ const faint = () => {
       "    Xe 0.396 228\ndensity: 2.8 g/cm3\ncutoff: 0.95 nm\ntail: no\ntemperature: 170 K\ntimestep: 5 fs\n" +
       "ensemble: NVE\ntime: 1 ps\nengine: LAMMPS\nnative LAMMPS:\n  pair_style hybrid/overlay lj/cut 9.5 atm 9.5 " + reach +
       "\n  pair_coeff 1 1 lj/cut 0.45307 3.96\n  pair_coeff * * atm 1 80000\n";
-    await p.click("#language-tab");
+    await more("#language-tab");
     for (const [reach, box, words] of [["9.5", ".lang-note", "القوى متوافقة مع الطاقة"], ["6.0", ".error", "القوى لا تتوافق مع الطاقة"]]) {
       await p.fill("#study-text", xenon(reach));
       await p.click("#study-check");
@@ -152,7 +158,7 @@ const faint = () => {
     await p.click("#study-run");
     await p.waitForSelector(".lang-panel[data-tab='results'] .error:has-text('" + "القوى لا تتوافق مع الطاقة" + "')", { timeout: 120000 });
     await snap("effect-results");
-    await p.click("#work");
+    await more("#work");
     assert.ok(await p.isVisible("main"));
     assert.deepEqual(errors, []);
     console.log("Tools page passed.");

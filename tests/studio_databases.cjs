@@ -119,6 +119,7 @@ const { createInterface } = require("node:readline");
     await p.waitForTimeout(700);
     assert.deepEqual(typed, []);
     await p.keyboard.press("Escape");
+    await p.click("#more");
     await p.click("#workspace-mode");
     await p.click('.mode-card[data-profile="peptides"]');
     await p.click("#specialty .db-launch");

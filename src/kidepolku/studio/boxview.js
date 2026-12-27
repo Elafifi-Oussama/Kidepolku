@@ -61,5 +61,45 @@ const StudioBox = (() => {
     draw(0);
     if (data.frames.length < 2) bar.hidden = true;
   }
-  return { mount };
+
+  // One structure that stands still: a ribbon for a protein, sticks for a small molecule.
+  // The viewer is kept, because a browser allows only a few of them on one page.
+  function still(out, label) {
+    const glass = node("div", "", "box-glass");
+    glass.tabIndex = 0;
+    glass.setAttribute("role", "img");
+    glass.setAttribute("aria-label", label + ". " + t("Drag to rotate, scroll to zoom."));
+    out.replaceChildren(glass);
+    // The whole structure stays visible in a narrow glass too.
+    const fit = () => {
+      viewer.zoomTo();
+      viewer.zoom(0.88 * Math.min(1, glass.clientWidth / Math.max(1, glass.clientHeight)));
+      viewer.render();
+    };
+    let viewer = null, shown = "", hidden = !glass.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (!viewer || !glass.clientWidth) return;
+      viewer.resize();
+      // Drawn while its page was hidden, so it has never been fitted.
+      if (hidden) { fit(); hidden = false; }
+    });
+    function show(view) {
+      if (view.text === shown) return;
+      shown = view.text;
+      glass.hidden = !view.text;
+      if (!view.text) return;
+      try {
+        viewer ||= (window.$3Dmol || window["3Dmol"]).createViewer(glass, { backgroundColor: "white", antialias: true });
+        viewer.removeAllModels();
+        const model = viewer.addModel(view.text.split(/^ENDMDL/m, 1)[0], view.format);
+        const ribbon = view.format === "pdb" && model.selectedAtoms({ atom: "CA" }).length > 3;
+        model.setStyle({}, ribbon ? { cartoon: { color: "spectrum", arrows: true } }
+          : { stick: { radius: 0.12 }, sphere: { scale: 0.24 } });
+        fit();
+        observer.observe(glass);
+      } catch { out.replaceChildren(node("p", t("This browser cannot show 3D."))); }
+    }
+    return { show, end() { observer.disconnect(); viewer?.destroy?.(); viewer = null; } };
+  }
+  return { mount, still };
 })();

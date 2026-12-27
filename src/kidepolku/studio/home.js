@@ -1,17 +1,65 @@
 "use strict";
 
-// One place that decides which page is shown, and the first page of Studio.
+// One place that decides which page is shown. The four pages of the header and the
+// parts of the More menu share it, so there is always one way to each of them.
 const StudioPages = (() => {
-  const pages = { language: "language-tab", toolbox: "toolbox-tab", "first-page": "" };
-  function show(name) {
+  const pages = { "first-page": "go-home", "search-page": "go-search", "simulate-page": "go-simulate",
+    "results-page": "history", language: "language-tab", toolbox: "toolbox-tab", work: "work" };
+  let now = "work", before = "first-page";
+
+  function show(name, remember = true) {
     for (const [page, tab] of Object.entries(pages)) {
-      $(page).hidden = page !== name;
-      if (tab) $(tab).classList.toggle("current", page === name);
+      if (page !== "work") $(page).hidden = page !== name;
+      $(tab).classList.toggle("current", page === name);
+      if (page === name) $(tab).setAttribute("aria-current", "page");
+      else $(tab).removeAttribute("aria-current");
     }
-    $("work").classList.toggle("current", name === "work");
     document.body.classList.toggle("writing", name !== "work");
+    if (name === now) return;
+    before = now;
+    now = name;
+    // The Back button of the browser goes to the page before, not out of Studio.
+    if (remember) try { window.history.pushState({ page: name }, ""); } catch { /* A preview file. */ }
   }
-  return { show };
+
+  function menu(open) {
+    $("more-menu").hidden = !open;
+    $("more").setAttribute("aria-expanded", String(open));
+  }
+
+  function init() {
+    const box = $("more-menu"), more = $("more");
+    const rows = () => [...box.querySelectorAll("button")].filter((b) => !b.disabled && b.checkVisibility());
+    more.onclick = () => {
+      menu(box.hidden);
+      if (!box.hidden) rows()[0]?.focus();
+    };
+    // Every choice closes the menu first, so a dialog gets the focus after it.
+    box.addEventListener("click", (e) => { if (e.target.closest("button")) menu(false); }, true);
+    box.addEventListener("keydown", (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const all = rows(), at = all.indexOf(document.activeElement);
+      all[(at + step + all.length) % all.length]?.focus();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || box.hidden) return;
+      e.stopPropagation();
+      menu(false);
+      more.focus();
+    }, true);
+    document.addEventListener("pointerdown", (e) => {
+      if (!box.hidden && !box.contains(e.target) && !more.contains(e.target)) menu(false);
+    });
+    $("work").addEventListener("click", () => show("work"));
+    try { window.history.replaceState({ page: now }, ""); } catch { /* A preview file. */ }
+    window.addEventListener("popstate", (e) => {
+      if ($("modal").open) $("modal").close();
+      if (Object.hasOwn(pages, e.state?.page)) show(e.state.page, false);
+    });
+  }
+  return { init, show, back: () => show(before), now: () => now };
 })();
 
 const StudioHome = (() => {
@@ -31,13 +79,7 @@ const StudioHome = (() => {
     benzene: { label: "Benzene", smiles: "c1ccccc1", mass: 78.11, density: 0.874 },
     own: { label: "Your own molecule (SMILES)", smiles: "", mass: 0, density: 0.9 },
   };
-  let info, rows, form = {};
-
-  function card(title, text, action, label, cls = "") {
-    const box = node("article", "", ("home-card " + cls).trim());
-    box.append(say("h2", title), node("p", text), btn(label, action, cls ? "primary" : "light"));
-    return box;
-  }
+  let info, rows, form = {}, fill, extras;
 
   function study() {
     const out = ["study: simulation", ""];
@@ -103,7 +145,9 @@ const StudioHome = (() => {
       label("Cutoff (nm)", input("number", 0.8, { min: 0.5, max: 1.4, step: 0.1 }), "cutoff"),
       label("Engine", pickOne([["all", t("All installed engines")], ["LAMMPS", "LAMMPS"], ["OpenMM", "OpenMM"], ["GROMACS", "GROMACS"]], "all"), "engine"));
     const extra = node("div", "", "home-extra");
-    if (ready("GROMACS"))
+    // Two tools of GROMACS, once it is known that GROMACS is here.
+    extras = () => {
+      if (!ready("GROMACS") || extra.childElementCount) return;
       for (const [id, title] of [["msd", "Diffusion"], ["hbond", "Hydrogen bonds"]]) {
         const item = node("label", "", "check");
         const x = input("checkbox", "");
@@ -113,6 +157,8 @@ const StudioHome = (() => {
         item.append(x, say("span", title));
         extra.append(item);
       }
+    };
+    extras();
     function molecules() {
       list.replaceChildren(...rows.map((r, i) => {
         const line = node("div", "", "home-molecule");
@@ -146,44 +192,26 @@ const StudioHome = (() => {
       molecules();
       refresh();
     });
-    const left = node("div"), right = node("div", "", "home-text");
+    const same = node("details", "", "home-text");
     const go = btn("Check and open", () => StudioLanguage.open(study(), true), "primary");
     go.id = "build-go";
-    left.append(say("h2", "Build a simulation"), list, add, grid, extra, go);
-    right.append(say("h3", "The same study as text"), text);
-    box.append(left, right);
+    same.append(say("summary", "The same study as text"), text);
+    box.append(say("h2", "Build a simulation"), list, add, grid, extra, go, same);
     molecules();
     refresh();
+    fill = (kept, typed) => {
+      rows = kept;
+      for (const [k, v] of Object.entries(typed))
+        if (form[k]) form[k][form[k].type === "checkbox" ? "checked" : "value"] = v;
+      molecules();
+      refresh();
+    };
     return box;
   }
 
-  function build() {
-    const root = $("first-page");
-    const top = node("div", "", "home-top");
-    top.append(say("h1", "What do you want to do?"));
-    const cards = node("div", "", "home-cards");
-    const count = info ? info.engines.reduce((n, e) => n + e.count, 0).toLocaleString("en-US") : "";
-    cards.append(
-      card("Simulation language", t("Write any mixture once and run it on LAMMPS, OpenMM and GROMACS."),
-        () => StudioLanguage.open(), "Open the editor"),
-      card("All tools of the engines", info ? t("{0} tools of {1} engines, with search, description and use.", count, info.engines.length) : t("Every tool that the engines offer."),
-        () => StudioToolbox.open({ topic: "", text: "", engine: "" }), "Open the tools", "strong"),
-      card("Molecules and energies", t("Find a compound, look at it in 3D and calculate its energy or spectrum."),
-        () => StudioPages.show("work"), "Open the workspace"));
-    root.replaceChildren(top, cards, builder());
-    if (!info) return;
-    const topics = node("section", "", "home-topics");
-    topics.append(say("h2", "What do you want to calculate?"));
-    const chips = node("div", "", "tool-chips");
-    for (const x of info.topics) {
-      const b = node("button", x[StudioText.lang()], "tool-chip");
-      b.type = "button";
-      b.onclick = () => StudioToolbox.open({ topic: x.id, text: "", engine: "" });
-      chips.append(b);
-    }
-    topics.append(chips);
-    const engines = node("section", "", "home-engines");
-    engines.append(say("h2", "Engines on this computer"));
+  function engines() {
+    const box = node("section", "", "home-engines");
+    box.append(say("h3", "Engines on this computer"));
     const table = node("table");
     for (const e of info.engines) {
       const row = node("tr", "", e.installed ? "here" : "away");
@@ -195,41 +223,85 @@ const StudioHome = (() => {
       row.append(name, node("td", t(e.installed ? "Installed" : "Not installed")), node("td", t("{0} tools", e.count.toLocaleString("en-US"))));
       table.append(row);
     }
-    engines.append(table);
-    const last = node("section", "", "home-last");
-    last.append(say("h2", "Finished simulations"));
-    for (const s of info.studies.slice(0, 6)) {
-      const b = raw("button", `${s.id} · ${s.title} · ${s.engines.join(", ")}`, "link");
+    box.append(table);
+    return box;
+  }
+
+  function topics() {
+    const box = node("section", "", "home-topics");
+    const chips = node("div", "", "tool-chips");
+    for (const x of info.topics) {
+      const b = node("button", x[StudioText.lang()], "tool-chip");
       b.type = "button";
-      b.onclick = () => StudioLanguage.load(s.id);
-      last.append(b);
+      b.onclick = () => StudioToolbox.open({ topic: x.id, text: "", engine: "" });
+      chips.append(b);
     }
-    if (!info.studies.length) last.append(say("p", "None yet. Build one above."));
-    const low = node("div", "", "home-low");
-    low.append(engines, last);
-    root.append(topics, low);
+    box.append(say("h3", "What do you want to calculate?"), chips,
+      btn("All tools of the engines", () => StudioToolbox.open({ topic: "", text: "", engine: "" }), "link"));
+    return box;
+  }
+
+  function build() {
+    const root = $("first-page");
+    const find = node("section", "", "home-find");
+    find.append(say("h1", "Find a molecule or a protein"), StudioDatabases.box());
+    const last = node("section", "", "home-last");
+    last.append(say("h2", "Recent results"));
+    StudioResults.recent(last);
+    const work = node("div", "", "home-work");
+    work.append(builder(), last);
+    root.replaceChildren(find, work);
+    if (info) more();
+  }
+
+  function more() {
+    document.querySelector(".home-more")?.remove();
+    const box = node("details", "", "home-more");
+    const both = node("div", "", "home-low");
+    both.append(topics(), engines());
+    box.append(say("summary", "Engines and topics"), both);
+    $("first-page").append(box);
   }
 
   async function open() {
     if ($("modal").open) $("modal").close();
     StudioPages.show("first-page");
-    if (demo) { build(); return; }
-    if (!info) build();
-    try { info = await api("tools-shelves"); } catch { /* The page works without the list. */ }
-    if (!$("first-page").hidden) build();
+    // A half-filled form is kept. Only the results may have changed.
+    if ($("first-page").childElementCount) {
+      const last = document.querySelector(".home-last");
+      last.replaceChildren(say("h2", "Recent results"));
+      StudioResults.recent(last);
+    } else build();
+    StudioDatabases.focus($("first-page"));
+    if (demo || info) return;
+    try { info = await api("tools-shelves"); } catch { return; /* The page works without the list. */ }
+    extras();
+    more();
   }
 
+  const values = () => Object.fromEntries(Object.entries(form)
+    .map(([k, x]) => [k, x.type === "checkbox" ? x.checked : x.value]));
+
   function init() {
-    $("toolbox-tab").disabled = false;
+    for (const id of ["go-home", "go-search", "go-simulate", "history", "toolbox-tab"]) $(id).disabled = false;
     $("toolbox-tab").onclick = () => StudioToolbox.open();
+    $("go-home").onclick = open;
+    $("go-search").onclick = () => StudioDatabases.page();
+    $("go-simulate").onclick = () => StudioSimulate.open();
     const brand = document.querySelector(".brand");
-    brand.title = t("First page");
+    brand.title = t("Home");
     brand.tabIndex = 0;
     brand.setAttribute("role", "button");
     brand.onclick = open;
     brand.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
     if (location.pathname === "/home") open();
   }
-  function redraw() { if (!$("first-page").hidden) build(); }
+  // The form keeps what was typed when the language changes.
+  function redraw() {
+    if (!$("first-page").childElementCount) return;
+    const kept = rows, typed = values();
+    build();
+    fill(kept, typed);
+  }
   return { init, open, redraw };
 })();

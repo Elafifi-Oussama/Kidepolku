@@ -68,12 +68,18 @@ const { createInterface } = require("node:readline");
     await p.waitForSelector("#metadata :has-text('24 atoms')");
     await widths("workspace");
     const open = async () => {
+      await p.click("#more");
       await p.click("#open-engines");
       await p.waitForSelector(".engine-heading");
     };
     const choose = async key => p.click(".engine-item[data-engine="+key+"]");
     const tool = async id => p.click(".engine-library [data-action="+id+"]");
-    await p.focus("#open-engines");
+    // The menu works with the keyboard alone.
+    await p.focus("#more");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "work");
+    for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "open-engines");
     await p.keyboard.press("Enter");
     await p.waitForSelector(".engine-heading");
     assert.equal(await p.locator(".engine-item").count(),14);
@@ -142,6 +148,7 @@ const { createInterface } = require("node:readline");
       assert.equal(starts,3);
     }
     await close();
+    await p.click("#more");
     await p.click("#workspace-mode");
     await p.click(".mode-card[data-profile=dynamics]");
     await open();

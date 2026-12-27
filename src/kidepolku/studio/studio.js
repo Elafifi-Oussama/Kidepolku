@@ -195,34 +195,37 @@ $("work").onclick = () => pane("view");
 document
   .querySelectorAll(".mobile button")
   .forEach((b) => (b.onclick = () => pane(b.dataset.pane)));
-$("help").onclick = () =>
-  modal(
-    "Using Studio",
+// The short way first. The older text about the workspace is folded below it.
+function guide() {
+  const steps = node("ol", "", "guide-steps");
+  for (const [title, text] of [
+    ["Find", "Type a name, a formula, a SMILES, a PDB ID or a UniProt number in the search field. You can also open your own file."],
+    ["Press Simulate", "The button stands beside every compound, protein and structure."],
+    ["Review", "You see what was removed, added or chosen, and why. Solve the red points first. Change what you do not agree with."],
+    ["Choose the surroundings", "Water, salt, temperature, time and engine. The values on the page are a usual start."],
+    ["Run", "The page shows the time it will take, then the progress and the result. Every result stays in Results."],
+  ]) {
+    const item = node("li");
+    item.append(node("strong", title), node("p", text));
+    steps.append(item);
+  }
+  const older = node("details");
+  older.append(node("summary", "The workspace: structures, energies and spectra"),
     node("h3", "Practice without code"),
-    node(
-      "p",
-      "Open Learn for five hands-on tasks with worked solutions. Choose AI disclosure on a completed result to describe help you used.",
-    ),
+    node("p", "Open Learn for five hands-on tasks with worked solutions. Choose AI disclosure on a completed result to describe help you used."),
     node("h3", "1   Find a structure"),
-    node(
-      "p",
-      "In Compounds, start typing a name, formula or SMILES. Click a suggestion, use the arrows and Enter, or submit your own text. Clear Match complete name to search related names. Choose a record and check the CID, IUPAC name and stereochemistry. You can also import XYZ, MOL, SDF or PDB files.",
-    ),
+    node("p", "In Compounds, start typing a name, formula or SMILES. Click a suggestion, use the arrows and Enter, or submit your own text. Clear Match complete name to search related names. Choose a record and check the CID, IUPAC name and stereochemistry. You can also import XYZ, MOL, SDF or PDB files."),
     node("h3", "2   Inspect the conformer"),
-    node(
-      "p",
-      "Drag or use arrow keys to rotate. Select two atoms to measure a distance or three to measure an angle at the second atom. The 3D view shows connectivity. Use 2D for bond orders.",
-    ),
+    node("p", "Drag or use arrow keys to rotate. Select two atoms to measure a distance or three to measure an angle at the second atom. The 3D view shows connectivity. Use 2D for bond orders."),
     node("h3", "3   Review before running"),
-    node(
-      "p",
-      "Choose an installed engine and check charge, singlet assumption, method and conditions. Studio supports small, neutral H/C/N/O/F molecules. A seeded conformer is a starting guess.",
-    ),
-    node(
-      "p",
-      "Projects groups molecules, notes and results in your output folder. Results reopens saved calculations. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.",
-    ),
-  );
+    node("p", "Choose an installed engine and check charge, singlet assumption, method and conditions. Studio supports small, neutral H/C/N/O/F molecules. A seeded conformer is a starting guess."),
+    node("p", "Projects groups molecules, notes and results in your output folder. Results reopens saved calculations. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm."));
+  modal("Guide", node("p", "From a molecule to a result in five steps."), steps,
+    btn("Find a molecule or a protein", () => { $("modal").close(); StudioDatabases.page(); }, "primary"),
+    node("p", "You know exactly what you want? Build a mixture on the first page, or write it in the Language editor under More.", "guide-note"),
+    older);
+}
+$("help").onclick = guide;
 // This tab remembers session handles only. No local structures go to PubChem.
 const recentCompounds = new Map();
 function rememberCompound(hit) {
@@ -263,9 +266,9 @@ function combinedPage(req, reply) {
   const extra = local.filter((x) => !remote.some((hit) => sameRecord(x, hit)));
   return { ...reply, combined: true, rows: [...extra, ...remote], extra: extra.length };
 }
+const recordNumber = (hit) => hit.cid ? "CID " + hit.cid : hit.parent_cid ? "From CID " + hit.parent_cid : "";
 function recordSummary(hit) {
-  const id = hit.cid ? "CID " + hit.cid : hit.parent_cid ? "From CID " + hit.parent_cid : "";
-  return [formula(hit.formula), id].filter(Boolean).join(" · ");
+  return [formula(hit.formula), recordNumber(hit)].filter(Boolean).join(" · ");
 }
 function renderRows() {
   $("list").replaceChildren();
@@ -286,13 +289,12 @@ function renderRows() {
       thumbnail.append(img);
     }
     const desc = node("span", "", "text");
-    desc.append(
-      node("strong", hit.title),
-      node("small", recordSummary(hit)),
-    );
+    desc.append(node("strong", hit.title), node("small", formula(hit.formula)));
     if (hit.originLabel) desc.append(node("small", hit.originLabel, "hit-source"));
     if (lastQuery && hit.iupac && hit.iupac.toLowerCase() !== hit.title.toLowerCase())
       desc.append(node("small", hit.iupac, "systematic"));
+    // The last line leaves room for the button.
+    desc.append(node("small", recordNumber(hit) || "\u00a0", "row-id"));
     c.append(thumbnail, desc);
     if (isActive) {
       const tick = node("i");
@@ -300,7 +302,15 @@ function renderRows() {
       icon(tick);
       c.append(tick);
     }
-    $("list").append(c);
+    const line = node("div", "", "row-line");
+    line.append(c);
+    // Files and edited copies have no record. They start from Open a file.
+    if (!demo && !hit.local) {
+      const go = btn("Simulate", () => StudioSimulate.start({ database: "PubChem", key: hit.key }, hit.title), "row-go");
+      go.setAttribute("aria-label", StudioText.t("Simulate {0}", hit.title));
+      line.append(go);
+    }
+    $("list").append(line);
   }
   if (!rows.length && lastQuery) {
     $("list").append(
@@ -1553,9 +1563,16 @@ function offerRun(box, plan, cid, title, s) {
     run,
   );
 }
+// The number beside Results counts what is still running.
+let simulating = false;
 function countJobs() {
-  $("runs").textContent = jobs.length;
-  $("runs").classList.toggle("active", jobs.length > 0);
+  const live = jobs.filter((job) => !job.results && !job.error && !job.state).length + (simulating ? 1 : 0);
+  $("runs").textContent = live;
+  $("runs").hidden = !live;
+}
+function announce(text, open) {
+  $("alert").replaceChildren(btn(text, () => { $("alert").hidden = true; open(); }, "link"));
+  $("alert").hidden = false;
 }
 async function poll(job) {
   try {
@@ -1572,18 +1589,10 @@ async function poll(job) {
   }
   busy = false;
   updateRun();
+  countJobs();
   if ($("modal").open && visibleJob === job) showResult(job);
-  else if ($("modal").open && visibleJob === "history") historyList();
-  else {
-    $("alert").replaceChildren(
-      btn(
-        job.title + " · " + (job.error ? "Run failed" : "Results ready") + " — Open",
-        () => showResult(job),
-        "link",
-      ),
-    );
-    $("alert").hidden = false;
-  }
+  else if (StudioPages.now() === "results-page") StudioResults.open();
+  else announce(job.title + " · " + (job.error ? "Run failed" : "Results ready") + " — Open", () => showResult(job));
 }
 function chart(xs, ys, bar, modes = false, ticks = 9, axis = "", fit = null) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -2052,130 +2061,49 @@ function showResult(job) {
   );
   actions.append(btn("AI disclosure", () => Learning.forResult(job)));
   actions.append(btn("Add to project", () => ProjectsUI.open(job.id)));
-  if (!demo) actions.append(btn("Back to results", historyList));
+  if (!demo) actions.append(btn("Back to results", () => { $("modal").close(); StudioResults.open(); }));
   box.append(actions, fold("Calculation settings", JSON.stringify(s, null, 2)));
 }
-let historyIssue = "",
-  historyQuery = "",
-  syncNumber = 0;
+let syncNumber = 0;
+// Find the calculations of this session that still run, also after a reload.
 async function syncHistory() {
   const request = ++syncNumber;
-  try {
-    const { rows, skipped } = await api("history");
-    if (request !== syncNumber) return;
-    historyIssue = skipped
-      ? skipped + " incomplete or unreadable run folders omitted. Check the original files."
-      : "";
-    const previous = jobs;
-    jobs = rows.map((row) => {
-      if (row.state !== "running") return row;
-      const current = previous.find((item) => item.id === row.id);
-      if (current) return current;
-      const job = { id: row.id, settings: row.settings, cid: row.cid, title: row.title };
-      busy = true;
-      updateRun();
-      poll(job);
-      return job;
-    });
-    countJobs();
-  } catch (e) {
-    historyIssue = "Could not refresh the output folder. " + e.message;
-  }
+  const { rows } = await api("history");
+  if (request !== syncNumber) return;
+  const previous = jobs;
+  jobs = rows.map((row) => {
+    if (row.state !== "running") return row;
+    const current = previous.find((item) => item.id === row.id);
+    if (current) return current;
+    const job = { id: row.id, settings: row.settings, cid: row.cid, title: row.title };
+    busy = true;
+    updateRun();
+    poll(job);
+    return job;
+  });
+  countJobs();
 }
 async function openSaved(item, row) {
   if (demo || (!item.state && !item.results)) return showResult(item);
-  row.disabled = true;
+  if (row) row.disabled = true;
   try {
-    const data = await api(item.state === "failed" ? "result" : "reopen", { id: item.id });
-    if (row.isConnected && $("modal").open) showResult(data);
+    showResult(await api(item.state === "failed" ? "result" : "reopen", { id: item.id }));
   } catch (e) {
-    if (row.isConnected && $("modal").open) {
-      modal("Run " + item.id, failure(e), btn("Back to results", historyList));
-    }
+    modal("Run " + item.id, failure(e));
   } finally {
-    row.disabled = false;
+    if (row) row.disabled = false;
   }
 }
-async function historyList() {
-  $("alert").hidden = true;
-  modal(demo ? "Recorded examples" : "Local results");
-  visibleJob = "history";
-  const list = node("div");
-  if (!demo) {
-    const loading = node("p", "Reading your run folder…");
-    $("body").append(loading);
-    await syncHistory();
-    if (!loading.isConnected || !$("modal").open) return;
-    loading.remove();
-    const tools = node("div", "", "archive-tools");
-    const search = node("input");
-    search.type = "search";
-    search.placeholder = "Compound, engine, method or run ID";
-    search.autocomplete = "off";
-    search.setAttribute("aria-label", "Find a result");
-    search.value = historyQuery;
-    search.oninput = () => {
-      historyQuery = search.value;
-      draw();
-    };
-    tools.append(search, btn("Refresh", historyList));
-    $("body").append(
-      tools,
-      node("small", "From your output folder. Opening a result never starts a calculation."),
-    );
-    if (historyIssue) $("body").append(node("p", historyIssue, "error"));
+// The portable preview has recorded examples and no folder of results.
+function historyList() {
+  modal("Recorded examples");
+  for (const job of jobs) {
+    const row = btn("", () => showResult(job), "result-row");
+    row.append(node("span", job.title + " · " + names[job.settings.engine]), node("small", kinds[job.settings.kind]));
+    $("body").append(row);
   }
-  $("body").append(list);
-  function draw() {
-    list.replaceChildren();
-    for (const job of jobs) {
-      const s = job.settings;
-      const label = job.title + " · " + names[s.engine];
-      const details = [kinds[s.kind], s.method, s.basis, environmentName(s), s.pre_optimize, s.protocol_name].filter(Boolean).join(" · ");
-      const state =
-        job.error || job.state === "failed"
-          ? "Failed"
-          : job.state === "legacy"
-            ? "Older · no checksum"
-            : job.results || job.state === "saved"
-              ? "Complete"
-              : "Running";
-      if (
-        !demo &&
-        ![label, details, job.id, job.cid, state]
-          .join(" ")
-          .toLowerCase()
-          .includes(historyQuery.trim().toLowerCase())
-      )
-        continue;
-      const row = btn("", () => openSaved(job, row), "result-row");
-      const title = node("span", label);
-      if (!demo) {
-        const date = job.date || job.completed_at;
-        title.append(
-          node(
-            "small",
-            (date ? new Date(date).toLocaleString() + " · " : "") + job.id,
-            "run-id",
-          ),
-        );
-      }
-      row.append(title, node("small", (demo ? kinds[s.kind] : details) + " · " + state));
-      list.append(row);
-    }
-    if (!list.childElementCount)
-      list.append(
-        node(
-          "p",
-          jobs.length
-            ? "No matching results."
-            : "No runs here yet. Select a compound and review a calculation.",
-        ),
-      );
-  }
-  draw();
 }
-$("history").onclick = historyList;
+$("history").onclick = () => StudioResults.open();
 async function init() {
   catalog = await api("init");
   $("open-engines").hidden = !!demo;
@@ -2222,7 +2150,7 @@ async function init() {
     $("local").textContent = "Install Studio to run locally";
     $("query").placeholder = "Search six examples";
   }
-  if (!demo) await syncHistory();
+  if (!demo) await syncHistory().catch(() => {});
   setEngines();
   examples();
   await choose(rows[0]);
@@ -2231,6 +2159,8 @@ async function init() {
   StudioHome.init();
 }
 if (typeof StudioText !== "undefined") StudioText.init();
+// The menu opens at once. Its parts wake up when the session has answered.
+StudioPages.init();
 init().catch((err) => {
   $("message").textContent = err.message;
   $("status").textContent = "Disconnected";

@@ -1,0 +1,310 @@
+{
+ "source": {
+  "database": "PubChem",
+  "cid": 517045
+ },
+ "open": {
+  "ticket": "dddddddddddddddddddddddddddddddd",
+  "record": {
+   "format": "kidepolku-preparation-1",
+   "name": "sodium-acetate",
+   "kind": "molecule",
+   "title": "Sodium Acetate",
+   "source": {
+    "database": "PubChem",
+    "id": "CID 517045",
+    "url": "https://pubchem.ncbi.nlm.nih.gov/compound/517045",
+    "fetched_at": "2026-12-27T02:10:00+00:00",
+    "citation": null,
+    "origin": "calculated",
+    "sha256": "32a9fded23c5540caf32b4894254a0084df89d12093603908a2c5b024df03f6e"
+   },
+   "atoms": {
+    "deposited": 8,
+    "total": 8
+   },
+   "changes": [
+    {
+     "what": "kept",
+     "subject": "1 × acetate (C2H3O2-)",
+     "reason": "a separate part of the record",
+     "by": "source",
+     "setting": "components"
+    },
+    {
+     "what": "kept",
+     "subject": "1 × sodium (Na+)",
+     "reason": "a separate part of the record",
+     "by": "source",
+     "setting": "components"
+    },
+    {
+     "what": "kept",
+     "subject": "the given protonation of acetate, charge -1 e",
+     "reason": "the rules find nothing to change at pH 7",
+     "by": "source",
+     "setting": "protonation"
+    },
+    {
+     "what": "chosen",
+     "subject": "force field openff-2.2.1",
+     "reason": "the tested version of Kidepolku",
+     "by": "program",
+     "setting": "forcefield"
+    },
+    {
+     "what": "chosen",
+     "subject": "AM1-BCC partial charges",
+     "reason": "OpenFF was fitted with these charges",
+     "by": "program",
+     "setting": "charges"
+    },
+    {
+     "what": "predicted",
+     "subject": "the starting shape",
+     "reason": "one conformer from RDKit (ETKDG). Minimization and the run change it",
+     "by": "program",
+     "setting": null
+    }
+   ],
+   "options": [
+    {
+     "setting": "components",
+     "type": "many",
+     "label": "Components",
+     "help": "The record holds several separate parts. Water of a crystal is left out, because the box is filled with water anyway.",
+     "values": [
+      [
+       "acetate",
+       "1 × acetate (C2H3O2-)"
+      ],
+      [
+       "sodium",
+       "1 × sodium (Na+)"
+      ]
+     ],
+     "value": [
+      "acetate",
+      "sodium"
+     ]
+    },
+    {
+     "setting": "protonation",
+     "type": "one",
+     "label": "Protonation",
+     "help": "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.",
+     "values": [
+      [
+       "as given",
+       "As given"
+      ],
+      [
+       "pH 7",
+       "pH 7 (simple rules)"
+      ]
+     ],
+     "value": "as given"
+    },
+    {
+     "setting": "forcefield",
+     "type": "one",
+     "label": "Force field",
+     "help": "OpenFF versions that are installed here. Use one version for all studies that you compare.",
+     "values": [
+      [
+       "openff-2.3.0",
+       "openff-2.3.0"
+      ],
+      [
+       "openff-2.2.1",
+       "openff-2.2.1"
+      ],
+      [
+       "openff-2.2.0",
+       "openff-2.2.0"
+      ],
+      [
+       "openff-2.1.1",
+       "openff-2.1.1"
+      ],
+      [
+       "openff-2.1.0",
+       "openff-2.1.0"
+      ],
+      [
+       "openff-2.0.0",
+       "openff-2.0.0"
+      ],
+      [
+       "openff-1.3.1",
+       "openff-1.3.1"
+      ],
+      [
+       "openff-1.3.0",
+       "openff-1.3.0"
+      ],
+      [
+       "openff-1.2.1",
+       "openff-1.2.1"
+      ],
+      [
+       "openff-1.2.0",
+       "openff-1.2.0"
+      ],
+      [
+       "openff-1.1.1",
+       "openff-1.1.1"
+      ],
+      [
+       "openff-1.1.0",
+       "openff-1.1.0"
+      ],
+      [
+       "openff-1.0.1",
+       "openff-1.0.1"
+      ],
+      [
+       "openff-1.0.0",
+       "openff-1.0.0"
+      ]
+     ],
+     "value": "openff-2.2.1"
+    },
+    {
+     "setting": "charges",
+     "type": "one",
+     "label": "Partial charges",
+     "help": "OpenFF was fitted with AM1-BCC charges. They need AmberTools, which exists for Linux only. Gasteiger charges work everywhere and are good for a first try. AM1-BCC takes seconds for 20 atoms and minutes for 40 or more: 145 s for 43 atoms and 257 s for 68 atoms were measured on a busy core.",
+     "values": [
+      [
+       "AM1-BCC",
+       "AM1-BCC, made for OpenFF"
+      ],
+      [
+       "Gasteiger",
+       "Gasteiger, at once"
+      ]
+     ],
+     "value": "AM1-BCC"
+    }
+   ],
+   "choices": {
+    "components": [
+     "acetate",
+     "sodium"
+    ],
+    "protonation": "as given",
+    "forcefield": "openff-2.2.1",
+    "charges": "AM1-BCC"
+   },
+   "problems": [],
+   "molecules": [
+    {
+     "name": "acetate",
+     "count": 1,
+     "lines": [
+      "smiles: CC(=O)[O-]",
+      "forcefield: openff-2.2.1",
+      "charges: AM1-BCC"
+     ],
+     "charge": -1,
+     "atoms": 7,
+     "mass": 59.044261
+    },
+    {
+     "name": "sodium",
+     "count": 1,
+     "lines": [
+      "model: Na+"
+     ],
+     "charge": 1,
+     "atoms": 1,
+     "mass": 22.99
+    }
+   ],
+   "extent_nm": 0.38987821011869034,
+   "files": {
+    "sodium-acetate.original.smi": {
+     "bytes": 32,
+     "sha256": "32a9fded23c5540caf32b4894254a0084df89d12093603908a2c5b024df03f6e"
+    },
+    "sodium-acetate.prepared.sdf": {
+     "bytes": 670,
+     "sha256": "7080e03f2f1dbcb9f40a05e0ce7ba57aacc44cc684cee056fc0fde919df9890e"
+    }
+   },
+   "tools": {
+    "rdkit": "2025.9.6",
+    "openff-toolkit": "0.19.1",
+    "openff-forcefields": "2026.11.0.post1",
+    "openmm": "8.6.1"
+   }
+  },
+  "ok": true,
+  "view": {
+   "format": "sdf",
+   "text": "acetate\n     RDKit          3D\n\n  7  6  0  0  0  0  0  0  0  0999 V2000\n   -0.6638   -0.0314   -0.0138 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.8091   -0.0055    0.0138 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.3762    1.1145    0.0995 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.5978   -1.1231   -0.0480 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9622    0.7680   -0.6984 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0507    0.2487    0.9704 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0853   -0.9927   -0.3222 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  1  5  1  0\n  1  6  1  0\n  1  7  1  0\nM  CHG  1   4  -1\nM  END\n$$$$\n"
+  }
+ },
+ "reviews": [],
+ "study": {
+  "text": "# Sodium Acetate\n# From PubChem CID 517045. Every change is listed in sodium-acetate.preparation.json\nstudy: simulation\n\nmolecule acetate: 1\n  smiles: CC(=O)[O-]\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule sodium: 1\n  model: Na+\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+  "check": {
+   "ticket": "cccccccccccccccccccccccccccccccc",
+   "text": "# Sodium Acetate\n# From PubChem CID 517045. Every change is listed in sodium-acetate.preparation.json\nstudy: simulation\n\nmolecule acetate: 1\n  smiles: CC(=O)[O-]\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule sodium: 1\n  model: Na+\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+   "kind": "simulation",
+   "native": false,
+   "findings": [
+    {
+     "severity": "ok",
+     "message": "Units and words are complete.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The box is at least twice the cutoff.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The total charge is zero.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "Every molecule has parameters.",
+     "fix": ""
+    }
+   ],
+   "engines": [
+    "LAMMPS",
+    "OpenMM",
+    "GROMACS"
+   ],
+   "missing": []
+  },
+  "atoms": 1367,
+  "box_nm": [
+   2.39,
+   2.39,
+   2.39
+  ],
+  "estimates": [
+   {
+    "engine": "LAMMPS",
+    "seconds": 128.2,
+    "memory_mb": 60
+   },
+   {
+    "engine": "OpenMM",
+    "seconds": 46.1,
+    "memory_mb": 53
+   },
+   {
+    "engine": "GROMACS",
+    "seconds": 30.8,
+    "memory_mb": 21
+   }
+  ]
+ }
+}

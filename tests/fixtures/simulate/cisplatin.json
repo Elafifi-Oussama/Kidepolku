@@ -1,0 +1,59 @@
+{
+ "source": {
+  "database": "PubChem",
+  "cid": 5702198
+ },
+ "open": {
+  "ticket": "dddddddddddddddddddddddddddddddd",
+  "record": {
+   "format": "kidepolku-preparation-1",
+   "name": "cisplatin",
+   "kind": "molecule",
+   "title": "azane;dichloroplatinum",
+   "source": {
+    "database": "PubChem",
+    "id": "CID 5702198",
+    "url": "https://pubchem.ncbi.nlm.nih.gov/compound/5702198",
+    "fetched_at": "2026-12-27T02:10:00+00:00",
+    "citation": null,
+    "origin": "calculated",
+    "sha256": "8f4b8563fca8a8469b30d8143ab7f8dd02475eaa680000eee87553460d6854da"
+   },
+   "atoms": {
+    "deposited": 11,
+    "total": 11
+   },
+   "changes": [],
+   "options": [],
+   "choices": {},
+   "problems": [
+    {
+     "severity": "error",
+     "message": "The record contains platinum (Pt): N.N.[Cl][Pt][Cl]. A metal can hold the pieces together as one complex, so nothing was taken apart. OpenFF has no parameters for this metal.",
+     "fix": "Choose a compound without this metal. No route of Kidepolku has parameters for it at present. The program xtb (GFN2-xTB) covers metals up to radon and can be used by itself."
+    }
+   ],
+   "molecules": [],
+   "extent_nm": 0.0,
+   "files": {
+    "cisplatin.original.smi": {
+     "bytes": 36,
+     "sha256": "8f4b8563fca8a8469b30d8143ab7f8dd02475eaa680000eee87553460d6854da"
+    }
+   },
+   "tools": {
+    "rdkit": "2025.9.6",
+    "openff-toolkit": "0.19.1",
+    "openff-forcefields": "2026.11.0.post1",
+    "openmm": "8.6.1"
+   }
+  },
+  "ok": false,
+  "view": {
+   "format": "sdf",
+   "text": ""
+  }
+ },
+ "reviews": [],
+ "study": null
+}

@@ -32,8 +32,10 @@ const { createInterface } = require("node:readline");
         errors.push("External request");
     });
     await p.goto(url);
+    // Everything but the four pages is in the More menu.
+    const more = async (id) => { await p.click("#more"); await p.click(id); };
     const choose = async (id) => {
-      await p.click("#workspace-mode");
+      await more("#workspace-mode");
       await p.click(".mode-card[data-profile=" + id + "]");
     };
     const widths = async () => {
@@ -51,7 +53,7 @@ const { createInterface } = require("node:readline");
         );
       }
     };
-    await p.click("#workspace-mode");
+    await more("#workspace-mode");
     await widths();
     await p.check("#keep-mode");
     await p.click(".mode-card[data-profile=peptides]");
@@ -238,7 +240,7 @@ const { createInterface } = require("node:readline");
     await widths();
     await p.click("#all-tools");
     assert.equal(await p.inputValue("#kind"), "point");
-    await p.click("#analyze");
+    await more("#analyze");
     await p.waitForSelector(".analysis-form [aria-label=Observable]");
     assert.equal(
       await p.getByLabel("Data source", { exact: true }).inputValue(),

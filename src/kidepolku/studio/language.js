@@ -19,7 +19,7 @@ const StudioLanguage = (() => {
     solution: "One molecule in water",
     protein: "Protein in water",
   };
-  let options, ticket, running, watcher, last, built = false, engine = "";
+  let startView, options, ticket, running, last, built = false, engine = "";
   const parts = {};
 
   const raw = (tag, text, cls = "") => {
@@ -77,6 +77,17 @@ const StudioLanguage = (() => {
       }));
   }
 
+  function findings(items) {
+    const list = node("ul", "", "fluid-findings");
+    for (const item of items) {
+      const row = node("li", "", item.severity);
+      row.append(say("b", { ok: "OK", warning: "Note", error: "Problem" }[item.severity] || item.severity),
+        raw("span", item.message + (item.severity === "ok" ? "" : " " + (item.fix || ""))));
+      list.append(row);
+    }
+    return list;
+  }
+
   async function check() {
     const out = tab("check");
     out.replaceChildren(say("p", "Checking…"));
@@ -86,14 +97,7 @@ const StudioLanguage = (() => {
       if (parts.text.value !== sent) return;
       ticket = review.ticket;
       parts.run.disabled = !ticket || !!running;
-      const list = node("ul", "", "fluid-findings");
-      for (const item of review.findings) {
-        const row = node("li", "", item.severity);
-        row.append(say("b", { ok: "OK", warning: "Note", error: "Problem" }[item.severity] || item.severity),
-          raw("span", item.message + (item.severity === "ok" ? "" : " " + (item.fix || ""))));
-        list.append(row);
-      }
-      out.replaceChildren(say("h3", ticket ? "Ready to run" : "Change the study first"), list);
+      out.replaceChildren(say("h3", ticket ? "Ready to run" : "Change the study first"), findings(review.findings));
       if (review.engines.length) {
         const line = node("p");
         line.append(say("span", "Engines"), document.createTextNode(": "), raw("b", review.engines.join(", ")));
@@ -225,10 +229,28 @@ const StudioLanguage = (() => {
       say("h4", "Files"), files, say("h4", "Commands"), raw("pre", found.commands.join("\n")));
   }
 
-  function results(out, data) {
-    last = data;
+  // How far a protein or another large molecule moved away from its start, and its size.
+  function motion(data) {
+    const found = Object.entries(data.solutes || {}).filter(([, s]) => s.columns.rmsd_nm?.length > 1);
+    if (!found.length) return null;
+    const box = node("div", "", "lang-motion"), pick = node("select"), graph = node("div");
+    pick.add(new Option(t("RMSD from the start (nm)"), "rmsd_nm"));
+    pick.add(new Option(t("Radius of gyration (nm)"), "gyration_nm"));
+    pick.setAttribute("aria-label", t("Measured motion"));
+    graph.dir = "ltr";
+    pick.onchange = () => graph.replaceChildren(StudioFluids.lines(found.map(([name, s]) => ({ name,
+      color: StudioFluids.colors[name], dash: StudioFluids.dashes[name], xs: s.columns.time_ps,
+      ys: s.columns[pick.value] })), t("Time (ps)"), pick.selectedOptions[0].text, false));
+    box.append(say("h3", "Motion of the molecule"), pick, graph,
+      say("p", "RMSD after the best superposition: Cα atoms of a protein, heavy atoms of another molecule. A curve that still rises needs a longer run."));
+    pick.onchange();
+    return box;
+  }
+
+  function results(out, data, title = "") {
+    if (built && parts.panels.contains(out)) last = data;
     const names = data.results.map((r) => r.engine);
-    out.replaceChildren(say("h3", "Results"));
+    out.replaceChildren(title ? raw("h1", title) : say("h3", "Results"));
     const rows = [...new Set(data.results.flatMap((r) => r.values.map((v) => v.name)))];
     if (rows.length) {
       const table = node("table");
@@ -284,10 +306,18 @@ const StudioLanguage = (() => {
       out.append(node("p", t("Total energies of the engines differ by at most {0} kJ/mol.", gap.toPrecision(2)),
         gap > 0.05 ? "error" : ""));
     }
-    for (const [name, checks] of Object.entries(data.checks)) {
-      const item = node("details");
-      const head = node("summary");
-      head.append(raw("b", name), document.createTextNode(" "), say("span", "starting energy against the independent reference (kJ/mol)"));
+    // One sentence says whether the engines were given the right forces. The numbers are folded.
+    const checked = Object.entries(data.checks);
+    if (checked.length) {
+      const good = checked.every(([, rows]) => rows.every((c) => c.ok));
+      out.append(say("p", good ? "Energy check passed: the starting energy of each engine agrees with an independent calculation."
+        : "Energy check failed: a starting energy does not agree with the independent calculation. Do not use these results."));
+      if (!good) out.lastChild.className = "error";
+    }
+    const item = node("details");
+    item.append(say("summary", "Starting energies in numbers (kJ/mol)"));
+    if (checked.length) out.append(item);
+    for (const [name, checks] of checked) {
       const table = node("table");
       const top = node("tr");
       top.append(...["Term", "Engine", "Reference", "Allowed difference"].map((h) => say("th", h)));
@@ -299,8 +329,18 @@ const StudioLanguage = (() => {
       }
       const scroll = node("div", "", "fluid-table");
       scroll.append(table);
-      item.append(head, scroll);
-      out.append(item);
+      item.append(raw("h4", name), scroll);
+    }
+    const pair = node("div", "", "lang-pair"), moved = motion(data);
+    if (moved || data.start) out.append(pair);
+    if (moved) pair.append(moved);
+    if (data.start) {
+      const glass = node("div"), part = node("div");
+      part.append(say("h3", "Starting structure"), glass);
+      pair.append(part);
+      startView?.end();
+      startView = StudioBox.still(glass, t("Starting structure without water"));
+      startView.show({ format: "pdb", text: data.start.text });
     }
     const drawn = names.filter((n) => data.plots[n]);
     if (drawn.length) {
@@ -334,7 +374,7 @@ const StudioLanguage = (() => {
         out.append(box);
       }
     }
-    const moving = drawn.filter((n) => data.plots[n].series.columns.potential_kJ_mol);
+    const moving = drawn.filter((n) => data.plots[n].series.columns.potential_kJ_mol && data.id);
     if (moving.length && /^study: simulation$/m.test(data.text)) {
       const row = node("div", "", "lang-engines"), glass = node("div");
       for (const name of moving) {
@@ -386,7 +426,7 @@ const StudioLanguage = (() => {
     }
     const actions = node("div", "", "fluid-actions");
     actions.append(
-      btn("Open its text in the editor", () => { parts.text.value = data.text; changed(); parts.text.focus(); }),
+      btn("Open its text in the editor", () => open(data.text)),
       btn("Save results JSON", () => download("study-" + data.id + ".json", { results: data.results,
         failures: data.failures, left_out: data.left_out, comparison: data.comparison, checks: data.checks })));
     const where = node("p");
@@ -394,12 +434,14 @@ const StudioLanguage = (() => {
     out.append(actions, where);
   }
 
-  async function follow(job) {
+  // Watch one run in any part of the page. Only the newest watcher of a place writes there.
+  async function follow(job, out, done = () => {}) {
     const me = {};
     running = job;
-    watcher = me;
-    parts.run.disabled = true;
-    const out = tab("results");
+    out.watcher = me;
+    simulating = true;
+    countJobs();
+    if (built) parts.run.disabled = true;
     const box = node("div", "", "fluid-running");
     box.setAttribute("role", "status");
     const clock = node("p");
@@ -414,34 +456,35 @@ const StudioLanguage = (() => {
     bar.setAttribute("aria-label", t("Progress of the run"));
     box.append(say("h3", "Running locally"), bar, now, clock, stop);
     out.replaceChildren(box);
-    while (watcher === me) {
-      let data;
-      try { data = await api("language-result", { job }); }
-      catch (e) {
-        if (watcher !== me) return;
-        running = watcher = null;
-        const error = node("div", "", "error");
-        error.append(raw("span", e.message));
-        out.replaceChildren(say("h3", "The run did not finish"), error);
-        break;
-      }
-      if (watcher !== me) return;
-      if (!data.running) {
-        running = watcher = null;
-        if (data.stopped) out.replaceChildren(say("h3", "Stopped"), raw("p", data.message));
-        else results(out, data);
-        reload();
-        break;
-      }
-      clock.textContent = t("{0} s so far. The run continues while Studio is open.", data.seconds);
-      if (data.progress) {
-        const p = data.progress;
+    let answer = null;
+    while (out.watcher === me) {
+      try { answer = await api("language-result", { job }); }
+      catch (e) { answer = { error: e.message }; }
+      if (out.watcher !== me) return;
+      if (!answer.running) break;
+      clock.textContent = t("{0} s so far. The run continues while Studio is open.", answer.seconds);
+      if (answer.progress) {
+        const p = answer.progress;
         bar.value = p.fraction;
         now.textContent = `${p.engine} (${p.number}/${p.engines}) · ${p.stage} · ${Math.round(100 * p.fraction)}%`;
       }
       await new Promise((r) => setTimeout(r, 800));
     }
-    parts.run.disabled = !ticket;
+    if (out.watcher !== me) return;
+    running = out.watcher = null;
+    simulating = false;
+    countJobs();
+    if (answer.error) {
+      const error = node("div", "", "error");
+      error.append(raw("span", answer.error));
+      out.replaceChildren(say("h3", "The run did not finish"), error);
+    } else if (answer.stopped) out.replaceChildren(say("h3", "Stopped"), raw("p", answer.message));
+    else results(out, answer);
+    if (built) {
+      parts.run.disabled = !ticket;
+      reload();
+    }
+    done(answer);
   }
 
   async function run() {
@@ -449,7 +492,7 @@ const StudioLanguage = (() => {
     parts.run.disabled = true;
     const sent = ticket;
     ticket = null;
-    try { follow((await api("language-run", { ticket: sent })).job); }
+    try { follow((await api("language-run", { ticket: sent })).job, tab("results")); }
     catch (e) { explain(tab("check"), e); }
   }
 
@@ -606,10 +649,6 @@ const StudioLanguage = (() => {
     return options.templates.simulation;
   }
 
-  function close() {
-    StudioPages.show("work");
-  }
-
   // Put native lines or a tool into the text, before the line that names the engine.
   async function insert(block) {
     await open();
@@ -671,6 +710,8 @@ const StudioLanguage = (() => {
     const text = parts.text.value;
     const shown = [...parts.tabs.children].find((b) => b.getAttribute("aria-selected") === "true").dataset.tab;
     const checked = !!parts.panels.children[0].querySelector(".fluid-findings, .error");
+    const old = parts.panels.children[2], mine = old.watcher ? running : null;
+    old.watcher = null;
     built = false;
     build();
     parts.text.value = text;
@@ -682,13 +723,12 @@ const StudioLanguage = (() => {
     const next = () => { if (shown === "native") native(); else tab(shown); };
     if (checked) check().then(next);
     else next();
-    if (running) follow(running);
+    if (mine) follow(mine, parts.panels.children[2]);
   }
 
   function init() {
     $("language-tab").disabled = false;
     $("language-tab").onclick = () => open();
-    $("work").addEventListener("click", close);
   }
-  return { init, open, close, redraw, insert, load };
+  return { init, open, redraw, insert, load, results, findings, follow };
 })();

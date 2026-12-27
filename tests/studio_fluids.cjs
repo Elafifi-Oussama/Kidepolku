@@ -23,6 +23,7 @@ const { createInterface } = require("node:readline");
     p.on("console", (m) => { if (m.type() === "error" && !/400/.test(m.text())) errors.push(m.text()); });
     const snap = async (name) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, name + ".png") }); };
     await p.goto(url);
+    await p.click("#more");
     await p.click("#open-engines:not([disabled])");
     await p.click('[data-action="fluid"]');
     await p.waitForSelector("#fluid-engine");
@@ -44,6 +45,7 @@ const { createInterface } = require("node:readline");
     await p.waitForSelector(".fluid-running");
     // Closing the window keeps the run alive.
     await p.click("#close");
+    await p.click("#more");
     await p.click("#open-engines");
     await p.click('[data-action="fluid"]');
     await p.waitForSelector(".fluid-table", { timeout: 240000 });
@@ -77,6 +79,7 @@ const { createInterface } = require("node:readline");
     await p.setViewportSize({ width: 1440, height: 950 });
     // Saved studies reopen after a reload.
     await p.reload();
+    await p.click("#more");
     await p.click("#open-engines:not([disabled])");
     await p.click('[data-action="fluid"]');
     await p.click(".fluid-saved summary");
