@@ -432,8 +432,9 @@ const StudioSimulate = (() => {
     text.append(raw("h1", record?.title || state.label || ""));
     if (record) {
       const line = node("p");
-      line.append(raw("span", record.source.id && !String(record.source.id).includes(record.source.database)
-        ? record.source.database + " " + record.source.id : record.source.id || record.source.database),
+      // "Your file" already says where a local file comes from.
+      const { database, id } = record.source;
+      line.append(raw("span", id && database !== "local file" ? database + " " + id : id || database),
         node("span", t(origins[record.source.origin]), "sim-origin " + record.source.origin));
       text.append(line);
     }

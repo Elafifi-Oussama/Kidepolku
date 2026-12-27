@@ -396,6 +396,7 @@ const StudioText = (() => {
     "e.g. oxytocin": "مثال: oxytocin",
     "e.g. ubiquitin or 1UBQ": "مثال: ubiquitin أو 1UBQ",
     // What the preparation of a molecule says
+    "Plan for many nanoseconds and several seeds.": "خطّط لنانوثوانٍ كثيرة ولعدة بذور.",
     "Protein chains": "سلاسل البروتين",
     "The default is the biological unit that the authors describe, if this file has it.": "القيمة الأولى هي الوحدة الحيوية التي يصفها أصحاب البنية، إن كانت في الملف.",
     "Sets which acids and bases carry a proton, from the usual pKa of each amino acid. No pKa is calculated for this structure, and no side chain is flipped.": "يحدد أي الأحماض والقواعد تحمل بروتوناً، حسب pKa المعتاد لكل حمض أميني. لا يُحسب pKa لهذه البنية ولا تُقلب أي سلسلة جانبية.",
@@ -490,6 +491,7 @@ const StudioText = (() => {
   };
   // Sentences of the server that hold numbers and names. The parts are translated too.
   const sentences = [
+    [/^The averages come from (\S+ \w+)\. This shows that the setup works\. It is no result about the protein\.$/, "المتوسطات من {0} فقط. هذا يبيّن أن الإعداد يعمل، وليس نتيجة عن البروتين."],
     [/^(\d+) waters?$/, "{0} جزيء ماء"],
     [/^(\d+) hydrogens?$/, "{0} ذرة هيدروجين"],
     [/^(\d+) hydrogen atoms?$/, "{0} ذرة هيدروجين"],

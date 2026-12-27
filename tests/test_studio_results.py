@@ -21,7 +21,7 @@ molecule protein: 1
 molecule chloride: 12
   model: Cl-
 
-molecule water: 5120
+molecule water: fill
   model: TIP3P
 """
 
@@ -60,7 +60,7 @@ def test_every_route_is_in_one_list_with_the_newest_first(tmp_path: Path) -> Non
         ("run", _ID, "point", "Test only"),
         ("study", "002", "simulation", "Aspirin in water"),
         ("fluid", "001", "fluid", "argon, 85 K, NVT"),
-        ("study", "001", "simulation", "1UBQ + 12 chloride + 5120 water"),
+        ("study", "001", "simulation", "1UBQ + 12 chloride + water"),
         ("study", "003", "energy", "O"),
     ]
     assert found["rows"][3]["engines"] == ["OpenMM", "GROMACS"]

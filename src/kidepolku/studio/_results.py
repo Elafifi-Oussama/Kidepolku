@@ -45,7 +45,7 @@ def _study(folder: Path) -> Data:
     if lines and lines[0].startswith("# "):
         title = lines[0][2:]
     elif parts:
-        title = " + ".join(name if n == "1" else f"{n} {name}" for name, n in parts)
+        title = " + ".join(x if n in ("1", "fill") else f"{n} {x}" for x, n in parts)
     else:
         subject = next((words[k] for k in _SUBJECT if k in words), "")
         state = [words[k] for k in _STATE if k in words] if "substance" in words else []
