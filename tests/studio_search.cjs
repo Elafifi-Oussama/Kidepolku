@@ -18,7 +18,7 @@ const { createInterface } = require("node:readline");
     let url;
     for await (const line of createInterface({ input: server.stdout })) {
       if (line.startsWith("http://127.0.0.1:")) {
-        url = line;
+        url = line.replace("/home#", "/#");
         break;
       }
     }

@@ -971,6 +971,12 @@ class Study:
             notes.append(
                 "starting energy verified term by term, largest difference "
                 f"{gap(worst):.2g} kJ/mol ({worst.term})"
+                + (
+                    f". Last frame: {gap(run.end):.2g} kJ/mol from the independent energy, "
+                    f"{run.end.tolerance:.2g} allowed"
+                    if run.end
+                    else ""
+                )
             )
         else:
             notes.append("NOT verified, the box is too large for the reference energy")

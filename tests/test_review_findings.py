@@ -91,7 +91,6 @@ def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: Any) -> Non
         _md.run(setup, "OpenMM", tmp_path, exact=_md.reference(setup))
 
 
-@pytest.mark.xfail(strict=True, reason="the check does not see fixed distances")
 def test_a_wrong_fixed_distance_stops_the_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -102,7 +101,6 @@ def test_a_wrong_fixed_distance_stops_the_run(
     planted(tmp_path, monkeypatch, change)
 
 
-@pytest.mark.xfail(strict=True, reason="the check does not see masses")
 def test_a_wrong_mass_stops_the_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -112,7 +110,6 @@ def test_a_wrong_mass_stops_the_run(
     planted(tmp_path, monkeypatch, change)
 
 
-@pytest.mark.xfail(strict=True, reason="one tolerance, made for GROMACS, serves all")
 def test_openmm_is_held_to_its_own_precision() -> None:
     """OpenMM meets the reference to 0.04 kJ/mol. An error of 3 kJ/mol must not pass."""
     setup = Study.parse(WATER.replace("216", "4000")).setup()

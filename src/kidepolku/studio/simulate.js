@@ -553,18 +553,19 @@ const StudioSimulate = (() => {
   function file() {
     const input = node("input");
     Object.assign(input, { type: "file", accept: ".pdb,.ent,.sdf,.mol,.smi" });
-    input.onchange = async () => {
-      const item = input.files[0];
-      if (!item) return;
-      if (!item.size || item.size > LIMIT) {
-        state = fresh({}, item.name);
-        state.failed = t("Choose a file of at most {0} MB.", 4);
-        open();
-        return;
-      }
-      start({ database: "local file", name: item.name, text: await item.text() }, item.name);
-    };
+    input.onchange = () => { if (input.files[0]) take(input.files[0]); };
     input.click();
+  }
+
+  // Read one file of the researcher. The workspace sends proteins here as well.
+  async function take(item) {
+    if (!item.size || item.size > LIMIT) {
+      state = fresh({}, item.name);
+      state.failed = t("Choose a file of at most {0} MB.", 4);
+      open();
+      return;
+    }
+    start({ database: "local file", name: item.name, text: await item.text() }, item.name);
   }
 
   // The labels are written again in the other language. Every choice stays.
@@ -587,5 +588,5 @@ const StudioSimulate = (() => {
     if (document.querySelector("dialog[open]")) return;
     leave();
   });
-  return { open, start, file, redraw };
+  return { open, start, file, take, redraw };
 })();

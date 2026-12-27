@@ -7,6 +7,7 @@ import json
 import math
 import re
 import sys
+import tempfile
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from importlib import import_module
@@ -14,6 +15,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
+from ._audit import check_distances, check_masses, last_energy, shaken
 from ._effect import Effect, measure, written
 from ._engine import record
 from ._fluid import Stopped, _run, find, trr_frames
@@ -87,6 +89,8 @@ class SimulationRun:
     methods: str
     effects: tuple[Effect, ...] = ()
     warnings: tuple[str, ...] = ()
+    # The potential energy of the last frame, if the box is not too large.
+    end: Check | None = None
 
 
 # How many pairs n atoms of one type make: n (n + this) / 2.
@@ -131,16 +135,12 @@ def _tail_shift(setup: Setup, engine: str) -> float:
     return 8 * math.pi * atoms**2 / math.prod(setup.box) * mean - tail(setup)
 
 
-def tolerances(setup: Setup) -> dict[str, float]:
-    """State how far an engine may differ from the reference, term by term, in kJ/mol.
+# The part of the large numbers behind a Coulomb energy that each engine may miss.
+_SHARE = {"GROMACS": 1e-6, "LAMMPS": 6e-7, "OpenMM": 1.5e-7}
 
-    Bonded terms and Lennard-Jones pairs allow single precision. The Coulomb energy is a
-    small rest of large numbers: the self energy and the energies of excluded pairs,
-    250 000 kJ/mol for 216 waters and 51 million for 97 035 atoms. 1e-6 of them is allowed.
-    GROMACS sums in single precision and left up to 7e-7 in small boxes over many starts,
-    and 3.0e-7 to 3.9e-7 for proteins in 16 018 to 97 035 atoms with the threads of _verify.
-    One thread left 6.4e-6. LAMMPS left up to 6.1e-8 and OpenMM up to 5.5e-9 of them.
-    """
+
+def _large(setup: Setup) -> float:
+    """Add up the self energy and the energies of excluded pairs, in kJ/mol."""
     np = import_module("numpy")
     large = 0.0
     for kind, n in setup.contents:
@@ -151,8 +151,22 @@ def tolerances(setup: Setup) -> dict[str, float]:
             pair = abs(kind.sites[i].charge * kind.sites[j].charge)
             if pair:
                 large += n * COULOMB * pair / float(np.linalg.norm(shape[i] - shape[j]))
+    return large
+
+
+def tolerances(setup: Setup, engine: str = "GROMACS") -> dict[str, float]:
+    """State how far an engine may differ from the reference, term by term, in kJ/mol.
+
+    Bonded terms and Lennard-Jones pairs allow single precision. The Coulomb energy is a
+    small rest of large numbers: the self energy and the energies of excluded pairs,
+    250 000 kJ/mol for 216 waters and 51 million for 97 035 atoms. GROMACS sums in single
+    precision. It left up to 7e-7 of them in small boxes over many starts, and 3.0e-7 to
+    3.9e-7 for proteins in 16 018 to 97 035 atoms with the threads of _verify. One thread
+    left 6.4e-6. In 80 boxes of water with cutoffs from 0.6 to 1.2 nm GROMACS left up to
+    6.5e-7, LAMMPS 2.9e-7 and OpenMM 5.7e-8. The last two are held to about twice that.
+    """
     mesh = 5e-5 * setup.atoms if setup.interactions.pme else 0.0
-    return {"coulomb": 1e-6 * large + mesh}
+    return {"coulomb": _SHARE[engine] * _large(setup) + mesh}
 
 
 def compare(
@@ -166,7 +180,7 @@ def compare(
     Name the engine to subtract the known difference of its tail correction. Without a name
     the largest one of the three engines is added to the tolerance.
     """
-    allowed = tolerances(setup)
+    allowed = tolerances(setup, engine or "GROMACS")
     shift = 0.0
     if engine:
         shift = _tail_shift(setup, engine)
@@ -174,7 +188,9 @@ def compare(
         allowed["lennard-jones"] = max(abs(_tail_shift(setup, e)) for e in _COUNT)
     rows = []
     for term, value in exact.items():
-        rough = 2e-5 * abs(value) + 1e-3
+        # LAMMPS and OpenMM add Coulomb energies in double precision.
+        single = term != "coulomb" or engine in (None, "GROMACS")
+        rough = (2e-5 if single else 2e-6) * abs(value) + 1e-3
         known = shift if term == "lennard-jones" else 0.0
         rows.append(Check(term, found[term], value, rough + allowed.get(term, 0.0), known))
     return rows
@@ -602,13 +618,13 @@ def run(
             json.dumps([dict(asdict(c), ok=c.ok) for c in checks], indent=1) + "\n",
             encoding="utf-8",
         )
-        if bad := [c for c in checks if not c.ok]:
-            c = bad[0]
-            raise ValueError(
-                f"{engine} gives {c.engine:.6g} kJ/mol for {c.term}, but the independent "
-                f"reference gives {c.reference:.6g}. The translation is wrong or the engine "
-                "is broken. Nothing was simulated."
-            )
+        _agree(checks, engine, "the starting structure")
+        check_masses(setup, engine, folder)
+        moved, second = _shaken(setup)
+        with tempfile.TemporaryDirectory(prefix="kidepolku-") as home:
+            write(translate(moved, engine), Path(home))
+            found = _verify(moved, engine, Path(home), stop)
+        _agree(compare(moved, found, second, engine), engine, "a shaken structure")
     followed = solute(setup)
     if followed:
         with (folder / "start.pdb").open("x", encoding="ascii", newline="\n") as out:
@@ -621,7 +637,24 @@ def run(
         notes = [x for p in folder.glob("*.grompp.txt") for x in _grompp_warnings(p)]
         doubts += dict.fromkeys(notes)
     _write_series(setup, tables, folder)
-    doubts += _write_frames(np, setup, tables, trajectories, folder, rdf, discard)
+    notes, (step, box, x) = _write_frames(
+        np, setup, tables, trajectories, folder, rdf, discard
+    )
+    doubts += notes
+    check_distances(np, setup, engine, x)
+    end = None
+    if exact is not None and not setup.native:
+        end = _last_frame(setup, engine, tables[-1], step, box, x)
+        (folder / "verification-end.json").write_text(
+            json.dumps(dict(asdict(end), ok=end.ok, step=step), indent=1) + "\n",
+            encoding="utf-8",
+        )
+        if not end.ok:
+            doubts.append(
+                f"the last frame has {end.engine:.7g} kJ/mol on {engine}, but the independent "
+                f"energy is {end.reference + end.expected:.7g}. The stages may follow another "
+                "model than the study. Do not use these results before you know why"
+            )
     used = []
     for stage in setup.stages:
         named = [m for m in methods(stage, engine) if m]
@@ -663,7 +696,62 @@ def run(
         "; ".join(used),
         tuple(effects),
         tuple(doubts),
+        end,
     )
+
+
+def _agree(checks: list[Check], engine: str, what: str) -> None:
+    """Stop before the run if one term differs."""
+    if bad := [c for c in checks if not c.ok]:
+        c = bad[0]
+        raise ValueError(
+            f"{engine} gives {c.engine:.6g} kJ/mol for {c.term} of {what}, but the "
+            f"independent reference gives {c.reference:.6g}. The translation is wrong or the "
+            "engine is broken. Nothing was simulated."
+        )
+
+
+_KEPT: list[tuple[Setup, Setup, dict[str, float]]] = []
+
+
+def _shaken(setup: Setup) -> tuple[Setup, dict[str, float]]:
+    """Return the shaken structure and its energy. The next engine of a study reuses it."""
+    for given, moved, second in _KEPT:
+        if given is setup:
+            return moved, second
+    moved = shaken(setup)
+    _KEPT[:] = [(setup, moved, energies(moved))]
+    return moved, _KEPT[0][2]
+
+
+def _last_frame(
+    setup: Setup, engine: str, table: Table, step: int, box: Any, x: Any
+) -> Check:
+    """Compare the potential energy of the last frame with the independent one.
+
+    This covers what only the input of the stages can do wrong. The mesh of a run is coarser
+    than that of the verification, and its error grows with the number of atoms. In 90 short
+    runs of water it reached 6.3e-3 kJ/mol for each atom with LAMMPS, 1.3e-3 with OpenMM and
+    7.2e-3 with GROMACS at accuracy 1e-4, and a tenth of that or less at 1e-5. 1.5e-2 is
+    allowed. GROMACS sums on few threads and left up to 6.4e-6 of the large numbers behind
+    the Coulomb energy.
+    """
+    end, energy = last_energy(setup, box, x)
+    f = setup.interactions
+    allowed = 1 + 2e-6 * abs(energy)
+    if f.pme:
+        allowed += 1.5e-2 * setup.atoms * f.accuracy / 1e-4
+    if engine == "GROMACS":
+        allowed += 1e-5 * _large(setup) + 2e-5 * abs(energy)
+    found = table.columns["potential_kJ_mol"][table.step.index(step)]
+    check = Check("potential", found, energy, allowed, _tail_shift(end, engine))
+    if abs(found - energy - check.expected) > 10 * allowed:
+        raise ValueError(
+            f"{engine}: the last frame has {found:.7g} kJ/mol, but the independent energy of "
+            f"the same positions is {energy + check.expected:.7g}. The stages followed "
+            "another model than the study. Do not use this run."
+        )
+    return check
 
 
 def _native_effects(
@@ -721,8 +809,11 @@ def _write_frames(
     folder: Path,
     pair: tuple[str, str] | None,
     discard: int,
-) -> list[str]:
-    """Write the trajectory, the shape of the solute and the radial distribution."""
+) -> tuple[list[str], tuple[int, Any, Any]]:
+    """Write the trajectory, the shape of the solute and the radial distribution.
+
+    Return notes and the last frame with whole molecules.
+    """
     symbols = [s.element for s in setup.sites]
     kept, notes = slice(None), []
     followed = solute(setup)
@@ -779,7 +870,7 @@ def _write_frames(
         (folder / "rdf.csv").write_text(
             "r_nm,g\n" + "".join(f"{r:.6g},{v:.6g}\n" for r, v in rows), encoding="ascii"
         )
-    return notes
+    return notes, (step, box, x)
 
 
 def _pair_counts(

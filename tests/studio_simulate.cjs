@@ -59,7 +59,7 @@ const crowded = () => {
   try {
     let url;
     for await (const line of createInterface({ input: server.stdout }))
-      if (line.startsWith("http://127.0.0.1:")) { url = line; break; }
+      if (line.startsWith("http://127.0.0.1:")) { url = line.replace("/home#", "/#"); break; }
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM,
       args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
     for (const lang of ["en", "ar"]) {

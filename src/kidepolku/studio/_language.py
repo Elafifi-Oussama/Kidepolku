@@ -129,6 +129,10 @@ def _open(root: Path, name: object) -> Data:
         check = folder / engine / "verification.json"
         if check.is_file() and not check.is_symlink():
             checks[engine] = json.loads(check.read_text(encoding="utf-8"))
+            last = folder / engine / "verification-end.json"
+            if last.is_file() and not last.is_symlink():
+                row = json.loads(last.read_text(encoding="utf-8"))
+                checks[engine].append(row | dict(term="last frame"))
         effect = folder / engine / EFFECTS / "effect.json"
         if effect.is_file() and not effect.is_symlink():
             effects += json.loads(effect.read_text(encoding="utf-8"))

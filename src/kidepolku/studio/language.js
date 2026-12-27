@@ -310,12 +310,14 @@ const StudioLanguage = (() => {
     const checked = Object.entries(data.checks);
     if (checked.length) {
       const good = checked.every(([, rows]) => rows.every((c) => c.ok));
-      out.append(say("p", good ? "Energy check passed: the starting energy of each engine agrees with an independent calculation."
-        : "Energy check failed: a starting energy does not agree with the independent calculation. Do not use these results."));
+      const both = checked.every(([, rows]) => rows.some((c) => c.term === "last frame"));
+      out.append(say("p", !good ? "Energy check failed: an energy does not agree with the independent calculation. Do not use these results."
+        : both ? "Energy check passed: at the start and in the last frame the energy of each engine agrees with an independent calculation."
+          : "Energy check passed: the starting energy of each engine agrees with an independent calculation."));
       if (!good) out.lastChild.className = "error";
     }
     const item = node("details");
-    item.append(say("summary", "Starting energies in numbers (kJ/mol)"));
+    item.append(say("summary", "The energy check in numbers (kJ/mol)"));
     if (checked.length) out.append(item);
     for (const [name, checks] of checked) {
       const table = node("table");
@@ -324,7 +326,7 @@ const StudioLanguage = (() => {
       table.append(top);
       for (const c of checks) {
         const row = node("tr");
-        row.append(node("th", c.term), raw("td", c.engine.toFixed(4)), raw("td", (c.reference + (c.expected || 0)).toFixed(4)), raw("td", c.tolerance.toFixed(4)));
+        row.append(node("th", t(c.term)), raw("td", c.engine.toFixed(4)), raw("td", (c.reference + (c.expected || 0)).toFixed(4)), raw("td", c.tolerance.toFixed(4)));
         table.append(row);
       }
       const scroll = node("div", "", "fluid-table");

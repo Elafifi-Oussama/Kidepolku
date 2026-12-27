@@ -691,6 +691,14 @@ $("import").onclick = () => {
     open.disabled = true;
     if (!item) return;
     try {
+      if (item.size > 16384 && /\.(pdb|sdf|mol)$/i.test(item.name)) {
+        // This window reads small molecules for energies. A protein belongs to Simulate.
+        error.replaceChildren(
+          node("p", "This file is too large for the workspace. Simulate can prepare it."),
+          btn("Simulate this file", () => { $("modal").close(); StudioSimulate.take(item); }, "primary"),
+        );
+        return;
+      }
       if (!item.size || item.size > 16384)
         throw Error("Choose a non-empty file of at most 16 KiB.");
       format = item.name.split(".").pop().toLowerCase();

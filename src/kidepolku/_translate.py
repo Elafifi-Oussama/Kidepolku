@@ -492,7 +492,11 @@ def gromacs(setup: Setup) -> Translation:
         | {"integrator": "md-vv", "nsteps": 0, "dt": _g(setup.timestep)}
         | {"continuation": "yes", "nstenergy": 1, "nstcalcenergy": 1}
         | (
-            {"ewald-rtol": CHECK_ACCURACY, "fourierspacing": 0.06, "pme-order": 6}
+            {
+                "ewald-rtol": CHECK_ACCURACY,
+                "fourierspacing": _g(round(0.06 * min(1, f.cutoff / 0.8), 4)),
+                "pme-order": 6,
+            }
             if f.pme
             else {}
         )

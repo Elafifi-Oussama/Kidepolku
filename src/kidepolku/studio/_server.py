@@ -667,7 +667,7 @@ def serve(
         raise RuntimeError("Install the rdkit extra (rdkit==2025.9.6) for Studio.") from exc
     with Studio(root, cache, offline, port) as server:
         print("Open this private URL in a browser on the same computer.")
-        print(f"http://{server.address}/#{server.token}", flush=True)
+        print(f"http://{server.address}/home#{server.token}", flush=True)
         print(f"Results are saved in {root.resolve()}. Press Ctrl+C to stop.", flush=True)
         if browser:
             webbrowser.open(f"http://{server.address}/home#{server.token}")

@@ -29,7 +29,7 @@ engine: all
   try {
     let url;
     for await (const line of createInterface({ input: server.stdout }))
-      if (line.startsWith("http://127.0.0.1:")) { url = line; break; }
+      if (line.startsWith("http://127.0.0.1:")) { url = line.replace("/home#", "/#"); break; }
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
     const p = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 },
       deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
