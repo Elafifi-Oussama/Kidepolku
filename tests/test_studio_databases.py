@@ -162,3 +162,72 @@ def test_reject_unsafe_requests_and_offline_queries(session: Session, data: Data
         with pytest.raises(BioError, match="offline"):
             session.dispatch("discover", dict(scope="proteins", query="insulin"))
         network.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("query", "kind", "normal", "also"),
+    [
+        ("aspirin", "name", "aspirin", []),
+        ("  Vitamin   C ", "name", "Vitamin C", []),
+        ("(S)-butan-2-ol", "name", "(S)-butan-2-ol", []),
+        ("N-methylaniline", "name", "N-methylaniline", []),
+        ("1,4-dioxane", "name", "1,4-dioxane", []),
+        ("5-fluorouracil", "name", "5-fluorouracil", []),
+        ("insulin", "name", "insulin", []),
+        # Letters that are SMILES and a formula, or SMILES and a name.
+        ("CO", "formula", "CO", ["smiles"]),
+        ("NO", "formula", "NO", ["smiles"]),
+        ("CCO", "smiles", "CCO", ["name"]),
+        ("SOS", "smiles", "SOS", ["name"]),
+        ("C", "smiles", "C", ["formula"]),
+        ("CBr", "smiles", "CBr", ["formula"]),
+        ("OC", "smiles", "OC", ["formula"]),
+        # Formulas, one of them in the shape of a UniProt accession.
+        ("H2O", "formula", "H2O", []),
+        ("C8H10", "formula", "C8H10", []),
+        ("C₈H₁₀", "formula", "C8H10", []),
+        ("NaCl", "formula", "NaCl", []),
+        ("TiO2", "formula", "TiO2", []),
+        ("C60", "formula", "C60", []),
+        ("HIV", "formula", "HIV", ["name"]),
+        ("C9H8O4", "formula", "C9H8O4", ["uniprot"]),
+        ("C6H6O2", "formula", "C6H6O2", ["uniprot"]),
+        ("P01308", "uniprot", "P01308", []),
+        ("p0cg48", "uniprot", "P0CG48", []),
+        ("A0A024R1R8", "uniprot", "A0A024R1R8", []),
+        ("AF-P0CG48-F1", "uniprot", "P0CG48", []),
+        # Structures.
+        ("1UBQ", "pdb", "1UBQ", ["name"]),
+        ("1ubq", "pdb", "1UBQ", ["name"]),
+        ("4hhb", "pdb", "4HHB", ["name"]),
+        ("PDB 1ubq", "pdb", "1UBQ", []),
+        ("pdb_00001ubq", "pdb", "1UBQ", []),
+        ("0ABC", "name", "0ABC", []),
+        ("c1ccccc1", "smiles", "c1ccccc1", []),
+        ("CC(=O)[O-].[Na+]", "smiles", "CC(=O)[O-].[Na+]", []),
+        ("C[C@H](N)C(=O)O", "smiles", "C[C@H](N)C(=O)O", []),
+        ("C1CC1", "smiles", "C1CC1", []),
+        ("BSYNRYMUTXBXSQ-UHFFFAOYSA-N", "inchikey", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N", []),
+        ("bsynrymutxbxsq-uhfffaoysa-n", "inchikey", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N", []),
+    ],
+)
+def test_one_field_recognises_what_was_typed(
+    session: Session, query: str, kind: str, normal: str, also: list[str]
+) -> None:
+    session.offline = True
+    with patch(_DOWNLOAD) as network:
+        found = session.dispatch("identify", dict(query=query))
+        network.assert_not_called()
+    assert found == dict(kind=kind, query=normal, also=also)
+
+
+@pytest.mark.parametrize("query", ["", "   ", None, 7, "x" * 2001, "a\nb"])
+def test_a_query_must_be_one_line_of_text(session: Session, query: object) -> None:
+    with pytest.raises(BioError):
+        session.dispatch("identify", dict(query=query))
+
+
+def test_a_broken_smiles_is_explained(session: Session) -> None:
+    # Brackets and bonds are no part of a name, so say what is wrong instead of searching.
+    with pytest.raises(BioError, match="SMILES"):
+        session.dispatch("identify", dict(query="CC(=O)O)c1cc"))

@@ -1,4 +1,4 @@
-"""Page through PubChem names, formulas or structures and bind an explicit CID to two cached responses."""
+"""Page through PubChem names, keys, formulas or structures and bind an explicit CID to two cached responses."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from .ligand import Ligand
 _BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound"
 _SOURCE = "PubChem PUG REST"
 _CITATION = "NCBI PubChem Compound via PUG REST. Kim et al. (2018), https://doi.org/10.1093/nar/gky294"
+# No compound name has this shape, so a name search can recognise a key by itself.
+INCHIKEY = re.compile("[A-Z]{14}-[A-Z]{10}-[A-Z]")
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,8 @@ class CompoundSearch:
         """Show which PubChem lookup produced the CID list."""
         if self.by_smiles:
             return "SMILES"
+        if INCHIKEY.fullmatch(self.query):
+            return "InChIKey"
         return (
             "molecular formula"
             if self.by_formula
@@ -256,6 +260,8 @@ def _index_url(
                 "Use a canonical molecular formula without the exact name option."
             )
         return f"{_BASE}/fastformula/{name}/cids/JSON"
+    if isinstance(name, str) and INCHIKEY.fullmatch(name):
+        return f"{_BASE}/inchikey/{name}/cids/JSON"
     if (
         not isinstance(name, str)
         or not re.fullmatch(r"[a-zA-Z0-9(),+\[\] -]{1,100}", name)
@@ -297,6 +303,50 @@ def _text(value: object) -> str | None:
     return value
 
 
+def _match(records: Asset, entry: object, query: str | int) -> CompoundMatch:
+    """Check one row of a PubChem property table."""
+    if not isinstance(entry, dict):
+        raise BioError("Invalid PubChem compound record.")
+    record = Ligand._entry(records, entry, query)
+    key = _text(entry.get("InChIKey"))
+    if key and not INCHIKEY.fullmatch(key):
+        raise BioError("Malformed PubChem InChIKey.")
+    return CompoundMatch(
+        record.cid,
+        _text(entry.get("Title")),
+        _text(entry.get("IUPACName")),
+        record.formula,
+        record.charge,
+        key,
+        record.smiles,
+        record.has_3d,
+    )
+
+
+def compound(
+    cid: int, *, cache_dir: Path | str | None = None, offline: bool = False
+) -> tuple[CompoundMatch, Asset]:
+    """Read one compound with its title by CID, with the answer that it came from."""
+    if type(cid) is not int or not 0 < cid < 10**10:
+        raise BioError("Use a positive PubChem CID such as 2244.")
+
+    def parse(asset: Asset) -> tuple[CompoundMatch, Asset]:
+        table = json_record(asset.data, "PubChem").get("PropertyTable")
+        rows = table.get("Properties") if isinstance(table, dict) else None
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise BioError("Expected exactly one PubChem compound.")
+        return _match(asset, rows[0], cid), asset
+
+    return fetch(
+        _slice([cid], 1, 1)[1],
+        source=_SOURCE,
+        citation=_CITATION,
+        parse=parse,
+        cache_dir=cache_dir,
+        offline=offline,
+    )
+
+
 def _snapshot(
     name: str,
     page: int,
@@ -322,11 +372,9 @@ def _snapshot(
     rows = table.get("Properties") if isinstance(table, dict) else None
     if not isinstance(rows, list) or len(rows) != len(batch):
         raise BioError("Incomplete PubChem page. Cannot establish the candidate list.")
-    found = {}
+    found: dict[int, CompoundMatch] = {}
     for entry in rows:
-        if not isinstance(entry, dict):
-            raise BioError("Invalid PubChem compound record.")
-        record = Ligand._entry(records, entry, name)
+        record = _match(records, entry, name)
         # PubChem fastformula matches elemental composition across charge states.
         composition = re.sub(r"[+-][0-9]*$", "", record.formula)
         if by_formula and molecular_formula(composition) != name:
@@ -337,19 +385,9 @@ def _snapshot(
             )
         if record.cid in found or record.cid not in batch:
             raise BioError("Duplicate or unexpected PubChem CID in property response.")
-        key = _text(entry.get("InChIKey"))
-        if key and not re.fullmatch("[A-Z]{14}-[A-Z]{10}-[A-Z]", key):
-            raise BioError("Malformed PubChem InChIKey.")
-        found[record.cid] = CompoundMatch(
-            record.cid,
-            _text(entry.get("Title")),
-            _text(entry.get("IUPACName")),
-            record.formula,
-            record.charge,
-            key,
-            record.smiles,
-            record.has_3d,
-        )
+        if INCHIKEY.fullmatch(name) and record.inchikey != name:
+            raise BioError(f"PubChem InChIKey mismatch for CID {record.cid}.")
+        found[record.cid] = record
     # Keep PubChem's page boundaries. Promote exact titles only within this page.
     ordered = [found[cid] for cid in batch]
     if not by_formula and not by_smiles:
@@ -464,7 +502,7 @@ def restore_choice(path: Path, cache_dir: Path | str | None) -> Ligand:
     if (
         data.get("schema") != "kidepolku.compound.v1"
         or not isinstance(query, str)
-        or mode not in ("molecular formula", "word", "complete name", "SMILES")
+        or mode not in ("molecular formula", "word", "complete name", "SMILES", "InChIKey")
         or type(cid) is not int
         or type(data.get("charge")) is not int
         or type(data.get("page")) is not int
