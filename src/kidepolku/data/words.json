@@ -56,6 +56,15 @@
   "en": "A molecule with your own name and the number of copies. The indented lines say what it is: model, or smiles, or file, or atoms. In a molecular calculation, a name such as water or a file such as mine.xyz.",
   "ar": "جزيء باسم تختاره وعدد نسخه. تحدد الأسطر المزاحة ماهيته: model أو smiles أو file أو atoms. وفي الحساب الجزيئي: اسم مثل water أو ملف مثل mine.xyz."
  },
+ "fill": {
+  "kinds": [
+   "simulation"
+  ],
+  "place": "molecule",
+  "example": "molecule water: fill",
+  "en": "In place of the number: this water fills the space that the other molecules leave free, at 0.997 g/cm3. Only for a named water, with box or padding. The check shows the number.",
+  "ar": "تُكتب مكان العدد: يملأ هذا الماء الفراغ الذي تتركه الجزيئات الأخرى بكثافة 0.997 g/cm3. تعمل فقط مع ماء معروف بالاسم ومع box أو padding. يعرض الفحص العدد الناتج."
+ },
  "model": {
   "kinds": [
    "simulation",
@@ -63,8 +72,8 @@
   ],
   "place": "molecule",
   "example": "SPC/E",
-  "en": "A named rigid water: SPC/E, SPC or TIP3P. In a fluid study, the published parameters of the substance.",
-  "ar": "ماء صلب معروف بالاسم: SPC/E أو SPC أو TIP3P. وفي دراسة fluid هو مجموعة المعاملات المنشورة للمادة."
+  "en": "A named rigid water: SPC/E, SPC or TIP3P. Or one ion: Li+, Na+, K+, Rb+, Cs+, F-, Cl-, Br- or I-, with the Joung-Cheatham values for the SPC/E or TIP3P water of the study. In a fluid study, the published parameters of the substance.",
+  "ar": "ماء صلب معروف بالاسم: SPC/E أو SPC أو TIP3P. أو أيون واحد: Li+ أو Na+ أو K+ أو Rb+ أو Cs+ أو F- أو Cl- أو Br- أو I- بقيم Joung-Cheatham المناسبة لماء الدراسة SPC/E أو TIP3P. وفي دراسة fluid هو مجموعة المعاملات المنشورة للمادة."
  },
  "smiles": {
   "kinds": [
@@ -85,8 +94,8 @@
   ],
   "place": "molecule",
   "example": "ligand.sdf",
-  "en": "An SDF file with one molecule and its bonds, beside the study.",
-  "ar": "ملف SDF فيه جزيء واحد مع روابطه، موضوع بجانب الدراسة."
+  "en": "A file beside the study: an SDF file with one molecule and its bonds, or a prepared PDB file of a protein with all atoms, hydrogens and chain ends.",
+  "ar": "ملف بجانب الدراسة: ملف SDF فيه جزيء واحد مع روابطه، أو ملف PDB محضّر لبروتين فيه كل الذرات والهيدروجين ونهايات السلاسل."
  },
  "forcefield": {
   "kinds": [
@@ -94,8 +103,8 @@
   ],
   "place": "molecule",
   "example": "openff-2.2.1",
-  "en": "The OpenFF release that supplies every parameter for smiles or file. No default is chosen for you.",
-  "ar": "إصدار OpenFF الذي يعطي كل المعاملات مع smiles أو file. لا يُختار لك أي إصدار تلقائياً."
+  "en": "The parameters for smiles or file: an OpenFF release such as openff-2.2.1 for a small molecule, ff14SB for a protein. No default is chosen for you.",
+  "ar": "مصدر المعاملات مع smiles أو file: إصدار OpenFF مثل openff-2.2.1 لجزيء صغير، أو ff14SB لبروتين. لا يُختار لك أي مصدر تلقائياً."
  },
  "charges": {
   "kinds": [
@@ -159,8 +168,8 @@
   ],
   "place": "study",
   "example": "3 3 6 nm",
-  "en": "One side or three sides of a rectangular periodic box. Give either box or density.",
-  "ar": "ضلع واحد أو ثلاثة أضلاع لصندوق دوري قائم الزوايا. اكتب إما box أو density."
+  "en": "One side or three sides of a rectangular periodic box. Give one of box, density and padding.",
+  "ar": "ضلع واحد أو ثلاثة أضلاع لصندوق دوري قائم الزوايا. اكتب كلمة واحدة فقط من box وdensity وpadding."
  },
  "density": {
   "kinds": [
@@ -171,6 +180,16 @@
   "example": "0.997 g/cm3",
   "en": "The starting density. It sets a cubic box from the masses.",
   "ar": "الكثافة الابتدائية. تُحسب منها أبعاد صندوق مكعب اعتماداً على الكتل."
+ },
+ "padding": {
+  "kinds": [
+   "simulation",
+   "protein"
+  ],
+  "place": "study",
+  "example": "1 nm",
+  "en": "The space on every side of the one large molecule. It sets a cubic box in which this molecule can turn. Water and ions may stand beside it.",
+  "ar": "المسافة حول الجزيء الكبير الوحيد من كل جهة. تعطي صندوقاً مكعباً يستطيع الجزيء أن يدور فيه. يمكن أن يكون معه ماء وأيونات."
  },
  "coordinates": {
   "kinds": [
@@ -389,8 +408,8 @@
   ],
   "place": "study",
   "example": "water.O water.O",
-  "en": "Two atoms, each written as molecule.atom, for the radial distribution function.",
-  "ar": "ذرتان بصيغة molecule.atom لحساب دالة التوزيع القطري."
+  "en": "Two atoms, each written as molecule.atom, for the radial distribution function. In a protein, protein.CA means every C-alpha atom.",
+  "ar": "ذرتان بصيغة molecule.atom لحساب دالة التوزيع القطري. في البروتين يعني protein.CA كل ذرات C-alpha."
  },
  "method": {
   "kinds": [
@@ -561,15 +580,6 @@
   "en": "The pH that decides which groups carry a proton.",
   "ar": "الأس الهيدروجيني الذي يحدد المجموعات الحاملة للبروتون."
  },
- "padding": {
-  "kinds": [
-   "protein"
-  ],
-  "place": "study",
-  "example": "1 nm",
-  "en": "The water between the protein and the box side.",
-  "ar": "سماكة الماء بين البروتين وحافة الصندوق."
- },
  "warmup": {
   "kinds": [
    "protein"
@@ -603,8 +613,8 @@
   ],
   "place": "block",
   "example": "tool msd: -sel water_O",
-  "en": "A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, or an atom such as water_O. Find tools with: kidepolku tools",
-  "ar": "أداة تحليل من GROMACS تعمل على نتيجة أي محرك بخياراتها الأصلية. المجموعات هي System أو جزيء مثل water أو ذرة مثل water_O. ابحث عن الأدوات بالأمر: kidepolku tools"
+  "en": "A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, an atom such as water_O, or protein_backbone. Find tools with: kidepolku tools",
+  "ar": "أداة تحليل من GROMACS تعمل على نتيجة أي محرك بخياراتها الأصلية. المجموعات هي System أو جزيء مثل water أو ذرة مثل water_O أو protein_backbone. ابحث عن الأدوات بالأمر: kidepolku tools"
  },
  "groups": {
   "kinds": [

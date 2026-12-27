@@ -10,7 +10,6 @@ from importlib import import_module
 from pathlib import Path
 from typing import Any
 
-from . import _pack
 from ._blocks import (
     WORD_UNITS,
     Block,
@@ -24,7 +23,7 @@ from ._blocks import (
 )
 from ._native import Native
 from ._native import read as read_native
-from ._pack import extent, place, side_for
+from ._pack import extent, place, side_for, taken_volume
 from ._setup import (
     AVOGADRO,
     Interactions,
@@ -695,26 +694,12 @@ def _box(
     return tuple(sides * 3 if len(sides) == 1 else sides)  # type: ignore[return-value]
 
 
-def _taken(contents: Sequence[tuple[Species, int]]) -> float:
-    """Return the volume in nm3 that water cannot enter."""
-    measured = getattr(_pack, "taken_volume", None)
-    if measured is not None:
-        return float(measured(contents))
-    # A stand-in: proteins take 0.73 cm3/g and other molecules about 1. Ions take little.
-    grams = math.fsum(
-        n * kind.mass * (0.73 if kind.sites[0].residue else 1.0)
-        for kind, n in contents
-        if len(kind.sites) > 1
-    )
-    return grams / AVOGADRO * 1e21
-
-
 def _fill(
     contents: Sequence[tuple[Species, int]], box: tuple[float, float, float]
 ) -> list[tuple[Species, int]]:
     """Give the water its number from the volume that the other molecules leave free."""
     others = [(kind, n) for kind, n in contents if n]
-    free = math.prod(box) - (_taken(others) if others else 0.0)
+    free = math.prod(box) - taken_volume(others)
     found = []
     for kind, n in contents:
         count = n or round(free * WATER_DENSITY * AVOGADRO / 1e21 / kind.mass)
