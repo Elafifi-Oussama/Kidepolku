@@ -2923,11 +2923,11 @@ dd {
 .sim-changes ul { list-style:none; margin:0; padding:0; }
 .sim-changes li { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--rule); }
 .sim-changes details { margin:0; border-top:1px solid var(--rule); padding-top:7px; }
-.sim-text { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+.sim-text { flex:1 1 190px; min-width:0; overflow-wrap:anywhere; }
 .sim-text strong { font-weight:600; display:block; }
 .sim-text span { display:block; font-size:13px; color:var(--dim); line-height:1.45; }
 .sim-text em { font-style:normal; font-size:12px; font-weight:600; color:var(--deep); background:var(--aqua); border-radius:8px; padding:1px 8px; }
-.sim-control { flex:0 1 200px; min-width:0; }
+.sim-control { flex:0 1 228px; min-width:0; }
 li > .sim-control:first-child { flex:1 1 100%; }
 li > .sim-control:first-child label:not(.check) { max-width:340px; }
 .sim-changes :is(.sim-help, .sim-rest) { border:0; margin:3px 0 0; padding:0; font-size:12.5px; }
@@ -2994,7 +2994,8 @@ li > .sim-control:first-child label:not(.check) { max-width:340px; }
   .sim-go { bottom:-30px; }
 }
 /* In Arabic, English words keep their own direction and stand on the right like the rest. */
-[dir=rtl] :is(.page, .db-dialog) :is(p, small, strong, span, b, h1, div, li, legend, th).raw { text-align:right; }
+[dir=rtl] :is(.page, .db-dialog) :is(p, small, strong, span, b, h1, div, li, legend).raw, [dir=rtl] .sim-times th { text-align:right; }
+[dir=rtl] .lang-panel .fluid-chart { margin-left:auto; }
 [dir=rtl] :is(.find-line input, .row, .db-hit) { text-align:right; }
 [dir=rtl] #metadata span { direction:ltr; unicode-bidi:isolate; }
 .row.selected i { align-self:flex-start; }

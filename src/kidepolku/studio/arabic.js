@@ -453,7 +453,7 @@ const StudioText = (() => {
     "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.": "تستعمل القواعد قيم pKa المعروفة للمجموعات الشائعة مثل الأحماض الكربوكسيلية والأمينات. هي ليست حساباً لقيمة pKa في هذا الجزيء.",
     "Force field": "حقل القوى",
     "OpenFF versions that are installed here. Use one version for all studies that you compare.": "نسخ OpenFF المثبتة هنا. استعمل نسخة واحدة لكل الدراسات التي تقارنها.",
-    "AM1-BCC, made for OpenFF": "‏AM1-BCC، المناسبة لحقل OpenFF",
+    "AM1-BCC, made for OpenFF": "‏AM1-BCC، الأنسب",
     "Gasteiger, at once": "‏Gasteiger، فوراً",
     "OpenFF was fitted with AM1-BCC charges. They need AmberTools, which exists for Linux only. Gasteiger charges work everywhere and are good for a first try.": "ضُبط OpenFF مع شحنات AM1-BCC. تحتاج إلى AmberTools المتاح على Linux فقط. تعمل شحنات Gasteiger في كل مكان وتصلح لتجربة أولى.",
     "Components": "المكونات",
@@ -519,23 +519,23 @@ const StudioText = (() => {
     [/^given stereo of (.+): (.+)$/, "الكيمياء الفراغية في {0}: {1}"],
     [/^typical pKa (.+)$/, "قيمة pKa المعتادة {0}"],
     [/^(\d+) to (\d+)$/, "{0} إلى {1}"],
-    [/^(HI[DEP]|ASH|GLH|LYN|CYM)\. This is the usual form at pH (\S+?)\.$/, "{0}. هذا هو الشكل المعتاد عند pH {1}."],
-    [/^(HI[DE])\. Neutral at pH (\S+)\. The proton goes to the nitrogen that finds a hydrogen bond, and to ND1 if neither does\.$/, "{0}. متعادل عند pH {1}. يذهب البروتون إلى النتروجين الذي يجد رابطة هيدروجينية، وإلا إلى ND1."],
-    [/^The sulfur atoms are (\S+) nm apart and SSBOND lists the bond\.$/, "المسافة بين ذرتي الكبريت {0} nm، والرابطة مذكورة في SSBOND."],
-    [/^The sulfur atoms are (\S+) nm apart\. SSBOND does not list it\.$/, "المسافة بين ذرتي الكبريت {0} nm. لا تذكرها SSBOND."],
+    [/^(HI[DEP]|ASH|GLH|LYN|CYM)\. This is the usual form at (pH \S+?)\.$/, "{0}. هذا هو الشكل المعتاد عند {1}."],
+    [/^(HI[DE])\. Neutral at (pH \S+)\. The proton goes to the nitrogen that finds a hydrogen bond, and to ND1 if neither does\.$/, "{0}. متعادل عند {1}. يذهب البروتون إلى النتروجين الذي يجد رابطة هيدروجينية، وإلا إلى ND1."],
+    [/^The sulfur atoms are (\S+ nm) apart and SSBOND lists the bond\.$/, "المسافة بين ذرتي الكبريت {0}، والرابطة مذكورة في SSBOND."],
+    [/^The sulfur atoms are (\S+ nm) apart\. SSBOND does not list it\.$/, "المسافة بين ذرتي الكبريت {0}. لا تذكرها SSBOND."],
     [/^Each is simulated as fully present\. (.+)$/, "تُحاكى كل منها كأنها موجودة بالكامل. {0}"],
     [/^All hydrogens are placed again for the chosen pH\. Removed: (.+)\.$/, "تُوضع كل ذرات الهيدروجين من جديد حسب pH المختار. حُذف: {0}"],
     [/^Only the protein is simulated yet\. Removed: (.+)\.$/, "يُحاكى البروتين وحده حالياً. حُذف: {0}"],
     [/^Nucleic acids cannot be simulated yet\. Removed: (.+)\.$/, "لا يمكن محاكاة الأحماض النووية بعد. حُذف: {0}"],
     [/^Chain (\S+) ends here as a carboxylate\.$/, "تنتهي السلسلة {0} هنا بمجموعة كربوكسيلات."],
     [/^Not in the file: (.+)\. They are placed without overlaps and relaxed\. Their real place is unknown\.$/, "غير موجودة في الملف: {0}. وُضعت دون تداخل ثم أُرخيت. موضعها الحقيقي غير معروف."],
-    [/^Chain (\S+) has a gap between (.+) and (.+), (\d+) residues? not seen: (.+)\. C and N are (\S+) nm apart\.$/, "في السلسلة {0} فجوة بين {1} و{2}. لم تُرصد {3} بقية: {4}. المسافة بين C وN هي {5} nm."],
+    [/^Chain (\S+) has a gap between (.+) and (.+), (\d+) residues? not seen: (.+)\. C and N are (\S+ nm) apart\.$/, "في السلسلة {0} فجوة بين {1} و{2}. لم تُرصد {3} بقية: {4}. المسافة بين C وN هي {5}."],
     [/^(.+): ff14SB has no parameters for modified residues\.$/, "{0}: لا يملك ff14SB معاملات للبقايا المعدّلة."],
     [/^Turn on 'Replace modified residues' to simulate (.+) instead of (.+)\. If the modification matters for your question, use another force field\.$/, "فعّل استبدال البقايا المعدّلة لمحاكاة {0} بدل {1}. إذا كان التعديل مهماً لسؤالك فاستعمل حقل قوى آخر."],
     [/^The biological unit of this entry has (\d+) copies of chain (\S+), but this file has one\. The symmetric copies are missing\.$/, "في الوحدة الحيوية لهذا السجل {0} نسخ من السلسلة {1}، وفي هذا الملف نسخة واحدة. النسخ المتناظرة ناقصة."],
     [/^(\d+) atoms? have zero occupancy: the authors placed them without seeing them\. They belong to (.+)\.$/, "إشغال {0} ذرة هو صفر: وضعها أصحاب البنية دون أن يرصدوها. تعود إلى {1}."],
     [/^The real chain (\S+) has (\d+) residues? (before|after) (.+?) \((.+)\)\. They are not in the model\.$/, "في السلسلة الحقيقية {0} {1} بقية {2} {3} ({4}). ليست في النموذج."],
-    [/^pH (\S+) is outside 6 to 8\. The forms at this pH come from the usual pKa of each amino acid\. Inside a protein the real pKa can differ by several units\.$/, "‏pH {0} خارج المجال 6 إلى 8. الأشكال عند هذه القيمة من pKa المعتاد لكل حمض أميني. داخل البروتين قد يختلف pKa الحقيقي بعدة وحدات."],
+    [/^(pH \S+) is outside 6 to 8\. The forms at this pH come from the usual pKa of each amino acid\. Inside a protein the real pKa can differ by several units\.$/, "‏{0} خارج المجال 6 إلى 8. الأشكال عند هذه القيمة من pKa المعتاد لكل حمض أميني. داخل البروتين قد يختلف pKa الحقيقي بعدة وحدات."],
     [/^Two negative acids touch each other, with oxygen atoms within 0\.32 nm: (.+)\. Such a pair often shares a proton, which no rule can see\.$/, "حمضان سالبان متلامسان، والمسافة بين ذرات الأكسجين أقل من 0.32 nm: {0}. كثيراً ما يتشارك مثلهما بروتوناً، ولا ترى ذلك أي قاعدة."],
     [/^The hydrogens of the file gave another form to (.+)\.$/, "ذرات الهيدروجين في الملف تعطي شكلاً آخر لـ {0}."],
     [/^Keep only chains? (.+), which (?:is|are) complete\.$/, "أبقِ السلاسل الكاملة فقط: {0}."],
@@ -552,18 +552,26 @@ const StudioText = (() => {
   let current = "en";
   let watching = null;
 
+  // A number with its unit is read from left to right, also in the middle of Arabic text.
+  const units = /(^|[^\u2066\d.])([−-]?\d[\d.,]*\s(?:nm|ps|fs|K|bar|MPa|MB|kJ\/mol\/nm|kJ\/mol|g\/cm³))(?![\w/])/g;
+  const tidy = (text) => text.replace(units, "$1\u2066$2\u2069");
+
   function t(text, ...values) {
     const found = (current === "ar" && ar[text]) || text;
-    return found.replace(/\{(\d)\}/g, (_, i) => values[i]);
+    const whole = found.replace(/\{(\d)\}/g, (_, i) => values[i]);
+    return found === text ? whole : tidy(whole);
   }
+
+  // A name or number inside an Arabic sentence, or an Arabic word inside a list of names.
+  const apart = (text) => (/[\u0600-\u06ff]/.test(text) ? "\u2067" : "\u2066") + text + "\u2069";
 
   // A sentence of the server, with its numbers and names put into the Arabic one.
   function say(text) {
     if (current !== "ar") return text;
-    if (Object.hasOwn(ar, text)) return ar[text];
+    if (Object.hasOwn(ar, text)) return tidy(ar[text]);
     for (const [pattern, words] of sentences) {
       const found = text.match(pattern);
-      if (found) return words.replace(/\{(\d)\}/g, (_, i) => "\u2068" + say(found[Number(i) + 1] ?? "") + "\u2069");
+      if (found) return words.replace(/\{(\d)\}/g, (_, i) => apart(say(found[Number(i) + 1] ?? "")));
     }
     return text;
   }
@@ -581,7 +589,7 @@ const StudioText = (() => {
   function swap(text) {
     const inner = text.trim();
     const found = Object.hasOwn(ar, inner) ? ar[inner] : null;
-    return found === null || found.includes("{") ? null : text.replace(inner, () => found);
+    return found === null || found.includes("{") ? null : text.replace(inner, () => tidy(found));
   }
 
   function each(root, fn) {

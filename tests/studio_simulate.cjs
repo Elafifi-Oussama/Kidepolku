@@ -29,7 +29,7 @@ const mixed = (allowed) => {
     if (!e.checkVisibility() || e.closest("[dir=ltr], pre, script, style, svg, option, #list, #name, .raw")) continue;
     // Names and numbers between the marks for isolated text have their own direction.
     let text = walk.currentNode.data, before;
-    do { before = text; text = text.replace(/[\u2066\u2068][^\u2066\u2068\u2069]*\u2069/g, ""); } while (text !== before);
+    do { before = text; text = text.replace(/[\u2066\u2067][^\u2066\u2067\u2069]*\u2069/g, ""); } while (text !== before);
     text = text.replace(new RegExp(allowed, "g"), "");
     if (/[A-Za-z]{3}/.test(text)) found.push(walk.currentNode.data.trim().slice(0, 70));
   }
