@@ -1,5 +1,7 @@
 """Inspect local providers or check trusted Python setup files."""
 
+from __future__ import annotations
+
 import argparse
 import io
 import os
@@ -7,9 +9,13 @@ import runpy
 import sys
 from difflib import get_close_matches
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import Experiment, Simulation, Study, __version__
 from .study import KINDS
+
+if TYPE_CHECKING:
+    from ._records import Given
 
 
 def _study(args: argparse.Namespace) -> int:
@@ -67,6 +73,84 @@ def _study(args: argparse.Namespace) -> int:
         print(f"Study stopped. {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+def _prepare(args: argparse.Namespace) -> int:
+    """Review one record, save its files and write its study."""
+    from . import _records as records
+    from ._prepare import compose
+
+    try:
+        medium = records.surroundings(
+            dict(
+                water=None if args.water.casefold() == "none" else args.water,
+                salt=args.salt,
+                padding=args.padding,
+                time=args.time,
+            )
+        )
+        given = _record(args)
+        found = given.prepare({}, args.name and records.file_name(args.name))
+        if args.set:
+            chosen = records.read_choices(found.record, args.set)
+            found = given.prepare(chosen, found.record["name"])
+        print(records.describe(found.record))
+        if not found.ok:
+            print(f"\nNothing was saved. {records.next_step(found.record)}")
+            return 1
+        name = found.record["name"]
+        text = ""
+        path = args.output / f"{name}.study"
+        if args.study:
+            records.fits(found.record, medium)
+            text = compose(found.record, medium)
+            if path.exists() and path.read_text(encoding="utf-8") != text:
+                raise ValueError(f"{path} already exists with other content. Use --name.")
+        saved = found.save(args.output)
+        if text:
+            path.write_text(text, encoding="utf-8", newline="\n")
+            saved.append(path)
+    except (ValueError, RuntimeError, OSError) as exc:
+        print(f"Preparation stopped. {exc}", file=sys.stderr)
+        return 2
+    print("\nSaved " + ", ".join(str(p) for p in saved))
+    if text:
+        print(f"Check it with: kidepolku run {path} --check")
+        print(f"Run it with:   kidepolku run {path}")
+    return 0
+
+
+def _record(args: argparse.Namespace) -> Given:
+    """Find what the researcher named: a file, a structure or a database record."""
+    from . import _records as records
+
+    cache, offline = args.cache_dir, args.offline
+    try:
+        if args.smiles:
+            return records.from_smiles(args.record, args.name or args.record)
+        if args.cid:
+            if not args.record.isascii() or not args.record.isdecimal():
+                raise ValueError(
+                    f"--cid: {args.record!r} is not a PubChem CID such as 2244."
+                )
+            return records.from_cid(int(args.record), cache, offline)
+        if args.pdb:
+            return records.from_rcsb(args.record, cache, offline)
+        if args.alphafold:
+            return records.from_alphafold(args.record, cache, offline)
+    except ValueError as exc:
+        if offline and "cache miss" in str(exc):
+            raise ValueError(
+                f"{args.record} was not read here before. Run it once without --offline."
+            ) from exc
+        raise
+    path = Path(args.record)
+    if not path.is_file():
+        raise ValueError(
+            f"{args.record}: no such file. For a record use --smiles, --cid, --pdb or "
+            "--alphafold."
+        )
+    return records.from_file(path.name, path.read_bytes())
 
 
 def _words(args: argparse.Namespace) -> int:
@@ -227,6 +311,37 @@ def main() -> int:
     )
     run.add_argument("--check", action="store_true", help="review without running")
     run.add_argument("--output", type=Path, help="folder that collects numbered runs")
+    ready = commands.add_parser(
+        "prepare", help="turn a molecule, salt or protein into files and a study"
+    )
+    ready.add_argument(
+        "record", metavar="FILE_OR_ID", help="a .smi, .sdf, .mol or .pdb file"
+    )
+    kind = ready.add_mutually_exclusive_group()
+    kind.add_argument("--smiles", action="store_true", help="the text is a SMILES")
+    kind.add_argument("--cid", action="store_true", help="the text is a PubChem CID")
+    kind.add_argument("--pdb", action="store_true", help="the text is an RCSB PDB ID")
+    kind.add_argument(
+        "--alphafold", action="store_true", help="the text is a UniProt accession"
+    )
+    ready.add_argument("--name", help="name of the files")
+    ready.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="SETTING=VALUE",
+        help="answer one choice of the review, repeat as needed",
+    )
+    ready.add_argument("--study", action="store_true", help="write the study as well")
+    ready.add_argument("--water", default="TIP3P", help="TIP3P, SPC/E, SPC or none")
+    ready.add_argument("--salt", type=float, default=0.0, help="added NaCl in mol/L")
+    ready.add_argument(
+        "--padding", type=float, default=1.0, help="nm of water on every side"
+    )
+    ready.add_argument("--time", type=float, default=20.0, help="ps of the last stage")
+    ready.add_argument("--output", type=Path, default=Path(), help="folder for the files")
+    ready.add_argument("--offline", action="store_true", help="use records read before")
+    ready.add_argument("--cache-dir", type=Path)
     native = commands.add_parser(
         "translate", help="write native engine files from a study without running them"
     )
@@ -322,6 +437,8 @@ def main() -> int:
         found = probe() if args.test else inventory()
         print(found)
         return int(args.test and any(x in found for x in (" BROKEN ", " WRONG ")))
+    if args.command == "prepare":
+        return _prepare(args)
     if args.command == "words":
         return _words(args)
     if args.command == "tools":

@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from ._prepare import COMPOUNDS, STRUCTURES, PreparationError, Prepared, prepare
+from ._build import WATER_MODELS
+from ._pack import side_for
+from ._prepare import COMPOUNDS, STRUCTURES, Medium, PreparationError, Prepared, prepare
 from .bio import BioError, Protein
 from .bio._cache import Asset
 from .bio.search import CompoundMatch, compound
+from .study import FLUID
+
+# A saturated solution of NaCl at 25 °C. More salt would not stay dissolved.
+_SATURATED = 6.1  # mol/L
+_CROWD = 100  # atoms in 1 nm3 of water
+# Packing and analysis keep the box in memory several times. This needs about 4 GB.
+_ATOMS = 1_000_000
 
 
 @dataclass(frozen=True)
@@ -45,7 +55,8 @@ def _evidence(asset: Asset, database: str, identifier: str, origin: str) -> dict
     )
 
 
-def _named(title: str) -> str:
+def file_name(title: str) -> str:
+    """Make the name of the files from a title."""
     from ._compound_read import short_name
 
     return short_name(title, 40)
@@ -60,7 +71,7 @@ def from_smiles(smiles: str, name: str) -> Given:
     return Given(
         f"{smiles} {title}\n".encode(),
         "structure.smi",
-        _named(title),
+        file_name(title),
         dict(database="SMILES", id=smiles[:200], origin="calculated"),
     )
 
@@ -123,8 +134,9 @@ def describe(record: Mapping[str, Any]) -> str:
     if record["molecules"]:
         out += ["", "Molecules"]
     for item in record["molecules"]:
+        charge = f"{item['charge']:+d}" if item["charge"] else "0"
         out.append(
-            f"  {item['count']} × {item['name']}, {item['atoms']} atoms, {item['charge']:+d} e, "
+            f"  {item['count']} × {item['name']}, {item['atoms']} atoms, {charge} e, "
             f"{item['mass']:.2f} g/mol"
         )
         out += [f"      {line}" for line in item["lines"]]
@@ -145,7 +157,7 @@ def describe(record: Mapping[str, Any]) -> str:
             out.append("      yes or no")
         else:
             out += [
-                f"      {value}" + ("" if value == label else f"   ({label})")
+                f"      {label if str(value) in label else f'{value}   ({label})'}"
                 for value, label in option["values"]
                 if value != ""
             ]
@@ -155,6 +167,18 @@ def describe(record: Mapping[str, Any]) -> str:
         out.append(f"  {problem['severity'].upper()}  {problem['message']}")
         out.append(f"      {problem['fix']}")
     return "\n".join(out)
+
+
+def next_step(record: Mapping[str, Any]) -> str:
+    """Tell how the command line answers the first open question of a record."""
+    for option in record["options"]:
+        if option["value"] == "" and len(option["values"]) > 1:
+            # The letters before the colon, such as R, are enough to name an isomer.
+            answer = option["values"][1][1].split(":")[0]
+            return f"Answer with --set {option['setting']}={answer} or another of the list."
+    if record["options"]:
+        return "Answer the problems with --set setting=value."
+    return "No choice can solve these problems."
 
 
 def _value(value: Any) -> str:
@@ -192,3 +216,45 @@ def read_choices(record: Mapping[str, Any], items: list[str]) -> dict[str, Any]:
         else:
             found[setting] = text
     return found
+
+
+def surroundings(data: object) -> Medium:
+    """Check the surroundings. A missing entry keeps its default."""
+    if not isinstance(data, dict):
+        raise ValueError("Describe the surroundings.")
+    known = {f.name for f in fields(Medium)} - {"seed"}
+    if unknown := sorted(map(str, data.keys() - known)):
+        raise ValueError(f"{unknown[0]}: not used here. Use {', '.join(sorted(known))}.")
+    if data.get("water", "TIP3P") not in (None, *WATER_MODELS):
+        raise ValueError(f"water: choose {', '.join(WATER_MODELS)} or none.")
+    if type(data.get("neutralize", True)) is not bool:
+        raise ValueError("neutralize: use yes or no.")
+    if data.get("engine", "all") not in (*FLUID, "all"):
+        raise ValueError(f"engine: choose {', '.join(FLUID)} or all.")
+    for name in ("salt", "padding", "temperature", "pressure", "time"):
+        value = data.get(name, 1)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name}: use a positive number.")
+        if value == 0 and name != "salt":
+            raise ValueError(f"{name}: use a number above zero.")
+    if data.get("salt", 0) > _SATURATED:
+        raise ValueError(f"salt: water dissolves at most {_SATURATED} mol/L of NaCl.")
+    return Medium(**data)
+
+
+def fits(record: Mapping[str, Any], medium: Medium) -> None:
+    """Refuse a box that cannot work before any file is written."""
+    models = {
+        line.removeprefix("model: ") for m in record["molecules"] for line in m["lines"]
+    } & set(WATER_MODELS)
+    if models and medium.water not in models:
+        raise ValueError(
+            f"water: the crystal water that you kept is {models.pop()}. Choose this model, or "
+            "leave the crystal water out in components."
+        )
+    side = side_for(record["extent_nm"], medium.padding)
+    if medium.water and side**3 * _CROWD > _ATOMS:
+        raise ValueError(
+            f"padding: a box of {side:.0f} nm holds about {side**3 * _CROWD:.2g} atoms. That is "
+            "more than the memory of a workstation. Use a smaller value."
+        )

@@ -6,23 +6,23 @@ import json
 import math
 import secrets
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from .._build import WATER_MODELS
-from .._pack import side_for
-from .._prepare import Medium, PreparationError, Prepared, compose
+from .._prepare import PreparationError, Prepared, compose
 from .._records import (
     Given,
+    fits,
     from_alphafold,
     from_file,
     from_pubchem,
     from_rcsb,
     from_smiles,
+    surroundings,
 )
 from ..bio import BioError
 from ..study import FLUID
@@ -33,11 +33,6 @@ Data = dict[str, Any]
 OPEN = 8  # preparations kept in memory
 _TEXT = 4 * 1024**2  # bytes of one local file
 _CHOICE = 20_000  # characters of one choice, which can be a long SMILES
-# A saturated solution of NaCl at 25 °C. More salt would not stay dissolved.
-_SATURATED = 6.1  # mol/L
-_CROWD = 100  # atoms in 1 nm3 of water
-# Packing and analysis keep the box in memory several times. This needs about 4 GB.
-_ATOMS = 1_000_000
 
 
 @dataclass(frozen=True)
@@ -139,8 +134,8 @@ class Simulate:
         """Save the prepared files, write the study and check it as if it had been typed."""
         if not item.found.ok:
             raise ValueError("Solve the problems of this preparation first.")
-        medium = _medium(given)
-        _fits(item.found.record, medium)
+        medium = surroundings(given)
+        fits(item.found.record, medium)
         found = self._save(item)
         text = compose(found.record, medium)
         study = self.language._read(text)
@@ -224,48 +219,6 @@ def _choices(data: object) -> Data:
     ):
         raise ValueError("Send the choices of the review only.")
     return dict(data)
-
-
-def _medium(data: object) -> Medium:
-    """Check the surroundings. A missing entry keeps its default."""
-    if not isinstance(data, dict):
-        raise ValueError("Describe the surroundings.")
-    known = {f.name for f in fields(Medium)} - {"seed"}
-    if unknown := sorted(map(str, data.keys() - known)):
-        raise ValueError(f"{unknown[0]}: not used here. Use {', '.join(sorted(known))}.")
-    if data.get("water", "TIP3P") not in (None, *WATER_MODELS):
-        raise ValueError(f"water: choose {', '.join(WATER_MODELS)} or none.")
-    if type(data.get("neutralize", True)) is not bool:
-        raise ValueError("neutralize: use yes or no.")
-    if data.get("engine", "all") not in (*FLUID, "all"):
-        raise ValueError(f"engine: choose {', '.join(FLUID)} or all.")
-    for name in ("salt", "padding", "temperature", "pressure", "time"):
-        value = data.get(name, 1)
-        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name}: use a positive number.")
-        if value == 0 and name != "salt":
-            raise ValueError(f"{name}: use a number above zero.")
-    if data.get("salt", 0) > _SATURATED:
-        raise ValueError(f"salt: water dissolves at most {_SATURATED} mol/L of NaCl.")
-    return Medium(**data)
-
-
-def _fits(record: Mapping[str, Any], medium: Medium) -> None:
-    """Refuse a box that cannot work before any file is written."""
-    models = {
-        line.removeprefix("model: ") for m in record["molecules"] for line in m["lines"]
-    } & set(WATER_MODELS)
-    if models and medium.water not in models:
-        raise ValueError(
-            f"water: the crystal water that you kept is {models.pop()}. Choose this model, or "
-            "leave the crystal water out in components."
-        )
-    side = side_for(record["extent_nm"], medium.padding)
-    if medium.water and side**3 * _CROWD > _ATOMS:
-        raise ValueError(
-            f"padding: a box of {side:.0f} nm holds about {side**3 * _CROWD:.2g} atoms. That is "
-            "more than the memory of a workstation. Use a smaller value."
-        )
 
 
 def _estimates(setup: Any, engines: tuple[str, ...]) -> list[Data]:
