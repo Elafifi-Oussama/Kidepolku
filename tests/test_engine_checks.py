@@ -94,3 +94,18 @@ def test_wrong_sigma_of_one_atom_type_is_found(engine: str, tmp_path: Path) -> N
     rows = _md.compare(setup, found, exact, engine)
     assert [c.term for c in rows if not c.ok] == ["lennard-jones"]
     assert "lennard-jones" in [c.term for c in _md.compare(setup, found, exact) if not c.ok]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_box_without_a_reference_still_gives_a_result(
+    engine: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OpenMM ran to the end and then missed the file that only the check writes."""
+    monkeypatch.setattr(_md, "MAX_ATOMS", 100)
+    text = (
+        HEAD + "molecule ar: 180\n  atoms: element sigma[nm] epsilon[K]\n"
+        "    Ar 0.3405 119.8\nbox: 2.4 nm\nminimize: 10\ntime: 0.08 ps\nensemble: NVT\n"
+    )
+    run = Study.parse(text, engine=engine).run(output=tmp_path)
+    assert not run.failures
+    assert any("NOT verified" in note for note in run[0].notes)

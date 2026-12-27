@@ -136,8 +136,10 @@ def tolerances(setup: Setup) -> dict[str, float]:
 
     Bonded terms and Lennard-Jones pairs allow single precision. The Coulomb energy is a
     small rest of large numbers: the self energy and the energies of excluded pairs,
-    250 000 kJ/mol for 216 waters. Single precision leaves up to 7e-7 of them, measured
-    with GROMACS over many starts, so 1e-6 is allowed.
+    250 000 kJ/mol for 216 waters and 51 million for 97 035 atoms. 1e-6 of them is allowed.
+    GROMACS sums in single precision and left up to 7e-7 in small boxes over many starts,
+    and 3.0e-7 to 3.9e-7 for proteins in 16 018 to 97 035 atoms with the threads of _verify.
+    One thread left 6.4e-6. LAMMPS left up to 6.1e-8 and OpenMM up to 5.5e-9 of them.
     """
     np = import_module("numpy")
     large = 0.0
@@ -428,7 +430,12 @@ def _execute(
         frames = [_gromacs_frames(np, folder, n) for n in names]
         return version, tables, frames
     _run("OpenMM", [sys.executable, "run.py"], folder, "screen.txt", stop)
-    version = json.loads((folder / "verify.json").read_text(encoding="utf-8"))["version"]
+    # A box that is too large for the reference has no verify.json.
+    said = (folder / "screen.txt").read_text(encoding="utf-8", errors="replace")
+    named = re.search(r"(?m)^OpenMM (\S+)", said)
+    if not named:
+        raise ValueError("The OpenMM run did not finish. Inspect screen.txt.")
+    version = named[1]
     tables = [_openmm_table(folder, n) for n in names]
     return version, tables, [_openmm_frames(np, folder, n) for n in names]
 
