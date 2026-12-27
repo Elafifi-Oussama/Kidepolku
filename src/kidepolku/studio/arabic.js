@@ -224,7 +224,179 @@ const StudioText = (() => {
     "Optimize 2–12 atoms, then compute intensities from dipole changes at six displacements per atom.": "حسّن بنية من 2 إلى 12 ذرة، ثم احسب الشدات من تغيّر عزم ثنائي القطب عند ست إزاحات لكل ذرة.",
     "Using Studio": "استعمال الاستوديو", "Practice without code": "تدريب دون كتابة شيفرة", "1   Find a structure": "1   ابحث عن بنية", "2   Inspect the conformer": "2   افحص الشكل الفراغي", "3   Review before running": "3   راجع قبل التشغيل",
     "Total energy": "الطاقة الكلية", "Largest force": "أكبر قوة", "Dipole": "عزم ثنائي القطب", "Energy change": "تغيّر الطاقة",
+    // Search, simulate, results and the guide
+    "Home": "الرئيسية",
+    "Simulate": "حاكِ",
+    "Simulate {0}": "حاكِ {0}",
+    "More": "المزيد",
+    "Pages": "الصفحات",
+    "Language editor": "محرر اللغة",
+    "Guide": "الدليل",
+    "Find a molecule or a protein": "ابحث عن جزيء أو بروتين",
+    "Recent results": "آخر النتائج",
+    "Engines and topics": "المحركات والمواضيع",
+    "Name, formula, SMILES, PDB or UniProt number": "اسم أو صيغة أو SMILES أو رقم PDB أو UniProt",
+    "For example": "مثلاً",
+    "Open": "افتح",
+    "Open a file": "افتح ملفاً",
+    "Start the installed app to search and simulate.": "شغّل التطبيق المثبت للبحث والمحاكاة.",
+    "Read as": "قُرئ على أنه",
+    "PDB ID": "رقم PDB",
+    "UniProt number": "رقم UniProt",
+    "Search sends your text to PubChem, UniProt and the PDB. Nothing is sent while you type.": "يرسل البحث نصك إلى PubChem وUniProt وPDB. لا يُرسل شيء أثناء الكتابة.",
+    "This session is offline. Examples, saved records, SMILES and your files still work.": "هذه الجلسة دون إنترنت. تعمل الأمثلة والسجلات المحفوظة وSMILES وملفاتك.",
+    "This session is offline. Only examples and saved records are searched.": "هذه الجلسة دون إنترنت. يشمل البحث الأمثلة والسجلات المحفوظة فقط.",
+    "This session is offline. The record opens if it was saved here before.": "هذه الجلسة دون إنترنت. يُفتح السجل إذا كان محفوظاً هنا من قبل.",
+    "Your own SMILES. Nothing is sent to a database.": "‏SMILES من عندك. لا يُرسل شيء إلى أي قاعدة بيانات.",
+    "Nothing found": "لا توجد نتائج",
+    "{0} found": "عدد النتائج {0}",
+    "{0} found · page {1}": "عدد النتائج {0} · الصفحة {1}",
+    "Next": "التالي",
+    "Previous": "السابق",
+    "Retry": "إعادة المحاولة",
+    "Related names": "أسماء قريبة",
+    "Complete name": "الاسم الكامل",
+    "PDB structures": "بنى PDB",
+    "PubChem is busy. It goes on in {0} s.": "خدمة PubChem مشغولة. يستمر البحث بعد {0} ثانية.",
+    "PubChem is busy. Try again in {0} s.": "خدمة PubChem مشغولة. أعد المحاولة بعد {0} ثانية.",
+    "PubChem paused requests.": "أوقفت PubChem الطلبات مؤقتاً.",
+    "Looking for structures…": "أبحث عن بنى…",
+    "Experimental structure": "بنية تجريبية",
+    "From the PDB. It may hold only a part of the protein.": "من PDB. قد تحتوي على جزء من البروتين فقط.",
+    "The PDB has no structure of this protein.": "لا توجد في PDB بنية لهذا البروتين.",
+    "Predicted model": "نموذج متوقَّع",
+    "From AlphaFold. A prediction, not an experiment.": "من AlphaFold. توقّع حاسوبي وليس تجربة.",
+    "Linked PDB entry": "سجل PDB المرتبط",
+    "Retrieving {0}…": "أجلب {0}…",
+    "Back to protein": "العودة إلى البروتين",
+    "Ribbon": "شريط",
+    "Sticks": "عيدان",
+    "Fit": "ملء الإطار",
+    "Save PDB": "حفظ PDB",
+    "Save FASTA": "حفظ FASTA",
+    "Structures for the parent accession": "بنى هذا البروتين",
+    "A linked structure may contain only part of the sequence, other chains or a complex. Check residue coverage separately.": "قد تحتوي البنية على جزء من التسلسل أو على سلاسل أخرى أو على معقد. راجع البقايا الموجودة فيها.",
+    "Annotated peptides": "الببتيدات المسجلة",
+    "One-based positions on the parent. Sequence fragments omit chemical modifications and crosslinks.": "المواضع مرقمة من 1 على البروتين الأصل. لا تشمل القطع التعديلات الكيميائية والروابط المتصالبة.",
+    "Source, retrieval time and SHA-256": "المصدر ووقت الجلب وSHA-256",
+    "Preview of the first deposited model. Alternate sites may be hidden. Save PDB retains the complete source file.": "معاينة النموذج الأول المودع. قد تكون المواضع البديلة مخفية. يحفظ زر حفظ PDB الملف الأصلي كاملاً.",
+    "Preview unavailable. Save the original PDB to inspect it locally.": "المعاينة غير متاحة. احفظ ملف PDB الأصلي لفحصه.",
+    "Switch to General to open this compound? This closes your current analysis. Export unsaved results first.": "الانتقال إلى الوضع العام لفتح هذا المركب؟ يغلق هذا التحليل الحالي. صدّر النتائج غير المحفوظة أولاً.",
+    "Online databases": "قواعد البيانات على الإنترنت",
+    "Close online search": "إغلاق البحث",
+    "Public database query": "نص البحث في قواعد البيانات",
+    "Compound search type": "نوع البحث عن المركب",
+    "Find exact records": "ابحث عن الاسم الكامل",
+    "Looking up names…": "أبحث عن الأسماء…",
+    "Submit to search PubChem": "اضغط بحث للبحث في PubChem",
+    "Name suggestions · select or submit your own": "اقتراحات أسماء · اختر أو اكتب اسمك",
+    "Live hints unavailable. Submit to search.": "الاقتراحات غير متاحة. اضغط بحث.",
+    "Try": "جرّب",
+    "Only pressing Search or Enter sends this query to PubChem. Keep confidential inputs offline.": "لا يُرسل النص إلى PubChem إلا بعد الضغط على بحث أو Enter. لا ترسل بيانات سرية.",
+    "Public names go to PubChem as you type. Keep confidential queries offline.": "تُرسل الأسماء إلى PubChem أثناء الكتابة. لا ترسل بيانات سرية.",
+    "Public names go to {0} as you type. Keep confidential queries offline.": "تُرسل الأسماء إلى {0} أثناء الكتابة. لا ترسل بيانات سرية.",
+    "Name, UniProt accession or PDB ID": "اسم أو رقم UniProt أو رقم PDB",
+    "All results": "كل النتائج",
+    "Name, engine or type": "اسم أو محرك أو نوع",
+    "None yet. Your finished simulations appear here.": "لا يوجد شيء بعد. تظهر هنا محاكاتك المنتهية.",
+    "{0} folders could not be read. Their files are still there.": "لم تُقرأ {0} من المجلدات. ملفاتها ما زالت موجودة.",
+    "Molecule in water": "جزيء في الماء",
+    "Vibrations": "اهتزازات",
+    "Infrared spectrum": "طيف الأشعة تحت الحمراء",
+    "What do you want to simulate?": "ماذا تريد أن تحاكي؟",
+    "A mixture of several liquids?": "خليط من عدة سوائل؟",
+    "Build it on the first page": "ابنِه في الصفحة الأولى",
+    "Reading the record and preparing it. A protein takes a few seconds.": "أقرأ السجل وأحضّره. يحتاج البروتين إلى بضع ثوانٍ.",
+    "This record could not be opened": "تعذر فتح هذا السجل",
+    "Find another record": "ابحث عن سجل آخر",
+    "Energy and geometry in the workspace": "الطاقة والبنية في مساحة العمل",
+    "Choose a file of at most {0} MB.": "اختر ملفاً لا يزيد على {0} ميغابايت.",
+    "Predicted model, not an experiment": "نموذج متوقَّع وليس تجربة",
+    "Calculated shape": "شكل محسوب",
+    "Your file": "ملفك",
+    "Structure of {0}": "بنية {0}",
+    "Review": "راجع",
+    "Surroundings": "الوسط المحيط",
+    "Run": "شغّل",
+    "Chosen": "اختيارات",
+    "Assigned": "تعيينات",
+    "Predicted": "توقعات",
+    "Removed": "محذوف",
+    "Added": "مضاف",
+    "Kept": "باقٍ",
+    "Your choice": "اختيارك",
+    "{0} more": "{0} أخرى",
+    "Solve this first": "حُلّ هذا أولاً",
+    "Check this": "انتبه",
+    "What to do": "الحل:",
+    "Preparing again…": "أحضّر من جديد…",
+    "That choice was not possible, so the former one is back.": "هذا الاختيار غير ممكن، فعاد الاختيار السابق.",
+    "Water": "الماء",
+    "TIP3P water": "ماء TIP3P",
+    "SPC/E water": "ماء SPC/E",
+    "SPC water": "ماء SPC",
+    "No water (vacuum)": "دون ماء (فراغ)",
+    "Salt, NaCl (mol/L)": "الملح NaCl (mol/L)",
+    "Water around it (nm)": "الماء حوله (nm)",
+    "Balance the charge": "معادلة الشحنة",
+    "Ions need water.": "تحتاج الأيونات إلى ماء.",
+    "The charge is 0. Nothing is added.": "الشحنة 0. لا يُضاف شيء.",
+    "The charge is {0}. {1} chloride ions are added.": "الشحنة {0}. يُضاف {1} من أيونات الكلوريد.",
+    "The charge is {0}. {1} sodium ions are added.": "الشحنة {0}. يُضاف {1} من أيونات الصوديوم.",
+    "The charge stays {0}. A box with a net charge gives a wrong pressure and energy.": "تبقى الشحنة {0}. الصندوق المشحون يعطي ضغطاً وطاقة خاطئين.",
+    "{0}: use a number from {1} to {2}.": "{0}: اكتب رقماً من {1} إلى {2}.",
+    "Solve the red points of step 1 first.": "حُلّ النقاط الحمراء في الخطوة 1 أولاً.",
+    "atoms": "ذرة",
+    "One after the other": "الواحد بعد الآخر",
+    "A rough guess for this computer.": "تقدير تقريبي لهذا الحاسوب.",
+    "about {0} s": "نحو {0} ثانية",
+    "about {0} min": "نحو {0} دقيقة",
+    "about {0} h": "نحو {0} ساعة",
+    "Study as text, {0} checks passed": "الدراسة كنص، نجح {0} من الفحوص",
+    "Open in the editor": "افتح في المحرر",
+    "Show the result": "اعرض النتيجة",
+    "Back to the setup": "العودة إلى الإعداد",
+    "Motion of the molecule": "حركة الجزيء",
+    "Measured motion": "الحركة المقيسة",
+    "RMSD from the start (nm)": "‏RMSD عن البداية (nm)",
+    "Radius of gyration (nm)": "نصف قطر الدوران (nm)",
+    "RMSD after the best superposition: Cα atoms of a protein, heavy atoms of another molecule. A curve that still rises needs a longer run.": "يُحسب RMSD بعد أفضل تطابق: ذرات Cα في البروتين والذرات الثقيلة في غيره. إذا كان المنحنى ما زال يرتفع فأطل مدة التشغيل.",
+    "Starting structure without water": "البنية الابتدائية دون ماء",
+    "Starting energies in numbers (kJ/mol)": "الطاقات الابتدائية بالأرقام (kJ/mol)",
+    "Energy check passed: the starting energy of each engine agrees with an independent calculation.": "نجح فحص الطاقة: الطاقة الابتدائية لكل محرك تطابق حساباً مستقلاً.",
+    "Energy check failed: a starting energy does not agree with the independent calculation. Do not use these results.": "فشل فحص الطاقة: إحدى الطاقات الابتدائية لا تطابق الحساب المستقل. لا تستعمل هذه النتائج.",
+    "Drag to rotate, scroll to zoom.": "اسحب للتدوير ومرّر للتكبير.",
+    "From a molecule to a result in five steps.": "من الجزيء إلى النتيجة في خمس خطوات.",
+    "Find": "ابحث",
+    "Type a name, a formula, a SMILES, a PDB ID or a UniProt number in the search field. You can also open your own file.": "اكتب في حقل البحث اسماً أو صيغة أو SMILES أو رقم PDB أو رقم UniProt. يمكنك أيضاً فتح ملف من عندك.",
+    "Press Simulate": "اضغط حاكِ",
+    "The button stands beside every compound, protein and structure.": "الزر موجود بجانب كل مركب وبروتين وبنية.",
+    "You see what was removed, added or chosen, and why. Solve the red points first. Change what you do not agree with.": "ترى ما حُذف وما أُضيف وما اختير، مع السبب. حُلّ النقاط الحمراء أولاً، وغيّر ما لا توافق عليه.",
+    "Choose the surroundings": "اختر الوسط المحيط",
+    "Water, salt, temperature, time and engine. The values on the page are a usual start.": "الماء والملح ودرجة الحرارة والمدة والمحرك. القيم المكتوبة في الصفحة بداية معتادة.",
+    "The page shows the time it will take, then the progress and the result. Every result stays in Results.": "تعرض الصفحة المدة المتوقعة ثم التقدم ثم النتيجة. تبقى كل نتيجة في صفحة النتائج.",
+    "You know exactly what you want? Build a mixture on the first page, or write it in the Language editor under More.": "تعرف ما تريد بالضبط؟ ابنِ خليطاً في الصفحة الرئيسية، أو اكتبه في محرر اللغة ضمن المزيد.",
+    "The workspace: structures, energies and spectra": "مساحة العمل: البنى والطاقات والأطياف",
+    "Open Learn for five hands-on tasks with worked solutions. Choose AI disclosure on a completed result to describe help you used.": "افتح التعلّم لخمس مهام عملية مع حلولها. اختر الإفصاح عن الذكاء الاصطناعي في نتيجة مكتملة لتصف المساعدة التي استعملتها.",
+    "In Compounds, start typing a name, formula or SMILES. Click a suggestion, use the arrows and Enter, or submit your own text. Clear Match complete name to search related names. Choose a record and check the CID, IUPAC name and stereochemistry. You can also import XYZ, MOL, SDF or PDB files.": "في المركبات اكتب اسماً أو صيغة أو SMILES، ثم اختر اقتراحاً أو اضغط Enter. أزل علامة مطابقة الاسم الكامل للبحث عن أسماء قريبة. اختر سجلاً وراجع CID واسم IUPAC والكيمياء الفراغية. يمكنك أيضاً استيراد ملفات XYZ أو MOL أو SDF أو PDB.",
+    "Drag or use arrow keys to rotate. Select two atoms to measure a distance or three to measure an angle at the second atom. The 3D view shows connectivity. Use 2D for bond orders.": "اسحب أو استعمل الأسهم للتدوير. اختر ذرتين لقياس المسافة أو ثلاثاً لقياس الزاوية عند الذرة الثانية. يبيّن العرض ثلاثي الأبعاد الذرات المرتبطة، ويبيّن العرض 2D رتب الروابط.",
+    "Choose an installed engine and check charge, singlet assumption, method and conditions. Studio supports small, neutral H/C/N/O/F molecules. A seeded conformer is a starting guess.": "اختر محركاً مثبتاً وراجع الشحنة والحالة الأحادية والطريقة والشروط. تدعم مساحة العمل جزيئات صغيرة متعادلة من H وC وN وO وF. الشكل المولّد من البذرة تخمين ابتدائي.",
+    "Projects groups molecules, notes and results in your output folder. Results reopens saved calculations. Rotation only changes your view. Edit atom creates a separate coordinate copy. Save XYZ uses nm.": "تجمع المشاريع الجزيئات والملاحظات والنتائج في مجلدك. تعيد صفحة النتائج فتح الحسابات المحفوظة. التدوير يغيّر العرض فقط. ينشئ تعديل الذرة نسخة منفصلة. يستعمل حفظ XYZ وحدة nm.",
+    "Check structures and mmCIF availability": "راجع البنى وتوفر ملفات mmCIF",
+    "Source entry": "السجل الأصلي",
+    "UniProtKB entry": "سجل UniProtKB",
+    "The entry differs from the search result. Review UniProt before continuing.": "يختلف السجل عن نتيجة البحث. راجع UniProt قبل المتابعة.",
+    "The selected peptide annotation changed. Review the current UniProt entry.": "تغيّر وصف الببتيد المختار. راجع سجل UniProt الحالي.",
+    "Canonical sequence · {0} aa": "التسلسل الأساسي · {0} aa",
+    "AlphaFold DB prediction · {0}": "توقّع AlphaFold DB · {0}",
+    "{0} · uncertain boundaries. No fragment extracted.": "{0} · الحدود غير مؤكدة. لم تُستخرج أي قطعة.",
+    "e.g. caffeine": "مثال: caffeine",
+    "e.g. C2H6O": "مثال: C2H6O",
+    "e.g. insulin or P01308": "مثال: insulin أو P01308",
+    "e.g. oxytocin": "مثال: oxytocin",
+    "e.g. ubiquitin or 1UBQ": "مثال: ubiquitin أو 1UBQ",
   };
+  const sentences = [];
   const skip = "pre, code, textarea, script, style, svg.keep, .raw, #list .row, #suggestions, #name, #metadata";
   const english = new WeakMap();
   let current = "en";
@@ -233,6 +405,27 @@ const StudioText = (() => {
   function t(text, ...values) {
     const found = (current === "ar" && ar[text]) || text;
     return found.replace(/\{(\d)\}/g, (_, i) => values[i]);
+  }
+
+  // A sentence of the server, with its numbers and names put into the Arabic one.
+  function say(text) {
+    if (current !== "ar") return text;
+    if (Object.hasOwn(ar, text)) return ar[text];
+    for (const [pattern, words] of sentences) {
+      const found = text.match(pattern);
+      if (found) return words.replace(/\{(\d)\}/g, (_, i) => "\u2066" + say(found[Number(i) + 1] ?? "") + "\u2069");
+    }
+    return text;
+  }
+
+  // The same as an element. What has no translation stays English and left to right.
+  function told(tag, text, cls = "") {
+    const words = say(text), item = node(tag, words, cls);
+    if (current === "ar" && words === text) {
+      item.classList.add("raw");
+      item.dir = "ltr";
+    }
+    return item;
   }
 
   function swap(text) {
@@ -303,6 +496,9 @@ const StudioText = (() => {
     if (typeof StudioLanguage !== "undefined") StudioLanguage.redraw();
     if (typeof StudioToolbox !== "undefined") StudioToolbox.redraw();
     if (typeof StudioHome !== "undefined") StudioHome.redraw();
+    if (typeof StudioDatabases !== "undefined") StudioDatabases.redraw();
+    if (typeof StudioResults !== "undefined") StudioResults.redraw();
+    if (typeof StudioSimulate !== "undefined") StudioSimulate.redraw();
   }
 
   function init() {
@@ -311,5 +507,5 @@ const StudioText = (() => {
     try { kept = localStorage.getItem(key); } catch { /* English stays. */ }
     if (kept === "ar") set("ar", false);
   }
-  return { t, set, init, lang: () => current, size: Object.keys(ar).length };
+  return { t, say, told, set, init, lang: () => current, size: Object.keys(ar).length };
 })();

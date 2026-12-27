@@ -356,7 +356,8 @@ const StudioFluids = (() => {
     root.append(f);
   }
 
-  async function open() {
+  async function open(saved) {
+    if (typeof saved === "string") shown = saved;
     const root = node("div", "", "fluid-work");
     modal("Simple fluids", root);
     root.append(node("p", "Loading…"));

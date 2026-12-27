@@ -57,13 +57,34 @@
   </svg>
   <span>Kidepolku <b>Studio</b></span>
  </div>
- <button type="button" id="workspace-mode" aria-haspopup="dialog" aria-controls="workspace-picker" disabled>
-  <i data-i="layers"></i><b>Mode</b><span>General</span><i data-i="down"></i>
- </button>
+ <nav aria-label="Pages">
+  <button type="button" id="go-home" disabled>Home</button>
+  <button type="button" id="go-search" disabled>Search</button>
+  <button type="button" id="go-simulate" disabled>Simulate</button>
+  <button type="button" id="history" disabled>Results <span id="runs" hidden>0</span></button>
+ </nav>
  <button type="button" class="link" id="all-tools" hidden>All tools</button>
- <nav><button id="work" class="current"><i data-i="cube"></i>Workspace</button><button id="language-tab" disabled><i data-i="code"></i>Language</button><button id="toolbox-tab" disabled><i data-i="sliders"></i>Tools</button><button id="projects"><i data-i="folder"></i>Projects</button><button id="history"><i data-i="chart"></i>Results <span id="runs">0</span></button><button id="analyze"><i data-i="pulse"></i>Analyze</button><button id="learn"><i data-i="book"></i>Learn</button><button id="classroom"><i data-i="school"></i>Classroom</button></nav>
- <button type="button" class="light" id="open-engines" aria-haspopup="dialog" disabled><i data-i="sliders"></i>Engines</button>
- <div class="tools"><button type="button" class="link" id="speech" lang="ar">العربية</button><span class="status" id="status">Connecting</span><button class="icon" title="Quick guide" aria-label="Quick guide" id="help"><i data-i="help"></i></button></div>
+ <div class="tools">
+  <button type="button" class="link" id="speech" lang="ar">العربية</button>
+  <button type="button" class="light" id="more" aria-expanded="false" aria-controls="more-menu">More<i data-i="down"></i></button>
+ </div>
+ <div id="more-menu" role="group" aria-label="More" hidden>
+  <button type="button" id="work"><i data-i="cube"></i>Workspace</button>
+  <button type="button" id="workspace-mode" aria-haspopup="dialog" aria-controls="workspace-picker" disabled>
+   <i data-i="layers"></i><b>Mode</b><span>General</span>
+  </button>
+  <button type="button" id="language-tab" disabled><i data-i="code"></i>Language editor</button>
+  <button type="button" id="toolbox-tab" disabled><i data-i="sliders"></i>Tools</button>
+  <button type="button" id="open-engines" aria-haspopup="dialog" disabled><i data-i="monitor"></i>Engines</button>
+  <hr>
+  <button type="button" id="projects"><i data-i="folder"></i>Projects</button>
+  <button type="button" id="analyze"><i data-i="pulse"></i>Analyze</button>
+  <button type="button" id="learn"><i data-i="book"></i>Learn</button>
+  <button type="button" id="classroom"><i data-i="school"></i>Classroom</button>
+  <hr>
+  <button type="button" id="help"><i data-i="help"></i>Guide</button>
+  <span class="status" id="status">Connecting</span>
+ </div>
 </header>
 <div id="alert" role="alert" hidden></div>
 <div class="mobile"><button data-pane="library">Compounds</button><button data-pane="view" class="current">Structure</button><button data-pane="settings">Calculate</button></div>
@@ -164,9 +185,12 @@
   </form>
  </aside>
 </main>
+<section id="first-page" class="page" hidden aria-label="Home"></section>
+<section id="search-page" class="page" hidden aria-label="Search"></section>
+<section id="simulate-page" class="page" hidden aria-label="Simulate"></section>
+<section id="results-page" class="page" hidden aria-label="Results"></section>
 <section id="language" hidden aria-label="Study language"></section>
 <section id="toolbox" hidden aria-label="Tools"></section>
-<section id="first-page" hidden aria-label="First page"></section>
 <section id="specialty" hidden aria-label="Specialist workspace"></section>
 <dialog id="workspace-picker" aria-labelledby="workspace-title">
  <div class="line"><h2 id="workspace-title">Choose a Studio mode</h2><button class="icon" aria-label="Close mode picker" id="cancel-mode"><i data-i="close"></i></button></div>

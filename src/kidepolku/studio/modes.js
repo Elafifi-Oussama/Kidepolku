@@ -107,7 +107,7 @@ const StudioModes = (() => {
   }
   function activate(id, save = true) {
     if (!Object.hasOwn(profiles, id) && id !== "water") return;
-    if (document.body.classList.contains("writing")) StudioLanguage.close();
+    if (StudioPages.now() !== "work") StudioPages.show("work");
     if (save) remember(id === "water" ? "dynamics" : id);
     $("workspace-picker").close();
     if (selected === id) return;
@@ -132,10 +132,8 @@ const StudioModes = (() => {
     all.onclick = () => activate(id === "water" ? "dynamics" : "general");
     document.querySelector("main").hidden = focused;
     document.querySelector(".mobile").hidden = focused;
-    document.querySelector("nav").hidden = focused;
-    $("help").hidden = focused;
-    for (const k of ["analyze", "learn", "classroom", "work"])
-      $(k).hidden = id !== "general";
+    // Analysis and lessons share their form with a specialty. They stay in General.
+    for (const k of ["analyze", "learn", "classroom"]) $(k).hidden = id !== "general";
     host.hidden = !focused;
     if (focused) StudioAnalysis.open(undefined, profile);
     else configureMolecule(id);

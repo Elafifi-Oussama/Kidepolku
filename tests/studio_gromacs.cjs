@@ -55,6 +55,7 @@ const { createInterface } = require("node:readline");
     p.setDefaultTimeout(15000);
     await p.goto(url);
     await p.waitForSelector("#metadata :has-text('24 atoms')");
+    await p.click("#more");
     await p.click("#open-engines");
     await p.click(".engine-item[data-engine=GROMACS]");
     await p.click(".engine-library [data-action=peptide]");

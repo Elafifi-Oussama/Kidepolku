@@ -182,6 +182,24 @@ def test_arabic_covers_the_language_page_and_the_frame() -> None:
         assert name in _ASSETS and f'src="{name[1:]}"' in frame
 
 
+@pytest.mark.parametrize(
+    "name", ["home.js", "databases.js", "results.js", "simulate.js", "boxview.js"]
+)
+def test_arabic_covers_the_pages_of_the_header(name: str) -> None:
+    """Every sentence with a space, wherever the page writes it, has a translation."""
+    text = r'"((?:[^"\\]|\\.)*)"'
+    script = (FOLDER / "arabic.js").read_text(encoding="utf-8")
+    known = set(re.findall(text + r': "[^"]*[\u0600-\u06ff]', script))
+    page = (FOLDER / name).read_text(encoding="utf-8")
+    page = re.sub(r"(?m)^\s*//.*$", "", page)
+    # Names of databases. The two last words of the first line are never shown.
+    kept = {"AlphaFold DB", "RCSB PDB", "Empty structure", "Preview size limit"}
+    kept |= {"UniProtKB · parent entries", "PubChem, UniProt and PDBe"}
+    used = {x for x in re.findall(text, page) if re.match(r"[A-Z][^.<]*[a-z] [\w(]", x)}
+    left = {x for x in used - known - kept if not x.endswith(" ")}
+    assert not left, left
+
+
 def test_the_motion_of_a_protein_is_shown_if_the_engine_wrote_it(tmp_path: Path) -> None:
     folder = tmp_path / "studies" / "001"
     (folder / "OpenMM").mkdir(parents=True)

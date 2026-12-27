@@ -37,8 +37,10 @@ engine: all
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/400/.test(m.text())) errors.push(m.text()); });
     const snap = async (name) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, name + ".png") }); };
+    // Everything but the four pages is in the More menu.
+    const more = async (id) => { await p.click("#more"); await p.click(id); };
     await p.goto(url);
-    await p.click("#language-tab:not([disabled])");
+    await more("#language-tab:not([disabled])");
     await p.waitForSelector("#study-text");
     assert.match(await p.inputValue("#study-text"), /study: simulation/);
     assert.ok(await p.isDisabled("#study-run"));
@@ -88,19 +90,19 @@ engine: all
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 1, width + " px overflows by " + over);
       if (width === 360) await snap("language-phone-ar");
-      assert.ok(await p.isVisible("#work"), "no way back at " + width);
+      assert.ok(await p.isVisible("#go-home") && await p.isVisible("#more"), "no way back at " + width);
       assert.ok(await p.isVisible("#speech"), "no language switch at " + width);
     }
     await p.setViewportSize({ width: 1440, height: 900 });
-    await p.click("#work");
+    await more("#work");
     await snap("workspace-ar");
     await p.reload();
-    await p.waitForSelector("#language-tab:not([disabled])");
+    await p.waitForSelector("#language-tab:not([disabled])", { state: "attached" });
     assert.equal(await p.getAttribute("html", "lang"), "ar");
     await p.click("#speech");
     assert.equal(await p.getAttribute("html", "dir"), "ltr");
-    assert.equal((await p.textContent("#language-tab")).trim(), "Language");
-    await p.click("#language-tab");
+    assert.equal((await p.textContent("#language-tab")).trim(), "Language editor");
+    await more("#language-tab");
     await p.click('.lang-tabs [data-tab="saved"]');
     await p.click(".lang-panel button:has-text('001')");
     await p.waitForSelector(".lang-panel .fluid-table");
