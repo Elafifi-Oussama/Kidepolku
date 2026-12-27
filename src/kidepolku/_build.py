@@ -23,7 +23,7 @@ from ._blocks import (
 )
 from ._native import Native
 from ._native import read as read_native
-from ._pack import place
+from ._pack import extent, place, side_for, taken_volume
 from ._setup import (
     AVOGADRO,
     Interactions,
@@ -63,10 +63,42 @@ _WATER = {
     "TIP3P": (0.09572, 104.52, 0.315061, 0.636386, 0.417, "10.1063/1.445869"),
 }
 WATER_MODELS = tuple(_WATER)
+# Density of real water in g/cm3 at 298 K. SPC/E and TIP3P are within two percent of it at
+# 300 K. An NPT stage brings the box to the density of the model.
+WATER_DENSITY = 0.997
+
+# Ions of Joung and Cheatham as Amber lists them: half the distance of the energy minimum in
+# angstrom and its depth in kcal/mol. Each set was fitted in one water model.
+_IONS = {
+    "SPC/E": {
+        "Li+": (0.791, 0.3367344),
+        "Na+": (1.212, 0.3526418),
+        "K+": (1.593, 0.4297054),
+        "Rb+": (1.737, 0.4451036),
+        "Cs+": (2.021, 0.0898565),
+        "F-": (2.257, 0.0074005),
+        "Cl-": (2.711, 0.0127850),
+        "Br-": (2.751, 0.0269586),
+        "I-": (2.919, 0.0427845),
+    },
+    "TIP3P": {
+        "Li+": (1.025, 0.0279896),
+        "Na+": (1.369, 0.0874393),
+        "K+": (1.705, 0.1936829),
+        "Rb+": (1.813, 0.3278219),
+        "Cs+": (1.976, 0.4065394),
+        "F-": (2.303, 0.0033640),
+        "Cl-": (2.513, 0.0355910),
+        "Br-": (2.608, 0.0586554),
+        "I-": (2.860, 0.0536816),
+    },
+}
+ION_MODELS = tuple(_IONS["SPC/E"])
 
 SETUP_WORDS = (
     "box",
     "density",
+    "padding",
     "coordinates",
     "cutoff",
     "vdw",
@@ -135,6 +167,51 @@ def _water(name: str, model: str) -> Species:
         bonds=((0, 1, length, None), (0, 2, length, None)),
         angles=((1, 0, 2, degrees, None),),
         source=f"{model} water, https://doi.org/{doi}",
+    )
+
+
+def waters(study: Sequence[Block]) -> tuple[str, ...]:
+    """Name the water models of a study. The order of its blocks makes no difference."""
+    given = {
+        part.value.casefold()
+        for block in study
+        if block.word == "molecule"
+        for part in block.children()
+        if part.word == "model"
+    }
+    return tuple(w for w in WATER_MODELS if w.casefold() in given)
+
+
+def fills(block: Block) -> bool:
+    """Report a molecule whose number follows from the free volume of the box."""
+    return block.word == "molecule" and block.value.casefold() == "fill"
+
+
+def _ion(name: str, model: str, water: tuple[str, ...]) -> Species:
+    """Take the values that were fitted in the water of this study."""
+    if len(water) != 1 or water[0] not in _IONS:
+        here = (
+            f"This study has {' and '.join(water)} water, so none of them is right."
+            if len(water) > 1
+            else f"They are not for {water[0]}."
+            if water
+            else "This study has no named water."
+        )
+        raise StudyError(
+            f"molecule {name}: the Joung-Cheatham values of {model} belong to one water model, "
+            f"either SPC/E or TIP3P. {here} Use one of these two, or write your own values in "
+            "an atoms table."
+        )
+    half, depth = _IONS[water[0]][model]
+    element = model[:-1]
+    charge = 1.0 if model.endswith("+") else -1.0
+    sigma = 0.2 * half / 2 ** (1 / 6)
+    return Species(
+        name,
+        (Site(element, element, WEIGHTS[element], charge, sigma, 4.184 * depth),),
+        ((0.0, 0.0, 0.0),),
+        source=f"{model} of Joung and Cheatham for {water[0]} water, "
+        "https://doi.org/10.1021/jp8001614",
     )
 
 
@@ -261,10 +338,10 @@ def _openff(
         raise StudyError(
             "forcefield: OpenFF is not installed. Run: python -m pip install 'kidepolku[openff]'"
         ) from exc
+    notes: tuple[tuple[str, str, str], ...] = ()
     try:
         if "smiles" in parts:
-            molecule = toolkit.Molecule.from_smiles(parts["smiles"].value)
-            molecule.generate_conformers(n_conformers=1)
+            molecule, notes = _from_smiles(toolkit, block.label, parts["smiles"].value)
         else:
             path = local_file(parts["file"].value, folder, "file")
             molecule = toolkit.Molecule.from_file(str(path))
@@ -303,7 +380,7 @@ def _openff(
     shape = [
         tuple(float(v) for v in row) for row in molecule.conformers[0].m_as("nanometer")
     ]
-    return _from_system(
+    kind = _from_system(
         mm,
         system,
         block.label,
@@ -313,6 +390,32 @@ def _openff(
         f"{name} with {charges} charges, {molecule.to_smiles(explicit_hydrogens=False)}",
         [(b.atom1_index, b.atom2_index) for b in molecule.bonds],
     )
+    return replace(kind, notes=notes)
+
+
+def _from_smiles(
+    toolkit: Any, name: str, smiles: str
+) -> tuple[Any, tuple[tuple[str, str, str], ...]]:
+    """Make one shape. If the text leaves the isomer open, a note says which one was made."""
+    errors = import_module("openff.toolkit.utils.exceptions")
+    try:
+        molecule = toolkit.Molecule.from_smiles(smiles)
+        molecule.generate_conformers(n_conformers=1)
+        return molecule, ()
+    except errors.UndefinedStereochemistryError:
+        molecule = toolkit.Molecule.from_smiles(smiles, allow_undefined_stereo=True)
+        molecule.generate_conformers(n_conformers=1)
+    chem = import_module("rdkit.Chem")
+    drawn = molecule.to_rdkit()
+    chem.AssignStereochemistryFrom3D(drawn)
+    made = chem.MolToSmiles(chem.RemoveHs(drawn))
+    note = (
+        "stereo",
+        f"{name}: the smiles line leaves a stereo centre or a double bond open. One isomer "
+        f"was made without a reason to prefer it: {made}",
+        f"Write the isomer that you study, for example smiles: {made}",
+    )
+    return molecule, (note,)
 
 
 def _amber(block: Block, parts: dict[str, Block], folder: Path | None) -> Species:
@@ -334,7 +437,9 @@ def _amber(block: Block, parts: dict[str, Block], folder: Path | None) -> Specie
             "forcefield: OpenMM is not installed. Run: python -m pip install 'kidepolku[openmm]'"
         ) from exc
     except (OSError, ValueError) as exc:
-        raise StudyError(f"{block.title}: {exc}") from exc
+        raise StudyError(f"{block.title}, {path.name}: {exc}") from exc
+    if not found.names:
+        raise StudyError(f"{block.title}: {path.name} holds no atoms.")
     return _from_system(
         import_module("openmm"),
         found.system,
@@ -487,12 +592,14 @@ def _snap(
     return tuple(tuple(p) for p in points)
 
 
-def species(block: Block, folder: Path | None, seed: int) -> tuple[Species, int]:
-    """Read one molecule block and its count."""
+def species(
+    block: Block, folder: Path | None, seed: int, water: tuple[str, ...]
+) -> tuple[Species, int]:
+    """Read one molecule block and its count. Water that fills the box counts zero here."""
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,19}", block.label):
         raise StudyError(f"Line {block.line}: write 'molecule name: count'.")
-    count = whole(block.value, block.title)
-    if not 1 <= count <= 1_000_000:
+    count = 0 if fills(block) else whole(block.value, block.title)
+    if not fills(block) and not 1 <= count <= 1_000_000:
         raise StudyError(f"{block.title}: the count must be positive.")
     allowed = (
         "model",
@@ -515,12 +622,20 @@ def species(block: Block, folder: Path | None, seed: int) -> tuple[Species, int]
     source = [w for w in ("model", "smiles", "file", "atoms") if w in parts]
     if len(source) > 1:
         raise StudyError(f"{block.title}: choose only one of {', '.join(source)}.")
+    model = ""
     if source == ["model"]:
         if len(parts) > 1:
             raise StudyError(f"{block.title}: a named model takes no other lines.")
-        kind = _water(
-            block.label, pick(parts["model"].value, WATER_MODELS, f"{block.title} model")
+        named = (*WATER_MODELS, *ION_MODELS)
+        model = pick(parts["model"].value, named, f"{block.title} model")
+    if fills(block) and model not in WATER_MODELS:
+        raise StudyError(
+            f"{block.title}: only a named water model can fill the box. Write a number."
         )
+    if model in ION_MODELS:
+        kind = _ion(block.label, model, water)
+    elif model:
+        kind = _water(block.label, model)
     elif source and source[0] in ("smiles", "file"):
         if extra := parts.keys() - {source[0], "forcefield", "charges"}:
             raise StudyError(
@@ -548,9 +663,27 @@ def _yes(words: Mapping[str, str], key: str) -> bool:
 def _box(
     words: Mapping[str, str], contents: Sequence[tuple[Species, int]]
 ) -> tuple[float, float, float]:
-    if ("box" in words) == ("density" in words):
-        raise StudyError("box: give either box, for example 3 nm, or density.")
+    if sum(word in words for word in ("box", "density", "padding")) != 1:
+        raise StudyError(
+            "box: give one of box, density and padding, for example box: 3 nm."
+        )
+    if "padding" in words:
+        large = [(kind, n) for kind, n in contents if len(kind.sites) > 3]
+        total = sum(n for _, n in large)
+        if total != 1:
+            names = ", ".join(kind.name for kind, _ in large)
+            found = f"{total} larger molecules, {names}" if large else "no larger molecule"
+            raise StudyError(
+                "padding: it is the water around one molecule of more than three atoms. This "
+                f"study has {found}. Write box instead, for example box: 4 nm."
+            )
+        width = quantity(words["padding"], nm, "padding").to(nm).value
+        return (side_for(extent(large[0][0].shape), width),) * 3
     if "density" in words:
+        if any(not n for _, n in contents):
+            raise StudyError(
+                "density: fill counts the water from the size of the box. Give box or padding."
+            )
         density = quantity(words["density"], g_per_cm3, "density").to(g_per_cm3).value
         mass = math.fsum(kind.mass * n for kind, n in contents)
         return ((mass / AVOGADRO / density * 1e21) ** (1 / 3),) * 3
@@ -559,6 +692,57 @@ def _box(
         raise StudyError("box: write 3 nm, or 3 3 6 nm. Only rectangular boxes work.")
     sides = [quantity(f"{x} {unit}", nm, "box").to(nm).value for x in numbers]
     return tuple(sides * 3 if len(sides) == 1 else sides)  # type: ignore[return-value]
+
+
+def _fill(
+    contents: Sequence[tuple[Species, int]], box: tuple[float, float, float]
+) -> list[tuple[Species, int]]:
+    """Give the water its number from the volume that the other molecules leave free."""
+    others = [(kind, n) for kind, n in contents if n]
+    free = math.prod(box) - taken_volume(others)
+    found = []
+    for kind, n in contents:
+        count = n or round(free * WATER_DENSITY * AVOGADRO / 1e21 / kind.mass)
+        if not 1 <= count <= 1_000_000:
+            raise StudyError(
+                f"molecule {kind.name}: the other molecules leave no room for water. Use a "
+                "larger box."
+                if count < 1
+                else f"molecule {kind.name}: this box takes {count} molecules, more than a "
+                "million. Use a smaller box."
+            )
+        found.append((kind, count))
+    return found
+
+
+def _neutral(contents: Sequence[tuple[Species, int]], water: tuple[str, ...]) -> None:
+    """Refuse a charged box and write the lines that balance it."""
+    net = math.fsum(kind.charge * n for kind, n in contents)
+    if abs(net) <= 1e-4:
+        return
+    head = f"charge: the box carries {net:.4g} e."
+    for kind, _ in contents:
+        if abs(kind.charge - round(kind.charge)) > 1e-4:
+            raise StudyError(
+                f"{head} One {kind.name} has {kind.charge:.4g} e, which is not a whole number. "
+                "Check its atoms table."
+            )
+    if len(water) != 1 or water[0] not in _IONS:
+        raise StudyError(
+            f"{head} Add ions until it is neutral. The named ions, such as Na+, need SPC/E or "
+            "TIP3P water in the study."
+        )
+    more = abs(round(net))
+    label, model = ("chloride", "Cl-") if net > 0 else ("sodium", "Na+")
+    for kind, n in contents:
+        if kind.sites == _ion(kind.name, model, water).sites:
+            raise StudyError(
+                f"{head} Write 'molecule {kind.name}: {n + more}' instead of {n}."
+            )
+    names = {kind.name for kind, _ in contents}
+    choices = (label, f"added-{label}", *(f"{label}-{i}" for i in range(2, len(names) + 3)))
+    label = next(x for x in choices if x not in names)
+    raise StudyError(f"{head} Add these lines: molecule {label}: {more} / model: {model}")
 
 
 def _stage(
@@ -611,9 +795,10 @@ def build(
         raise StudyError("seed: use a number from 1 to 900000000.")
     contents, stage_blocks = [], []
     natives: list[Native] = []
+    water = waters(study)
     for block in study:
         if block.word == "molecule":
-            contents.append(species(block, folder, seed))
+            contents.append(species(block, folder, seed, water))
         elif block.word == "stage":
             stage_blocks.append(block)
         elif block.word == "native":
@@ -667,6 +852,14 @@ def build(
         if s.steps % stride:
             raise StudyError(f"time: stage {s.name} is not a whole number of samples.")
 
+    filled = [block for block in study if fills(block)]
+    if len(filled) > 1:
+        raise StudyError("molecule: only one block can fill the box. Write a number.")
+    if filled and "coordinates" in words:
+        raise StudyError(
+            f"{filled[0].title}: the coordinates already hold the water. Write the number of "
+            "molecules instead of fill."
+        )
     interactions = _interactions(words, contents)
     box = _box(words, contents)
     if 2 * interactions.cutoff >= min(box):
@@ -674,6 +867,9 @@ def build(
             f"cutoff: {interactions.cutoff:g} nm needs a box above {2 * interactions.cutoff:g} "
             f"nm on every side. The shortest side is {min(box):.4g} nm."
         )
+    if filled:
+        contents = _fill(contents, box)
+    _neutral(contents, water)
     if "coordinates" in words:
         positions = _read_coordinates(np, words["coordinates"], contents, folder)
     else:
@@ -698,11 +894,6 @@ def build(
         raise StudyError("molecule: use at least two atoms that can move.")
     if setup.minimize < 0 or not 1 <= setup.cores <= 1024:
         raise StudyError("minimize and cores: use a whole number that is not negative.")
-    net = math.fsum(kind.charge * n for kind, n in contents)
-    if abs(net) > 1e-4:
-        raise StudyError(
-            f"charge: the box carries {net:.4g} e. Add ions until it is neutral."
-        )
     return replace(setup, velocities=_velocities(np, setup))
 
 
@@ -801,6 +992,11 @@ def _read_coordinates(
     return points
 
 
+# Up to this number one matrix holds all fixed distances of a molecule, as it always did, so
+# older studies keep every digit. The matrix of a protein would take minutes.
+_ONE_MATRIX = 200
+
+
 def _velocities(np: Any, setup: Setup) -> Any:
     """Draw seeded velocities that respect fixed distances and have the exact temperature."""
     draw = np.random.default_rng(setup.seed + 1)
@@ -814,17 +1010,64 @@ def _velocities(np: Any, setup: Setup) -> Any:
             x = setup.positions[first : first + n * size].reshape(n, size, 3)
             u = v[first : first + n * size].reshape(n, size, 3)
             w = 1 / mass[first : first + size]
-            i = np.array([c[0] for c in fixed])
-            j = np.array([c[1] for c in fixed])
-            jacobian = np.zeros((n, len(fixed), size, 3))
-            rows = np.arange(len(fixed))
-            jacobian[:, rows, i] = x[:, i] - x[:, j]
-            jacobian[:, rows, j] = x[:, j] - x[:, i]
-            matrix = np.einsum("mcax,a,mdax->mcd", jacobian, w, jacobian)
-            speed = np.einsum("mcax,max->mc", jacobian, u)
-            force = np.linalg.solve(matrix, speed[..., None])[..., 0]
-            u -= np.einsum("mcax,a,mc->max", jacobian, w, force)
+            pairs = [c[:2] for c in fixed]
+            if len(fixed) <= _ONE_MATRIX:
+                u -= _along(np, x, u, w, pairs)
+            else:
+                for (inner, _), members in _clusters(kind, pairs).items():
+                    atoms = np.array(members)
+                    shape = (-1, atoms.shape[1], 3)
+                    part = u[:, atoms]
+                    part -= _along(
+                        np,
+                        x[:, atoms].reshape(shape),
+                        part.reshape(shape),
+                        w[atoms[0]],
+                        inner,
+                    ).reshape(part.shape)
+                    u[:, atoms] = part
         first += n * size
     v -= (mass[:, None] * v).sum(0) / mass.sum()
     kinetic = 0.5 * float((mass[:, None] * v * v).sum())
     return v * math.sqrt(0.5 * setup.degrees * R * target / kinetic)
+
+
+def _along(np: Any, x: Any, u: Any, w: Any, pairs: Sequence[tuple[int, int]]) -> Any:
+    """Return the part of the velocities u that would change a fixed distance."""
+    n, size, _ = x.shape
+    i = np.array([p[0] for p in pairs])
+    j = np.array([p[1] for p in pairs])
+    jacobian = np.zeros((n, len(pairs), size, 3))
+    rows = np.arange(len(pairs))
+    jacobian[:, rows, i] = x[:, i] - x[:, j]
+    jacobian[:, rows, j] = x[:, j] - x[:, i]
+    matrix = np.einsum("mcax,a,mdax->mcd", jacobian, w, jacobian)
+    speed = np.einsum("mcax,max->mc", jacobian, u)
+    force = np.linalg.solve(matrix, speed[..., None])[..., 0]
+    return np.einsum("mcax,a,mc->max", jacobian, w, force)
+
+
+_Pattern = tuple[tuple[tuple[int, int], ...], tuple[float, ...]]
+
+
+def _clusters(
+    kind: Species, pairs: Sequence[tuple[int, int]]
+) -> dict[_Pattern, list[list[int]]]:
+    """Group fixed distances that share atoms. Equal groups, such as all CH3, come together."""
+    owner: dict[int, list[tuple[int, int]]] = {}
+    for pair in pairs:
+        # A list object stands for a group. Joining two groups moves the members of one.
+        ours, other = (owner.setdefault(a, []) for a in pair)
+        if ours is not other:
+            ours += other
+            for a in {a for p in other for a in p} | {pair[1]}:
+                owner[a] = ours
+        ours.append(pair)
+    found: dict[_Pattern, list[list[int]]] = {}
+    for group in {id(g): g for g in owner.values()}.values():
+        atoms = list(dict.fromkeys(a for p in group for a in p))
+        place = {a: i for i, a in enumerate(atoms)}
+        inner = tuple((place[i], place[j]) for i, j in group)
+        masses = tuple(kind.sites[a].mass for a in atoms)
+        found.setdefault((inner, masses), []).append(atoms)
+    return found
