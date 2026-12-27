@@ -35,10 +35,10 @@ def side_for(diameter: float, padding: float) -> float:
 def taken_volume(contents: Sequence[tuple[Species, int]]) -> float:
     """Return the volume in nm3 that these molecules take from the water around them.
 
-    It is the space within 0.61 sigma of any atom, counted on a fine grid. With this factor
-    it lies within 10 % of the measured partial molar volumes of eight small molecules from
-    methanol to caffeine, and within 5 % of 0.73 cm3/g for three proteins. Water draws
-    itself close to an ion, so a single charged atom counts as one water molecule.
+    It is the space within 0.61 sigma of any atom, counted on a fine grid. In TIP3P water at
+    300 K and 1 bar this gives 5.69 nm3 for crambin and 10.52 nm3 for ubiquitin. Boxes that
+    were free to change for 60 ps gave 5.79 and 10.76. One water molecule takes 1 / 32.9 nm3
+    there. Water comes very close to an ion, so a single charged atom counts as one water.
     """
     np = import_module("numpy")
     total = 0.0
@@ -228,13 +228,16 @@ def _around(
         apart.fill(points, radii[i] + 0.1)
         room.fill(points, radii[i])
     room.close_pockets()
-    # Every other molecule that is larger than water looks for its own place. The rest, and
-    # those that found none, share a grid as dense as the free space needs.
+    # The most numerous molecule is the solvent. Others that are larger than water look for
+    # their own place. The rest, and those that found none, share a grid as dense as needed.
     rest = [0] * len(contents)
-    for i in order:
-        if not wide[i]:
-            tried = contents[i][1] if 2 * reach[i] > 0.45 else 0
-            for _ in range(tried):
+    small = [i for i in order if not wide[i]]
+    solvent = max(small, key=lambda i: contents[i][1], default=None)
+    for i in small:
+        if i == solvent or 2 * reach[i] < 0.45:
+            rest[i] = contents[i][1]
+        else:
+            for _ in range(contents[i][1]):
                 points = _insert(np, draw, room, shapes[i])
                 if points is None:
                     break
@@ -332,8 +335,8 @@ def _grid(np: Any, room: _Room, count: int, side: Any) -> Any:
 
 def _near(np: Any, x: Any, owner: Any, side: Any, reach: float) -> tuple[Any, Any]:
     """Do the same as _close in less time. The order of the pairs differs."""
-    found = [(i, j) for i, j, _ in pairs(np, x, side, reach)]
-    i, j = (np.concatenate(part) for part in zip(*found, strict=True))
+    found = [np.stack([i, j]) for i, j, _ in pairs(np, x, side, reach)]
+    i, j = np.concatenate([np.zeros((2, 0), dtype=int), *found], axis=1)
     keep = owner[i] != owner[j]
     return i[keep], j[keep]
 
