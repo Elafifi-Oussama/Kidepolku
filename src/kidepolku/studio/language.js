@@ -143,7 +143,7 @@ const StudioLanguage = (() => {
     for (const e of rows) {
       const box = node("div", "", e.ok ? "lang-note" : "error");
       const head = node("p");
-      head.append(raw("b", e.engine + (e.stage ? " · " + e.stage : "")));
+      head.append(raw("b", e.engine + (e.stage ? " · " + (e.stage === "prepare" ? t("preparing") : e.stage) : "")));
       const table = node("table");
       const row = (name, ...cells) => {
         const line = node("tr");
@@ -363,7 +363,7 @@ const StudioLanguage = (() => {
       if (stages.length > 1) {
         const line = node("p");
         line.append(say("span", "Stages"), document.createTextNode(": "),
-          raw("span", stages.map((s) => s.name + " " + Number(s.start.toPrecision(6)) + " ps →").join("  ")));
+          raw("span", stages.map((s) => s.name + " " + t("from {0} ps", Number(s.start.toPrecision(6)))).join(" · ")));
         out.append(line);
       }
       const pairs = drawn.filter((n) => data.plots[n].rdf?.r.length);

@@ -28,6 +28,9 @@ From a molecule in a database to a simulation, without copying anything. See
 - Studio has one header row: Home, Search, Simulate, Results. Everything else is under
   **More**. The form stands on the first page, and there is one list of results.
 - The starting energy is verified up to 100 000 atoms, before 20 000.
+- Every run is also checked for a shaken structure, for the masses in the written files, for
+  the fixed distances, and for the potential energy of its last frame. A pressure that has
+  not settled carries no ± any more.
 - The check of Lennard-Jones energies knows how each engine counts the tail. For a protein
   in water it now allows 0.45 instead of 1440 kJ/mol.
 
@@ -36,6 +39,8 @@ From a molecule in a database to a simulation, without copying anything. See
 - AM1-BCC charges of some zwitterions, such as beta-alanine and GABA, belonged to a molecule
   whose proton had moved. They are refused now.
 - GROMACS rounds its energy sum in large boxes. The verification now uses more threads.
+- GROMACS refused correct boxes with cutoffs near 0.6 nm, because the mesh of the
+  verification was too coarse for them.
 - An OpenMM run that was too large to verify was lost after it had finished.
 - The header of Studio overlapped in windows of 1600 pixels.
 

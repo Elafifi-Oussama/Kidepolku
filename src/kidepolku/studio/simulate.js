@@ -361,7 +361,7 @@ const StudioSimulate = (() => {
     }
     const net = state.answer.record.molecules.reduce((n, x) => n + x.charge * x.count, 0);
     parts.balance.textContent = dry ? t("Ions need water.") : !net ? t("The charge is 0. Nothing is added.")
-      : m.neutralize ? t(net > 0 ? "The charge is {0}. {1} chloride ions are added." : "The charge is {0}. {1} sodium ions are added.", "\u2066" + (net > 0 ? "+" : "−") + Math.abs(net) + "\u2069", Math.abs(net))
+      : m.neutralize ? t(net > 0 ? "The charge is {0}. Chloride ions to add: {1}." : "The charge is {0}. Sodium ions to add: {1}.", "\u2066" + (net > 0 ? "+" : "−") + Math.abs(net) + "\u2069", Math.abs(net))
         : t("The charge stays {0}. A box with a net charge gives a wrong pressure and energy.", "\u2066" + net + "\u2069");
   }
 

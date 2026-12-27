@@ -137,3 +137,15 @@ def test_box_holds_the_turning_molecule() -> None:
 def test_cores_are_written_only_when_there_are_several() -> None:
     assert "cores" not in compose(made(), Medium())
     assert "\ncores: 4\n" in compose(made(), Medium(cores=4))
+
+
+def test_spc_water_has_no_ions() -> None:
+    with pytest.raises(PreparationError, match="not for SPC"):
+        compose(made(), Medium(water="SPC"))
+
+
+def test_a_structure_is_listed_by_its_identifier() -> None:
+    source = made()["source"] | dict(database="RCSB PDB", id="1UBQ", origin="experimental")
+    found = made(kind="protein", title="STRUCTURE OF UBIQUITIN", source=source)
+    assert compose(found, Medium()).startswith("# 1UBQ: STRUCTURE OF UBIQUITIN\n")
+    assert compose(made(), Medium()).startswith("# Sodium acetate\n")

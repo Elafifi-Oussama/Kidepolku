@@ -315,7 +315,9 @@ its own folder, so add them with **Add file**.
 
 - Boxes are rectangular. There are no virtual sites, so no TIP4P. Polarizable,
   reactive and other potentials can only be reached with native lines.
-- Up to 100 000 atoms the starting energy is verified. Larger systems run with
+- Up to 100 000 atoms the energy is verified: at the start, for a slightly shaken
+  structure and in the last frame. Water constants are those of the original papers, so the
+  energy of TIP3P water differs by about 0.1 % from Amber files. Larger systems run with
   a warning.
 - One computer with threads. No GPU and no MPI launch.
 - Restarting a stopped run is not supported.

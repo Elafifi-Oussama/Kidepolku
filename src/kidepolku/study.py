@@ -954,14 +954,29 @@ class Study:
             density = [setup.density(v) for v in c["volume_nm3"]]
             columns.append(("density", density, g_per_cm3))
         interval = setup.stride * setup.timestep * ps
-        values, unresolved = [], {}
+        values, unresolved, unsettled = [], {}, ""
         for title, column, unit in columns:
             kept = [x * unit for x in column[start:]]
             mean, error = _mean(kept, interval)
+            if last.ensemble == "NPT" and title == "pressure" and error is not None:
+                away = abs(mean.value - (last.pressure or 0.0))
+                if away > 4 * error.value:
+                    # The barostat sets this mean. A small error far from it is misleading.
+                    unsettled = f"{mean.value:.3g} MPa instead of {last.pressure:.3g} MPa"
+                    error = None
+            if unsettled and title == "density":
+                error = None
             values.append((title, mean, error))
-            if error is None:
+            if error is None and not unsettled:
                 unresolved[title] = kept
         notes = [f"{run.methods}. {run.version}"]
+        if unsettled:
+            notes.append(
+                f"WARNING: the box has not settled. Its mean pressure is {unsettled}, so "
+                "pressure and density carry no error. Run longer"
+            )
+        if shape := _solute_end(directory):
+            notes.append(shape)
         if run.checks:
             # The engine counts pairs of the tail in its own way. That part is known.
             def gap(x: _md.Check) -> float:
@@ -1613,6 +1628,18 @@ def _advice(series: Sequence[Sequence[Quantity]], interval: Quantity, kept: floa
     if needed == _MIN_SAMPLES:
         return f"Run at least {time:g} ps, which keeps {_MIN_SAMPLES} samples"
     return f"Run about {time:g} ps"
+
+
+def _solute_end(folder: Path) -> str:
+    """Say how far a protein or a large molecule has moved at the end."""
+    path = folder / "solute.csv"
+    if not path.is_file():
+        return ""
+    row = path.read_text(encoding="ascii").splitlines()[-1].split(",")
+    return (
+        f"at {row[2]} ps of the last stage the RMSD from the start is {float(row[3]):.3f} nm "
+        f"and the radius of gyration {float(row[4]):.3f} nm. See solute.csv"
+    )
 
 
 def _numbered(parent: Path) -> Path:

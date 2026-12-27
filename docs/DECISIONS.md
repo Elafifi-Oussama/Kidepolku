@@ -188,3 +188,7 @@ AM1-BCC charges are calculated after a relaxation in vacuum. A zwitterion can lo
 ## 34. Subtract what is known instead of allowing for it
 
 LAMMPS, OpenMM and GROMACS count the pairs of equal atoms in the tail correction in three ways. The allowance covered the largest possible difference, which was 1440 kJ/mol for a protein with a single atom of one type. The check could not find a wrong parameter any more. The count of each engine is now calculated, and only rounding is allowed.
+
+## 35. Check the end of a run as well
+
+An independent reviewer planted mistakes in the translated files. The energy of the starting structure missed many of them: most torsions of a small molecule start at their minimum and have no energy, masses and fixed distances never have one, and the stages have input files of their own. A structure whose atoms are moved by up to 0.01 nm shows the torsions. The masses are read back from the files. After the run the independent program calculates the last frame, where everything has moved, with the input that really ran. In 90 short runs of water the difference stayed below 0.007 kJ/mol for each atom, which is the error of the mesh. Twice that is allowed. Ten times the allowance stops the study, less is a warning that no result hides.

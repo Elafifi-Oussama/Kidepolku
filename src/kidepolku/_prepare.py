@@ -217,6 +217,16 @@ class Medium:
     cores: int = 1
 
 
+def _heading(found: Mapping[str, Any]) -> str:
+    """Name a structure by its identifier. The titles of the PDB are long and alike."""
+    title = " ".join(found["title"].split())[:120]
+    known = found["source"]["id"]
+    named = (
+        found["kind"] == "protein" and known and known.casefold() not in title.casefold()
+    )
+    return f"{Path(known).stem}: {title}" if named else title
+
+
 def compose(found: Mapping[str, Any], medium: Medium) -> str:
     """Write a complete study for one record. Every added ion is visible in the text."""
     check_record(found)
@@ -225,7 +235,7 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
     m = medium
     where = found["source"]
     out = [
-        f"# {' '.join(found['title'].split())[:120]}",
+        f"# {_heading(found)}",
         f"# From {where['database']} {where['id']}. Every change is listed in "
         f"{found['name']}.preparation.json",
         "study: simulation",
@@ -246,6 +256,12 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
         ions = {k: v + pairs for k, v in ions.items()}
     if any(ions.values()) and m.water is None:
         raise PreparationError("Ions have parameters for water only. Choose a water model.")
+    own = any("model:" in x for i in found["molecules"] for x in i["lines"])
+    if m.water == "SPC" and (own or any(ions.values())):
+        raise PreparationError(
+            "The ions have parameters for TIP3P and SPC/E water, not for SPC. Choose one of "
+            "these waters, or no salt and an uncharged molecule."
+        )
     for ion, count in ions.items():
         if count:
             label = ion if ion not in counts else f"added-{ion}"
