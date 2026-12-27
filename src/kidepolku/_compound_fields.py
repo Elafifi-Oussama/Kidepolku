@@ -136,7 +136,7 @@ def explain(desk: Desk, part: Part, text: str, smiles: str, wanted: str) -> None
             f"{wanted} has no {kind} parameters for the atoms {atoms} in {part.name}.",
             "Try another version in forcefield, or choose a compound without this group.",
         )
-    elif "NaN" in text:
+    elif "NaN" in text or "gives no number" in text:
         desk.error(
             f"Gasteiger has no charges for an atom type in {part.name}, for example phosphorus "
             "or sulfur with six bonds.",

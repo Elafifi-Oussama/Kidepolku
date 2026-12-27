@@ -264,7 +264,9 @@ Each run gets a new numbered folder.
 | `ENGINE/translation.json` | commands and ledger |
 | `ENGINE/verification.json` | energy terms of engine and reference |
 | `ENGINE/series.csv` | temperature, pressure, energies, volume and density |
-| `ENGINE/trajectory.xyz` | whole molecules in ångström |
+| `ENGINE/trajectory.xyz` | whole molecules in ångström. Above 200 MB only the solute is kept, in `solute.xyz` |
+| `ENGINE/solute.csv` | RMSD from the start and radius of gyration of a protein or a large molecule, in nm |
+| `ENGINE/start.pdb` | the starting box with residue names, for any viewer |
 | `ENGINE/rdf.csv` | the pair named by `rdf` |
 | `ENGINE/provenance.json` | versions, methods and SHA-256 of all files |
 | native files | exactly as the engine wrote them |
@@ -313,7 +315,7 @@ its own folder, so add them with **Add file**.
 
 - Boxes are rectangular. There are no virtual sites, so no TIP4P. Polarizable,
   reactive and other potentials can only be reached with native lines.
-- Up to 20 000 atoms the starting energy is verified. Larger systems run with
+- Up to 100 000 atoms the starting energy is verified. Larger systems run with
   a warning.
 - One computer with threads. No GPU and no MPI launch.
 - Restarting a stopped run is not supported.

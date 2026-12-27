@@ -324,7 +324,7 @@ const StudioLanguage = (() => {
       table.append(top);
       for (const c of checks) {
         const row = node("tr");
-        row.append(node("th", c.term), raw("td", c.engine.toFixed(4)), raw("td", c.reference.toFixed(4)), raw("td", c.tolerance.toFixed(4)));
+        row.append(node("th", c.term), raw("td", c.engine.toFixed(4)), raw("td", (c.reference + (c.expected || 0)).toFixed(4)), raw("td", c.tolerance.toFixed(4)));
         table.append(row);
       }
       const scroll = node("div", "", "fluid-table");

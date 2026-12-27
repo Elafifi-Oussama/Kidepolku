@@ -105,7 +105,8 @@ def test_the_three_engines_agree_about_a_prepared_record(
     for engine, rows in checks.items():
         assert rows, engine
         for row in rows:
-            assert abs(row["engine"] - row["reference"]) <= row["tolerance"], (engine, row)
+            gap = row["engine"] - row["reference"] - row["expected"]
+            assert abs(gap) <= row["tolerance"], (engine, row)
 
 
 def test_salt_is_added_as_visible_ions(desk: Simulate) -> None:

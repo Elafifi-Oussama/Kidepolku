@@ -31,9 +31,14 @@ MEDIUM = dict(
 )
 
 
+@pytest.fixture(autouse=True)
+def no_estimates(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("kidepolku.studio._simulate._estimates", lambda setup, names: [])
+
+
 @dataclass
 class Stand:
-    """Stand in for LanguageStudies until the study language knows the new words."""
+    """Stand in for LanguageStudies, so these tests need no force field and no engine."""
 
     files: Path
     texts: list[str] = field(default_factory=list)

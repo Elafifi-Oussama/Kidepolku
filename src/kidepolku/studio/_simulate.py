@@ -7,12 +7,11 @@ import math
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
-from importlib import import_module
-from importlib.util import find_spec
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from .._estimate import estimate
 from .._prepare import PreparationError, Prepared, compose
 from .._records import (
     Given,
@@ -24,6 +23,7 @@ from .._records import (
     from_smiles,
     surroundings,
 )
+from .._setup import Setup
 from ..bio import BioError
 from ..study import FLUID
 from ._language import LanguageStudies
@@ -221,10 +221,7 @@ def _choices(data: object) -> Data:
     return dict(data)
 
 
-def _estimates(setup: Any, engines: tuple[str, ...]) -> list[Data]:
-    """Give a rough time for each engine, or nothing without a measured law."""
-    if find_spec("kidepolku._estimate") is None:
-        return []
-    estimate = import_module("kidepolku._estimate").estimate
+def _estimates(setup: Setup, engines: tuple[str, ...]) -> list[Data]:
+    """Give a rough time for each engine on this computer."""
     rows = [estimate(setup, name) for name in engines]
     return [dict(engine=r.engine, seconds=r.seconds, memory_mb=r.memory_mb) for r in rows]

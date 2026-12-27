@@ -963,10 +963,14 @@ class Study:
                 unresolved[title] = kept
         notes = [f"{run.methods}. {run.version}"]
         if run.checks:
-            worst = max(run.checks, key=lambda x: abs(x.engine - x.reference))
+            # The engine counts pairs of the tail in its own way. That part is known.
+            def gap(x: _md.Check) -> float:
+                return abs(x.engine - x.reference - x.expected)
+
+            worst = max(run.checks, key=gap)
             notes.append(
                 "starting energy verified term by term, largest difference "
-                f"{abs(worst.engine - worst.reference):.2g} kJ/mol ({worst.term})"
+                f"{gap(worst):.2g} kJ/mol ({worst.term})"
             )
         else:
             notes.append("NOT verified, the box is too large for the reference energy")

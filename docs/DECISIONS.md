@@ -119,7 +119,7 @@ The text becomes a `Setup` that belongs to no engine. Each engine has one transl
 
 ## 19. Verify every translation with energies from another program
 
-Comparing two engines cannot show which one is wrong, and a single engine cannot show anything. A small double-precision program therefore computes the starting energy of every run by term. The check uses a finer Coulomb mesh than the run, so it tests the translation and not the mesh. It is cheap up to 20 000 atoms. For molecules the nuclear repulsion and the counts of functions and electrons play this role, because they can be worked out without an engine.
+Comparing two engines cannot show which one is wrong, and a single engine cannot show anything. A small double-precision program therefore computes the starting energy of every run by term. The check uses a finer Coulomb mesh than the run, so it tests the translation and not the mesh. It is cheap up to 100 000 atoms. For molecules the nuclear repulsion and the counts of functions and electrons play this role, because they can be worked out without an engine.
 
 ## 20. Refuse instead of replacing
 
