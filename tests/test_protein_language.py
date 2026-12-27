@@ -57,7 +57,7 @@ def test_chains_stay_in_one_assembly(two: Setup) -> None:
 def test_check_describes_the_protein(crambin: Study) -> None:
     report = str(crambin.check())
     (line,) = [x for x in report.splitlines() if x.startswith("[OK] protein:")]
-    assert "1 chain (A), 46 residues, 3 disulfide bonds, charge +0 e" in line
+    assert "1 chain (A), 46 residues, 3 disulfide bonds, charge 0 e" in line
     assert "crambin.pdb" in report and "ff14SB" in report
     report = str(Study.parse(TWO, DATA).check())
     assert "2 chains (A, B), 6 residues, no disulfide bond, charge +1 e" in report

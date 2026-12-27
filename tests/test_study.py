@@ -335,3 +335,12 @@ def test_translate_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     with patch.object(sys, "argv", ["kidepolku", "words", "cutof"]):
         assert main() == 2
     assert "Did you mean cutoff" in capsys.readouterr().err
+
+
+def test_first_comment_names_the_saved_study(tmp_path: Path) -> None:
+    text = "# Ethanol in water\n" + TEMPLATES["energy"].split("\n", 1)[1]
+    study = Study.parse(text)
+    assert study.title == "Ethanol in water"
+    assert "Ethanol" not in study.text()
+    assert Study.parse(study.text()).title == ""
+    assert Study.parse(TEMPLATES["energy"]).title == ""

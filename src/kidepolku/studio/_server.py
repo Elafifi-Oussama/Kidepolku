@@ -596,12 +596,14 @@ class _Handler(BaseHTTPRequestHandler):
             "/api/language-check",
             "/api/language-translate",
             "/api/language-effects",
+            "/api/simulate-review",
         ):
             limit = 196608
         elif self.path in (
             "/api/analyze",
             "/api/prepare-protein",
             "/api/language-file",
+            "/api/simulate-open",
         ):
             limit = 6 * 1024**2
         length = self.headers.get("Content-Length", "")

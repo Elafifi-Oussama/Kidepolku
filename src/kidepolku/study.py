@@ -313,6 +313,7 @@ class Study:
         self._electrons: _electrons.Electrons | None = None
         self._shape: Molecule | None = geometry
         self.tools: tuple[_tools.Request, ...] = ()
+        self.title = ""
         if blocks and self.kind != "simulation":
             raise StudyError(
                 f"Line {blocks[0].line}: a {self.kind} study has no {blocks[0].word} block. "
@@ -513,12 +514,19 @@ class Study:
                 path = local_file(name, folder, key)
                 if folder and path.suffix:
                     words[key] = str(path)
-        return cls(
+        study = cls(
             geometry=Molecule(atoms) if atoms else None,
             blocks=tuple(parts),
             folder=folder,
             **words,
         )
+        # A comment in the first line names the study. Lists of results show it. The comment
+        # of a template says nothing about the study that was made from it.
+        first = text.lstrip("\ufeff").splitlines()[:1]
+        known = {template.splitlines()[0] for template in TEMPLATES.values()}
+        if first and first[0].startswith("# ") and first[0].rstrip() not in known:
+            study.title = " ".join(first[0][2:].split())
+        return study
 
     def text(self) -> str:
         """Write every resolved word, so defaults are visible and can be shared."""
@@ -800,7 +808,8 @@ class Study:
         names = self.engines()
         parent = Path(output) if output is not None else Path(f"{self.kind}-runs")
         root = _numbered(parent)
-        self.save(root / "request.study")
+        with (root / "request.study").open("x", encoding="utf-8", newline="\n") as out:
+            out.write((f"# {self.title}\n" if self.title else "") + self.text())
         for name in self._inputs():
             shutil.copyfile((self.folder or Path()) / name, root / name)
         exact = reference(self.setup()) if self.kind == "simulation" else None
@@ -1374,7 +1383,8 @@ def _describe(kind: Species, chains: tuple[str, ...]) -> str:
         f"{kind.name}: {len(chains)} {'chain' if len(chains) == 1 else 'chains'}"
         f"{f' ({names})' if names else ''}, {residues} residues, "
         f"{bridges or 'no'} disulfide {'bond' if bridges < 2 else 'bonds'}, "
-        f"charge {round(kind.charge):+d} e."
+        f"charge "
+        f"{f'{round(kind.charge):+d}' if round(kind.charge) else '0'} e."
     )
 
 
