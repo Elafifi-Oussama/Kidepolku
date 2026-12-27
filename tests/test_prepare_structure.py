@@ -433,7 +433,13 @@ def test_a_predicted_model_is_called_predicted() -> None:
     item = prepare(edited("1UBQ", confidence), "AF.pdb")
     assert item.record["source"]["origin"] == "predicted"
     assert "A:73-76" in problems(item, "warning")
-    assert "predicted" in item.record["title"].casefold() + problems(item, "warning")
+    assert "predict" in item.record["title"].casefold()
+    assert b"THEORETICAL MODEL" in pdb_of(item)
+    # The caller knows the origin when the file has no header.
+    bare = edited("1UBQ", lambda x: x if x[:4] == "ATOM" else None)
+    source = {"database": "AlphaFold DB", "id": "P0CG48", "origin": "predicted"}
+    said = prepare(bare, "x.pdb", source=source).record
+    assert said["title"].startswith("Predicted model") and said["source"]["id"] == "P0CG48"
 
 
 def test_several_models_offer_a_choice() -> None:
@@ -446,6 +452,13 @@ def test_several_models_offer_a_choice() -> None:
     assert first.record["choices"]["model"] == 1 and "model 1" in subjects(first, "chosen")
     one, two = rows(pdb_of(first)), rows(pdb_of(second))
     assert all(two[k][0] - one[k][0] == pytest.approx(1) for k in one)
+
+
+def test_too_many_atoms_for_the_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    for limit in (1000, 1231):  # Before and after the hydrogens are counted.
+        monkeypatch.setattr("kidepolku._structure_finish.MAX_ATOMS", limit)
+        item = prepare(deposited("1UBQ"), "1UBQ.pdb")
+        assert not item.ok and str(limit) in problems(item, "error")
 
 
 def test_dna_is_removed_and_said() -> None:
@@ -531,10 +544,10 @@ def test_two_acids_that_share_a_proton() -> None:
     assert "ASP A:25: neutral aspartic acid" in subjects(item, "assigned")
 
 
-def split_crambin(line: str) -> str:
-    """Call everything after residue 32 chain B, and break the peptide bond there."""
+def split_crambin(line: str, last: int = 36) -> str | None:
+    """Make two chains of one, with a disulfide between them. Leave out a few residues."""
     if line[:4] == "ATOM" and int(line[22:26]) > 32:
-        return f"{line[:21]}B{line[22:]}"
+        return f"{line[:21]}B{line[22:]}" if int(line[22:26]) > last else None
     # The header would still describe one chain.
     return line if line[:6] not in ("SSBOND", "SEQRES", "REMARK") else ""
 
@@ -547,6 +560,9 @@ def test_a_disulfide_between_chains() -> None:
     alone = prepare(data, "two.pdb", choices={"chains": ["A"]})
     assert alone.ok and "CYS B:40" in problems(alone, "warning")
     assert sum(b[0].name == b[1].name == "SG" for b in _bonds(alone)) == 2
+    # Two letters for one unbroken chain would put an oxygen on top of a nitrogen.
+    whole = prepare(edited("1CRN", lambda x: split_crambin(x, 32)), "two.pdb")
+    assert "C of CYS A:32 and N of ILE B:33" in problems(whole, "error")
 
 
 def test_other_bonds_between_residues_are_refused() -> None:
@@ -572,6 +588,23 @@ def test_a_bonded_sugar_is_mentioned() -> None:
     data = edited("1UBQ", lambda line: f"{line}\n{sugar}" if line[:3] == "TER" else line)
     item = prepare(data, "sugar.pdb")
     assert "NAG A:100 was bonded to ASN A:60" in problems(item, "warning")
+
+
+def test_a_closed_ring_strains_the_plain_residue() -> None:
+    """Pyroglutamate closes a ring that glutamate does not have."""
+    place = rows(deposited("1UBQ"))
+    x, y, z = place["A  34", "N"]
+
+    def close(line: str) -> str | None:
+        line = line.replace("GLU A  34", "PCA A  34")
+        if line[:4] == "ATOM" and line[22:26] == "  34" and line[12:16].strip() == "OE2":
+            return None
+        if line[:4] == "ATOM" and line[22:26] == "  34" and line[12:16].strip() == "CD":
+            return f"{line[:30]}{x + 0.8:8.3f}{y - 0.8:8.3f}{z + 0.8:8.3f}{line[54:]}"
+        return line
+
+    item = prepare(edited("1UBQ", close), "ring.pdb", choices=MSE)
+    assert "N and CD of GLU A:34" in problems(item, "warning")
 
 
 def test_a_mirrored_residue_is_mentioned() -> None:

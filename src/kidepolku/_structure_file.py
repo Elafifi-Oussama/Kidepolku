@@ -271,7 +271,7 @@ def _tag(chain: str, number: str) -> str:
 
 def _predicted(title: str, method: str) -> bool:
     """Recognise a model that was computed from a sequence, whoever wrote the file."""
-    if "THEORETICAL MODEL" in method.upper():
+    if "THEORETICAL" in method.upper() or "PREDICT" in method.upper():
         return True
     said = r"\b(ALPHAFOLD|ESMFOLD|ROSETTAFOLD|COLABFOLD|OPENFOLD)\b.*\bPREDICTION\b"
     return not method and re.search(said, title.upper()) is not None
