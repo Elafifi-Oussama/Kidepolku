@@ -11,7 +11,15 @@ from typing import Any
 
 from ._build import WATER_MODELS
 from ._pack import side_for
-from ._prepare import COMPOUNDS, STRUCTURES, Medium, PreparationError, Prepared, prepare
+from ._prepare import (
+    COMPOUNDS,
+    STRUCTURES,
+    Medium,
+    PreparationError,
+    Prepared,
+    compose,
+    prepare,
+)
 from .bio import BioError, Protein
 from .bio._cache import Asset
 from .bio.search import CompoundMatch, compound
@@ -258,3 +266,17 @@ def fits(record: Mapping[str, Any], medium: Medium) -> None:
             f"padding: a box of {side:.0f} nm holds about {side**3 * _CROWD:.2g} atoms. That is "
             "more than the memory of a workstation. Use a smaller value."
         )
+
+
+def study_text(record: Mapping[str, Any], medium: Medium) -> str:
+    """Write the study of a record.
+
+    padding belongs to one molecule of more than three atoms. Carbon dioxide, dissolved ions
+    and salts of two molecules get the same edge as a box.
+    """
+    text = compose(record, medium)
+    large = [m for m in record["molecules"] if m["atoms"] > 3]
+    if sum(m["count"] for m in large) == 1:
+        return text
+    side = side_for(record["extent_nm"], medium.padding)
+    return text.replace(f"padding: {medium.padding:g} nm\n", f"box: {side:.4g} nm\n")

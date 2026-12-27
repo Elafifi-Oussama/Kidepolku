@@ -23,7 +23,7 @@ def openff() -> None:
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr("kidepolku._compound_fields.shutil.which", lambda name: None)
+    monkeypatch.setattr("kidepolku._compound_fields.amber_tools", lambda: False)
     monkeypatch.chdir(tmp_path)
 
 

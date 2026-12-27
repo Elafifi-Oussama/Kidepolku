@@ -44,7 +44,7 @@ CASES = [
 
 @pytest.fixture
 def desk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Simulate:
-    monkeypatch.setattr("kidepolku._compound_fields.shutil.which", lambda name: None)
+    monkeypatch.setattr("kidepolku._compound_fields.amber_tools", lambda: False)
     return Simulate(LanguageStudies(tmp_path, True), tmp_path / "cache", True)
 
 
@@ -80,6 +80,23 @@ def test_a_record_becomes_a_study_without_errors(
 def test_salt_is_added_as_visible_ions(desk: Simulate) -> None:
     text = study(desk, 517045, {}, salt=0.15)["text"]
     assert "molecule added-sodium: " in text and "molecule chloride: " in text
+
+
+@pytest.mark.parametrize(
+    ("smiles", "name"),
+    [
+        ("O=C=O", "Carbon dioxide"),
+        ("[K+].[Br-]", "Potassium bromide"),
+        ("CC(=O)[O-].[NH4+]", "Ammonium acetate"),
+    ],
+)
+def test_other_solutions_get_a_box(desk: Simulate, smiles: str, name: str) -> None:
+    source = dict(database="SMILES", smiles=smiles, name=name)
+    found = desk.dispatch("simulate-open", dict(source=source), {})
+    assert found["ok"], found["record"]["problems"]
+    done = desk.dispatch("simulate-study", dict(ticket=found["ticket"], medium=MEDIUM), {})
+    assert "\nbox: " in done["text"] and min(done["box_nm"]) >= 2.0
+    assert [f for f in done["check"]["findings"] if f["severity"] == "error"] == []
 
 
 def test_cisplatin_never_becomes_a_study(desk: Simulate) -> None:

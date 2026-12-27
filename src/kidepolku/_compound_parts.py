@@ -161,21 +161,17 @@ def choose(desk: Desk, parts: list[Part]) -> list[Part]:
     return kept
 
 
-def enough(desk: Desk, parts: Sequence[Part]) -> None:
-    """The box of a study is built around one larger molecule."""
+def several(desk: Desk, parts: Sequence[Part]) -> None:
+    """Say what a box with several molecules of one record is, and what it is not."""
     heavy = [p for p in parts if p.role == "molecule"]
-    if not heavy and parts and not desk.blocked:
-        desk.error(
-            "Only ions are left. The box of a study is built around a molecule.",
-            "Write the ions in a study with a box of your size, for example box: 3 nm.",
-        )
     if sum(p.count for p in heavy) > 1:
-        names = ", ".join(f"{p.count} {p.name}" for p in heavy)
-        desk.error(
-            f"The record holds several molecules: {names}. The box is built around one.",
-            "Choose one of them in components. Its charge is balanced with sodium or chloride. "
-            "For a mixture or an ionic liquid write every molecule with its count and a density "
-            "in the language editor.",
+        names = " and ".join(f"{p.count} {p.name}" for p in heavy)
+        desk.warn(
+            f"One unit of the record is placed in the box: {names}. In water that is a "
+            "solution, not the pure liquid or the crystal.",
+            "For the pure liquid, such as an ionic liquid, write every molecule with its count "
+            "and a density in the language editor. To simulate one part alone, choose it in "
+            "components.",
         )
 
 

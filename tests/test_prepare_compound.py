@@ -268,19 +268,32 @@ def test_equal_parts_are_counted_and_reduced() -> None:
 
 
 @openff
-def test_two_larger_parts_need_a_choice() -> None:
+def test_two_larger_parts_go_together_or_one_by_one() -> None:
     text = "Cn1c(=O)c2c(ncn2C)n(C)c1=O.OC(=O)CC(O)(CC(=O)O)C(=O)O"
-    found = smiles(text, "Caffeine citrate", **FAST)
-    assert not found.ok and "components" in errors(found)
-    names = [v[0] for v in option(found, "components")["values"]]
-    assert names == ["caffeine", "C6H8O7"]
-    one = smiles(text, "Caffeine citrate", components=names[:1], **FAST)
-    assert one.ok and lines(one)[names[0]][0] == 1
+    both = smiles(text, "Caffeine citrate", **FAST)
+    assert both.ok and list(lines(both)) == ["caffeine", "C6H8O7"]
+    assert "solution" in warnings(both) and "components" in warnings(both)
+    one = smiles(text, "Caffeine citrate", components=["caffeine"], **FAST)
+    assert one.ok and list(lines(one)) == ["caffeine"]
+    other = smiles(text, "Caffeine citrate", components=["C6H8O7"], **FAST)
+    # Side by side they need the sum of both widths.
+    widths = one.record["extent_nm"] + other.record["extent_nm"]
+    assert both.record["extent_nm"] == pytest.approx(widths)
 
 
-def test_an_ionic_liquid_gets_the_way_to_a_mixture() -> None:
-    text = errors(smiles("CCCCn1cc[n+](C)c1.F[P-](F)(F)(F)(F)F", "[BMIM][PF6]", **FAST))
-    assert "density" in text and "language editor" in text
+@openff
+def test_an_ionic_liquid_gets_the_way_to_the_pure_liquid() -> None:
+    found = smiles(
+        "CCCCn1cc[n+](C)c1.O=S(=O)([N-]S(=O)(=O)C(F)(F)F)C(F)(F)F", "[BMIM][TFSI]", **FAST
+    )
+    assert found.ok and sum(m["charge"] for m in found.record["molecules"]) == 0
+    assert "density" in warnings(found) and "language editor" in warnings(found)
+
+
+@openff
+def test_an_atom_without_gasteiger_charge_is_explained() -> None:
+    text = errors(smiles("F[P-](F)(F)(F)(F)F", "Hexafluorophosphate", **FAST))
+    assert "six bonds" in text and "NaN" not in text
 
 
 def test_a_free_proton_is_named() -> None:
@@ -295,8 +308,14 @@ def test_xenon_has_a_parameter_of_its_own_and_argon_has_none() -> None:
     assert not argon.ok and "argon (Ar)" in errors(argon)
 
 
-def test_ions_alone_are_explained() -> None:
-    assert "box" in errors(smiles("[Na+].[Cl-]", "Sodium chloride"))
+@openff
+def test_ions_alone_are_a_solution_too() -> None:
+    found = smiles("[Na+].[Cl-]", "Sodium chloride")
+    assert found.ok and set(lines(found)) == {"sodium", "chloride"}
+    assert found.record["extent_nm"] == 0
+
+
+def test_water_itself_is_explained() -> None:
     assert "model: TIP3P" in errors(smiles("O", "Water"))
 
 

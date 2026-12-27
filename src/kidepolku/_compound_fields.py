@@ -14,9 +14,11 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
-from ._blocks import StudyError, blocks, number_lines
+from ._blocks import blocks, number_lines
+from ._build import species
 from ._compound_parts import Part
 from ._compound_read import COVERED, Desk, elements, named
+from ._electrons import basis_set
 from ._setup import Species
 
 _FIELD = "openff-2.2.1"
@@ -51,16 +53,20 @@ def _fields() -> list[str]:
     ) or [_FIELD]
 
 
+def amber_tools() -> bool:
+    """Report the two programs that AM1-BCC needs."""
+    return bool(shutil.which("antechamber") and shutil.which("sqm"))
+
+
 @lru_cache(maxsize=64)
 def _species(lines: tuple[str, ...], sdf: bytes | None) -> Species:
     """Build the parameters with the same call as a study. AM1-BCC is slow, so remember them."""
-    build = import_module("kidepolku._build")
     text = "molecule molecule: 1\n" + "".join(f"  {line}\n" for line in lines)
     (block,) = blocks(number_lines(text))
     with tempfile.TemporaryDirectory() as folder:
         if sdf is not None:
             (Path(folder) / "molecule.sdf").write_bytes(sdf)
-        found: Species = build.species(block, Path(folder), _SEED)[0]
+        found: Species = species(block, Path(folder), _SEED, ())[0]
     return found
 
 
@@ -70,7 +76,7 @@ def assign(lines: Sequence[str], sdf: bytes | None) -> Species | str:
         lines = ["file: molecule.sdf", *lines[1:]]
     try:
         return _species(tuple(lines), sdf)
-    except StudyError as exc:
+    except ValueError as exc:
         return str(exc)
 
 
@@ -129,7 +135,7 @@ def _proton_moves(sdf: bytes, charge: int) -> bool:
 def explain(desk: Desk, part: Part, text: str, smiles: str, wanted: str) -> None:
     """Turn a message of OpenFF into the element or the group that has no parameters."""
     if missing := elements(part.mol) - COVERED:
-        shells = import_module("kidepolku._electrons").basis_set("def2-SVP", None)[1]
+        shells = basis_set("def2-SVP", None)[1]
         charge = import_module("rdkit.Chem").GetFormalCharge(part.mol)
         fix = (
             "Choose a compound without it. The program xtb (GFN2-xTB) covers it and can be "
@@ -157,6 +163,13 @@ def explain(desk: Desk, part: Part, text: str, smiles: str, wanted: str) -> None
         desk.error(
             f"{wanted} has no {kind} parameters for the atoms {atoms} in {part.name}.",
             "Try another version in forcefield, or choose a compound without this group.",
+        )
+    elif "NaN" in text:
+        desk.error(
+            f"Gasteiger has no charges for an atom type in {part.name}, for example phosphorus "
+            "or sulfur with six bonds.",
+            "Choose AM1-BCC in charges if it is offered, or another compound. For an ionic "
+            "liquid acetate, triflate or TFSI work.",
         )
     elif "constraint with no distance" in text:
         desk.error(
@@ -192,7 +205,7 @@ def partial_charges(
         "Linux only. Gasteiger charges work everywhere and are good for a first try."
     )
     default, reason = "Gasteiger", "AmberTools was not found, which AM1-BCC charges need"
-    ready = bool(shutil.which("antechamber") and shutil.which("sqm"))
+    ready = amber_tools()
     atoms = max(mol.GetNumAtoms() for _, _, mol in molecules)
     if ready:
         values.insert(0, ["AM1-BCC", "AM1-BCC, made for OpenFF"])

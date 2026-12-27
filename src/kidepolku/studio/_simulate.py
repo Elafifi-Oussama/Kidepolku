@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from .._prepare import PreparationError, Prepared, compose
+from .._prepare import PreparationError, Prepared
 from .._records import (
     Given,
     fits,
@@ -22,6 +22,7 @@ from .._records import (
     from_pubchem,
     from_rcsb,
     from_smiles,
+    study_text,
     surroundings,
 )
 from ..bio import BioError
@@ -137,7 +138,7 @@ class Simulate:
         medium = surroundings(given)
         fits(item.found.record, medium)
         found = self._save(item)
-        text = compose(found.record, medium)
+        text = study_text(found.record, medium)
         study = self.language._read(text)
         check = self.language._check(study)
         setup = study.setup()

@@ -78,7 +78,6 @@ def _study(args: argparse.Namespace) -> int:
 def _prepare(args: argparse.Namespace) -> int:
     """Review one record, save its files and write its study."""
     from . import _records as records
-    from ._prepare import compose
 
     try:
         medium = records.surroundings(
@@ -103,7 +102,7 @@ def _prepare(args: argparse.Namespace) -> int:
         path = args.output / f"{name}.study"
         if args.study:
             records.fits(found.record, medium)
-            text = compose(found.record, medium)
+            text = records.study_text(found.record, medium)
             if path.exists() and path.read_text(encoding="utf-8") != text:
                 raise ValueError(f"{path} already exists with other content. Use --name.")
         saved = found.save(args.output)

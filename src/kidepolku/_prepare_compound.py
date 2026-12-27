@@ -8,8 +8,9 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
+from ._build import WEIGHTS
 from ._compound_fields import QUICK, assign, explain, field_of, partial_charges, sdf_record
-from ._compound_parts import LARGE, Part, choose, enough, protons, split, stereo
+from ._compound_parts import LARGE, Part, choose, protons, several, split, stereo
 from ._compound_read import IONS, Data, Desk, read, refusals, short_name
 from ._pack import extent
 from ._prepare import PreparationError, Prepared, record
@@ -54,7 +55,7 @@ def review(
     if not desk.blocked:
         parts = choose(desk, split(mol, title, name))
         if not desk.blocked:
-            enough(desk, parts)
+            several(desk, parts)
             stereo(desk, parts)
             parts = protons(desk, parts, solid)
             rows, width = _rows(desk, parts, name, solid, files)
@@ -94,7 +95,6 @@ def _rows(
 ) -> tuple[list[Data], float]:
     """Write the molecule blocks and prove that a study accepts them."""
     chem = import_module("rdkit.Chem")
-    build = import_module("kidepolku._build")
     molecules: list[tuple[Part, str, Any]] = []
     for part in parts:
         if part.role != "molecule":
@@ -102,7 +102,7 @@ def _rows(
         smiles = "" if solid else chem.MolToSmiles(chem.RemoveHs(part.mol))
         shown = part.mol if solid else chem.AddHs(chem.MolFromSmiles(smiles))
         molecules.append((part, smiles, shown))
-    if desk.blocked or not molecules:
+    if desk.blocked:
         return [], 0.0
     for part, _, _ in molecules:
         if (heavy := part.mol.GetNumHeavyAtoms()) > LARGE:
@@ -112,8 +112,10 @@ def _rows(
                 "For a protein use its PDB or AlphaFold entry. Otherwise plan long runs from "
                 "several starting shapes.",
             )
-    field_name = field_of(desk)
-    charges = partial_charges(desk, molecules, field_name)
+    field_name = charges = ""
+    if molecules:
+        field_name = field_of(desk)
+        charges = partial_charges(desk, molecules, field_name)
     rows: list[Data] = []
     width = 0.0
     for part in parts:
@@ -123,7 +125,7 @@ def _rows(
             model = (
                 "TIP3P" if part.role == "water" else symbol + ("+" if charge > 0 else "-")
             )
-            mass = build.WEIGHTS[symbol] + (2 * build.WEIGHTS["H"] if not charge else 0)
+            mass = WEIGHTS[symbol] + (2 * WEIGHTS["H"] if not charge else 0)
             rows.append(
                 dict(
                     name=part.name,
@@ -156,7 +158,8 @@ def _rows(
             )
             continue
         files[file] = sdf if sdf is not None else sdf_record(shown, part.name, found.shape)
-        width = max(width, extent(found.shape))
+        # Several molecules lie side by side, so the box needs the sum of their widths.
+        width += part.count * extent(found.shape)
         rows.append(
             dict(
                 name=part.name,
@@ -167,7 +170,7 @@ def _rows(
                 mass=round(found.mass, 6),
             )
         )
-    if rows and not solid:
+    if molecules and not solid:
         desk.change(
             "predicted",
             "the starting shape",

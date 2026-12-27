@@ -52,7 +52,7 @@ class Stand:
 @pytest.fixture
 def desk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Simulate]:
     # AM1-BCC takes time and exists on Linux only. The dialog is the same without it.
-    monkeypatch.setattr("kidepolku._compound_fields.shutil.which", lambda name: None)
+    monkeypatch.setattr("kidepolku._compound_fields.amber_tools", lambda: False)
     with patch(_DOWNLOAD) as network:
         yield Simulate(Stand(tmp_path / "files"), tmp_path / "cache", True)  # type: ignore[arg-type]
         network.assert_not_called()
