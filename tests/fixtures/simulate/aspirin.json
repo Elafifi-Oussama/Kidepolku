@@ -1,0 +1,375 @@
+{
+ "source": {
+  "database": "PubChem",
+  "cid": 2244
+ },
+ "open": {
+  "ticket": "dddddddddddddddddddddddddddddddd",
+  "record": {
+   "format": "kidepolku-preparation-1",
+   "name": "aspirin",
+   "kind": "molecule",
+   "title": "Aspirin",
+   "source": {
+    "database": "PubChem",
+    "id": "CID 2244",
+    "url": "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
+    "fetched_at": "2026-12-27T02:10:00+00:00",
+    "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336",
+    "citation": null,
+    "origin": "calculated"
+   },
+   "atoms": {
+    "source": 13,
+    "prepared": 21
+   },
+   "changes": [
+    {
+     "what": "added",
+     "subject": "8 hydrogen atoms",
+     "reason": "The record lists heavy atoms only.",
+     "by": "program",
+     "setting": null
+    },
+    {
+     "what": "chosen",
+     "subject": "a 3D shape",
+     "reason": "One starting shape from RDKit, seed 42. It is not an experimental structure.",
+     "by": "program",
+     "setting": null
+    },
+    {
+     "what": "assigned",
+     "subject": "neutral carboxylic acid",
+     "reason": "Kept as in the record.",
+     "by": "program",
+     "setting": "protonation"
+    },
+    {
+     "what": "chosen",
+     "subject": "force field openff-2.2.1",
+     "reason": "For small organic molecules.",
+     "by": "program",
+     "setting": "forcefield"
+    },
+    {
+     "what": "assigned",
+     "subject": "AM1-BCC charges",
+     "reason": "OpenFF was fitted with them.",
+     "by": "program",
+     "setting": "charges"
+    }
+   ],
+   "options": [
+    {
+     "setting": "protonation",
+     "type": "one",
+     "label": "Protonation",
+     "help": "The form of acids and amines in water.",
+     "values": [
+      [
+       "as given",
+       "As in the record"
+      ],
+      [
+       "pH 7",
+       "pH 7 (simple rules)"
+      ]
+     ],
+     "value": "as given"
+    },
+    {
+     "setting": "forcefield",
+     "type": "one",
+     "label": "Force field",
+     "help": "OpenFF, for small organic molecules.",
+     "values": [
+      [
+       "openff-2.2.1",
+       "OpenFF 2.2.1"
+      ],
+      [
+       "openff-2.0.0",
+       "OpenFF 2.0.0"
+      ]
+     ],
+     "value": "openff-2.2.1"
+    },
+    {
+     "setting": "charges",
+     "type": "one",
+     "label": "Partial charges",
+     "help": "OpenFF was fitted with AM1-BCC.",
+     "values": [
+      [
+       "AM1-BCC",
+       "AM1-BCC"
+      ],
+      [
+       "Gasteiger",
+       "Gasteiger (faster, less exact)"
+      ]
+     ],
+     "value": "AM1-BCC"
+    }
+   ],
+   "choices": {
+    "protonation": "as given",
+    "forcefield": "openff-2.2.1",
+    "charges": "AM1-BCC"
+   },
+   "problems": [
+    {
+     "severity": "warning",
+     "message": "The carboxylic acid is neutral here. In water at pH 7 nearly all of it is charged (usual pKa 3 to 5).",
+     "fix": "Set 'Protonation' to pH 7."
+    }
+   ],
+   "molecules": [
+    {
+     "name": "aspirin",
+     "count": 1,
+     "lines": [
+      "smiles: CC(=O)Oc1ccccc1C(=O)O",
+      "forcefield: openff-2.2.1",
+      "charges: AM1-BCC"
+     ],
+     "charge": 0,
+     "atoms": 21,
+     "mass": 180.159
+    }
+   ],
+   "extent_nm": 0.834,
+   "files": {
+    "aspirin.original.smi": {
+     "bytes": 22,
+     "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336"
+    }
+   },
+   "tools": {
+    "RDKit": "2025.9.6",
+    "OpenFF": "0.19.1"
+   }
+  },
+  "ok": true,
+  "view": {
+   "format": "sdf",
+   "text": "\n     RDKit          3D\n\n 21 21  0  0  0  0  0  0  0  0999 V2000\n   -2.5960   -2.2696    0.0648 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7187   -1.1363   -0.3760 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.5694   -0.7889   -1.5405 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.1424   -0.5510    0.7460 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2349    0.4604    0.4178 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.6980    1.7768    0.5130 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.1642    2.8335    0.2273 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4846    2.5754   -0.1395 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9497    1.2583   -0.2153 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0950    0.1821    0.0702 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.5903   -1.2187    0.0199 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.9771   -2.2262    0.3208 O   0  0  0  0  0  0  0  0  0  0  0  0\n    2.8642   -1.3007   -0.4107 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0065   -2.7726   -0.8155 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.4223   -1.8851    0.6675 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0086   -2.9949    0.6336 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7266    1.9769    0.7996 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1930    3.8587    0.2884 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.1566    3.4003   -0.3651 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9861    1.0849   -0.4964 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.0487   -2.2633   -0.4100 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\n 13 21  1  0\nM  END\n$$$$\n"
+  }
+ },
+ "reviews": [
+  {
+   "choices": {
+    "protonation": "pH 7"
+   },
+   "answer": {
+    "ticket": "dddddddddddddddddddddddddddddddd",
+    "record": {
+     "format": "kidepolku-preparation-1",
+     "name": "aspirin",
+     "kind": "molecule",
+     "title": "Aspirin",
+     "source": {
+      "database": "PubChem",
+      "id": "CID 2244",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
+      "fetched_at": "2026-12-27T02:10:00+00:00",
+      "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336",
+      "citation": null,
+      "origin": "calculated"
+     },
+     "atoms": {
+      "source": 13,
+      "prepared": 20
+     },
+     "changes": [
+      {
+       "what": "added",
+       "subject": "7 hydrogen atoms",
+       "reason": "The record lists heavy atoms only.",
+       "by": "program",
+       "setting": null
+      },
+      {
+       "what": "chosen",
+       "subject": "a 3D shape",
+       "reason": "One starting shape from RDKit, seed 42. It is not an experimental structure.",
+       "by": "program",
+       "setting": null
+      },
+      {
+       "what": "assigned",
+       "subject": "carboxylate, charge -1",
+       "reason": "Usual pKa 3 to 5, so it has lost its proton at pH 7.",
+       "by": "researcher",
+       "setting": "protonation"
+      },
+      {
+       "what": "chosen",
+       "subject": "force field openff-2.2.1",
+       "reason": "For small organic molecules.",
+       "by": "program",
+       "setting": "forcefield"
+      },
+      {
+       "what": "assigned",
+       "subject": "AM1-BCC charges",
+       "reason": "OpenFF was fitted with them.",
+       "by": "program",
+       "setting": "charges"
+      }
+     ],
+     "options": [
+      {
+       "setting": "protonation",
+       "type": "one",
+       "label": "Protonation",
+       "help": "The form of acids and amines in water.",
+       "values": [
+        [
+         "as given",
+         "As in the record"
+        ],
+        [
+         "pH 7",
+         "pH 7 (simple rules)"
+        ]
+       ],
+       "value": "pH 7"
+      },
+      {
+       "setting": "forcefield",
+       "type": "one",
+       "label": "Force field",
+       "help": "OpenFF, for small organic molecules.",
+       "values": [
+        [
+         "openff-2.2.1",
+         "OpenFF 2.2.1"
+        ],
+        [
+         "openff-2.0.0",
+         "OpenFF 2.0.0"
+        ]
+       ],
+       "value": "openff-2.2.1"
+      },
+      {
+       "setting": "charges",
+       "type": "one",
+       "label": "Partial charges",
+       "help": "OpenFF was fitted with AM1-BCC.",
+       "values": [
+        [
+         "AM1-BCC",
+         "AM1-BCC"
+        ],
+        [
+         "Gasteiger",
+         "Gasteiger (faster, less exact)"
+        ]
+       ],
+       "value": "AM1-BCC"
+      }
+     ],
+     "choices": {
+      "protonation": "pH 7",
+      "forcefield": "openff-2.2.1",
+      "charges": "AM1-BCC"
+     },
+     "problems": [],
+     "molecules": [
+      {
+       "name": "aspirin",
+       "count": 1,
+       "lines": [
+        "smiles: CC(=O)Oc1ccccc1C(=O)[O-]",
+        "forcefield: openff-2.2.1",
+        "charges: AM1-BCC"
+       ],
+       "charge": -1,
+       "atoms": 20,
+       "mass": 179.151
+      }
+     ],
+     "extent_nm": 0.81,
+     "files": {
+      "aspirin.original.smi": {
+       "bytes": 22,
+       "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336"
+      }
+     },
+     "tools": {
+      "RDKit": "2025.9.6",
+      "OpenFF": "0.19.1"
+     }
+    },
+    "ok": true,
+    "view": {
+     "format": "sdf",
+     "text": "\n     RDKit          3D\n\n 20 20  0  0  0  0  0  0  0  0999 V2000\n    3.2532    0.8804    0.1941 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0689   -0.0407    0.1525 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0551   -1.1518    0.6746 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0994    0.5098   -0.6738 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1535   -0.0800   -0.4950 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4698   -1.1797   -1.3033 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7309   -1.7639   -1.2155 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.6748   -1.2381   -0.3366 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3559   -0.1280    0.4524 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0870    0.4805    0.3904 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7942    1.6877    1.2598 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.4184    2.0411    1.4145 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7960    2.2679    1.7901 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8687    0.7248   -0.6949 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8413    0.6694    1.0917 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9279    1.9226    0.2464 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.2711   -1.5770   -1.9890 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.9769   -2.6234   -1.8304 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.6621   -1.6833   -0.2601 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1029    0.2816    1.1320 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\nM  CHG  1  13  -1\nM  END\n$$$$\n"
+    }
+   }
+  }
+ ],
+ "study": {
+  "text": "# Aspirin\n# From PubChem CID 2244. Every change is listed in aspirin.preparation.json\nstudy: simulation\n\nmolecule aspirin: 1\n  smiles: CC(=O)Oc1ccccc1C(=O)O\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+  "check": {
+   "ticket": "cccccccccccccccccccccccccccccccc",
+   "text": "# Aspirin\n# From PubChem CID 2244. Every change is listed in aspirin.preparation.json\nstudy: simulation\n\nmolecule aspirin: 1\n  smiles: CC(=O)Oc1ccccc1C(=O)O\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+   "kind": "simulation",
+   "native": false,
+   "findings": [
+    {
+     "severity": "ok",
+     "message": "Units and words are complete.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The box is at least twice the cutoff.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The total charge is zero.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "Every molecule has parameters.",
+     "fix": ""
+    }
+   ],
+   "engines": [
+    "LAMMPS",
+    "OpenMM",
+    "GROMACS"
+   ],
+   "missing": []
+  },
+  "atoms": 2280,
+  "box_nm": [
+   2.834,
+   2.834,
+   2.834
+  ],
+  "estimates": [
+   {
+    "engine": "LAMMPS",
+    "seconds": 213.8,
+    "memory_mb": 100
+   },
+   {
+    "engine": "OpenMM",
+    "seconds": 77.0,
+    "memory_mb": 88
+   },
+   {
+    "engine": "GROMACS",
+    "seconds": 51.3,
+    "memory_mb": 34
+   }
+  ]
+ }
+}

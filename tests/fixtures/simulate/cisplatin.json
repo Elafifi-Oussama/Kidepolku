@@ -1,0 +1,56 @@
+{
+ "source": {
+  "database": "PubChem",
+  "cid": 5702198
+ },
+ "open": {
+  "ticket": "ffffffffffffffffffffffffffffffff",
+  "record": {
+   "format": "kidepolku-preparation-1",
+   "name": "cisplatin",
+   "kind": "molecule",
+   "title": "Cisplatin",
+   "source": {
+    "database": "PubChem",
+    "id": "CID 5702198",
+    "url": "https://pubchem.ncbi.nlm.nih.gov/compound/5702198",
+    "fetched_at": "2026-12-27T02:10:00+00:00",
+    "sha256": "075bb333f652937c0aac1c05b40c0eef02a851dc836740ac1bdca01bee43c112",
+    "citation": null,
+    "origin": "calculated"
+   },
+   "atoms": {
+    "source": 5
+   },
+   "changes": [],
+   "options": [],
+   "choices": {},
+   "problems": [
+    {
+     "severity": "error",
+     "message": "Platinum (Pt) has no parameters in openff-2.2.1, so its bonds cannot be simulated.",
+     "fix": "Calculate its geometry and energy with xTB in the workspace, or choose a molecule without a metal."
+    }
+   ],
+   "molecules": [],
+   "extent_nm": 0.6,
+   "files": {
+    "cisplatin.original.smi": {
+     "bytes": 13,
+     "sha256": "075bb333f652937c0aac1c05b40c0eef02a851dc836740ac1bdca01bee43c112"
+    }
+   },
+   "tools": {
+    "RDKit": "2025.9.6",
+    "OpenFF": "0.19.1"
+   }
+  },
+  "ok": false,
+  "view": {
+   "format": "sdf",
+   "text": ""
+  }
+ },
+ "reviews": [],
+ "study": null
+}

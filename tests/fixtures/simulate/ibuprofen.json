@@ -1,0 +1,349 @@
+{
+ "source": {
+  "database": "PubChem",
+  "cid": 3672
+ },
+ "open": {
+  "ticket": "99999999999999999999999999999999",
+  "record": {
+   "format": "kidepolku-preparation-1",
+   "name": "ibuprofen",
+   "kind": "molecule",
+   "title": "Ibuprofen",
+   "source": {
+    "database": "PubChem",
+    "id": "CID 3672",
+    "url": "https://pubchem.ncbi.nlm.nih.gov/compound/3672",
+    "fetched_at": "2026-12-27T02:10:00+00:00",
+    "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274",
+    "citation": null,
+    "origin": "calculated"
+   },
+   "atoms": {
+    "source": 15,
+    "prepared": 33
+   },
+   "changes": [
+    {
+     "what": "added",
+     "subject": "18 hydrogen atoms",
+     "reason": "The record lists heavy atoms only.",
+     "by": "program",
+     "setting": null
+    },
+    {
+     "what": "chosen",
+     "subject": "force field openff-2.2.1",
+     "reason": "For small organic molecules.",
+     "by": "program",
+     "setting": "forcefield"
+    },
+    {
+     "what": "assigned",
+     "subject": "AM1-BCC charges",
+     "reason": "OpenFF was fitted with them.",
+     "by": "program",
+     "setting": "charges"
+    }
+   ],
+   "options": [
+    {
+     "setting": "stereo",
+     "type": "one",
+     "label": "Isomer",
+     "help": "The record does not say which one.",
+     "values": [
+      [
+       "",
+       "choose"
+      ],
+      [
+       "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
+       "(R) CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+      ],
+      [
+       "CC(C)Cc1ccc([C@H](C)C(=O)O)cc1",
+       "(S) CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
+      ]
+     ],
+     "value": ""
+    },
+    {
+     "setting": "forcefield",
+     "type": "one",
+     "label": "Force field",
+     "help": "OpenFF, for small organic molecules.",
+     "values": [
+      [
+       "openff-2.2.1",
+       "OpenFF 2.2.1"
+      ],
+      [
+       "openff-2.0.0",
+       "OpenFF 2.0.0"
+      ]
+     ],
+     "value": "openff-2.2.1"
+    },
+    {
+     "setting": "charges",
+     "type": "one",
+     "label": "Partial charges",
+     "help": "OpenFF was fitted with AM1-BCC.",
+     "values": [
+      [
+       "AM1-BCC",
+       "AM1-BCC"
+      ],
+      [
+       "Gasteiger",
+       "Gasteiger (faster, less exact)"
+      ]
+     ],
+     "value": "AM1-BCC"
+    }
+   ],
+   "choices": {
+    "stereo": "",
+    "forcefield": "openff-2.2.1",
+    "charges": "AM1-BCC"
+   },
+   "problems": [
+    {
+     "severity": "error",
+     "message": "One centre has no given stereochemistry, so two different molecules fit this record.",
+     "fix": "Choose the isomer under 'Isomer'."
+    }
+   ],
+   "molecules": [],
+   "extent_nm": 1.229,
+   "files": {
+    "ibuprofen.original.smi": {
+     "bytes": 27,
+     "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274"
+    }
+   },
+   "tools": {
+    "RDKit": "2025.9.6",
+    "OpenFF": "0.19.1"
+   }
+  },
+  "ok": false,
+  "view": {
+   "format": "sdf",
+   "text": "\n     RDKit          3D\n\n 33 33  0  0  0  0  0  0  0  0999 V2000\n   -4.7223   -0.5937   -0.0963 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.2926   -0.0634   -0.2299 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.2135    1.3545    0.3419 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3120   -1.0244    0.4705 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8585   -0.7055    0.2147 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.0616   -0.1539    1.2235 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2826    0.1444    0.9850 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8629   -0.1044   -0.2672 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0606   -0.6609   -1.2745 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2841   -0.9575   -1.0363 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.3203    0.2221   -0.5548 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6134    1.7132   -0.3864 C   0  0  0  0  0  0  0  0  0  0  0  0\n    4.2969   -0.5799    0.2886 C   0  0  0  0  0  0  0  0  0  0  0  0\n    4.1498   -0.9950    1.4262 O   0  0  0  0  0  0  0  0  0  0  0  0\n    5.4727   -0.7833   -0.3475 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0250   -0.6615    0.9542 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.8102   -1.5911   -0.5401 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.4310    0.0631   -0.6117 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0546   -0.0123   -1.2999 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.2266    1.7970    0.1741 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.4111    1.3602    1.4192 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.9494    2.0078   -0.1393 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5074   -1.0352    1.5509 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.4921   -2.0526    0.1289 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4801    0.0479    2.2070 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8762    0.5619    1.7961 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4734   -0.8686   -2.2594 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8819   -1.3895   -1.8358 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.5204   -0.0441   -1.6018 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9371    2.3199   -0.9986 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.6410    1.9430   -0.6895 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.5062    2.0350    0.6556 H   0  0  0  0  0  0  0  0  0  0  0  0\n    6.0005   -1.2931    0.3031 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n  8 11  1  0\n 11 12  1  0\n 11 13  1  0\n 13 14  2  0\n 13 15  1  0\n 10  5  1  0\n  1 16  1  0\n  1 17  1  0\n  1 18  1  0\n  2 19  1  0\n  3 20  1  0\n  3 21  1  0\n  3 22  1  0\n  4 23  1  0\n  4 24  1  0\n  6 25  1  0\n  7 26  1  0\n  9 27  1  0\n 10 28  1  0\n 11 29  1  0\n 12 30  1  0\n 12 31  1  0\n 12 32  1  0\n 15 33  1  0\nM  END\n$$$$\n"
+  }
+ },
+ "reviews": [
+  {
+   "choices": {
+    "stereo": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+   },
+   "answer": {
+    "ticket": "99999999999999999999999999999999",
+    "record": {
+     "format": "kidepolku-preparation-1",
+     "name": "ibuprofen",
+     "kind": "molecule",
+     "title": "Ibuprofen",
+     "source": {
+      "database": "PubChem",
+      "id": "CID 3672",
+      "url": "https://pubchem.ncbi.nlm.nih.gov/compound/3672",
+      "fetched_at": "2026-12-27T02:10:00+00:00",
+      "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274",
+      "citation": null,
+      "origin": "calculated"
+     },
+     "atoms": {
+      "source": 15,
+      "prepared": 33
+     },
+     "changes": [
+      {
+       "what": "added",
+       "subject": "18 hydrogen atoms",
+       "reason": "The record lists heavy atoms only.",
+       "by": "program",
+       "setting": null
+      },
+      {
+       "what": "chosen",
+       "subject": "the (R) isomer",
+       "reason": "You chose it. The record leaves it open.",
+       "by": "researcher",
+       "setting": "stereo"
+      },
+      {
+       "what": "chosen",
+       "subject": "force field openff-2.2.1",
+       "reason": "For small organic molecules.",
+       "by": "program",
+       "setting": "forcefield"
+      },
+      {
+       "what": "assigned",
+       "subject": "AM1-BCC charges",
+       "reason": "OpenFF was fitted with them.",
+       "by": "program",
+       "setting": "charges"
+      }
+     ],
+     "options": [
+      {
+       "setting": "stereo",
+       "type": "one",
+       "label": "Isomer",
+       "help": "The record does not say which one.",
+       "values": [
+        [
+         "",
+         "choose"
+        ],
+        [
+         "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
+         "(R) CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+        ],
+        [
+         "CC(C)Cc1ccc([C@H](C)C(=O)O)cc1",
+         "(S) CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
+        ]
+       ],
+       "value": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+      },
+      {
+       "setting": "forcefield",
+       "type": "one",
+       "label": "Force field",
+       "help": "OpenFF, for small organic molecules.",
+       "values": [
+        [
+         "openff-2.2.1",
+         "OpenFF 2.2.1"
+        ],
+        [
+         "openff-2.0.0",
+         "OpenFF 2.0.0"
+        ]
+       ],
+       "value": "openff-2.2.1"
+      },
+      {
+       "setting": "charges",
+       "type": "one",
+       "label": "Partial charges",
+       "help": "OpenFF was fitted with AM1-BCC.",
+       "values": [
+        [
+         "AM1-BCC",
+         "AM1-BCC"
+        ],
+        [
+         "Gasteiger",
+         "Gasteiger (faster, less exact)"
+        ]
+       ],
+       "value": "AM1-BCC"
+      }
+     ],
+     "choices": {
+      "stereo": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
+      "forcefield": "openff-2.2.1",
+      "charges": "AM1-BCC"
+     },
+     "problems": [],
+     "molecules": [
+      {
+       "name": "ibuprofen",
+       "count": 1,
+       "lines": [
+        "smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
+        "forcefield: openff-2.2.1",
+        "charges: AM1-BCC"
+       ],
+       "charge": 0,
+       "atoms": 33,
+       "mass": 206.285
+      }
+     ],
+     "extent_nm": 1.076,
+     "files": {
+      "ibuprofen.original.smi": {
+       "bytes": 27,
+       "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274"
+      }
+     },
+     "tools": {
+      "RDKit": "2025.9.6",
+      "OpenFF": "0.19.1"
+     }
+    },
+    "ok": true,
+    "view": {
+     "format": "sdf",
+     "text": "\n     RDKit          3D\n\n 33 33  0  0  0  0  0  0  0  0999 V2000\n   -4.6514    0.1676   -0.2593 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1961    0.1337    0.2141 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1065   -0.6047    1.5521 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3111   -0.5183   -0.8663 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8305   -0.4083   -0.5905 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1715    0.8190   -0.7250 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.1970    0.9239   -0.4638 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9387   -0.1980   -0.0668 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.4245   -0.1032    0.2299 C   0  0  1  0  0  0  0  0  0  0  0  0\n    4.2299    0.4256   -0.9601 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6921    0.6776    1.5040 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.7072    0.2151    2.6352 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8803    2.0002    1.3213 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2738   -1.4245    0.0721 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.0949   -1.5288   -0.1892 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.2918    0.6525    0.4851 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.7432    0.7306   -1.1942 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0373   -0.8429   -0.4319 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.8738    1.1702    0.3755 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0933   -0.5617    1.9636 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.7773   -0.1516    2.2901 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.3865   -1.6581    1.4441 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5040   -0.0460   -1.8390 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5900   -1.5729   -0.9914 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7218    1.7053   -1.0330 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.6760    1.8953   -0.5692 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8135   -1.1127    0.4241 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9410    1.4436   -1.2427 H   0  0  0  0  0  0  0  0  0  0  0  0\n    5.2993    0.4460   -0.7219 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.0906   -0.2138   -1.8389 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9858    2.3453    2.2329 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8150   -2.3133    0.3904 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.5838   -2.4931   -0.0697 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  1  0\n  9 11  1  0\n 11 12  2  0\n 11 13  1  0\n  8 14  1  0\n 14 15  2  0\n 15  5  1  0\n  1 16  1  0\n  1 17  1  0\n  1 18  1  0\n  2 19  1  0\n  3 20  1  0\n  3 21  1  0\n  3 22  1  0\n  4 23  1  0\n  4 24  1  0\n  6 25  1  0\n  7 26  1  0\n  9 27  1  1\n 10 28  1  0\n 10 29  1  0\n 10 30  1  0\n 13 31  1  0\n 14 32  1  0\n 15 33  1  0\nM  END\n$$$$\n"
+    }
+   }
+  }
+ ],
+ "study": {
+  "text": "# Ibuprofen\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+  "check": {
+   "ticket": "cccccccccccccccccccccccccccccccc",
+   "text": "# Ibuprofen\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+   "kind": "simulation",
+   "native": false,
+   "findings": [
+    {
+     "severity": "ok",
+     "message": "Units and words are complete.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The box is at least twice the cutoff.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "The total charge is zero.",
+     "fix": ""
+    },
+    {
+     "severity": "ok",
+     "message": "Every molecule has parameters.",
+     "fix": ""
+    }
+   ],
+   "engines": [
+    "LAMMPS",
+    "OpenMM",
+    "GROMACS"
+   ],
+   "missing": []
+  },
+  "atoms": 2925,
+  "box_nm": [
+   3.076,
+   3.076,
+   3.076
+  ],
+  "estimates": [
+   {
+    "engine": "LAMMPS",
+    "seconds": 274.2,
+    "memory_mb": 128
+   },
+   {
+    "engine": "OpenMM",
+    "seconds": 98.7,
+    "memory_mb": 113
+   },
+   {
+    "engine": "GROMACS",
+    "seconds": 65.8,
+    "memory_mb": 44
+   }
+  ]
+ }
+}
