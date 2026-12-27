@@ -22,12 +22,14 @@ from .._fluid import Stopped
 from ..engine_choice import BACKENDS
 from ..study import FLUID, KINDS, TEMPLATES, Study, StudyRun, words
 from ._fluids import _FOLDER, _LIMIT, _POINTS, _Job, _rdf
+from ._results import finished
 from ._toolbox import attach
 
 Data = dict[str, Any]
 _TEXT = 60_000  # characters in one study
 _SHOWN = 200_000  # characters of one native file sent to the browser
 _FILE = 2 * 1024**2  # bytes of one uploaded input file
+_VIEW = 6 * 1024**2  # characters of one structure sent to the browser
 # The second row holds parameters of potentials that native LAMMPS lines read.
 _KEPT = (
     *(".xyz", ".sdf", ".mol", ".pdb", ".nw"),
@@ -73,6 +75,34 @@ def _series(path: Path) -> Data | None:
     return dict(samples_per_point=size, columns=named, stages=stages)
 
 
+_WATER = ("HOH", "WAT", "SOL", "TIP", "TP3", "SPC")
+
+
+def _start_view(path: Path) -> Data | None:
+    """Read the starting structure for a ribbon. Water would only hide it."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > _LIMIT:
+        return None
+    kept: list[str] = []
+    water: set[str] = set()
+    with path.open(encoding="ascii", errors="replace") as stream:
+        for line in stream:
+            if line.startswith(("ATOM", "HETATM")):
+                if line[17:20].strip() in _WATER:
+                    water.add(line[17:27])
+                else:
+                    kept.append(line)
+            elif line.startswith("TER"):
+                kept.append(line)
+            elif line.startswith("ENDMDL"):
+                break
+    if not any(line.startswith(("ATOM", "HETATM")) for line in kept):
+        return None
+    text = "".join(kept)
+    if len(text) > _VIEW:
+        return None
+    return dict(engine=path.parent.name, text=text, water=len(water))
+
+
 def _open(root: Path, name: object) -> Data:
     """Load one finished study. The browser supplies a number, never a path."""
     if not isinstance(name, str) or not _FOLDER.fullmatch(name):
@@ -84,14 +114,18 @@ def _open(root: Path, name: object) -> Data:
     if record.stat().st_size > 1024**2:
         raise ValueError("Unsupported result file.")
     data: Data = json.loads(record.read_text(encoding="utf-8"))
-    plots, checks = {}, {}
+    plots, checks, solutes = {}, {}, {}
     effects: list[Data] = []
+    start: Data | None = None
     for result in data["results"]:
         engine = result["engine"]
         if engine not in FLUID and engine not in BACKENDS:
             raise ValueError("Unknown engine in this result.")
         if series := _series(folder / engine / "series.csv"):
             plots[engine] = dict(series=series, rdf=_rdf(folder / engine / "rdf.csv"))
+        if motion := _series(folder / engine / "solute.csv"):
+            solutes[engine] = motion
+        start = start or _start_view(folder / engine / "start.pdb")
         check = folder / engine / "verification.json"
         if check.is_file() and not check.is_symlink():
             checks[engine] = json.loads(check.read_text(encoding="utf-8"))
@@ -100,7 +134,8 @@ def _open(root: Path, name: object) -> Data:
             effects += json.loads(effect.read_text(encoding="utf-8"))
     text = (folder / "request.study").read_text(encoding="utf-8")
     attach(data, folder)
-    shown = dict(plots=plots, checks=checks, effects=effects)
+    shown: Data = dict(plots=plots, checks=checks, effects=effects)
+    shown |= dict(solutes=solutes, start=start)
     return dict(id=name, folder=str(folder), text=text, **shown, **data)
 
 
@@ -321,29 +356,13 @@ class LanguageStudies:
             return None  # The run has only just started.
 
     def _saved(self) -> list[Data]:
+        """Name the last studies in one line each, for the editor."""
         rows: list[Data] = []
-        if not self.root.is_dir():
-            return rows
-        for folder in sorted(self.root.iterdir(), reverse=True):
-            record = folder / "results.json"
-            if not _FOLDER.fullmatch(folder.name) or folder.is_symlink():
+        for row in finished(self.root):
+            if row is None:
                 continue
-            if not record.is_file() or record.stat().st_size > 1024**2:
-                continue
-            try:
-                lines = (folder / "request.study").read_text(encoding="utf-8").splitlines()
-                names = [r["engine"] for r in json.loads(record.read_bytes())["results"]]
-            except (ValueError, OSError, KeyError):
-                continue
-            kind = next((x[7:] for x in lines if x.startswith("study: ")), "")
-            what = [x.split(":")[0].split(" ", 1)[1] for x in lines if x[:9] == "molecule "]
-            what += [
-                x.split(": ", 1)[1]
-                for x in lines
-                if x.startswith(("molecule: ", "smiles: ", "substance: ", "structure: "))
-            ]
-            title = ", ".join(x for x in (kind, " + ".join(what), "/".join(names)) if x)
-            rows.append(dict(id=folder.name, title=title[:160]))
+            what = (row["kind"], " + ".join(row["names"]), "/".join(row["engines"]))
+            rows.append(dict(id=row["id"], title=", ".join(x for x in what if x)[:160]))
             if len(rows) == 50:
                 break
         return rows

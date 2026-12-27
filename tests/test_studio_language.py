@@ -180,3 +180,33 @@ def test_arabic_covers_the_language_page_and_the_frame() -> None:
     assert not left, left
     for name in ("/language.js", "/arabic.js"):
         assert name in _ASSETS and f'src="{name[1:]}"' in frame
+
+
+def test_the_motion_of_a_protein_is_shown_if_the_engine_wrote_it(tmp_path: Path) -> None:
+    folder = tmp_path / "studies" / "001"
+    (folder / "OpenMM").mkdir(parents=True)
+    (folder / "request.study").write_text("study: simulation\n")
+    (folder / "results.json").write_text('{"results": [{"engine": "OpenMM"}]}')
+    session = Session(tmp_path, None, True)
+    data = session.dispatch("language-open", {"id": "001"})
+    assert data["solutes"] == {} and data["start"] is None
+    (folder / "OpenMM" / "solute.csv").write_text(
+        "stage,step,time_ps,rmsd_nm,gyration_nm\n"
+        "warm,0,0,0,1.17\nwarm,50,0.1,0.02,1.18\nrun,0,0,0.02,1.18\nrun,50,0.1,0.04,1.19\n"
+    )
+    row = "{:6}{:5d} {:4} {:3} {}{:4d}    {:8.3f}{:8.3f}{:8.3f}  1.00  0.00           {}\n"
+    (folder / "OpenMM" / "start.pdb").write_text(
+        "CRYST1   60.000   60.000   60.000  90.00  90.00  90.00 P 1           1\n"
+        + row.format("ATOM", 1, " CA ", "MET", "A", 1, 1.0, 2.0, 3.0, "C")
+        + row.format("HETATM", 2, " O  ", "HOH", "B", 1, 9.0, 2.0, 3.0, "O")
+        + row.format("ATOM", 3, " OW ", "SOL", "B", 2, 9.0, 8.0, 3.0, "O")
+        + "CONECT    1    3\nEND\n"
+    )
+    data = session.dispatch("language-open", {"id": "001"})
+    motion = data["solutes"]["OpenMM"]
+    assert motion["columns"]["rmsd_nm"] == [0, 0.02, 0.02, 0.04]
+    assert motion["columns"]["time_ps"] == [0, 0.1, 0.1, 0.2]
+    # Water is counted and left out. It would only hide the ribbon.
+    assert data["start"]["engine"] == "OpenMM" and data["start"]["water"] == 2
+    assert "MET A" in data["start"]["text"] and "HOH" not in data["start"]["text"]
+    session.pool.shutdown()
