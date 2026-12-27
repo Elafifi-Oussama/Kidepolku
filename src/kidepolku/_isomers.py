@@ -80,9 +80,12 @@ def _paper(mol: Any) -> tuple[dict[int, str], dict[int, str]]:
 
 
 def settle(mol: Any) -> tuple[Any, list[Settled]]:
-    """Fix every centre that has no lasting form, and say which. Real ones stay open."""
+    """Fix every centre that has no lasting form, and say which. Real ones stay open.
+
+    The result has explicit hydrogen atoms, because some of these forms need them.
+    """
     chem = import_module("rdkit.Chem")
-    mol = chem.Mol(mol)
+    mol = chem.AddHs(mol, addCoords=bool(mol.GetNumConformers()))
     atoms, bonds = _paper(mol)
     notes = []
     for site in _open(mol):
@@ -97,8 +100,13 @@ def settle(mol: Any) -> tuple[Any, list[Settled]]:
                 Settled(f"the {atom.GetSymbol()} atom {_place(atom)}", atoms[where])
             )
         elif str(site.type) == "Bond_Double" and where in bonds:
-            chem.FindPotentialStereoBonds(mol)
             bond = mol.GetBondWithIdx(where)
+            # Two atoms at each end, where a number beyond the molecule means a lone pair.
+            left, right = list(site.controllingAtoms)[:2], list(site.controllingAtoms)[2:]
+            size = mol.GetNumAtoms()
+            bond.SetStereoAtoms(
+                next(i for i in left if i < size), next(i for i in right if i < size)
+            )
             bond.SetStereo(chem.BondStereo.STEREOTRANS)
             ends = (bond.GetBeginAtom(), bond.GetEndAtom())
             nitrogen = next(a for a in ends if a.GetSymbol() == "N")
@@ -167,7 +175,7 @@ def isomers(mol: Any) -> list[Isomer]:
     options = tools.StereoEnumerationOptions(
         onlyUnassigned=True, unique=True, maxIsomers=8 * MOST
     )
-    found = {}
+    found: dict[str, tuple[Any, Any]] = {}
     for item in tools.EnumerateStereoisomers(mol, options=options):
         plain = _lasting(item)
         found.setdefault(chem.MolToSmiles(plain), (plain, item))
