@@ -1,0 +1,10 @@
+{"PropertyTable":{"Properties":[
+{"CID":2244,"MolecularFormula":"C9H8O4","SMILES":"CC(=O)OC1=CC=CC=C1C(=O)O","InChIKey":"BSYNRYMUTXBXSQ-UHFFFAOYSA-N","IUPACName":"2-acetyloxybenzoic acid","Charge":0,"ConformerCount3D":10,"Title":"Aspirin"},
+{"CID":2519,"MolecularFormula":"C8H10N4O2","SMILES":"CN1C=NC2=C1C(=O)N(C(=O)N2C)C","InChIKey":"RYYVLZVUVIJVGH-UHFFFAOYSA-N","IUPACName":"1,3,7-trimethylpurine-2,6-dione","Charge":0,"ConformerCount3D":1,"Title":"Caffeine"},
+{"CID":3672,"MolecularFormula":"C13H18O2","SMILES":"CC(C)CC1=CC=C(C=C1)C(C)C(=O)O","InChIKey":"HEFNNWSXXWATRW-UHFFFAOYSA-N","IUPACName":"2-[4-(2-methylpropyl)phenyl]propanoic acid","Charge":0,"ConformerCount3D":8,"Title":"Ibuprofen, (+-)-"},
+{"CID":750,"MolecularFormula":"C2H5NO2","SMILES":"C(C(=O)O)N","InChIKey":"DHMQDGOQFOQNFH-UHFFFAOYSA-N","IUPACName":"2-aminoacetic acid","Charge":0,"ConformerCount3D":2,"Title":"Glycine"},
+{"CID":517045,"MolecularFormula":"C2H3NaO2","SMILES":"CC(=O)[O-].[Na+]","InChIKey":"VMHLLURERBWHNL-UHFFFAOYSA-M","IUPACName":"sodium acetate","Charge":0,"ConformerCount3D":0,"Title":"Sodium Acetate"},
+{"CID":5702198,"MolecularFormula":"Cl2H6N2Pt","SMILES":"N.N.Cl[Pt]Cl","InChIKey":"LXZZYRPGZAFOLE-UHFFFAOYSA-L","IUPACName":"azane;dichloroplatinum","Charge":0,"ConformerCount3D":0,"Title":"azane;dichloroplatinum"},
+{"CID":54670067,"MolecularFormula":"C6H8O6","SMILES":"C([C@@H]([C@@H]1C(=C(C(=O)O1)O)O)O)O","InChIKey":"CIWBSHSKHKDKBQ-JLAZNSOCSA-N","IUPACName":"(2R)-2-[(1S)-1,2-dihydroxyethyl]-3,4-dihydroxy-2H-furan-5-one","Charge":0,"ConformerCount3D":9,"Title":"L-Ascorbic Acid"},
+{"CID":60823,"MolecularFormula":"C33H35FN2O5","SMILES":"CC(C)C1=C(C(=C(N1CC[C@H](C[C@H](CC(=O)O)O)O)C2=CC=C(C=C2)F)C3=CC=CC=C3)C(=O)NC4=CC=CC=C4","InChIKey":"XUKUURHRXDUEBC-KAYWLYCHSA-N","IUPACName":"(3R,5R)-7-[2-(4-fluorophenyl)-3-phenyl-4-(phenylcarbamoyl)-5-propan-2-ylpyrrol-1-yl]-3,5-dihydroxyheptanoic acid","Charge":0,"ConformerCount3D":10,"Title":"Atorvastatin"}
+]}}

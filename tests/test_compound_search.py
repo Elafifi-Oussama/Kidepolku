@@ -11,6 +11,7 @@ import pytest
 from kidepolku import Ligand, e
 from kidepolku.bio import BioError
 from kidepolku.bio._cache import _host
+from kidepolku.bio.search import _receipt, compound
 from kidepolku.cli import main
 
 _DOWNLOAD = "kidepolku.bio._cache._download"
@@ -224,3 +225,40 @@ def test_safe_offline_structure_sheet(tmp_path: Path) -> None:
         page.save_html(target)
     with pytest.raises(BioError):
         page.save_html(tmp_path / "wrong.txt")
+
+
+def test_inchikey_has_its_own_exact_route(tmp_path: Path) -> None:
+    live = Path(__file__).parent / "fixtures/compounds/pubchem-2026-12-27.json"
+    aspirin = json.loads(live.read_bytes())["PropertyTable"]["Properties"][0]
+    key = "BSYNRYMUTXBXSQ-UHFFFAOYSA-N"
+    with patch(_DOWNLOAD, side_effect=[index(2244), records(aspirin)]) as transport:
+        page = Ligand.search(key, cache_dir=tmp_path)
+        url = transport.call_args_list[0].args[0]
+        assert url.endswith(f"/rest/pug/compound/inchikey/{key}/cids/JSON")
+        assert _host(url) == "pubchem.ncbi.nlm.nih.gov"
+        assert page.mode == "InChIKey" and page.matches[0].title == "Aspirin"
+        # A saved selection finds the same page again.
+        note = tmp_path / "choice.json"
+        note.write_text(json.dumps(_receipt(page, page.matches[0])), encoding="utf-8")
+        assert Ligand.from_selection(note, cache_dir=tmp_path).cid == 2244
+        assert transport.call_count == 2
+
+
+def test_inchikey_never_returns_another_compound(tmp_path: Path) -> None:
+    replies = [index(7237), records(_ROWS[0])]
+    with patch(_DOWNLOAD, side_effect=replies), pytest.raises(BioError, match="InChIKey"):
+        Ligand.search("BSYNRYMUTXBXSQ-UHFFFAOYSA-N", cache_dir=tmp_path)
+
+
+def test_one_compound_by_its_cid(tmp_path: Path) -> None:
+    with patch(_DOWNLOAD, side_effect=[records(_ROWS[0])]) as transport:
+        hit, asset = compound(7237, cache_dir=tmp_path)
+        assert hit.title == "O-Xylene" and hit.smiles == _ROWS[0]["SMILES"]
+        assert asset.url.endswith("/InChIKey/JSON") or "InChIKey" in asset.url
+        assert compound(7237, cache_dir=tmp_path, offline=True)[0] == hit
+        assert transport.call_count == 1
+    with patch(_DOWNLOAD, side_effect=[records(_ROWS[1])]), pytest.raises(BioError):
+        compound(7809, cache_dir=tmp_path)
+    for wrong in (0, True, -1):
+        with pytest.raises(BioError, match="CID"):
+            compound(wrong, cache_dir=tmp_path)
