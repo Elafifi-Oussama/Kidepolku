@@ -1,5 +1,44 @@
 # Changes
 
+## 0.6.0.dev0
+
+From a molecule in a database to a simulation, without copying anything. See
+[the guide](docs/PREPARATION.md), also [in Arabic](docs/PREPARATION_AR.md).
+
+### New
+
+- **Simulate** stands beside every compound, protein and PDB entry in Studio. One page
+  shows what was removed, added, predicted and chosen, lets you change it, asks for the
+  surroundings and starts the run.
+- `kidepolku prepare` does the same on the command line, for a file, `--pdb`, `--cid`,
+  `--alphafold` or `--smiles`.
+- Proteins run through `study: simulation` on LAMMPS, OpenMM and GROMACS, with ff14SB:
+  several chains, disulfides, insertion codes, no limit on residues. Missing loops,
+  metals, ligands and nucleic acids are named and refused or left out.
+- Small molecules: salts, open stereo centres, the form at pH 7, hydrates.
+- Study words: `model: Na+` and eight more ions, `molecule water: fill`, `padding`.
+- `solute.csv` holds the RMSD and the radius of gyration of a protein or a large molecule.
+  `start.pdb` holds the starting box with residue names.
+- One search field reads names, formulas, SMILES, InChIKeys, PDB and UniProt numbers.
+- A rough time for each engine before the run.
+- `Study.check` says whether an engine is installed, and results say how long to run.
+
+### Changed
+
+- Studio has one header row: Home, Search, Simulate, Results. Everything else is under
+  **More**. The form stands on the first page, and there is one list of results.
+- The starting energy is verified up to 100 000 atoms, before 20 000.
+- The check of Lennard-Jones energies knows how each engine counts the tail. For a protein
+  in water it now allows 0.45 instead of 1440 kJ/mol.
+
+### Fixed
+
+- AM1-BCC charges of some zwitterions, such as beta-alanine and GABA, belonged to a molecule
+  whose proton had moved. They are refused now.
+- GROMACS rounds its energy sum in large boxes. The verification now uses more threads.
+- An OpenMM run that was too large to verify was lost after it had finished.
+- The header of Studio overlapped in windows of 1600 pixels.
+
 ## 0.5.0.dev2
 
 ### New

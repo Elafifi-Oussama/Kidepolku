@@ -41,6 +41,19 @@ Install the optional Python calculator with `python -m pip install ".[rdkit,tbli
 See the [engine checks and limits](docs/MOLECULAR_ENGINES.md), including
 an orientation-sensitive xTB force check.
 
+## Simulate a molecule from a database
+
+In Studio, search for a name or a number and press **Simulate** beside the result. Or:
+
+```bash
+kidepolku prepare --pdb 1UBQ --study
+kidepolku run 1UBQ.study
+```
+
+Kidepolku keeps the original record, lists every atom that it removed or added and every
+choice that it made, and refuses what it cannot do truthfully.
+[Guide](docs/PREPARATION.md) · [بالعربية](docs/PREPARATION_AR.md)
+
 ## Write a study once
 
 ```bash

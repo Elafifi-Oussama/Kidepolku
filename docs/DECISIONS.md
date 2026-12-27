@@ -168,3 +168,23 @@ AmberTools, Psi4, NWChem, CP2K, Quantum ESPRESSO and DFTB+ need libraries that c
 Two properties hold for every sound potential, whatever it means: its energy is of a sensible size, and its forces are the derivative of its energy. Both can be measured with six calculations of one structure, so this check covers thousands of styles at once. It warns and does not stop the run, because friction and random forces break the second rule for good reasons.
 
 The first version compared two steps of opposite sign from the starting structure. It gave a false alarm for silicon on a perfect cubic lattice, where every force is zero by symmetry and nothing is left to compare. The atoms are now moved at random first. New interactions are also judged no harder than the plain cutoff of the checked model that they replace.
+
+## 30. Send every molecule through one route
+
+Proteins had their own routes with small fixed limits: 200 residues, 2400 atoms, 1000 steps. The limits did not come from an engine. The neutral model could already hold a protein, so a prepared protein is now a molecule like any other, with the same translators, the same check of the starting energy and the same results. The old routes stay as references and get no new features.
+
+## 31. Separate the preparation from the simulation
+
+A preparation ends with a complete structure and a record. The record lists what was kept, removed, added, predicted, chosen and assigned, why, and by whom. The study names the prepared file. So a protein that someone prepared with another program can be simulated too, and a study can be read without knowing how the structure was made. The record is the only thing that Studio, the command line and Python share about a preparation.
+
+## 32. Say no with a way out
+
+Missing loops, metals, ligands in a protein, nucleic acids and modified residues are not possible yet. A model without them would run and look right. Each is named with its place in the file. If it changes the molecule, the preparation stops. If it can be left out, a warning says which results must not be trusted.
+
+## 33. Look at what a charge program did
+
+AM1-BCC charges are calculated after a relaxation in vacuum. A zwitterion can lose its charges there. The program reports no error, and the charges look normal. The relaxed geometry is compared with the given one, and a moved proton stops the study. A single point without relaxation would avoid it, but its charges differ slightly from those that OpenFF was fitted with, so it needs a decision of its own.
+
+## 34. Subtract what is known instead of allowing for it
+
+LAMMPS, OpenMM and GROMACS count the pairs of equal atoms in the tail correction in three ways. The allowance covered the largest possible difference, which was 1440 kJ/mol for a protein with a single atom of one type. The check could not find a wrong parameter any more. The count of each engine is now calculated, and only rounding is allowed.

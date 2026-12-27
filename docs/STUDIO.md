@@ -5,10 +5,18 @@ profiles. Find a molecule, inspect a seeded 3D conformer, review the inputs
 and launch an installed provider. The browser does not need extensions or a
 remote rendering service.
 
+## Find your way
+
+The header has four pages: **Home**, **Search**, **Simulate** and **Results**. **More** holds the
+workspace, the modes, the language editor, the tools, the engines, projects, lessons and the guide.
+
+**Home** starts with the search field and the form that builds a mixture. **Search** puts
+**Simulate** beside every record, see [the guide](PREPARATION.md). **Results** lists finished studies,
+simple fluids and single calculations together. Docking, complex and peptide runs keep their own folders.
 
 ## Write a study in the language page
 
-Open **Language** in the header. The text on the left is the study. It uses the
+Open **More · Language editor** in the header. The text on the left is the study. It uses the
 [Kidepolku language](KIDEPOLKU_LANGUAGE.md), the same as on the command line.
 
 1. Pick **Start from an example**, or **Open study** for your own file. The line
@@ -37,7 +45,7 @@ stay in English on purpose.
 
 ## Find a tool by engine
 
-Open **Engines** in the header of your local Studio session, in any mode.
+Open **More · Engines** in the header of your local Studio session, in any mode.
 Search by engine name, select a provider and use **Setup** for its
 requirements. The workspace **Engine** list follows the current study.
 For example, the default single-point calculation lists electronic
