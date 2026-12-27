@@ -373,7 +373,7 @@ def protons(desk: Desk, parts: list[Part], solid: bool) -> list[Part]:
                 if charge
                 else f"the given protonation of {part.name}, no net charge",
                 "the rules find nothing to change at pH 7" if not steps else "as given",
-                "source",
+                "source" if desk.by("protonation") == "program" else "researcher",
                 "protonation",
             )
         for note in notes:
