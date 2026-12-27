@@ -1583,7 +1583,9 @@ def _advice(series: Sequence[Sequence[Quantity]], interval: Quantity, kept: floa
             return "The values do not change, so they cannot tell how long to run"
         halves = (found.first_half, found.second_half)
         if found.drift or any(w.truncated for w in (found.window, *halves)):
-            return "The values drift or change too slowly, so they cannot tell how long to run"
+            return (
+                "The values drift or change too slowly, so they cannot tell how long to run"
+            )
         needed = max(needed, 2 * _MIN_EFFECTIVE * max(w.g for w in (found.window, *halves)))
     time = needed * interval.to(ps).value / kept
     digits = 1 - math.floor(math.log10(time))
