@@ -468,7 +468,7 @@ const StudioLanguage = (() => {
       if (answer.progress) {
         const p = answer.progress;
         bar.value = p.fraction;
-        now.textContent = `${p.engine} (${p.number}/${p.engines}) · ${p.stage} · ${Math.round(100 * p.fraction)}%`;
+        now.textContent = `${p.engine} (${p.number}/${p.engines}) · ${p.stage === "prepare" ? t("preparing") : p.stage} · ${Math.round(100 * p.fraction)}%`;
       }
       await new Promise((r) => setTimeout(r, 800));
     }

@@ -313,10 +313,10 @@
   }
  ],
  "study": {
-  "text": "# STRUCTURE OF UBIQUITIN REFINED AT 1.8 ANGSTROMS RESOLUTION\n# From RCSB PDB 1UBQ. Every change is listed in 1UBQ.preparation.json\nstudy: simulation\n\nmolecule protein: 1\n  file: 1UBQ.prepared.pdb\n  forcefield: ff14SB\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+  "text": "# 1UBQ: STRUCTURE OF UBIQUITIN REFINED AT 1.8 ANGSTROMS RESOLUTION\n# From RCSB PDB 1UBQ. Every change is listed in 1UBQ.preparation.json\nstudy: simulation\n\nmolecule protein: 1\n  file: 1UBQ.prepared.pdb\n  forcefield: ff14SB\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
   "check": {
    "ticket": "cccccccccccccccccccccccccccccccc",
-   "text": "# STRUCTURE OF UBIQUITIN REFINED AT 1.8 ANGSTROMS RESOLUTION\n# From RCSB PDB 1UBQ. Every change is listed in 1UBQ.preparation.json\nstudy: simulation\n\nmolecule protein: 1\n  file: 1UBQ.prepared.pdb\n  forcefield: ff14SB\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+   "text": "# 1UBQ: STRUCTURE OF UBIQUITIN REFINED AT 1.8 ANGSTROMS RESOLUTION\n# From RCSB PDB 1UBQ. Every change is listed in 1UBQ.preparation.json\nstudy: simulation\n\nmolecule protein: 1\n  file: 1UBQ.prepared.pdb\n  forcefield: ff14SB\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
    "kind": "simulation",
    "native": false,
    "findings": [
