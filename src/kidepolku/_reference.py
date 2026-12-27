@@ -1,20 +1,23 @@
 """An independent energy of the starting structure, used to verify every translation.
 
 It shares no code with an engine or a translator. Lennard-Jones pairs are summed directly
-in double precision and charges with a converged Ewald sum.
+in double precision and charges with a converged Ewald sum. The time grows a little faster
+than the number of atoms.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from importlib import import_module
-from math import erf
 from typing import Any
 
-from ._setup import COULOMB, Setup, type_key
+from ._cells import pairs
+from ._setup import COULOMB, Setup, Site, type_key
 
 TERMS = ("bonds", "angles", "torsions", "lennard-jones", "coulomb")
-MAX_ATOMS = 20_000
+MAX_ATOMS = 100_000
+_WIDTH = 4.6  # erfc(4.6) and exp(-4.6^2) are below 1e-9
 
 
 def _torsion(np: Any, x: Any, rows: Any) -> Any:
@@ -81,94 +84,156 @@ def tail(setup: Setup) -> float:
 
 
 def _pairs(np: Any, setup: Setup) -> tuple[float, float]:
-    f, sites = setup.interactions, setup.sites
-    n = len(sites)
+    f, n = setup.interactions, setup.atoms
     if n > MAX_ATOMS:
         raise ValueError(f"The reference energy is limited to {MAX_ATOMS} atoms.")
-    x, side = setup.positions, np.array(setup.box)
-    q = np.array([s.charge for s in sites])
-    order = {type_key(s): i for i, s in enumerate(setup.types())}
-    kind = np.array([order[type_key(s)] for s in sites])
-    mixed = [[f.pair(a, b) for b in setup.types()] for a in setup.types()]
-    sigma6 = np.array([[m[0] ** 6 for m in row] for row in mixed])
-    epsilon = np.array([[m[1] for m in row] for row in mixed])
+    x, side = np.asarray(setup.positions), np.array(setup.box)
+    if f.cutoff > side.min() / 2:
+        raise ValueError("The cutoff is longer than half of the shortest side.")
+    types = setup.types()
+    order = {type_key(s): i for i, s in enumerate(types)}
+    q = _per_atom(np, setup, lambda s: s.charge)
+    kind = _per_atom(np, setup, lambda s: order[type_key(s)])
+    mixed = np.array([[f.pair(a, b) for b in types] for a in types])
+    sigma6, epsilon = mixed[..., 0] ** 6, mixed[..., 1]
     edge = sigma6 / f.cutoff**6
     offset = 4 * epsilon * edge * (edge - 1) if f.shift else np.zeros_like(epsilon)
+    reach = f.cutoff
+    if f.pme:
+        # A longer reach moves work from the wave vectors to the pairs. This is the balance
+        # of both times. The result does not depend on it.
+        reach = max(reach, 0.41 * float(side.prod()) ** (1 / 6))
+        reach = min(reach, float(side.min()) / 2)
     # The splitting parameter makes both Ewald sums converge to about 1e-9.
-    reach = float(side.min()) / 2
-    alpha = 4.6 / reach
-    excluded: list[tuple[int, int]] = []
-    close: list[tuple[int, int]] = []
-    for species, start in setup.molecules:
-        for (i, j), distance in species.separations().items():
-            (close if distance == 3 else excluded).append((start + i, start + j))
-    hidden: dict[int, list[int]] = {}
-    for i, j in excluded + close:
-        hidden.setdefault(i, []).append(j)
-        hidden.setdefault(j, []).append(i)
+    alpha = _WIDTH / reach
+    (i, j, r), (near_i, near_j, near) = _bonded_pairs(np, setup, x, side)
     lj = coulomb = 0.0
-    erfc = np.vectorize(math.erfc, otypes=[float])
-    grid = np.linspace(0, 5.2, 200_001)
-    values = erfc(grid)
-    step = max(1, 4_000_000 // n)
-    for begin in range(0, n, step):
-        end = min(n, begin + step)
-        d = x[begin:end, None] - x[None]
-        d -= side * np.rint(d / side)
-        r2 = (d * d).sum(-1)
-        for i in range(begin, end):
-            r2[i - begin, i] = np.inf
-            r2[i - begin, hidden.get(i, [])] = np.inf
-        near = r2 < f.cutoff**2
-        a, b = np.nonzero(near)
-        s6 = sigma6[kind[a + begin], kind[b]] / r2[near] ** 3
-        pair = 4 * epsilon[kind[a + begin], kind[b]] * s6 * (s6 - 1)
-        lj += 0.5 * float((pair - offset[kind[a + begin], kind[b]]).sum())
+    if len(near):
+        sigma, eps = mixed[kind[near_i], kind[near_j]].T
+        s6 = (sigma / near) ** 6
+        lj += f.lj14 * float((4 * eps * s6 * (s6 - 1)).sum())
+        inside = _each(np, math.erf, alpha * near)
+        coulomb += float((q[near_i] * q[near_j] * (f.q14 - inside) / near).sum())
+    # Pairs up to three bonds apart are counted above only, never with the others.
+    hidden = np.sort(np.concatenate([i * n + j, near_i * n + near_j]))
+    longest = max(r.max(initial=0), near.max(initial=0)) ** 2 * (1 + 1e-9)
+    table = _erfc_table(np)
+    for a, b, r2 in pairs(np, x, side, reach, split=2):
+        keep = np.ones(len(r2), dtype=bool)
+        if len(hidden):
+            check = np.flatnonzero(r2 <= longest)
+            key = np.minimum(a[check], b[check]) * n + np.maximum(a[check], b[check])
+            spot = np.minimum(np.searchsorted(hidden, key), len(hidden) - 1)
+            keep[check[hidden[spot] == key]] = False
+        a, b, r2 = a[keep], b[keep], r2[keep]
+        ka, kb = kind[a], kind[b]
+        use = np.flatnonzero((r2 < f.cutoff**2) & (epsilon[ka, kb] > 0))
+        ka, kb = ka[use], kb[use]
+        s6 = sigma6[ka, kb] / r2[use] ** 3
+        lj += float((4 * epsilon[ka, kb] * s6 * (s6 - 1) - offset[ka, kb]).sum())
         if f.pme:
-            near = r2 < reach**2
-            a, b = np.nonzero(near)
-            r = np.sqrt(r2[near])
-            # Linear interpolation on a fine grid is accurate to 1e-10 here.
-            screened = np.interp(alpha * r, grid, values)
-            coulomb += 0.5 * float((q[a + begin] * q[b] * screened / r).sum())
-    for i, j in close:
-        d = x[i] - x[j]
-        r = float(np.sqrt(((d - side * np.rint(d / side)) ** 2).sum()))
-        sigma, eps = mixed[kind[i]][kind[j]]
-        s6 = (sigma / r) ** 6
-        lj += f.lj14 * 4 * eps * s6 * (s6 - 1)
-        coulomb += float(q[i] * q[j]) * (f.q14 - erf(alpha * r)) / r
+            distance = np.sqrt(r2)
+            screened = _look_up(np, table, alpha * distance)
+            coulomb += float((q[a] * q[b] * screened / distance).sum())
     if not f.pme:
         return lj, 0.0
-    for i, j in excluded:
-        d = x[i] - x[j]
-        r = float(np.sqrt(((d - side * np.rint(d / side)) ** 2).sum()))
-        coulomb -= float(q[i] * q[j]) * erf(alpha * r) / r
+    if len(r):
+        coulomb -= float((q[i] * q[j] * _each(np, math.erf, alpha * r) / r).sum())
     coulomb -= alpha / math.sqrt(math.pi) * float((q * q).sum())
     coulomb += _reciprocal(np, x, q, side, alpha)
     return lj, COULOMB * coulomb
 
 
+def _per_atom(np: Any, setup: Setup, value: Callable[[Site], float]) -> Any:
+    """Return one number for every atom of the box, in order."""
+    return np.concatenate(
+        [np.tile([value(s) for s in kind.sites], n) for kind, n in setup.contents]
+    )
+
+
+def _each(np: Any, function: Callable[[float], float], values: Any) -> Any:
+    return np.fromiter(map(function, values.tolist()), float, len(values))
+
+
+def _bonded_pairs(np: Any, setup: Setup, x: Any, side: Any) -> list[tuple[Any, Any, Any]]:
+    """List pairs up to two bonds apart, and pairs three bonds apart, with their distance."""
+    found: list[list[Any]] = [[], []]
+    first = 0
+    for kind, n in setup.contents:
+        size = len(kind.sites)
+        starts = first + size * np.arange(n)[:, None, None]
+        rows: list[list[tuple[int, int]]] = [[], []]
+        for pair, bonds in kind.separations().items():
+            rows[bonds == 3].append(pair)
+        for part, items in zip(found, rows, strict=True):
+            part.append((starts + np.array(items, dtype=int).reshape(-1, 2)).reshape(-1, 2))
+        first += n * size
+    result = []
+    for part in found:
+        i, j = np.concatenate(part).T
+        gap = x[i] - x[j]
+        gap -= side * np.rint(gap / side)
+        result.append((i, j, np.sqrt((gap * gap).sum(1))))
+    return result
+
+
+_POINTS = 1000  # of the table for each unit of its argument
+
+
+def _erfc_table(np: Any) -> Any:
+    """Return cubic polynomials that meet erfc and its slope. Their error is below 1e-13."""
+    at = np.arange(int((_WIDTH + 0.1) * _POINTS) + 2) / _POINTS
+    value = _each(np, math.erfc, at)
+    slope = -2 / math.sqrt(math.pi) * np.exp(-at * at) / _POINTS
+    rise = value[1:] - value[:-1]
+    a, b = slope[:-1], slope[1:]
+    return np.stack([value[:-1], a, 3 * rise - 2 * a - b, a + b - 2 * rise])
+
+
+def _look_up(np: Any, table: Any, values: Any) -> Any:
+    values = values * _POINTS
+    row = values.astype(int)
+    u = values - row
+    c0, c1, c2, c3 = (part[row] for part in table)
+    return c0 + u * (c1 + u * (c2 + u * c3))
+
+
 def _reciprocal(np: Any, x: Any, q: Any, side: Any, alpha: float) -> float:
-    """Sum the smooth part over wave vectors, using that k and -k are equal."""
-    longest = 2 * alpha * 4.6
-    counts = np.ceil(longest * side / (2 * math.pi)).astype(int)
-    total = 0.0
-    phases = [
-        np.exp(1j * 2 * math.pi / side[a] * np.outer(np.arange(-c, c + 1), x[:, a]))
+    """Sum the smooth part over wave vectors.
+
+    Changing the sign of one component swaps nothing but signs in the products of cosines
+    and sines. The eight products for positive components therefore hold all eight vectors.
+    """
+    longest = 2 * alpha * _WIDTH
+    unit = 2 * math.pi / side
+    counts = np.floor(longest / unit).astype(int) + 1
+    k2: Any = sum(
+        (unit[a] * np.arange(c)).reshape([-1 if b == a else 1 for b in range(3)]) ** 2
         for a, c in enumerate(counts)
-    ]
-    kz = 2 * math.pi / side[2] * np.arange(-counts[2], counts[2] + 1)
-    for nx in range(counts[0] + 1):
-        kx = 2 * math.pi / side[0] * nx
-        for ny in range(-counts[1], counts[1] + 1):
-            ky = 2 * math.pi / side[1] * ny
-            k2 = kx * kx + ky * ky + kz * kz
-            use = (k2 > 0) & (k2 <= longest**2)
-            if not use.any():
-                continue
-            front = q * phases[0][nx + counts[0]] * phases[1][ny + counts[1]]
-            density = phases[2][use] @ front
-            weight = np.exp(-k2[use] / (4 * alpha**2)) / k2[use]
-            total += (1 if nx == 0 else 2) * float((weight * abs(density) ** 2).sum())
+    )
+    sums = np.zeros((8, *counts))
+    for begin in range(0, len(x), 4096):
+        part = x[begin : begin + 4096]
+        waves = []
+        for a, c in enumerate(counts):
+            angle = unit[a] * np.outer(np.arange(c), part[:, a])
+            waves.append((np.cos(angle), np.sin(angle)))
+        for nx in range(counts[0]):
+            # Vectors beyond the longest one are left out.
+            ny = int((k2[nx, :, 0] <= longest**2).sum())
+            nz = int((k2[nx, 0] <= longest**2).sum())
+            for product in range(8):
+                a, b, c = product >> 2, product >> 1 & 1, product & 1
+                if c == 0:
+                    front = waves[1][b][:ny] * (q[begin : begin + 4096] * waves[0][a][nx])
+                sums[product, nx, :ny, :nz] += front @ waves[2][c][:nz].T
+    use = (k2 > 0) & (k2 <= longest**2)
+    weight = np.zeros_like(k2)
+    weight[use] = np.exp(-k2[use] / (4 * alpha**2)) / k2[use]
+    for a in range(3):
+        # A component of zero has no partner of the other sign.
+        weight *= np.where(np.arange(counts[a]) > 0, 2, 1).reshape(
+            [-1 if b == a else 1 for b in range(3)]
+        )
+    total = float((weight * (sums**2).sum(0)).sum())
     return 2 * math.pi / float(side.prod()) * total
