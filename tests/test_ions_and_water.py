@@ -13,6 +13,7 @@ import pytest
 
 from kidepolku import Study, StudyError, _md, _pack
 from kidepolku._build import ION_MODELS
+from kidepolku._prepare import Medium, compose, record
 from kidepolku._reference import energies
 from kidepolku._translate import translate
 
@@ -305,6 +306,44 @@ def test_a_missing_stereo_centre_is_reported() -> None:
     chosen = text.replace("[NH3+]CC(=O)[O-]", smiles[1])
     assert "stereo" not in str(Study.parse(chosen).check())
     assert "stereo" not in str(Study.parse(text).check())
+
+
+def test_the_study_of_a_preparation_record_is_understood() -> None:
+    """The page writes its study with compose(). Every line of it has to be a known word."""
+    lines = BALL.splitlines()[1:]
+    source = dict(
+        database="local file",
+        id="ball.sdf",
+        url=None,
+        fetched_at=None,
+        sha256="0" * 64,
+        citation=None,
+        origin="given",
+    )
+    row = dict(count=1, charge=0, atoms=5, mass=88.0)
+    found = record(
+        name="ball",
+        kind="molecule",
+        title="A test molecule",
+        source=source,
+        atoms={},
+        changes=[],
+        options=[],
+        choices={},
+        problems=[],
+        molecules=[dict(row, name="ball", lines=[x[2:] for x in lines])],
+        extent_nm=_pack.extent(
+            [(0, 0, 0), (0.4, 0, 0), (0, 0.4, 0), (0, 0, 0.4), (0, 0, -0.4)]
+        ),
+        files={},
+        tools={},
+    )
+    setup = Study.parse(compose(found, Medium(salt=0.15, water="SPC/E"))).setup()
+    counts = {kind.name: n for kind, n in setup.contents}
+    assert (
+        counts["sodium"] == counts["chloride"] == round(0.15 * 0.602214 * setup.box[0] ** 3)
+    )
+    assert counts["water"] > 500 and [s.name for s in setup.stages] == ["warm", "run"]
 
 
 # The review
