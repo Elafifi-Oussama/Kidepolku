@@ -49,7 +49,9 @@ kidepolku words cutoff                     # explain one word
 | Way | Use it for | Where the parameters come from |
 | --- | --- | --- |
 | `model: SPC/E` | rigid water, also SPC and TIP3P | the published model |
-| `smiles:` or `file:` | organic molecules and ions | an OpenFF release that you name |
+| `model: Na+` | Li+, Na+, K+, Rb+, Cs+, F-, Cl-, Br-, I- | [Joung and Cheatham](https://doi.org/10.1021/jp8001614), for the water of the study |
+| `smiles:` or `file: x.sdf` | organic molecules, also charged ones | an OpenFF release that you name |
+| `file: x.pdb` | a prepared protein | `forcefield: ff14SB` |
 | `atoms:` and further tables | anything else | your own numbers |
 
 Bonds and angles use k/2 (x − x₀)². Many papers leave out the factor one half,
@@ -57,6 +59,57 @@ so compare the formula first. A bond with `fixed` in place of the constant is
 rigid. Torsions use k [1 + cos(nφ − phase)] and may repeat.
 [A hand-written butane](../examples/studies/butane_table.study) ·
 [ions in water](../examples/studies/sodium_chloride.study)
+
+The ion values were fitted in one water model. SPC/E and TIP3P each have a set, and
+Kidepolku takes the one that belongs to your water. SPC has none, so it is refused.
+A box must be neutral. If yours is not, the message gives the lines to add.
+
+If a `smiles` line leaves a stereo centre open, one isomer is made and the check
+names it. Write the isomer that you study.
+
+## A protein in water
+
+```text
+study: simulation
+
+molecule protein: 1
+  file: crambin.pdb
+  forcefield: ff14SB
+molecule sodium: 14
+  model: Na+
+molecule chloride: 14
+  model: Cl-
+molecule water: fill
+  model: TIP3P
+
+padding: 1 nm
+cutoff: 0.9 nm
+temperature: 300 K
+
+stage warm: 10 ps
+  ensemble: NVT
+stage run: 100 ps
+  ensemble: NPT
+  pressure: 1 bar
+
+engine: all
+```
+
+- `file` is a prepared PDB file: every atom, all hydrogens and complete chain ends.
+  Nothing is added here. Several chains stay in their arrangement.
+- `padding` makes a cube in which the protein can turn, with 1 nm around it. It
+  needs exactly one molecule with more than three atoms.
+- `fill` counts the water from the free volume at 0.997 g/cm3, the density of real
+  water at 298 K. TIP3P and SPC/E are within about two percent of it. The check
+  shows the number. An NPT stage finds the density of the model.
+- Salt is written as ions. For a concentration *c* in mol/L and a box side *L* in nm,
+  use 0.602 *c* *L*³ pairs. The 14 pairs above are 0.15 mol/L.
+- ff14SB was developed with TIP3P. Other water gives a warning.
+- Residues keep their names and numbers in the native files. Tools can use the
+  groups `protein`, `protein_CA` and `protein_backbone`.
+
+A run of some picoseconds shows that the setup works. It says nothing about the
+protein.
 
 ## What happens to your text
 
@@ -128,18 +181,20 @@ Arabic.
 | `seed` | `42` | A whole number that fixes the random choices, so a study can be repeated. |
 | `cores` | `4` | Processor cores for each engine. |
 | `molecule` | `molecule water: 500` | A molecule with your own name and the number of copies. The indented lines say what it is: model, or smiles, or file, or atoms. In a molecular calculation, a name such as water or a file such as mine.xyz. |
-| `model` | `SPC/E` | A named rigid water: SPC/E, SPC or TIP3P. In a fluid study, the published parameters of the substance. |
+| `fill` | `molecule water: fill` | In place of the number: this water fills the space that the other molecules leave free, at 0.997 g/cm3. Only for a named water, with box or padding. The check shows the number. |
+| `model` | `SPC/E` | A named rigid water: SPC/E, SPC or TIP3P. Or one ion: Li+, Na+, K+, Rb+, Cs+, F-, Cl-, Br- or I-, with the Joung-Cheatham values for the SPC/E or TIP3P water of the study. In a fluid study, the published parameters of the substance. |
 | `smiles` | `CCO` | The chemical graph as text. It needs a force field in a simulation. In a molecular calculation it gives a starting shape. |
-| `file` | `ligand.sdf` | An SDF file with one molecule and its bonds, beside the study. |
-| `forcefield` | `openff-2.2.1` | The OpenFF release that supplies every parameter for smiles or file. No default is chosen for you. |
+| `file` | `ligand.sdf` | A file beside the study: an SDF file with one molecule and its bonds, or a prepared PDB file of a protein with all atoms, hydrogens and chain ends. |
+| `forcefield` | `openff-2.2.1` | The parameters for smiles or file: an OpenFF release such as openff-2.2.1 for a small molecule, ff14SB for a protein. No default is chosen for you. |
 | `charges` | `AM1-BCC` | How partial charges are made: AM1-BCC, which OpenFF was fitted with, or the faster Gasteiger. |
 | `atoms` | `atoms: element charge[e] sigma[nm] epsilon[kJ/mol]` | In a molecule, a table with one atom per line. Each column has its unit in brackets. In a fluid study, the number of atoms. |
 | `bonds` | `bonds: length[nm] k[kJ/mol/nm2]` | Two atom names, a length and a force constant for k/2 (r − r0)². Write fixed for a rigid bond. |
 | `angles` | `angles: angle[deg] k[kJ/mol/rad2]` | Three atom names, an angle and a constant for k/2 (θ − θ0)². |
 | `dihedrals` | `dihedrals: n phase[deg] k[kJ/mol]` | Four atom names and one cosine term k [1 + cos(nφ − phase)]. Repeat the atoms for more terms. |
 | `impropers` | `impropers: n phase[deg] k[kJ/mol]` | The same cosine term for four atoms that are not a chain. |
-| `box` | `3 3 6 nm` | One side or three sides of a rectangular periodic box. Give either box or density. |
+| `box` | `3 3 6 nm` | One side or three sides of a rectangular periodic box. Give one of box, density and padding. |
 | `density` | `0.997 g/cm3` | The starting density. It sets a cubic box from the masses. |
+| `padding` | `1 nm` | The space on every side of the one large molecule. It sets a cubic box in which this molecule can turn. Water and ions may stand beside it. |
 | `coordinates` | `start.xyz` | An XYZ file in ångström with all atoms in the order of the study. Without it, molecules are placed on a grid. |
 | `cutoff` | `1 nm` | The distance where direct interactions end. Half the shortest side must be larger. |
 | `vdw` | `cut` | cut ends the Lennard-Jones potential at the cutoff. shift also moves it to zero there. |
@@ -162,9 +217,9 @@ Arabic.
 | `sample` | `20 fs` | The time between two rows of temperature, pressure and energy. |
 | `frames` | `100` | The number of saved structures in each stage. |
 | `equilibrate` | `20 ps` | The start of the last stage that is left out of the averages. The default is one fifth. |
-| `rdf` | `water.O water.O` | Two atoms, each written as molecule.atom, for the radial distribution function. |
+| `rdf` | `water.O water.O` | Two atoms, each written as molecule.atom, for the radial distribution function. In a protein, protein.CA means every C-alpha atom. |
 | `native` | `native LAMMPS: compute vacf all vacf` | Lines in the engine's own language, indented below native LAMMPS, native GROMACS or native OpenMM. They reach the engine unchanged. A general check measures what they do to the starting structure. Every tool of the engine can be used this way. |
-| `tool` | `tool msd: -sel water_O` | A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, or an atom such as water_O. Find tools with: kidepolku tools |
+| `tool` | `tool msd: -sel water_O` | A GROMACS analysis that runs on the result of every engine, with its own options. Groups are System, a molecule such as water, an atom such as water_O, or protein_backbone. Find tools with: kidepolku tools |
 | `groups` | `groups: ethanol ethanol` | Below a tool: the groups that it asks for, in order. Tools such as rms ask for two. |
 
 ### Molecular calculation
@@ -192,7 +247,6 @@ Arabic.
 | `altloc` | `A` | Which alternate position to keep where the file has several. |
 | `rebuild` | `yes` | Allows missing heavy atoms to be modelled. |
 | `ph` | `7` | The pH that decides which groups carry a proton. |
-| `padding` | `1 nm` | The water between the protein and the box side. |
 | `warmup` | `0.2 ps` | The NVT start before the pressure is controlled. |
 | `reviewed` | `yes` | Your approval of the prepared chain. It stays no until you change it. |
 

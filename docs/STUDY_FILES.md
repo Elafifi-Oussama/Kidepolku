@@ -46,6 +46,8 @@ More files are in [examples/studies](../examples/studies).
 - `--set basis=` removes a word.
 - A protein study first shows what was changed in the structure. It runs only
   after you set `reviewed: yes`.
+- A prepared protein also runs on all three engines with `study: simulation`. See
+  [a protein in water](KIDEPOLKU_LANGUAGE.md#a-protein-in-water).
 
 ## Words for a fluid
 

@@ -7,13 +7,15 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass
 from importlib import resources
+from string import ascii_letters
 from typing import Any
 
 from ._native import gromacs_options, lammps_parts, openmm_module
-from ._setup import Setup, Species, Stage, type_key
+from ._setup import Setup, Site, Species, Stage, type_key
 
 _KCAL = 4.184
 _ATM = 0.101325
@@ -131,10 +133,16 @@ def _constraint_limits(kind: Species, engine: str) -> list[str]:
         )
         if not crowded and alone:
             return []
+    # The bonds of a named force field are not written in the study, but it has another file.
+    named = re.match(r"openff-(\S+)", kind.source)
+    other = (
+        f"write forcefield: openff_unconstrained-{named[1]} with timestep: 1 fs."
+        if named
+        else "give these bonds a force constant."
+    )
     return [
         f"molecule {kind.name}: LAMMPS SHAKE fixes one central atom with up to three "
-        "neighbours, or three atoms with their angle. Use OpenMM or GROMACS, or give these "
-        "bonds a force constant."
+        f"neighbours, or three atoms with their angle. Use OpenMM or GROMACS, or {other}"
     ]
 
 
@@ -279,7 +287,10 @@ def _lammps_data(setup: Setup, index: dict[Any, int]) -> tuple[str, dict[str, An
         for i, s in enumerate(kind.sites):
             a = first + i
             place = " ".join(_g(float(c)) for c in x[a])
-            atoms.append(f"{a + 1} {molecule} {index[type_key(s)]} {_g(s.charge)} {place}")
+            mark = f" # {s.residue} {s.name}" if s.residue else ""
+            atoms.append(
+                f"{a + 1} {molecule} {index[type_key(s)]} {_g(s.charge)} {place}{mark}"
+            )
         for i, j, r, k in kind.bonds:
             t = bond_types.setdefault((r, k), len(bond_types) + 1)
             bonds.append(f"{len(bonds) + 1} {t} {first + i + 1} {first + j + 1}")
@@ -576,6 +587,14 @@ def _mdp(values: dict[str, Any]) -> str:
     return "".join(f"{k} = {v}\n" for k, v in values.items())
 
 
+def _residue(site: Site, number: int, name: str) -> tuple[str, str]:
+    """Return number and name of the residue. A small molecule is one residue of its own."""
+    if not site.residue:
+        return str(number), name
+    _, number_, name = site.residue.split(":")
+    return number_, name
+
+
 def _gromacs_structure(setup: Setup) -> str:
     rows = ["Kidepolku simulation, nm and nm/ps", str(setup.atoms)]
     names = _residues(setup)
@@ -587,21 +606,35 @@ def _gromacs_structure(setup: Setup) -> str:
             if any(len(part) != 15 for part in fields):
                 raise ValueError("A position or velocity exceeds the GRO field width.")
             a += 1
+            # This format has no column for an insertion code such as 52A. The topology has.
+            number, name = _residue(s, m, names[kind.name])
+            count = int(number.rstrip(ascii_letters))
+            count = count % 100000 if count > 0 else count
             rows.append(
-                f"{m % 100000:5d}{names[kind.name]:<5}{s.name[:5]:>5}{a % 100000:5d}"
-                + "".join(fields)
+                f"{count:5d}{name[:5]:<5}{s.name[:5]:>5}{a % 100000:5d}" + "".join(fields)
             )
     rows.append(" ".join(f"{side:.12f}" for side in setup.box))
     return "\n".join(rows) + "\n"
 
 
 def groups_of(setup: Setup) -> dict[str, list[int]]:
-    """Name every group: all atoms, each molecule and each atom of a molecule."""
-    found: dict[str, list[int]] = {"System": list(range(setup.atoms))}
+    """Name every group: all atoms, each molecule and each atom name of a molecule.
+
+    protein_CA holds the atom of every residue, and protein_backbone N, CA and C of all.
+    """
+    return {"System": list(range(setup.atoms))} | _named(setup, "_")
+
+
+def _named(setup: Setup, mark: str) -> dict[str, list[int]]:
+    found: dict[str, list[int]] = {}
     for kind, first in setup.molecules:
         for i, site in enumerate(kind.sites):
             found.setdefault(kind.name, []).append(first + i)
-            found.setdefault(f"{kind.name}_{site.name}", []).append(first + i)
+            found.setdefault(f"{kind.name}{mark}{site.name}", []).append(first + i)
+    for kind, first in setup.molecules:
+        if chain := kind.backbone():
+            rows = found.setdefault(f"{kind.name}{mark}backbone", [])
+            rows += [first + i for i in chain]
     return found
 
 
@@ -666,7 +699,8 @@ def _gromacs_molecule(
     f = setup.interactions
     rows = [f"; {kind.name}: {kind.source}", "[ moleculetype ]", f"{name} 0", "[ atoms ]"]
     rows += [
-        f"{i} {index[type_key(s)]} 1 {name} {s.name[:5]} {i} {_g(s.charge)} {_g(s.mass)}"
+        f"{i} {index[type_key(s)]} {' '.join(_residue(s, 1, name))} {s.name[:5]} {i} "
+        f"{_g(s.charge)} {_g(s.mass)}"
         for i, s in enumerate(kind.sites, 1)
     ]
     soft = [b for b in kind.bonds if b[3] is not None]
@@ -894,6 +928,7 @@ def openmm(setup: Setup) -> Translation:
                         charge=s.charge,
                         sigma=s.sigma,
                         epsilon=s.epsilon,
+                        **(dict(residue=s.residue) if s.residue else {}),
                     )
                     for s in kind.sites
                 ],
@@ -944,12 +979,7 @@ def openmm(setup: Setup) -> Translation:
 
 def _named_atoms(setup: Setup) -> dict[str, list[int]]:
     """List the atoms of each molecule kind and of each of its sites, counted from zero."""
-    found: dict[str, list[int]] = {}
-    for kind, first in setup.molecules:
-        for i, site in enumerate(kind.sites):
-            found.setdefault(kind.name, []).append(first + i)
-            found.setdefault(f"{kind.name}.{site.name}", []).append(first + i)
-    return found
+    return _named(setup, ".")
 
 
 def translate(setup: Setup, engine: str) -> Translation:
