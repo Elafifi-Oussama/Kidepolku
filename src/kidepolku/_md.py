@@ -296,7 +296,11 @@ def _verify(
         return _lammps_check(folder)
     if engine == "GROMACS":
         (binary,) = find("GROMACS")
-        _gromacs_step(setup, binary, folder, "verify", "system.gro", stop, ["-nsteps", "0"])
+        # Mixed precision adds the energy in one float for each thread. In a large box the
+        # rounding alone reached 37 of 205 000 kJ/mol. More threads add shorter sums.
+        threads = max(setup.cores, min(64, setup.atoms // 500))
+        extra = ["-nsteps", "0", "-ntomp", str(threads), "-pin", "off"]
+        _gromacs_step(setup, binary, folder, "verify", "system.gro", stop, extra)
         return _gromacs_check(setup, folder, binary, stop)
     _run("OpenMM", [sys.executable, "run.py", "verify"], folder, "verify.txt", stop)
     data = json.loads((folder / "verify.json").read_text(encoding="utf-8"))
@@ -322,7 +326,9 @@ def _gromacs_step(
     unknown = _grompp_warnings(folder / f"{name}.grompp.txt")
     if unknown and not setup.lines_for("GROMACS"):
         raise ValueError(unknown[0])
-    mdrun = ["mdrun", "-deffnm", name, "-ntomp", str(setup.cores), "-nb", "cpu"]
+    mdrun = ["mdrun", "-deffnm", name, "-nb", "cpu"]
+    if "-ntomp" not in (extra or []):
+        mdrun += ["-ntomp", str(setup.cores)]
     if not Path(binary).name.startswith("gmx_mpi"):
         mdrun += ["-ntmpi", "1"]
     _run("GROMACS", [binary, *mdrun, *(extra or [])], folder, f"{name}.mdrun.txt", stop)

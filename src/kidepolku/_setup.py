@@ -30,6 +30,8 @@ class Site:
     charge: float
     sigma: float
     epsilon: float
+    # Chain, number and name of the residue, such as A:12:LYS. Empty in small molecules.
+    residue: str = ""
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,8 @@ class Species:
 
     bonds are (i, j, length, k), angles (i, j, k, degrees, k) and torsions
     (i, j, k, l, periodicity, phase in degrees, k) with k [1 + cos(n phi - phase)].
+    An assembly holds several chains without a bond between them that start in the given
+    arrangement. scales are the two 1-4 factors that its force field was made with.
     """
 
     name: str
@@ -48,6 +52,8 @@ class Species:
     torsions: tuple[tuple[int, int, int, int, int, float, float], ...] = ()
     impropers: tuple[tuple[int, int, int, int, int, float, float], ...] = ()
     source: str = "Written in the study"
+    assembly: bool = False
+    scales: tuple[float, float] | None = None
 
     @property
     def mass(self) -> float:
@@ -245,7 +251,7 @@ def type_key(site: Site) -> tuple[object, ...]:
 def check_species(kind: Species) -> None:
     """Refuse a molecule whose tables contradict each other or its coordinates."""
     n = len(kind.sites)
-    names = [s.name for s in kind.sites]
+    names = [f"{s.residue}:{s.name}" if s.residue else s.name for s in kind.sites]
     if len(set(names)) != n:
         raise ValueError(f"{kind.name}: every atom needs its own name.")
     for s in kind.sites:
@@ -256,7 +262,7 @@ def check_species(kind: Species) -> None:
     pairs = [frozenset(b[:2]) for b in kind.bonds]
     if len(set(pairs)) != len(pairs):
         raise ValueError(f"{kind.name}: a bond appears twice.")
-    if len(kind.groups()) != 1:
+    if len(kind.groups()) != 1 and not kind.assembly:
         raise ValueError(
             f"{kind.name}: some atoms have no bond to the rest. Write them as another molecule."
         )

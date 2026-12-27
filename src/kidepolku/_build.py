@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from ._blocks import (
 )
 from ._native import Native
 from ._native import read as read_native
+from ._pack import place
 from ._setup import (
     AVOGADRO,
     Interactions,
@@ -313,6 +315,39 @@ def _openff(
     )
 
 
+def _amber(block: Block, parts: dict[str, Block], folder: Path | None) -> Species:
+    """Read a prepared protein, whose hydrogens and termini are complete, with ff14SB."""
+    if "forcefield" not in parts:
+        raise StudyError(
+            f"Line {block.line}: {block.title} needs forcefield: ff14SB for a protein."
+        )
+    if "charges" in parts:
+        raise StudyError(f"{block.title}: the charges of a protein come from ff14SB.")
+    pick(parts["forcefield"].value, ("ff14SB",), "forcefield")
+    path = local_file(parts["file"].value, folder, "file")
+    from ._amber import parameters
+
+    try:
+        found = parameters(path.read_bytes())
+    except ImportError as exc:
+        raise StudyError(
+            "forcefield: OpenMM is not installed. Run: python -m pip install 'kidepolku[openmm]'"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise StudyError(f"{block.title}: {exc}") from exc
+    return _from_system(
+        import_module("openmm"),
+        found.system,
+        block.label,
+        found.names,
+        found.elements,
+        found.shape,
+        f"ff14SB, {path.name}, https://doi.org/10.1021/acs.jctc.5b00255",
+        found.bonds,
+        found.residues,
+    )
+
+
 def _from_system(
     mm: Any,
     system: Any,
@@ -322,6 +357,7 @@ def _from_system(
     shape: list[Any],
     source: str,
     graph: list[tuple[int, int]],
+    residues: list[str] | None = None,
 ) -> Species:
     """Read every parameter back from the system that the force field package built."""
     u = mm.unit
@@ -391,8 +427,10 @@ def _from_system(
         if abs(lj14 - 0.5) > 1e-6 or abs(q14 - 5 / 6) > 1e-6:
             raise StudyError(f"{name}: unexpected 1-4 factors {lj14:.6g} and {q14:.6g}.")
     pull = (net - round(net)) / len(sites)
+    owners = residues or [""] * len(sites)
     sites = [
-        Site(s.name, s.element, s.mass, s.charge - pull, s.sigma, s.epsilon) for s in sites
+        replace(s, charge=s.charge - pull, residue=r)
+        for s, r in zip(sites, owners, strict=True)
     ]
     lengths = {frozenset(b[:2]): b[2] for b in bonds if b[3] is None}
     return Species(
@@ -404,6 +442,8 @@ def _from_system(
         tuple(torsions),
         tuple(impropers),
         source,
+        assembly=residues is not None,
+        scales=(0.5, 0.8333333333),
     )
 
 
@@ -486,7 +526,10 @@ def species(block: Block, folder: Path | None, seed: int) -> tuple[Species, int]
             raise StudyError(
                 f"{block.title}: {sorted(extra)[0]} comes from the force field."
             )
-        kind = _openff(block, parts, folder, seed)
+        if parts[source[0]].value.casefold().endswith(".pdb"):
+            kind = _amber(block, parts, folder)
+        else:
+            kind = _openff(block, parts, folder, seed)
     else:
         if extra := parts.keys() & {"forcefield", "charges"}:
             raise StudyError(f"{block.title}: {sorted(extra)[0]} needs smiles or file.")
@@ -634,7 +677,7 @@ def build(
     if "coordinates" in words:
         positions = _read_coordinates(np, words["coordinates"], contents, folder)
     else:
-        positions = _place(np, contents, box, seed)
+        positions = place(np, contents, box, seed)
     longest = max(s.steps for s in stages)
     setup = Setup(
         contents=tuple(contents),
@@ -660,8 +703,6 @@ def build(
         raise StudyError(
             f"charge: the box carries {net:.4g} e. Add ions until it is neutral."
         )
-    from dataclasses import replace
-
     return replace(setup, velocities=_velocities(np, setup))
 
 
@@ -684,9 +725,9 @@ def _interactions(
     if tail and vdw == "shift":
         raise StudyError("tail: a shifted potential takes no correction. Use vdw: cut.")
     has14 = any(d == 3 for kind, _ in contents for d in kind.separations().values())
-    openff = any("openff" in kind.source for kind, _ in contents)
-    if openff and mixing != "Lorentz-Berthelot":
-        raise StudyError("mixing: OpenFF needs Lorentz-Berthelot.")
+    wanted = {kind.scales for kind, _ in contents if kind.scales}
+    if wanted and mixing != "Lorentz-Berthelot":
+        raise StudyError("mixing: OpenFF and Amber force fields need Lorentz-Berthelot.")
     lj14, q14 = 0.0, 0.0
     if "pairs14" in words:
         try:
@@ -697,9 +738,11 @@ def _interactions(
             ) from None
         if not (0 <= lj14 <= 1 and 0 <= q14 <= 1):
             raise StudyError("pairs14: the factors lie between 0 and 1.")
-        if openff and (abs(lj14 - 0.5) > 1e-6 or abs(q14 - 5 / 6) > 1e-6):
-            raise StudyError("pairs14: OpenFF needs 0.5 0.8333333333.")
-    elif openff:
+        if any(abs(lj14 - a) > 1e-6 or abs(q14 - b) > 1e-6 for a, b in wanted):
+            raise StudyError(
+                "pairs14: OpenFF and Amber force fields need 0.5 0.8333333333."
+            )
+    elif wanted:
         lj14, q14 = 0.5, 0.8333333333
     elif has14:
         raise StudyError(
@@ -756,162 +799,6 @@ def _read_coordinates(
                 )
         first += n * size
     return points
-
-
-def _rotations(np: Any, draw: Any, count: int) -> Any:
-    """Return uniformly distributed rotation matrices from random unit quaternions."""
-    q = draw.normal(size=(count, 4))
-    w, x, y, z = (q / np.linalg.norm(q, axis=1)[:, None]).T
-    return np.array(
-        [
-            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
-        ]
-    ).transpose(2, 0, 1)
-
-
-def _place(
-    np: Any, contents: Sequence[tuple[Species, int]], box: tuple[float, ...], seed: int
-) -> Any:
-    """Put molecules on an even grid, mixed at random and turned to avoid close contacts."""
-    draw = np.random.default_rng(seed)
-    total = sum(n for _, n in contents)
-    side = np.array(box)
-    spacing = (side.prod() / total) ** (1 / 3)
-    cells = np.maximum(1, np.floor(side / spacing)).astype(int)
-    while cells.prod() < total:
-        cells[np.argmax(side / cells)] += 1
-    # Spread empty cells through the grid instead of leaving a gap at its end.
-    chosen = np.arange(total) * cells.prod() // total
-    centres = (np.stack(np.unravel_index(chosen, tuple(cells)), 1) + 0.5) * side / cells
-    centres = centres[draw.permutation(total)]
-    shapes = []
-    for kind, n in contents:
-        points = np.array(kind.shape)
-        shapes += [points - points.mean(axis=0)] * n
-    reach = [float(np.linalg.norm(s, axis=1).max()) for s in shapes]
-    done: list[Any] = []
-    widest = max(reach)
-    for m, points in enumerate(shapes):
-        tries = 1 if len(points) == 1 else 24
-        turned = np.einsum("tij,aj->tai", _rotations(np, draw, tries), points) + centres[m]
-        if m:
-            gap = centres[:m] - centres[m]
-            gap -= side * np.rint(gap / side)
-            near = np.flatnonzero((gap**2).sum(1) < (reach[m] + widest + 0.35) ** 2)
-        if m and len(near):
-            others = np.concatenate([done[i] for i in near])
-            d = turned[:, :, None, :] - others[None, None]
-            d -= side * np.rint(d / side)
-            closest = np.sqrt((d * d).sum(-1)).min(axis=(1, 2))
-            best = int(closest.argmax())
-        else:
-            best = 0
-        done.append(turned[best])
-    placed, left = _loosen(np, contents, np.concatenate(done), side)
-    if left > 0.06:
-        raise StudyError(
-            f"density: molecules still overlap by {left:.2g} nm after spreading them. Start "
-            "with a larger box and let an NPT stage compress it, or give coordinates."
-        )
-    return placed
-
-
-def _close(np: Any, x: Any, owner: Any, side: Any, reach: float) -> tuple[Any, Any]:
-    """Return every pair of atoms of different molecules that is closer than reach."""
-    cells = np.floor(side / reach).astype(int)
-    if (cells < 3).any():
-        if len(x) > 6000:
-            raise StudyError("box: one side is too short for this many atoms.")
-        i, j = np.triu_indices(len(x), 1)
-    else:
-        place = np.floor((x / side % 1.0) * cells).astype(int) % cells
-        flat = np.ravel_multi_index(place.T, tuple(cells))
-        order = np.argsort(flat, kind="stable")
-        count = np.bincount(flat, minlength=int(cells.prod()))
-        start = np.cumsum(count) - count
-        table = np.full((len(count), int(count.max())), -1)
-        table[flat[order], np.arange(len(x)) - start[flat[order]]] = order
-        home = np.stack(np.unravel_index(np.arange(len(count)), tuple(cells)), 1)
-        found = []
-        for shift in np.ndindex(3, 3, 3):
-            step = np.array(shift) - 1
-            if tuple(step) < (0, 0, 0):
-                continue  # The other half of the neighbours.
-            other = np.ravel_multi_index(((home + step) % cells).T, tuple(cells))
-            a = np.broadcast_to(table[:, :, None], (*table.shape, table.shape[1]))
-            b = np.broadcast_to(table[other][:, None, :], a.shape)
-            keep = (a >= 0) & (b >= 0) & ((a < b) if not step.any() else True)
-            found.append((a[keep], b[keep]))
-        i, j = (np.concatenate(part) for part in zip(*found, strict=True))
-    keep = owner[i] != owner[j]
-    i, j = i[keep], j[keep]
-    gap = x[i] - x[j]
-    gap -= side * np.rint(gap / side)
-    near = (gap * gap).sum(1) < reach**2
-    return i[near], j[near]
-
-
-def _loosen(
-    np: Any, contents: Sequence[tuple[Species, int]], x: Any, side: Any
-) -> tuple[Any, float]:
-    """Push and turn whole molecules until no two atoms are too close.
-
-    Charges without a repulsive core, such as the hydrogen of most water models, make a
-    close contact a trap for every minimizer. This step uses sizes only, no energy, so all
-    engines get the same start. It returns the positions and the largest overlap left.
-    """
-    every = [s for kind, n in contents for _ in range(n) for s in kind.sites]
-    # A hydrogen bond may stay as short as 0.18 nm. Two hydrogens keep 0.17 nm.
-    light = np.array([s.element == "H" or s.epsilon == 0 for s in every])
-    radius = np.where(light, 0.055, [0.42 * s.sigma for s in every])
-    lengths = [len(kind.sites) for kind, n in contents for _ in range(n)]
-    owner = np.repeat(np.arange(len(lengths)), lengths)
-    number = len(lengths)
-
-    def total(index: Any, values: Any) -> Any:
-        return np.stack([np.bincount(index, v, number) for v in values.T], 1)
-
-    share = np.array(lengths)[:, None]
-    reach = max(2 * float(radius.max()), 0.17) + 0.08
-    left = 0.0
-    x = x.copy()
-    for step in range(240):
-        if step % 8 == 0:
-            first, second = _close(np, x, owner, side, reach)
-            wanted = radius[first] + radius[second]
-            wanted = np.where(light[first] & light[second], 0.17, wanted)
-        gap = x[first] - x[second]
-        gap -= side * np.rint(gap / side)
-        distance = np.sqrt((gap * gap).sum(1))
-        over = wanted - distance
-        left = float(over.max(initial=0.0))
-        touching = over > 0
-        if left < 0.004 and step % 8 == 0:
-            break
-        i, j = first[touching], second[touching]
-        push = (
-            0.5 * over[touching, None] * gap[touching] / (distance[touching, None] + 1e-9)
-        )
-        atoms, pushes = np.concatenate([i, j]), np.concatenate([push, -push])
-        mine = owner[atoms]
-        centre = total(owner, x) / share
-        lever = x[atoms] - centre[mine]
-        contacts = np.maximum(1, np.bincount(mine, minlength=number))[:, None]
-        move = total(mine, pushes) / contacts
-        inertia = total(mine, (lever * lever).sum(1)[:, None]) + 1e-3 * contacts
-        turn = total(mine, np.cross(lever, pushes)) / inertia
-        angle = np.sqrt((turn * turn).sum(1))[:, None]
-        turn *= np.minimum(1, 0.3 / (angle + 1e-12))
-        angle = np.minimum(angle, 0.3)
-        axis = (turn / (angle + 1e-12))[owner]
-        cosine, sine = np.cos(angle)[owner], np.sin(angle)[owner]
-        arm = x - centre[owner]
-        along = (axis * arm).sum(1)[:, None] * axis
-        arm = arm * cosine + np.cross(axis, arm) * sine + along * (1 - cosine)
-        x = centre[owner] + 1.6 * move[owner] + arm
-    return x, left
 
 
 def _velocities(np: Any, setup: Setup) -> Any:

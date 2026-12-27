@@ -40,6 +40,7 @@ from ._pocket import pocket_report
 from ._preparation import protein_preparation
 from ._projects import Projects, restore, snapshot
 from ._protein_water import WaterReviews
+from ._results import listing
 from ._science import (
     Candidate,
     Data,
@@ -51,6 +52,7 @@ from ._science import (
     prepare_plan,
     providers,
 )
+from ._simulate import Simulate
 from ._stability import stability
 from ._toolbox import Toolbox
 from ._water_protocol import protocol_file, review_solution
@@ -71,6 +73,8 @@ _ASSETS = {
     "/toolbox.js": ("toolbox.js", "text/javascript"),
     "/boxview.js": ("boxview.js", "text/javascript"),
     "/home.js": ("home.js", "text/javascript"),
+    "/simulate.js": ("simulate.js", "text/javascript"),
+    "/results.js": ("results.js", "text/javascript"),
     "/arabic.js": ("arabic.js", "text/javascript"),
     "/water-protocol.js": ("water-protocol.js", "text/javascript"),
     "/water-bridges.js": ("water-bridges.js", "text/javascript"),
@@ -118,6 +122,7 @@ class Session:
         self.fluids = FluidStudies(root)
         self.language = LanguageStudies(root, offline)
         self.toolbox = Toolbox(root)
+        self.simulate = Simulate(self.language, cache, offline)
         self.complex_runs: dict[str, ComplexRun] = {}
         self.docked: dict[str, DockingResult] = {}
         self.dock_ligands: dict[str, PreparedLigand] = {}
@@ -262,6 +267,10 @@ class Session:
                     raise ValueError("Another local run is active. Wait for it to finish.")
             pages = self.fluids if action.startswith("fluid-") else self.language
             return pages.dispatch(action, data, self.pool)
+        if action.startswith("simulate-"):
+            return self.simulate.dispatch(action, data, self.samples | self.records)
+        if action == "results" and not data:
+            return listing(self.root)
         if action.startswith("tools-"):
             if action == "tools-run" and self._studying:
                 raise ValueError("Wait for the running study to finish.")
