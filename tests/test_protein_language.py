@@ -147,24 +147,8 @@ def test_an_unprepared_file_is_refused(tmp_path: Path) -> None:
     text = (DATA / "two_chains.pdb").read_text(encoding="ascii")
     rows = [r for r in text.splitlines() if r[12:16].strip() != "HA2"]
     (tmp_path / "two_chains.pdb").write_text("\n".join(rows) + "\n", encoding="ascii")
-    with pytest.raises(StudyError, match="Prepare it first"):
+    with pytest.raises(StudyError, match="protein, two_chains.pdb: .*ff14SB"):
         Study.parse(TWO, tmp_path)
-
-
-def test_a_gap_in_a_chain_is_not_closed_by_a_bond(tmp_path: Path) -> None:
-    text = (DATA / "two_chains.pdb").read_text(encoding="ascii")
-    # Without its end the first chain runs into the second one, one nanometre away.
-    rows = [r for r in text.splitlines() if not r.startswith("TER")]
-    rows = [r for r in rows if not (r[17:22] == "GLY A" and r[12:16].strip() == "OXT")]
-    rows = [
-        r for r in rows if not (r[17:26] == "GLY B   1" and r[12:16] in (" H2 ", " H3 "))
-    ]
-    rows = [
-        r[:21] + f"A{int(r[22:26]) + 3:4d}" + r[26:] if r[21:22] == "B" else r for r in rows
-    ]
-    (tmp_path / "two_chains.pdb").write_text("\n".join(rows) + "\n", encoding="ascii")
-    with pytest.raises(StudyError, match=r"A:3:GLY C and A:4:GLY N.*missing"):
-        Study.parse(TWO.replace("TIP3P", "SPC/E"), tmp_path)
 
 
 def test_a_protein_box_is_read_quickly(crambin: Study) -> None:

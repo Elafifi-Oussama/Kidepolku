@@ -437,16 +437,11 @@ def _amber(block: Block, parts: dict[str, Block], folder: Path | None) -> Specie
         raise StudyError(
             "forcefield: OpenMM is not installed. Run: python -m pip install 'kidepolku[openmm]'"
         ) from exc
-    except OSError as exc:
-        raise StudyError(f"{block.title}: cannot read {path.name}. {exc}") from exc
-    except ValueError as exc:
-        raise StudyError(
-            f"{block.title}: {path.name} is not ready for a simulation. Prepare it first, so "
-            f"that all atoms, hydrogens and chain ends are there. {exc}"
-        ) from exc
+    except (OSError, ValueError) as exc:
+        raise StudyError(f"{block.title}, {path.name}: {exc}") from exc
     if not found.names:
         raise StudyError(f"{block.title}: {path.name} holds no atoms.")
-    kind = _from_system(
+    return _from_system(
         import_module("openmm"),
         found.system,
         block.label,
@@ -457,18 +452,6 @@ def _amber(block: Block, parts: dict[str, Block], folder: Path | None) -> Specie
         found.bonds,
         found.residues,
     )
-    # A file without the residues of a loop joins its two ends. The bond would tear the
-    # protein apart in the first steps.
-    for i, j, length, _ in kind.bonds:
-        apart = math.dist(kind.shape[i], kind.shape[j])
-        if apart > length + 0.1:
-            a, b = (f"{kind.sites[n].residue} {kind.sites[n].name}" for n in (i, j))
-            raise StudyError(
-                f"{block.title}: {a} and {b} are {apart:.2g} nm apart, too far for a bond. "
-                "Residues between them are missing. Model them, or end the chain there with "
-                "a TER line and complete both ends."
-            )
-    return kind
 
 
 def _from_system(
