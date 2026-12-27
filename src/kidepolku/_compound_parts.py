@@ -195,7 +195,8 @@ def stereo(desk: Desk, parts: Sequence[Part]) -> None:
                 "the record defines it",
                 "source",
             )
-        if unwritten(part.mol):
+        # Coordinates from a file decide this already.
+        if not part.mol.GetNumConformers() and unwritten(part.mol):
             desk.warn(
                 f"{part.name} has a stereo axis that SMILES cannot describe.",
                 "The starting shape decides which form is simulated. Give an SDF file with "

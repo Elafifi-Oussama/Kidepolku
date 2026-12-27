@@ -272,3 +272,21 @@ def test_crystal_water_needs_the_same_model(desk: Simulate) -> None:
         desk.dispatch(
             "simulate-study", dict(ticket=ticket, medium=MEDIUM | {"water": "SPC/E"}), {}
         )
+
+
+def test_the_session_routes_the_requests_of_the_page(tmp_path: Path) -> None:
+    from kidepolku.studio._server import Session
+
+    session = Session(tmp_path / "runs", tmp_path / "cache", True)
+    try:
+        found = session.dispatch(
+            "simulate-open",
+            dict(source=dict(database="SMILES", smiles="CC(=O)O.[Pt]", name="refused")),
+        )
+        assert not found["ok"] and found["view"]["text"].strip()
+        with pytest.raises(ValueError, match="problems"):
+            session.dispatch(
+                "simulate-study", dict(ticket=found["ticket"], medium=dict(MEDIUM))
+            )
+    finally:
+        session.pool.shutdown()

@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -199,12 +200,29 @@ def test_given_stereo_is_kept_and_listed() -> None:
     found = pubchem(60823, protonation="pH 7")
     row = next(c for c in found.record["changes"] if "stereo" in c["subject"])
     assert row["what"] == "kept" and row["by"] == "source" and "R,R" in row["subject"]
-    written = lines(found)["atorvastatin"][1][0].removeprefix("smiles: ")
-    given = Chem.MolFromSmiles(RECORDS[60823]["SMILES"])
-    assert Chem.MolFromSmiles(written).HasSubstructMatch(
-        Chem.MolFromSmarts(Chem.MolToSmiles(given).replace("C(=O)O", "C(=O)[O-]", 1)),
-        useChirality=True,
-    ) or written.count("@") == RECORDS[60823]["SMILES"].count("@")
+
+
+@openff
+@pytest.mark.parametrize("cid", [2244, 2519, 750, 54670067, 60823])
+@pytest.mark.parametrize("protonation", ["as given", "pH 7"])
+def test_the_prepared_molecule_has_the_published_key(cid: int, protonation: str) -> None:
+    """PubChem made these keys. Only the last letter of a key depends on the protons."""
+    found = pubchem(cid, protonation=protonation)
+    written = found.record["molecules"][0]["lines"][0].removeprefix("smiles: ")
+    key, given = Chem.MolToInchiKey(Chem.MolFromSmiles(written)), RECORDS[cid]["InChIKey"]
+    assert key[:-1] == given[:-1]
+    assert protonation == "pH 7" or key == given
+    # The file with coordinates holds the same molecule as the study.
+    sdf = found.files[f"{found.record['name']}.prepared.sdf"].decode()
+    assert Chem.MolToInchiKey(Chem.MolFromMolBlock(sdf)) == key
+
+
+@openff
+def test_s_ibuprofen_is_dexibuprofen() -> None:
+    found = pubchem(3672, stereo="S")
+    written = found.record["molecules"][0]["lines"][0].removeprefix("smiles: ")
+    key = Chem.MolToInchiKey(Chem.MolFromSmiles(written))
+    assert key == "HEFNNWSXXWATRW-JTQLQIEISA-N"
 
 
 @openff
@@ -449,6 +467,43 @@ def test_a_flat_drawing_is_read_as_a_formula() -> None:
     assert found.record["source"]["origin"] == "calculated"
     if found.record["molecules"]:
         assert found.record["molecules"][0]["lines"][0].startswith("smiles: C[C@H](N)")
+
+
+@openff
+def test_a_flat_molecule_keeps_its_coordinates() -> None:
+    # Benzene lies in one plane. Its file says 3D in the second line.
+    text = embedded("c1ccccc1", "Benzene").decode()
+    flat = Chem.MolFromMolBlock(text, removeHs=False)
+    place = flat.GetConformer()
+    points = place.GetPositions()
+    middle = points - points.mean(axis=0)
+    axes = import_module("numpy").linalg.svd(middle)[2]
+    for i, (x, y, _) in enumerate(middle @ axes.T):
+        place.SetAtomPosition(i, (x, y, 0.0))
+    data = (str(Chem.MolToMolBlock(flat)) + "$$$$\n").encode()
+    found = prepare(data, "benzene.sdf", choices=FAST)
+    assert found.ok and found.record["molecules"][0]["lines"][0].startswith("file: ")
+
+
+def test_coordinates_in_another_unit_are_noticed() -> None:
+    mol = Chem.MolFromMolBlock(embedded("CCO", "Ethanol").decode(), removeHs=False)
+    place = mol.GetConformer()
+    for i, point in enumerate(place.GetPositions() / 10):
+        place.SetAtomPosition(i, point)
+    with pytest.raises(PreparationError, match="angstrom"):
+        prepare(Chem.MolToMolBlock(mol).encode(), "nm.sdf")
+
+
+def test_a_metal_atom_is_no_ion() -> None:
+    text = errors(smiles("[Na]", "Sodium"))
+    assert "[Na+]" in text and "bond" not in text
+
+
+@openff
+def test_the_file_decides_what_smiles_cannot_say() -> None:
+    assert "stereo axis" in warnings(smiles("CC=C=CC", "Penta-2,3-diene", **FAST))
+    solid = prepare(embedded("CC=C=CC", "Penta-2,3-diene"), "diene.sdf", choices=FAST)
+    assert "stereo axis" not in warnings(solid)
 
 
 def test_several_records_in_one_file_are_refused() -> None:

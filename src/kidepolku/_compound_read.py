@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
@@ -194,15 +195,28 @@ def read(data: bytes, suffix: str) -> tuple[Any, str, bool]:
             "length with its end groups."
         )
     title = block.split("\n", 1)[0].strip()
-    solid = False
     if mol.GetNumConformers():
-        rows3 = mol.GetConformer().GetPositions()
-        solid = mol.GetNumAtoms() == 1 or bool(abs(rows3[:, 2]).max() > 0.01)
-    if solid:
-        chem.AssignStereochemistryFrom3D(mol, replaceExistingTags=True)
-        return mol, title, True
+        place = mol.GetConformer()
+        points = place.GetPositions()
+        # A flat molecule has no height either, but then the file says 3D itself.
+        if place.Is3D() or abs(points[:, 2]).max() > 0.01:
+            _angstrom(mol, points)
+            chem.AssignStereochemistryFrom3D(mol, replaceExistingTags=True)
+            return mol, title, True
     # A drawing defines the formula and its stereo marks only.
     return chem.MolFromSmiles(chem.MolToSmiles(chem.RemoveHs(mol))), title, False
+
+
+def _angstrom(mol: Any, points: Any) -> None:
+    """Refuse bonds that no molecule has, as in a file written in nm or bohr by mistake."""
+    for bond in mol.GetBonds():
+        i, j = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
+        length = math.dist(points[i], points[j])
+        if not 0.6 < length < 3.0:
+            raise PreparationError(
+                f"The atoms {i + 1} and {j + 1} are bonded and {length:.3g} angstrom apart. "
+                "Check the file. SDF files hold angstrom."
+            )
 
 
 def _groups(mol: Any) -> list[Any]:
@@ -321,6 +335,15 @@ def _metal(desk: Desk, mol: Any, metals: set[str]) -> None:
     chem = import_module("rdkit.Chem")
     alkali = {symbol for symbol, charge in IONS if charge > 0}
     pieces = chem.MolToSmiles(mol)
+    if metals <= alkali and all(
+        a.GetDegree() == 0 for a in mol.GetAtoms() if a.GetSymbol() in metals
+    ):
+        ions = ", ".join(f"[{symbol}+]" for symbol in sorted(metals))
+        desk.error(
+            f"{pieces} has neutral atoms of {named(metals)}. That is a metal, not a salt.",
+            f"Write the ion if you mean a salt: {ions}",
+        )
+        return
     if metals <= alkali:
         tools = import_module("rdkit.Chem.MolStandardize.rdMolStandardize")
         fixed = chem.MolToSmiles(tools.MetalDisconnector().Disconnect(mol))
