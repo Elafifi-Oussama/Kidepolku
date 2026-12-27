@@ -31,9 +31,12 @@ def test_examples_in_the_guides(
     pytest.importorskip("rdkit")
     pytest.importorskip("openff.toolkit")
     text = (ROOT / "docs" / name).read_text(encoding="utf-8")
-    (study,) = re.findall(r"^```text\n(.*?)^```$", text, re.S | re.M)
+    study, protein = re.findall(r"^```text\n(.*?)^```$", text, re.S | re.M)
     # The same study without the slow charge method.
     assert Study.parse(study.replace("AM1-BCC", "Gasteiger")).setup().atoms == 1380
+    # The number of salt pairs follows from the rule in the text.
+    setup = Study.parse(protein, ROOT / "tests" / "fixtures" / "language").setup()
+    assert setup.contents[1][1] == round(0.602 * 0.15 * setup.box[0] ** 3)
     (code,) = re.findall(r"^```python\n(.*?)^```$", text, re.S | re.M)
     script = tmp_path / "guide.py"
     script.write_text(code, encoding="utf-8")

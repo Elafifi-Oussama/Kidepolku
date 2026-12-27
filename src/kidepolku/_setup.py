@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
-from itertools import combinations
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
@@ -41,7 +41,8 @@ class Species:
     bonds are (i, j, length, k), angles (i, j, k, degrees, k) and torsions
     (i, j, k, l, periodicity, phase in degrees, k) with k [1 + cos(n phi - phase)].
     An assembly holds several chains without a bond between them that start in the given
-    arrangement. scales are the two 1-4 factors that its force field was made with.
+    arrangement. scales are the two 1-4 factors that its force field was made with. notes
+    are doubts for the check, each with a short code, the doubt and what to do about it.
     """
 
     name: str
@@ -54,6 +55,7 @@ class Species:
     source: str = "Written in the study"
     assembly: bool = False
     scales: tuple[float, float] | None = None
+    notes: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def mass(self) -> float:
@@ -67,6 +69,11 @@ class Species:
 
     def constraints(self) -> tuple[tuple[int, int, float], ...]:
         """List fixed distances. A fixed angle fixes the distance between its ends."""
+        return self._constraints
+
+    # Both lists are asked for many times and a protein has thousands of atoms.
+    @cached_property
+    def _constraints(self) -> tuple[tuple[int, int, float], ...]:
         rigid = {frozenset((i, j)): r for i, j, r, k in self.bonds if k is None}
         rows = [(i, j, r) for i, j, r, k in self.bonds if k is None]
         for i, j, k, degrees, force in self.angles:
@@ -82,7 +89,11 @@ class Species:
         return tuple(rows)
 
     def separations(self) -> dict[tuple[int, int], int]:
-        """Return pairs one, two or three bonds apart, by the shortest path."""
+        """Return pairs one, two or three bonds apart, by the shortest path. Do not change it."""
+        return self._separations
+
+    @cached_property
+    def _separations(self) -> dict[tuple[int, int], int]:
         near: dict[int, set[int]] = {i: set() for i in range(len(self.sites))}
         for i, j, *_ in self.bonds:
             near[i].add(j)
@@ -108,6 +119,7 @@ class Species:
 
         def root(i: int) -> int:
             while parent[i] != i:
+                parent[i] = parent[parent[i]]
                 i = parent[i]
             return i
 
@@ -117,6 +129,12 @@ class Species:
         for i in range(len(self.sites)):
             sets.setdefault(root(i), []).append(i)
         return tuple(tuple(v) for v in sets.values())
+
+    def backbone(self) -> tuple[int, ...]:
+        """Return N, CA and C of every residue. Molecules without residues have none."""
+        return tuple(
+            i for i, s in enumerate(self.sites) if s.residue and s.name in ("N", "CA", "C")
+        )
 
     @property
     def water_like(self) -> bool:
@@ -259,8 +277,8 @@ def check_species(kind: Species) -> None:
             raise ValueError(f"{kind.name} {s.name}: the mass must be positive.")
         if s.sigma < 0 or s.epsilon < 0 or (s.epsilon > 0 and s.sigma == 0):
             raise ValueError(f"{kind.name} {s.name}: check sigma and epsilon.")
-    pairs = [frozenset(b[:2]) for b in kind.bonds]
-    if len(set(pairs)) != len(pairs):
+    pairs = {frozenset(b[:2]) for b in kind.bonds}
+    if len(pairs) != len(kind.bonds):
         raise ValueError(f"{kind.name}: a bond appears twice.")
     if len(kind.groups()) != 1 and not kind.assembly:
         raise ValueError(
@@ -291,5 +309,17 @@ def check_species(kind: Species) -> None:
                 f"{kind.name}: {names[i]} {names[j]} is fixed at {distance:.5g} nm, but the "
                 f"coordinates give {found:.5g} nm."
             )
-    if any(math.dist(a, b) < 0.02 for a, b in combinations(kind.shape, 2)):
+    if _touching(kind.shape, 0.02):
         raise ValueError(f"{kind.name}: two atoms are closer than 0.02 nm.")
+
+
+def _touching(points: tuple[tuple[float, float, float], ...], reach: float) -> bool:
+    """Find any two points within reach. Sorted along x, only a few pairs are measured."""
+    row = sorted(points)
+    for i, a in enumerate(row):
+        for j in range(i + 1, len(row)):
+            if row[j][0] - a[0] >= reach:
+                break
+            if math.dist(a, row[j]) < reach:
+                return True
+    return False
