@@ -202,7 +202,8 @@ def test_bad_sources_are_refused(desk: Simulate, source: dict[str, Any]) -> None
         dict(temperature=True),
         dict(time="20"),
         dict(engine="Amber"),
-        dict(cores=64),
+        dict(seed=7),
+        dict(cores=0),
     ],
 )
 def test_bad_surroundings_are_named(desk: Simulate, change: dict[str, Any]) -> None:

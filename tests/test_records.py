@@ -6,7 +6,14 @@ from unittest.mock import patch
 
 import pytest
 
-from kidepolku._records import from_alphafold, from_file, from_rcsb, from_smiles
+from kidepolku._records import (
+    from_alphafold,
+    from_file,
+    from_rcsb,
+    from_smiles,
+    surroundings,
+    usable_cores,
+)
 from kidepolku.bio._cache import Asset
 
 ASSET = Asset(
@@ -49,3 +56,13 @@ def test_typed_and_local_input() -> None:
             from_smiles(wrong, "x")
     with pytest.raises(ValueError, match="notes.docx"):
         from_file("notes.docx", b"x")
+
+
+def test_cores_are_shared_with_the_researcher(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delattr("os.sched_getaffinity", raising=False)
+    for threads, used in ((1, 1), (4, 2), (12, 6), (128, 8)):
+        monkeypatch.setattr("os.cpu_count", lambda n=threads: n)
+        assert usable_cores() == used == surroundings({}).cores
+    assert surroundings({"cores": 3}).cores == 3
+    with pytest.raises(ValueError, match="cores"):
+        surroundings({"cores": 0})

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
@@ -225,6 +226,17 @@ def read_choices(record: Mapping[str, Any], items: list[str]) -> dict[str, Any]:
     return found
 
 
+def usable_cores() -> int:
+    """Take half of the processor threads, at most 8, so the computer stays usable.
+
+    Two threads often share one core, and engines gain little from the second. A login node
+    of a cluster shows a hundred cores that belong to other people.
+    """
+    found = getattr(os, "sched_getaffinity", None)
+    threads = len(found(0)) if found else os.cpu_count() or 1
+    return max(1, min(8, threads // 2))
+
+
 def surroundings(data: object) -> Medium:
     """Check the surroundings. A missing entry keeps its default."""
     if not isinstance(data, dict):
@@ -244,9 +256,12 @@ def surroundings(data: object) -> Medium:
             raise ValueError(f"{name}: use a positive number.")
         if value == 0 and name != "salt":
             raise ValueError(f"{name}: use a number above zero.")
+    cores = data.get("cores", usable_cores())
+    if type(cores) is not int or not 1 <= cores <= 1024:
+        raise ValueError("cores: use a whole number from 1.")
     if data.get("salt", 0) > _SATURATED:
         raise ValueError(f"salt: water dissolves at most {_SATURATED} mol/L of NaCl.")
-    return Medium(**data)
+    return Medium(**{**data, "cores": cores})
 
 
 def fits(record: Mapping[str, Any], medium: Medium) -> None:

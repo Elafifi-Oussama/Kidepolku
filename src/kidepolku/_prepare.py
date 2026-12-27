@@ -214,6 +214,7 @@ class Medium:
     time: float = 20.0  # ps of the last stage
     engine: str = "all"
     seed: int = 42
+    cores: int = 1
 
 
 def compose(found: Mapping[str, Any], medium: Medium) -> str:
@@ -262,6 +263,7 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
         "cutoff: 0.9 nm",
         f"temperature: {m.temperature:g} K",
         f"seed: {m.seed}",
+        *([f"cores: {m.cores}"] if m.cores != 1 else []),
         "",
         f"stage warm: {warm:g} ps",
         "  ensemble: NVT",

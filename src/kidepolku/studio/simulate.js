@@ -25,8 +25,11 @@ const StudioSimulate = (() => {
     working: "", failed: "", job: null, result: null, asked: 0, busy: false, again: false });
 
   function defaults(record) {
-    return { water: "TIP3P", neutralize: true, salt: record.kind === "protein" ? 0.15 : 0, padding: 1,
-      temperature: 300, pressure: 1, time: 20, engine: "all" };
+    const large = record.kind === "protein";
+    // A protein in water takes minutes to hours. Start with one engine, the fastest first.
+    const ready = ["GROMACS", "OpenMM"].find((e) => !demo && catalog?.providers[e] && !catalog.providers[e].reason);
+    return { water: "TIP3P", neutralize: true, salt: large ? 0.15 : 0, padding: 1,
+      temperature: 300, pressure: 1, time: 20, engine: (large && ready) || "all" };
   }
 
   // ---- requests

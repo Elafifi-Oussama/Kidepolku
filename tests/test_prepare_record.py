@@ -132,3 +132,8 @@ def test_unknown_files_are_named() -> None:
 def test_box_holds_the_turning_molecule() -> None:
     assert extent([(0, 0, 0), (0, 0, 2.0)]) == pytest.approx(2.0)
     assert side_for(2.0, 1.0) == pytest.approx(4.0)
+
+
+def test_cores_are_written_only_when_there_are_several() -> None:
+    assert "cores" not in compose(made(), Medium())
+    assert "\ncores: 4\n" in compose(made(), Medium(cores=4))

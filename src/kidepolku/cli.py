@@ -87,6 +87,7 @@ def _prepare(args: argparse.Namespace) -> int:
                 salt=args.salt,
                 padding=args.padding,
                 time=args.time,
+                **({} if args.cores is None else dict(cores=args.cores)),
             )
         )
         given = _record(args)
@@ -339,6 +340,7 @@ def main() -> int:
         "--padding", type=float, default=1.0, help="nm of water on every side"
     )
     ready.add_argument("--time", type=float, default=20.0, help="ps of the last stage")
+    ready.add_argument("--cores", type=int, help="default: half of them, at most 8")
     ready.add_argument("--output", type=Path, default=Path(), help="folder for the files")
     ready.add_argument("--offline", action="store_true", help="use records read before")
     ready.add_argument("--cache-dir", type=Path)
