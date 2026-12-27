@@ -34,4 +34,11 @@ jobs:
           tests/test_shared_files.py tests/test_simulation.py tests/test_studio.py
           tests/test_studio_fluids.py tests/test_protein_water.py tests/test_vibrations.py
           tests/test_simulation_language.py tests/test_tools.py tests/test_effect.py
-          tests/test_studio_language.py
+          tests/test_studio_language.py tests/test_prepare_record.py
+          tests/test_prepare_structure.py tests/test_structure_file.py
+          tests/test_prepare_compound.py tests/test_protonation.py tests/test_records.py
+          tests/test_cli_prepare.py tests/test_studio_simulate.py tests/test_studio_results.py
+          tests/test_studio_simulate_page.py tests/test_audit.py tests/test_review_findings.py
+          tests/test_ions_and_water.py tests/test_protein_language.py tests/test_native_files.py
+          tests/test_pack.py tests/test_reference_energy.py tests/test_engine_checks.py
+          tests/test_solute.py tests/test_estimate.py
