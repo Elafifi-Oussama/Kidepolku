@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 import shutil
 import subprocess
@@ -16,6 +15,7 @@ from typing import Any
 
 from ._blocks import blocks, number_lines
 from ._build import species
+from ._charges import am1bcc
 from ._compound_parts import Part
 from ._compound_read import COVERED, Desk, elements, named
 from ._electrons import basis_set
@@ -101,34 +101,6 @@ def _split_charge(mol: Any) -> bool:
     return all(
         mol.HasSubstructMatch(chem.MolFromSmarts(smarts))
         for smarts in ("[#7+;!H0]", "[O-,S-,N-,n-;!$(*~[+])]")
-    )
-
-
-@lru_cache(maxsize=64)
-def _proton_moves(sdf: bytes, charge: int) -> bool:
-    """Repeat the geometry step of AM1-BCC and look for a proton that changed its place.
-
-    AmberTools relaxes the molecule in vacuum, where a zwitterion is not stable. The charges
-    of the changed molecule look normal, so only the geometry shows the mistake.
-    """
-    chem = import_module("rdkit.Chem")
-    mol = chem.MolFromMolBlock(sdf.decode(), removeHs=False)
-    command = ["antechamber", "-i", "m.sdf", "-fi", "sdf", "-o", "m.mol2", "-fo", "mol2"]
-    command += ["-pf", "yes", "-dr", "n", "-c", "bcc", "-nc", str(charge)]
-    command[0] = shutil.which("antechamber") or command[0]
-    with tempfile.TemporaryDirectory() as folder:
-        (Path(folder) / "m.sdf").write_bytes(sdf)
-        subprocess.run(command, cwd=folder, capture_output=True, check=True, timeout=600)
-        rows = (Path(folder) / "sqm.pdb").read_text(encoding="utf-8").splitlines()
-    places = [
-        tuple(float(row[i : i + 8]) for i in (30, 38, 46))
-        for row in rows
-        if row.startswith(("ATOM", "HETATM"))
-    ]
-    return any(
-        math.dist(places[b.GetBeginAtomIdx()], places[b.GetEndAtomIdx()]) > 1.3
-        for b in mol.GetBonds()
-        if 1 in (b.GetBeginAtom().GetAtomicNum(), b.GetEndAtom().GetAtomicNum())
     )
 
 
@@ -277,7 +249,7 @@ def _zwitterions(
             data = sdf_record(mol, part.name)
         charge = int(import_module("rdkit.Chem").GetFormalCharge(mol))
         try:
-            if _proton_moves(data, charge):
+            if am1bcc(data, charge, timeout=600).moved:
                 moved.append(part.name)
         except (OSError, subprocess.SubprocessError, ValueError):
             unsure.append(part.name)

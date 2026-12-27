@@ -253,8 +253,12 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
     if m.water is not None:
         out += ["molecule water: fill", f"  model: {m.water}", ""]
     warm = min(10.0, m.time)
+    # padding follows one molecule of more than three atoms. Carbon dioxide, dissolved ions
+    # and salts of two molecules get the same edge written out.
+    alone = sum(i["count"] for i in found["molecules"] if i["atoms"] > 3) == 1
+    side = side_for(found["extent_nm"], m.padding)
     out += [
-        f"padding: {m.padding:g} nm",
+        f"padding: {m.padding:g} nm" if alone else f"box: {side:.4g} nm",
         "cutoff: 0.9 nm",
         f"temperature: {m.temperature:g} K",
         f"seed: {m.seed}",

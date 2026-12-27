@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -359,11 +360,19 @@ def _openff(
                 "with: bash install/more.sh FOLDER ambertools. It does not exist for Windows. "
                 "Gasteiger charges work everywhere."
             )
-        molecule.assign_partial_charges(
-            _CHARGES[charges],
-            use_conformers=molecule.conformers,
-            toolkit_registry=wrapper(),
-        )
+        if charges == "AM1-BCC":
+            _bond_charges(block.title, molecule, wrapper())
+        else:
+            molecule.assign_partial_charges(
+                _CHARGES[charges],
+                use_conformers=molecule.conformers,
+                toolkit_registry=wrapper(),
+            )
+        if not all(math.isfinite(q) for q in molecule.partial_charges.m):
+            raise StudyError(
+                f"charges: {charges} gives no number for {block.title}. "
+                + ("Use AM1-BCC." if charges == "Gasteiger" else "Use Gasteiger.")
+            )
         field = toolkit.ForceField(f"{name}.offxml")
         system = field.create_openmm_system(
             molecule.to_topology(), charge_from_molecules=[molecule]
@@ -391,6 +400,27 @@ def _openff(
         [(b.atom1_index, b.atom2_index) for b in molecule.bonds],
     )
     return replace(kind, notes=notes)
+
+
+def _bond_charges(title: str, molecule: Any, wrapper: Any) -> None:
+    """Give the molecule its AM1-BCC charges, or refuse those of a changed molecule."""
+    from ._charges import am1bcc
+
+    text = io.StringIO()
+    rdkit = import_module("openff.toolkit.utils.toolkits").RDKitToolkitWrapper()
+    rdkit.to_file_obj(molecule, text, "sdf")
+    found = am1bcc(text.getvalue().encode("ascii"), round(molecule.total_charge.m))
+    if found.moved:
+        raise StudyError(
+            f"charges: AM1-BCC relaxes {title} in vacuum, and there a proton moved to another "
+            "atom. The charges would belong to another molecule. Use charges: Gasteiger."
+        )
+    # Rounding of the program leaves a small rest. OpenFF spreads it over the atoms as well.
+    rest = (molecule.total_charge.m - math.fsum(found.values)) / len(found.values)
+    np = import_module("numpy")
+    unit = import_module("openff.units").unit
+    values = np.array([q + rest for q in found.values])
+    molecule.partial_charges = unit.Quantity(values, unit.elementary_charge)
 
 
 def _from_smiles(
