@@ -19,7 +19,8 @@ from ._engine import record
 from ._fluid import Stopped, _run, find, trr_frames
 from ._reference import MAX_ATOMS as MAX_ATOMS
 from ._reference import energies, tail
-from ._setup import COULOMB, R, Setup, Site, Stage, type_key
+from ._setup import COULOMB, R, Setup, Site, Species, Stage, type_key
+from ._solute import rotation, solute, start_pdb
 from ._translate import _ATM, _KCAL, Translation, label, methods, translate
 
 COLUMNS = (
@@ -29,6 +30,8 @@ COLUMNS = (
     "kinetic_kJ_mol",
     "volume_nm3",
 )
+# A larger trajectory.xyz keeps the solute only, in bytes. The engine keeps all atoms.
+LARGEST_TRAJECTORY = 200_000_000
 # Messages that GROMACS always gives for these inputs. Any other warning stops the run.
 _EXPECTED = (
     r"should not be used without",
@@ -487,33 +490,62 @@ def _review(setup: Setup, tables: list[Table]) -> list[str]:
     return doubts
 
 
-def _whole(np: Any, setup: Setup, box: Any, x: Any) -> Any:
+def _whole(np: Any, setup: Setup, box: Any, x: Any, joins: Any = None) -> Any:
     """Join molecules that the box cut and put their centres inside the box."""
     x = x.copy()
     first = 0
-    for kind, n in setup.contents:
+    joins = joins or [_joins(kind) for kind, _ in setup.contents]
+    for (kind, n), (chains, links) in zip(setup.contents, joins, strict=True):
         size = len(kind.sites)
         mol = x[first : first + n * size].reshape(n, size, 3)
-        placed = {0}
-        links = [b[:2] for b in kind.bonds]
-        while len(placed) < size:
-            for i, j in links:
-                if (i in placed) == (j in placed):
-                    continue
-                a, b = (i, j) if i in placed else (j, i)
-                d = mol[:, b] - mol[:, a]
-                mol[:, b] = mol[:, a] + d - box * np.rint(d / box)
-                placed.add(b)
+        for a, b in links:
+            d = mol[:, b] - mol[:, a]
+            mol[:, b] = mol[:, a] + d - box * np.rint(d / box)
+        if len(chains) > 1:
+            _gather(np, np.array(kind.shape), chains, box, mol)
         centre = mol.mean(axis=1, keepdims=True)
         mol -= box * np.floor(centre / box)
         first += n * size
     return x
 
 
+def _joins(kind: Species) -> tuple[list[list[int]], list[tuple[int, int]]]:
+    """List the chains of a molecule and its bonds, each from a placed atom to a new one."""
+    chains = [list(group) for group in kind.groups()]
+    links = []
+    placed = {chain[0] for chain in chains}
+    while len(placed) < len(kind.sites):
+        for i, j, *_ in kind.bonds:
+            if (i in placed) != (j in placed):
+                a, b = (i, j) if i in placed else (j, i)
+                links.append((a, b))
+                placed.add(b)
+    return chains, links
+
+
+def _gather(np: Any, shape: Any, chains: list[list[int]], box: Any, mol: Any) -> None:
+    """Move whole chains to the image that is nearest to their arrangement in the start.
+
+    The largest chain is laid over its start. The others belong near the places that they
+    then have there, also after the molecule has turned.
+    """
+    largest = max(chains, key=len)
+    middle, start = mol[:, largest].mean(1, keepdims=True), shape[largest].mean(0)
+    turned = rotation(np, shape[largest] - start, mol[:, largest] - middle)
+    for chain in chains:
+        if chain is not largest:
+            wanted = middle + (shape[chain].mean(0) - start)[None] @ turned
+            away = mol[:, chain].mean(1, keepdims=True) - wanted
+            mol[:, chain] -= box * np.rint(away / box)
+
+
 def _histogram(
     np: Any, setup: Setup, pair: tuple[str, str], bins: int = 150
 ) -> tuple[Any, Any]:
-    """Prepare the two atom selections of a radial distribution."""
+    """Prepare the two atom selections of a radial distribution.
+
+    A name that occurs several times in a molecule, such as protein.CA, selects all.
+    """
     chosen = []
     owners = np.repeat(
         np.arange(len(setup.molecules)), [len(k.sites) for k, _ in setup.molecules]
@@ -522,15 +554,20 @@ def _histogram(
         name, _, site = item.partition(".")
         rows, first = [], 0
         for kind, n in setup.contents:
-            names = [s.name for s in kind.sites]
-            if kind.name == name and site in names:
-                rows = [first + m * len(names) + names.index(site) for m in range(n)]
+            if kind.name == name:
+                places = [i for i, s in enumerate(kind.sites) if s.name == site]
+                rows = [first + m * len(kind.sites) + i for m in range(n) for i in places]
             first += n * len(kind.sites)
         if not rows:
             raise ValueError(
                 f"rdf: no atom {item!r}. Write molecule.atom, such as water.O."
             )
         chosen.append(np.array(rows))
+    if len(set(owners[np.concatenate(chosen)].tolist())) < 2:
+        raise ValueError(
+            f"rdf: {' and '.join(pair)} are in only one molecule. The distribution counts "
+            "pairs of different molecules."
+        )
     return chosen, owners
 
 
@@ -546,6 +583,8 @@ def run(
 ) -> SimulationRun:
     """Translate, verify the starting energy, run every stage and write shared files."""
     np = import_module("numpy")
+    if rdf:
+        _histogram(np, setup, rdf)  # A wrong name must not wait for the end of the run.
     given = [p for p in folder.iterdir() if p.is_file()]  # read by native lines
     translation = translate(setup, engine)
     write(translation, folder)
@@ -563,6 +602,10 @@ def run(
                 f"reference gives {c.reference:.6g}. The translation is wrong or the engine "
                 "is broken. Nothing was simulated."
             )
+    followed = solute(setup)
+    if followed:
+        with (folder / "start.pdb").open("x", encoding="ascii", newline="\n") as out:
+            out.write(start_pdb(setup))
     effects, doubts = _native_effects(setup, engine, folder, given, stop)
     known = {p.name for p in folder.iterdir()}
     version, tables, trajectories = _execute(setup, engine, folder, stop)
@@ -571,7 +614,7 @@ def run(
         notes = [x for p in folder.glob("*.grompp.txt") for x in _grompp_warnings(p)]
         doubts += dict.fromkeys(notes)
     _write_series(setup, tables, folder)
-    _write_frames(np, setup, tables, trajectories, folder, rdf, discard)
+    doubts += _write_frames(np, setup, tables, trajectories, folder, rdf, discard)
     used = []
     for stage in setup.stages:
         named = [m for m in methods(stage, engine) if m]
@@ -589,6 +632,14 @@ def run(
                 dict(name=k.name, count=n, atoms=len(k.sites), source=k.source)
                 for k, n in setup.contents
             ],
+            solute=dict(
+                molecule=followed.kind.name,
+                copies=followed.copies,
+                rmsd=f"{len(followed.atoms)} {followed.label}, equal weights, to the start",
+                gyration="all atoms, weighted by mass",
+            )
+            if followed
+            else None,
             verified=bool(checks),
             native_lines=[dict(asdict(e), ok=e.ok) for e in effects],
             warnings=doubts,
@@ -663,33 +714,56 @@ def _write_frames(
     folder: Path,
     pair: tuple[str, str] | None,
     discard: int,
-) -> None:
+) -> list[str]:
+    """Write the trajectory, the shape of the solute and the radial distribution."""
     symbols = [s.element for s in setup.sites]
+    kept, notes = slice(None), []
+    followed = solute(setup)
+    frames = sum(s.steps // setup.frame_stride + 1 for s in setup.stages)
+    size = frames * sum(28 + len(s) for s in symbols)
+    if followed and size > LARGEST_TRAJECTORY:
+        last_atom = followed.first + followed.copies * len(followed.kind.sites)
+        kept = slice(followed.first, last_atom)
+        symbols = symbols[kept]
+        notes.append(
+            f"{frames} structures of {setup.atoms} atoms would take {size / 1e6:.0f} MB as "
+            f"text. solute.xyz holds {followed.kind.name} only and there is no "
+            "trajectory.xyz. The files of the engine hold every atom. Fewer frames keep all"
+        )
+    name = "solute.xyz" if notes else "trajectory.xyz"
+    joins = [_joins(kind) for kind, _ in setup.contents]
+    shape = ["stage,step,time_ps,rmsd_nm,gyration_nm"]
     bins, counts, used = 150, None, 0
     if pair:
         (a, b), owners = _histogram(np, setup, pair)
         counts = np.zeros(bins)
         reach = 0.95 * min(setup.box) / 2
     last = len(tables) - 1
-    with (folder / "trajectory.xyz").open("x", encoding="ascii") as out:
-        for number, (stage, frames) in enumerate(
+    with (folder / name).open("x", encoding="ascii") as out:
+        for number, (stage, saved) in enumerate(
             zip(setup.stages, trajectories, strict=True)
         ):
-            for step, box, raw in frames:
-                x = _whole(np, setup, box, raw)
-                sides = 10 * box
+            for step, box, raw in saved:
+                x = _whole(np, setup, box, raw, joins)
+                sides, time = 10 * box, f"{step * setup.timestep:.6g}"
                 out.write(
                     f'{len(symbols)}\nLattice="{sides[0]:.6f} 0 0 0 {sides[1]:.6f} 0 0 0 '
                     f'{sides[2]:.6f}" Properties=species:S:1:pos:R:3 pbc="T T T" '
-                    f"stage={stage.name} step={step} time_ps={step * setup.timestep:.6g}\n"
+                    f"stage={stage.name} step={step} time_ps={time}\n"
                 )
                 out.writelines(
                     f"{s} {p[0]:.5f} {p[1]:.5f} {p[2]:.5f}\n"
-                    for s, p in zip(symbols, 10 * x, strict=True)
+                    for s, p in zip(symbols, 10 * x[kept], strict=True)
                 )
+                if followed:
+                    rmsd, radius = followed.measure(np, x)
+                    shape.append(f"{stage.name},{step},{time},{rmsd:.6f},{radius:.6f}")
                 if counts is not None and number == last and step >= discard:
                     counts += _pair_counts(np, x, box, a, b, owners, reach, bins)
                     used += 1
+    if followed:
+        with (folder / "solute.csv").open("x", encoding="ascii", newline="\n") as out:
+            out.write("\n".join(shape) + "\n")
     if counts is not None and used:
         edges = np.linspace(0, reach, bins + 1)
         shells = 4 / 3 * math.pi * (edges[1:] ** 3 - edges[:-1] ** 3)
@@ -698,6 +772,7 @@ def _write_frames(
         (folder / "rdf.csv").write_text(
             "r_nm,g\n" + "".join(f"{r:.6g},{v:.6g}\n" for r, v in rows), encoding="ascii"
         )
+    return notes
 
 
 def _pair_counts(
