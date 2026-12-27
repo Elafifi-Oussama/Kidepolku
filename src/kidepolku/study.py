@@ -22,13 +22,13 @@ from ._blocks import pick as _pick
 from ._blocks import quantity as _quantity
 from ._blocks import whole as _whole
 from ._blocks import whole_steps as _steps
-from ._build import SETUP_DEFAULTS, SETUP_WORDS, build
+from ._build import SETUP_DEFAULTS, SETUP_WORDS, WATER_DENSITY, build, fills, waters
 from ._effect import Effect, measure
 from ._md import reference
 from ._native import files as native_files
-from ._setup import Setup
+from ._setup import Setup, Species
 from ._translate import Entry, Translation, limits, translate
-from .diagnostics import diagnose
+from .diagnostics import _MIN_EFFECTIVE, _MIN_SAMPLES, diagnose
 from .engine_choice import BACKENDS, MODELS
 from .ensembles import NPT, NVE, NVT, Barostat, Thermostat
 from .fluids import SUBSTANCES, FluidModel
@@ -944,13 +944,14 @@ class Study:
         if last.ensemble == "NPT":
             density = [setup.density(v) for v in c["volume_nm3"]]
             columns.append(("density", density, g_per_cm3))
-        values, unresolved = [], []
+        interval = setup.stride * setup.timestep * ps
+        values, unresolved = [], {}
         for title, column, unit in columns:
             kept = [x * unit for x in column[start:]]
-            mean, error = _mean(kept, setup.stride * setup.timestep * ps)
+            mean, error = _mean(kept, interval)
             values.append((title, mean, error))
             if error is None:
-                unresolved.append(title)
+                unresolved[title] = kept
         notes = [f"{run.methods}. {run.version}"]
         if run.checks:
             worst = max(run.checks, key=lambda x: abs(x.engine - x.reference))
@@ -965,7 +966,8 @@ class Study:
             f"{len(kept)} samples kept"
         )
         if unresolved:
-            notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
+            advice = _advice(list(unresolved.values()), interval, 1 - first / last.steps)
+            notes.append(f"no reliable error for {', '.join(unresolved)}. {advice}")
         if extra := [line for n in setup.lines_for(name) for line in n.lines]:
             notes.append(
                 f"{len(extra)} native lines went to {name} unchanged. They were NOT compared "
@@ -1287,6 +1289,21 @@ def _check_simulation(study: Study, report: Report) -> None:
             f"{kind.mass:.6g} g/mol, "
             f"{round(kind.charge)} e, {fixed} fixed distances. {kind.source}.",
         )
+        for code, doubt, advice in kind.notes:
+            report.warn(code, doubt, advice)
+        if chains := dict.fromkeys(
+            s.residue.split(":")[0] for s in kind.sites if s.residue
+        ):
+            report.passed("protein", _describe(kind, tuple(chains)))
+    for block in study.blocks:
+        if fills(block):
+            ((water, n),) = ((k, n) for k, n in setup.contents if k.name == block.label)
+            volume = n * water.mass / _AVOGADRO / WATER_DENSITY * 1e21
+            report.passed(
+                "fill",
+                f"{n} × {water.name} fill the {volume:.4g} nm3 that the other molecules leave "
+                f"free, at {WATER_DENSITY} g/cm3. An NPT stage finds the density of the model.",
+            )
     sides = " × ".join(f"{x:.4g}" for x in setup.box)
     density = setup.density(math.prod(setup.box))
     report.passed(
@@ -1315,6 +1332,7 @@ def _check_simulation(study: Study, report: Report) -> None:
             "OpenFF was fitted with AM1-BCC charges, not with Gasteiger charges.",
             "Use charges: AM1-BCC for results that you compare with experiment.",
         )
+    _check_protein(study, setup, report)
     if setup.native:
         lines = sum(len(n.lines) for n in setup.native)
         report.warn(
@@ -1342,6 +1360,42 @@ def _check_simulation(study: Study, report: Report) -> None:
             "verification",
             f"More than {_md.MAX_ATOMS} atoms. The starting energy is not verified.",
             "Verify the same molecules in a smaller box first.",
+        )
+
+
+def _describe(kind: Species, chains: tuple[str, ...]) -> str:
+    """Count what a reader of a protein file looks for."""
+    residues = len({s.residue for s in kind.sites})
+    bridges = sum(
+        kind.sites[i].element == kind.sites[j].element == "S" for i, j, *_ in kind.bonds
+    )
+    names = ", ".join(c for c in chains if c.strip())
+    return (
+        f"{kind.name}: {len(chains)} {'chain' if len(chains) == 1 else 'chains'}"
+        f"{f' ({names})' if names else ''}, {residues} residues, "
+        f"{bridges or 'no'} disulfide {'bond' if bridges < 2 else 'bonds'}, "
+        f"charge {round(kind.charge):+d} e."
+    )
+
+
+def _check_protein(study: Study, setup: Setup, report: Report) -> None:
+    """Say what a protein force field expects and what a short run cannot show."""
+    if not any(s.residue for kind, _ in setup.contents for s in kind.sites):
+        return
+    given = waters(study.blocks)
+    if given and given != ("TIP3P",):
+        report.warn(
+            "protein.water",
+            f"ff14SB was developed with TIP3P water. This study uses {' and '.join(given)}.",
+            "Use model: TIP3P, or find out how much your result depends on the water.",
+        )
+    last = setup.stages[-1].steps * setup.timestep
+    if last < 1000:
+        report.warn(
+            "protein.time",
+            f"The averages come from {last:g} ps. This shows that the setup works. It is no "
+            "result about the protein.",
+            "Plan for many nanoseconds and several seeds.",
         )
 
 
@@ -1397,6 +1451,9 @@ def _check_electrons(study: Study, request: _electrons.Electrons, report: Report
 
 
 def _report_engines(report: Report, refused: dict[str, list[str]]) -> None:
+    from ._discovery import engines
+
+    present = {x.name for x in engines() if x.detected}
     for name, problems in refused.items():
         for problem in problems:
             if len(refused) == 1 or all(refused.values()):
@@ -1404,7 +1461,12 @@ def _report_engines(report: Report, refused: dict[str, list[str]]) -> None:
             else:
                 report.warn("engine", f"{name} is left out. {problem}", "Others will run.")
         if not problems:
-            report.passed("engine", f"{name} can express every word of this study.")
+            report.passed(
+                "engine",
+                f"{name} can express every word of this study. It is installed."
+                if name in present
+                else f"{name} could run this study but is not installed.",
+            )
 
 
 def _translate_fluid(study: Study, name: str) -> Translation:
@@ -1497,6 +1559,38 @@ def _mean(
             return mean, diagnose(values, interval=interval).uncertainty
     except ValueError:
         return mean, None
+
+
+def _advice(series: Sequence[Sequence[Quantity]], interval: Quantity, kept: float) -> str:
+    """Say how long the last stage must be for a reliable error, if the data can tell.
+
+    A mean needs 20 independent samples in each half. kept is the part of the stage that
+    enters the averages. The correlation comes from the short run itself, so the time is
+    rounded up and stays an estimate.
+    """
+    import warnings
+
+    needed = 0.0
+    for values in series:
+        if len(values) < _MIN_SAMPLES:
+            needed = max(needed, _MIN_SAMPLES)
+            continue
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                found = diagnose(values, interval=interval)
+        except ValueError:
+            return "The values do not change, so they cannot tell how long to run"
+        halves = (found.first_half, found.second_half)
+        if found.drift or any(w.truncated for w in (found.window, *halves)):
+            return "The values still drift, so they cannot tell how long to run"
+        needed = max(needed, 2 * _MIN_EFFECTIVE * max(w.g for w in (found.window, *halves)))
+    time = needed * interval.to(ps).value / kept
+    digits = 1 - math.floor(math.log10(time))
+    time = math.ceil(round(time * 10**digits, 6)) / 10**digits
+    if needed == _MIN_SAMPLES:
+        return f"Run at least {time:g} ps, which keeps {_MIN_SAMPLES} samples"
+    return f"Run about {time:g} ps"
 
 
 def _numbered(parent: Path) -> Path:
