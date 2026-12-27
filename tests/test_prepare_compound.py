@@ -28,7 +28,7 @@ FAST = {"charges": "Gasteiger"}
 
 def smiles(text: str, title: str = "", **choices: Any) -> Prepared:
     data = f"{text} {title}\n".encode()
-    return prepare(data, "x.smi", name=short_name(title or "given"), choices=choices)
+    return prepare(data, "x.smi", name=short_name(title or "given", 40), choices=choices)
 
 
 def pubchem(cid: int, **choices: Any) -> Prepared:
@@ -260,6 +260,23 @@ def test_two_larger_parts_need_a_choice() -> None:
     assert one.ok and lines(one)[names[0]][0] == 1
 
 
+def test_an_ionic_liquid_gets_the_way_to_a_mixture() -> None:
+    text = errors(smiles("CCCCn1cc[n+](C)c1.F[P-](F)(F)(F)(F)F", "[BMIM][PF6]", **FAST))
+    assert "density" in text and "language editor" in text
+
+
+def test_a_free_proton_is_named() -> None:
+    text = errors(smiles("CC(=O)[O-].[H+]", "Acetic acid", **FAST))
+    assert "free proton" in text and "CC(=O)O" in text
+
+
+@openff
+def test_xenon_has_a_parameter_of_its_own_and_argon_has_none() -> None:
+    assert smiles("[Xe]", "Xenon", **FAST).ok
+    argon = smiles("[Ar]", "Argon", **FAST)
+    assert not argon.ok and "argon (Ar)" in errors(argon)
+
+
 def test_ions_alone_are_explained() -> None:
     assert "box" in errors(smiles("[Na+].[Cl-]", "Sodium chloride"))
     assert "model: TIP3P" in errors(smiles("O", "Water"))
@@ -377,6 +394,10 @@ def test_names_that_a_study_accepts(title: str, name: str) -> None:
     assert short_name(title) == name
 
 
+def test_file_names_can_be_longer_than_block_names() -> None:
+    assert short_name("Sodium Dodecyl Sulfate", 40) == "sodium-dodecyl-sulfate"
+
+
 def embedded(text: str, title: str, *, hydrogens: bool = True) -> bytes:
     embed: Any = pytest.importorskip("rdkit.Chem.rdDistGeom")
     mol = Chem.AddHs(Chem.MolFromSmiles(text))
@@ -486,7 +507,7 @@ def test_a_very_large_molecule_is_described_not_forbidden(
     import kidepolku._prepare_compound as module
 
     # RDKit needs a minute for the shape of 160 atoms in a chain, so lower the mark instead.
-    monkeypatch.setattr(module, "_LARGE", 10)
+    monkeypatch.setattr(module, "LARGE", 10)
     found = smiles("C" * 16, "Hexadecane", **FAST)
     assert "16 heavy atoms" in warnings(found) and "heavy" not in errors(found)
 
