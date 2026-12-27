@@ -19,7 +19,7 @@ from ._engine import record
 from ._fluid import Stopped, _run, find, trr_frames
 from ._reference import MAX_ATOMS as MAX_ATOMS
 from ._reference import energies, tail
-from ._setup import COULOMB, R, Setup, Stage, type_key
+from ._setup import COULOMB, R, Setup, Site, Stage, type_key
 from ._translate import _ATM, _KCAL, Translation, label, methods, translate
 
 COLUMNS = (
@@ -44,17 +44,22 @@ _EXPECTED = (
 
 @dataclass(frozen=True)
 class Check:
-    """One energy term of the starting structure on the engine and in the reference."""
+    """One energy term of the starting structure on the engine and in the reference.
+
+    expected is the part of the difference that is known, because the engine counts pairs
+    in the tail correction in its own way. It is zero for every other term.
+    """
 
     term: str
     engine: float
     reference: float
     tolerance: float
+    expected: float = 0.0
 
     @property
     def ok(self) -> bool:
         """Report agreement within the stated tolerance."""
-        return abs(self.engine - self.reference) <= self.tolerance
+        return abs(self.engine - self.reference - self.expected) <= self.tolerance
 
 
 @dataclass(frozen=True)
@@ -81,42 +86,92 @@ class SimulationRun:
     warnings: tuple[str, ...] = ()
 
 
+# How many pairs n atoms of one type make: n (n + this) / 2.
+_COUNT = {"LAMMPS": 0, "OpenMM": 1, "GROMACS": -1}
+
+
+def _tail_shift(setup: Setup, engine: str) -> float:
+    """Return how far the tail correction of an engine lies from the reference in kJ/mol.
+
+    All three take the mean over pairs of types and multiply it by half the square of the
+    number of atoms. LAMMPS counts n^2 / 2 pairs of equal atoms, like the reference. OpenMM
+    counts n (n + 1) / 2. GROMACS counts n (n - 1) / 2, leaves out the pairs that bonds
+    exclude, and corrects the attraction but not the repulsion.
+    """
+    f = setup.interactions
+    if not f.tail or engine == "LAMMPS":
+        return 0.0
+    rc, extra, atoms = f.cutoff, _COUNT[engine], setup.atoms
+    repulsion = engine != "GROMACS"
+
+    def beyond(a: Site, b: Site) -> float:
+        sigma, epsilon = f.pair(a, b)
+        return epsilon * (repulsion * sigma**12 / (9 * rc**9) - sigma**6 / (3 * rc**3))
+
+    counts: dict[tuple[object, ...], int] = {}
+    for kind, n in setup.contents:
+        for s in kind.sites:
+            counts[type_key(s)] = counts.get(type_key(s), 0) + n
+    kinds = setup.types()
+    total, pairs = 0.0, atoms * (atoms + extra) / 2
+    for i, a in enumerate(kinds):
+        n = counts[type_key(a)]
+        total += n * (n + extra) / 2 * beyond(a, a)
+        total += sum(n * counts[type_key(b)] * beyond(a, b) for b in kinds[i + 1 :])
+    if engine == "GROMACS":
+        for kind, n in setup.contents:
+            for i, j in kind.separations():
+                total -= n * beyond(kind.sites[i], kind.sites[j])
+                pairs -= n
+    # GROMACS corrects nothing if every pair is excluded, as in a single water molecule.
+    mean = total / pairs if pairs > 0 else 0.0
+    return 8 * math.pi * atoms**2 / math.prod(setup.box) * mean - tail(setup)
+
+
 def tolerances(setup: Setup) -> dict[str, float]:
     """State how far an engine may differ from the reference, term by term, in kJ/mol.
 
-    Bonded terms allow single precision. Engines count pairs of equal atoms differently in
-    the tail. The Coulomb energy is a small rest of large numbers: the self energy and the
-    energies of excluded pairs, 250 000 kJ/mol for 216 waters. Single precision leaves up
-    to 7e-7 of them, measured with GROMACS over many starts, so 1e-6 is allowed.
+    Bonded terms and Lennard-Jones pairs allow single precision. The Coulomb energy is a
+    small rest of large numbers: the self energy and the energies of excluded pairs,
+    250 000 kJ/mol for 216 waters. Single precision leaves up to 7e-7 of them, measured
+    with GROMACS over many starts, so 1e-6 is allowed.
     """
     np = import_module("numpy")
-    counts: dict[tuple[object, ...], int] = {}
     large = 0.0
     for kind, n in setup.contents:
         for s in kind.sites:
-            if s.epsilon:
-                counts[type_key(s)] = counts.get(type_key(s), 0) + n
             large += n * COULOMB / math.sqrt(math.pi) * 5 * s.charge**2
         shape = np.array(kind.shape)
         for i, j in kind.separations():
             pair = abs(kind.sites[i].charge * kind.sites[j].charge)
             if pair:
                 large += n * COULOMB * pair / float(np.linalg.norm(shape[i] - shape[j]))
-    few = min(counts.values(), default=1)
     mesh = 5e-5 * setup.atoms if setup.interactions.pme else 0.0
-    return {
-        "lennard-jones": abs(tail(setup)) * (1.0 / few + 1e-3),
-        "coulomb": 1e-6 * large + mesh,
-    }
+    return {"coulomb": 1e-6 * large + mesh}
 
 
-def compare(setup: Setup, found: dict[str, float], exact: dict[str, float]) -> list[Check]:
-    """Set each term beside the reference with its tolerance."""
+def compare(
+    setup: Setup,
+    found: dict[str, float],
+    exact: dict[str, float],
+    engine: str | None = None,
+) -> list[Check]:
+    """Set each term beside the reference with its tolerance.
+
+    Name the engine to subtract the known difference of its tail correction. Without a name
+    the largest one of the three engines is added to the tolerance.
+    """
     allowed = tolerances(setup)
+    shift = 0.0
+    if engine:
+        shift = _tail_shift(setup, engine)
+    else:
+        allowed["lennard-jones"] = max(abs(_tail_shift(setup, e)) for e in _COUNT)
     rows = []
     for term, value in exact.items():
         rough = 2e-5 * abs(value) + 1e-3
-        rows.append(Check(term, found[term], value, rough + allowed.get(term, 0.0)))
+        known = shift if term == "lennard-jones" else 0.0
+        rows.append(Check(term, found[term], value, rough + allowed.get(term, 0.0), known))
     return rows
 
 
@@ -496,7 +551,7 @@ def run(
     write(translation, folder)
     checks = []
     if exact is not None:
-        checks = compare(setup, _verify(setup, engine, folder, stop), exact)
+        checks = compare(setup, _verify(setup, engine, folder, stop), exact, engine)
         (folder / "verification.json").write_text(
             json.dumps([dict(asdict(c), ok=c.ok) for c in checks], indent=1) + "\n",
             encoding="utf-8",
