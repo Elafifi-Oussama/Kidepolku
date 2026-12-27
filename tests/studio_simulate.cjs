@@ -27,7 +27,10 @@ const mixed = (allowed) => {
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement;
     if (!e.checkVisibility() || e.closest("[dir=ltr], pre, script, style, svg, option, #list, #name, .raw")) continue;
-    const text = walk.currentNode.data.replace(new RegExp(allowed, "g"), "");
+    // Names and numbers between the marks for isolated text have their own direction.
+    let text = walk.currentNode.data, before;
+    do { before = text; text = text.replace(/[\u2066\u2068][^\u2066\u2068\u2069]*\u2069/g, ""); } while (text !== before);
+    text = text.replace(new RegExp(allowed, "g"), "");
     if (/[A-Za-z]{3}/.test(text)) found.push(walk.currentNode.data.trim().slice(0, 70));
   }
   return found;
@@ -123,6 +126,11 @@ const crowded = () => {
       await answer("language-stop", () => { stopped = true; return {}; });
       await answer("language-result", () => stopped ? { stopped: true, message: "Stopped on request." } : ++polls < 3
         ? { running: true, seconds: polls, progress: { engine: "OpenMM", number: 2, engines: 3, stage: "run", fraction: 0.4 } } : result);
+      // What the preparation says is told in Arabic too, not only the labels around it.
+      const told = async (where) => {
+        if (lang === "ar") assert.deepEqual((await p.locator(".sim-changes .raw, .sim-problems .raw").allTextContents())
+          .filter((x) => x !== "pH" && !x.startsWith("openff-")), [], "not translated: " + where);
+      };
       const last = (action) => asked.filter(([a]) => a === action).at(-1)?.[1];
 
       // The header is one calm row at every width, and every part is reachable.
@@ -184,6 +192,7 @@ const crowded = () => {
       const run = await p.locator("#sim-run").boundingBox();
       assert.ok(run.y + run.height <= 720, "Run is below the first screen");
       await plain("the setup");
+      await told("ubiquitin");
       await snap("setup");
 
       // A choice in step 2 goes to the study, and a wrong number stops the run with a reason.
@@ -281,15 +290,18 @@ const crowded = () => {
       await pick("cisplatin");
       assert.match(await p.innerText(".sim-problem.error"), new RegExp(w.solve));
       assert.ok(!(await p.isVisible("#sim-run")));
+      await told("cisplatin");
       await snap("refused");
       await p.click(".sim-ways button >> nth=0");
       assert.ok(await p.isVisible("#search-page"));
       await pick("1BHL");
       assert.equal(await p.locator(".sim-problem.error").count(), 2);
+      await told("the entry with a gap");
       assert.ok(await p.isDisabled("#sim-run"));
       // An open choice blocks the run until it is made.
       await pick("ibuprofen");
       assert.ok(await p.isDisabled("#sim-run"));
+      await told("ibuprofen");
       await p.selectOption("#sim-stereo", { index: 1 });
       await p.waitForSelector("#sim-run:not([disabled])");
       assert.equal(await p.locator(".sim-problem.error").count(), 0);

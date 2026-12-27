@@ -128,84 +128,116 @@ const StudioSimulate = (() => {
 
   // ---- step 1
 
+  // A long text shows its first sentence. The rest is one click away.
+  function brief(tag, text) {
+    const all = StudioText.say(text);
+    if (all.length < 150) return [told(tag, text)];
+    const at = all.search(/[.:;] /) + 1 || 120;
+    const head = told(tag, text), more = node("details", "", "sim-rest"), rest = told("p", text);
+    head.textContent = all.slice(0, at);
+    rest.textContent = all.slice(at).trim();
+    more.append(say("summary", "Details"), rest);
+    return [head, more];
+  }
+
   function control(option) {
     const { setting, type, values, value } = option;
     const change = (v) => prepare(setting, v);
     const id = "sim-" + setting.replace(/\W/g, "-");
-    const box = node("div", "", "sim-control");
     const label = node("label");
     if (type === "one") {
       const pick = node("select");
-      for (const [v, text] of values) pick.add(new Option(StudioText.say(text), v));
-      pick.value = value ?? "";
+      values.forEach(([, text], i) => pick.add(new Option(StudioText.say(text), i)));
+      pick.value = values.findIndex(([v]) => v === value);
       pick.id = id;
-      pick.onchange = () => change(pick.value);
+      pick.onchange = () => change(values[Number(pick.value)][0]);
       label.append(told("span", option.label), pick);
-      box.append(label);
     } else if (type === "number") {
       const field = node("input");
       Object.assign(field, { type: "number", min: values[0], max: values[1], step: values[2], value, id });
       field.dir = "ltr";
       field.onchange = () => { if (field.reportValidity() && field.value !== "") change(field.valueAsNumber); };
       label.append(told("span", option.label), field);
-      box.append(label);
     } else if (type === "yes") {
       const tick = node("input");
       Object.assign(tick, { type: "checkbox", checked: !!value, id });
       tick.onchange = () => change(tick.checked);
       label.className = "check";
       label.append(tick, told("span", option.label));
-      box.append(label);
     } else {
       const group = node("fieldset");
       group.id = id;
       group.append(told("legend", option.label));
       for (const [v, text] of values) {
         const row = node("label", "", "check"), tick = node("input");
-        Object.assign(tick, { type: "checkbox", checked: value.includes(v), value: v });
-        tick.onchange = () => change([...group.querySelectorAll("input:checked")].map((x) =>
-          values.find(([w]) => String(w) === x.value)[0]));
+        Object.assign(tick, { type: "checkbox", checked: value.includes(v) });
+        tick.onchange = () => change([...group.querySelectorAll("input")].flatMap((x, i) => x.checked ? [values[i][0]] : []));
         row.append(tick, told("span", text));
         group.append(row);
       }
-      box.append(group);
+      return group;
     }
-    if (option.help) box.append(told("small", option.help));
-    return box;
+    return label;
+  }
+
+  // One decision: what it is now and why on one side, its control on the other.
+  function decision(option, change) {
+    const row = node("li"), text = node("div", "", "sim-text"), box = node("div", "", "sim-control");
+    if (change) text.append(told("strong", change.subject), ...brief("span", change.reason));
+    if (Object.hasOwn(state.choices, option.setting)) text.append(say("em", "Your choice"));
+    if (text.childElementCount) row.append(text);
+    // With one possible value there is nothing to choose.
+    if (["one", "many"].includes(option.type) && option.values.length < 2) {
+      box.append(told("span", option.label), told("strong", option.values[0]?.[1] || ""));
+      box.className = "sim-text";
+    } else box.append(control(option));
+    if (option.help) {
+      const help = node("details", "", "sim-help");
+      help.append(say("summary", "About this choice"), told("p", option.help));
+      box.append(help);
+    }
+    row.append(box);
+    return row;
   }
 
   function changes(record) {
-    const left = new Map(record.options.map((o) => [o.setting, o]));
-    const groups = new Map(Object.keys(what).map((k) => [k, []]));
-    for (const c of record.changes) {
-      const row = node("li"), text = node("div", "", "sim-text");
-      text.append(told("strong", c.subject), told("span", c.reason));
-      if (c.by === "researcher") text.append(say("em", "Your choice"));
-      row.append(text);
-      // The control stands beside the first part that it changes.
-      const option = left.get(c.setting);
-      if (option) { row.append(control(option)); left.delete(c.setting); }
-      groups.get(c.what).push(row);
-    }
-    for (const option of left.values()) {
-      const row = node("li");
-      row.append(control(option));
-      groups.get("chosen").unshift(row);
-    }
-    const box = node("div", "", "sim-changes");
-    for (const [kind, rows] of groups) {
-      if (!rows.length) continue;
-      const part = node("section"), list = node("ul");
-      part.dataset.what = kind;
+    const order = Object.keys(what), used = new Set(), box = node("div");
+    const part = (kind, title, rows) => {
+      if (!rows.length) return;
+      const section = node("section"), list = node("ul");
+      section.dataset.what = kind;
       list.append(...rows.slice(0, 6));
-      part.append(say("h3", what[kind]), list);
+      section.append(say("h3", title), list);
       if (rows.length > 6) {
         const more = node("details"), rest = node("ul");
         rest.append(...rows.slice(6));
         more.append(say("summary", "{0} more", rows.length - 6), rest);
-        part.append(more);
+        section.append(more);
       }
-      box.append(part);
+      box.append(section);
+    };
+    // The control stands beside the part that it decides, and all controls come first.
+    part("decisions", "You can change", record.options.map((option) => {
+      const own = record.changes.filter((c) => c.setting === option.setting && (c.what !== "kept" || option.type !== "many"))
+        .sort((a, b) => order.indexOf(a.what) - order.indexOf(b.what))[0];
+      if (own) used.add(own);
+      return decision(option, own);
+    }));
+    for (const kind of order) {
+      const rows = record.changes.filter((c) => c.what === kind && !used.has(c)).map((c) => {
+        const row = node("li"), text = node("div", "", "sim-text");
+        text.append(told("strong", c.subject), ...brief("span", c.reason));
+        row.append(text);
+        return row;
+      });
+      if (kind !== "kept") part(kind, what[kind], rows);
+      else if (rows.length) {
+        // What stayed as it was is there for those who look for it.
+        const quiet = node("details", "", "sim-kept"), list = node("ul");
+        list.append(...rows);
+        quiet.append(say("summary", "Kept as it was: {0}", rows.length), list);
+        box.append(quiet);
+      }
     }
     return box;
   }
@@ -487,7 +519,7 @@ const StudioSimulate = (() => {
     parts = {};
     const box = node("div", "", "sim-wait");
     box.setAttribute("role", "status");
-    box.append(node("progress"), say("p", "Reading the record and preparing it. A protein takes a few seconds."));
+    box.append(node("progress"), say("p", "Reading the record and preparing it. This can take a minute."));
     $("simulate-page").replaceChildren(heading(), box);
   }
 

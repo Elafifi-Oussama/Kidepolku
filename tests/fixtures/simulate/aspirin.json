@@ -15,49 +15,42 @@
     "id": "CID 2244",
     "url": "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
     "fetched_at": "2026-12-27T02:10:00+00:00",
-    "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336",
     "citation": null,
-    "origin": "calculated"
+    "origin": "calculated",
+    "sha256": "6c75e3a19bed7daac22bbf5ab78d7f5de11fb79a71837c157a7607cd5fbbfabf"
    },
    "atoms": {
-    "source": 13,
-    "prepared": 21
+    "deposited": 21,
+    "total": 21
    },
    "changes": [
     {
-     "what": "added",
-     "subject": "8 hydrogen atoms",
-     "reason": "The record lists heavy atoms only.",
-     "by": "program",
-     "setting": null
-    },
-    {
-     "what": "chosen",
-     "subject": "a 3D shape",
-     "reason": "One starting shape from RDKit, seed 42. It is not an experimental structure.",
-     "by": "program",
-     "setting": null
-    },
-    {
-     "what": "assigned",
-     "subject": "neutral carboxylic acid",
-     "reason": "Kept as in the record.",
-     "by": "program",
+     "what": "kept",
+     "subject": "the given protonation of aspirin, no net charge",
+     "reason": "as given",
+     "by": "source",
      "setting": "protonation"
     },
     {
      "what": "chosen",
      "subject": "force field openff-2.2.1",
-     "reason": "For small organic molecules.",
+     "reason": "the tested version of Kidepolku",
      "by": "program",
      "setting": "forcefield"
     },
     {
-     "what": "assigned",
-     "subject": "AM1-BCC charges",
-     "reason": "OpenFF was fitted with them.",
+     "what": "chosen",
+     "subject": "AM1-BCC partial charges",
+     "reason": "OpenFF was fitted with these charges",
      "by": "program",
      "setting": "charges"
+    },
+    {
+     "what": "predicted",
+     "subject": "the starting shape",
+     "reason": "one conformer from RDKit (ETKDG). Minimization and the run change it",
+     "by": "program",
+     "setting": null
     }
    ],
    "options": [
@@ -65,11 +58,11 @@
      "setting": "protonation",
      "type": "one",
      "label": "Protonation",
-     "help": "The form of acids and amines in water.",
+     "help": "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.",
      "values": [
       [
        "as given",
-       "As in the record"
+       "As given"
       ],
       [
        "pH 7",
@@ -82,15 +75,63 @@
      "setting": "forcefield",
      "type": "one",
      "label": "Force field",
-     "help": "OpenFF, for small organic molecules.",
+     "help": "OpenFF versions that are installed here. Use one version for all studies that you compare.",
      "values": [
       [
+       "openff-2.3.0",
+       "openff-2.3.0"
+      ],
+      [
        "openff-2.2.1",
-       "OpenFF 2.2.1"
+       "openff-2.2.1"
+      ],
+      [
+       "openff-2.2.0",
+       "openff-2.2.0"
+      ],
+      [
+       "openff-2.1.1",
+       "openff-2.1.1"
+      ],
+      [
+       "openff-2.1.0",
+       "openff-2.1.0"
       ],
       [
        "openff-2.0.0",
-       "OpenFF 2.0.0"
+       "openff-2.0.0"
+      ],
+      [
+       "openff-1.3.1",
+       "openff-1.3.1"
+      ],
+      [
+       "openff-1.3.0",
+       "openff-1.3.0"
+      ],
+      [
+       "openff-1.2.1",
+       "openff-1.2.1"
+      ],
+      [
+       "openff-1.2.0",
+       "openff-1.2.0"
+      ],
+      [
+       "openff-1.1.1",
+       "openff-1.1.1"
+      ],
+      [
+       "openff-1.1.0",
+       "openff-1.1.0"
+      ],
+      [
+       "openff-1.0.1",
+       "openff-1.0.1"
+      ],
+      [
+       "openff-1.0.0",
+       "openff-1.0.0"
       ]
      ],
      "value": "openff-2.2.1"
@@ -99,15 +140,15 @@
      "setting": "charges",
      "type": "one",
      "label": "Partial charges",
-     "help": "OpenFF was fitted with AM1-BCC.",
+     "help": "OpenFF was fitted with AM1-BCC charges. They need AmberTools, which exists for Linux only. Gasteiger charges work everywhere and are good for a first try. AM1-BCC takes seconds for 20 atoms and minutes for 40 or more: 145 s for 43 atoms and 257 s for 68 atoms were measured on a busy core.",
      "values": [
       [
        "AM1-BCC",
-       "AM1-BCC"
+       "AM1-BCC, made for OpenFF"
       ],
       [
        "Gasteiger",
-       "Gasteiger (faster, less exact)"
+       "Gasteiger, at once"
       ]
      ],
      "value": "AM1-BCC"
@@ -121,8 +162,8 @@
    "problems": [
     {
      "severity": "warning",
-     "message": "The carboxylic acid is neutral here. In water at pH 7 nearly all of it is charged (usual pKa 3 to 5).",
-     "fix": "Set 'Protonation' to pH 7."
+     "message": "At pH 7 these groups usually have another charge: carboxylic acid (pKa 2 to 5).",
+     "fix": "Set protonation to pH 7, or keep the given form if you study it on purpose."
     }
    ],
    "molecules": [
@@ -136,25 +177,31 @@
      ],
      "charge": 0,
      "atoms": 21,
-     "mass": 180.159
+     "mass": 180.158316
     }
    ],
-   "extent_nm": 0.834,
+   "extent_nm": 0.8380748339874018,
    "files": {
     "aspirin.original.smi": {
-     "bytes": 22,
-     "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336"
+     "bytes": 33,
+     "sha256": "6c75e3a19bed7daac22bbf5ab78d7f5de11fb79a71837c157a7607cd5fbbfabf"
+    },
+    "aspirin.prepared.sdf": {
+     "bytes": 1827,
+     "sha256": "d7f3e4dbd1fbd88994de674d32b114b75dbef95c6d990abfa8b299d682e89dfc"
     }
    },
    "tools": {
-    "RDKit": "2025.9.6",
-    "OpenFF": "0.19.1"
+    "rdkit": "2025.9.6",
+    "openff-toolkit": "0.19.1",
+    "openff-forcefields": "2026.11.0.post1",
+    "openmm": "8.6.1"
    }
   },
   "ok": true,
   "view": {
    "format": "sdf",
-   "text": "\n     RDKit          3D\n\n 21 21  0  0  0  0  0  0  0  0999 V2000\n   -2.5960   -2.2696    0.0648 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7187   -1.1363   -0.3760 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.5694   -0.7889   -1.5405 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.1424   -0.5510    0.7460 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2349    0.4604    0.4178 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.6980    1.7768    0.5130 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.1642    2.8335    0.2273 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4846    2.5754   -0.1395 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9497    1.2583   -0.2153 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0950    0.1821    0.0702 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.5903   -1.2187    0.0199 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.9771   -2.2262    0.3208 O   0  0  0  0  0  0  0  0  0  0  0  0\n    2.8642   -1.3007   -0.4107 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0065   -2.7726   -0.8155 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.4223   -1.8851    0.6675 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0086   -2.9949    0.6336 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7266    1.9769    0.7996 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1930    3.8587    0.2884 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.1566    3.4003   -0.3651 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9861    1.0849   -0.4964 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.0487   -2.2633   -0.4100 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\n 13 21  1  0\nM  END\n$$$$\n"
+   "text": "aspirin\n     RDKit          3D\n\n 21 21  0  0  0  0  0  0  0  0999 V2000\n    3.5348    0.3151   -0.0676 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.1032    0.0247   -0.3758 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.7497    0.1209   -1.5857 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2538   -0.3256    0.6434 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.0849   -0.5976    0.3579 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.5016   -1.8922    0.0403 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.8339   -2.1606   -0.2433 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.7697   -1.1586   -0.2174 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3464    0.1158    0.0975 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0292    0.4084    0.3831 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.6344    1.7740    0.7103 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.5415    2.0701    0.9718 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.5910    2.7803    0.7334 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6469    0.5372    0.9977 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.1352   -0.5710   -0.2937 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8986    1.1352   -0.6937 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.2301   -2.6943    0.0166 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0703   -3.1938   -0.4800 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.8110   -1.3720   -0.4398 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0770    0.9189    0.1216 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.3815    3.7036    0.4991 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\n 13 21  1  0\nM  END\n$$$$\n"
   }
  },
  "reviews": [
@@ -174,49 +221,49 @@
       "id": "CID 2244",
       "url": "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
       "fetched_at": "2026-12-27T02:10:00+00:00",
-      "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336",
       "citation": null,
-      "origin": "calculated"
+      "origin": "calculated",
+      "sha256": "6c75e3a19bed7daac22bbf5ab78d7f5de11fb79a71837c157a7607cd5fbbfabf"
      },
      "atoms": {
-      "source": 13,
-      "prepared": 20
+      "deposited": 21,
+      "total": 20
      },
      "changes": [
       {
-       "what": "added",
-       "subject": "7 hydrogen atoms",
-       "reason": "The record lists heavy atoms only.",
-       "by": "program",
-       "setting": null
-      },
-      {
        "what": "chosen",
-       "subject": "a 3D shape",
-       "reason": "One starting shape from RDKit, seed 42. It is not an experimental structure.",
-       "by": "program",
-       "setting": null
+       "subject": "pH 7 (simple rules)",
+       "reason": "the usual form in neutral water",
+       "by": "researcher",
+       "setting": "protonation"
       },
       {
        "what": "assigned",
-       "subject": "carboxylate, charge -1",
-       "reason": "Usual pKa 3 to 5, so it has lost its proton at pH 7.",
-       "by": "researcher",
+       "subject": "proton removed from O4 of aspirin (carboxylic acid)",
+       "reason": "typical pKa 2 to 5",
+       "by": "program",
        "setting": "protonation"
       },
       {
        "what": "chosen",
        "subject": "force field openff-2.2.1",
-       "reason": "For small organic molecules.",
+       "reason": "the tested version of Kidepolku",
        "by": "program",
        "setting": "forcefield"
       },
       {
-       "what": "assigned",
-       "subject": "AM1-BCC charges",
-       "reason": "OpenFF was fitted with them.",
+       "what": "chosen",
+       "subject": "AM1-BCC partial charges",
+       "reason": "OpenFF was fitted with these charges",
        "by": "program",
        "setting": "charges"
+      },
+      {
+       "what": "predicted",
+       "subject": "the starting shape",
+       "reason": "one conformer from RDKit (ETKDG). Minimization and the run change it",
+       "by": "program",
+       "setting": null
       }
      ],
      "options": [
@@ -224,11 +271,11 @@
        "setting": "protonation",
        "type": "one",
        "label": "Protonation",
-       "help": "The form of acids and amines in water.",
+       "help": "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.",
        "values": [
         [
          "as given",
-         "As in the record"
+         "As given"
         ],
         [
          "pH 7",
@@ -241,15 +288,63 @@
        "setting": "forcefield",
        "type": "one",
        "label": "Force field",
-       "help": "OpenFF, for small organic molecules.",
+       "help": "OpenFF versions that are installed here. Use one version for all studies that you compare.",
        "values": [
         [
+         "openff-2.3.0",
+         "openff-2.3.0"
+        ],
+        [
          "openff-2.2.1",
-         "OpenFF 2.2.1"
+         "openff-2.2.1"
+        ],
+        [
+         "openff-2.2.0",
+         "openff-2.2.0"
+        ],
+        [
+         "openff-2.1.1",
+         "openff-2.1.1"
+        ],
+        [
+         "openff-2.1.0",
+         "openff-2.1.0"
         ],
         [
          "openff-2.0.0",
-         "OpenFF 2.0.0"
+         "openff-2.0.0"
+        ],
+        [
+         "openff-1.3.1",
+         "openff-1.3.1"
+        ],
+        [
+         "openff-1.3.0",
+         "openff-1.3.0"
+        ],
+        [
+         "openff-1.2.1",
+         "openff-1.2.1"
+        ],
+        [
+         "openff-1.2.0",
+         "openff-1.2.0"
+        ],
+        [
+         "openff-1.1.1",
+         "openff-1.1.1"
+        ],
+        [
+         "openff-1.1.0",
+         "openff-1.1.0"
+        ],
+        [
+         "openff-1.0.1",
+         "openff-1.0.1"
+        ],
+        [
+         "openff-1.0.0",
+         "openff-1.0.0"
         ]
        ],
        "value": "openff-2.2.1"
@@ -258,15 +353,15 @@
        "setting": "charges",
        "type": "one",
        "label": "Partial charges",
-       "help": "OpenFF was fitted with AM1-BCC.",
+       "help": "OpenFF was fitted with AM1-BCC charges. They need AmberTools, which exists for Linux only. Gasteiger charges work everywhere and are good for a first try. AM1-BCC takes seconds for 20 atoms and minutes for 40 or more: 145 s for 43 atoms and 257 s for 68 atoms were measured on a busy core.",
        "values": [
         [
          "AM1-BCC",
-         "AM1-BCC"
+         "AM1-BCC, made for OpenFF"
         ],
         [
          "Gasteiger",
-         "Gasteiger (faster, less exact)"
+         "Gasteiger, at once"
         ]
        ],
        "value": "AM1-BCC"
@@ -289,25 +384,31 @@
        ],
        "charge": -1,
        "atoms": 20,
-       "mass": 179.151
+       "mass": 179.150369
       }
      ],
-     "extent_nm": 0.81,
+     "extent_nm": 0.8397447209068488,
      "files": {
       "aspirin.original.smi": {
-       "bytes": 22,
-       "sha256": "b7cf774f2c19d6b8cc8ab94aadef55544e0e796c41585bcd84b804ea1c06b336"
+       "bytes": 33,
+       "sha256": "6c75e3a19bed7daac22bbf5ab78d7f5de11fb79a71837c157a7607cd5fbbfabf"
+      },
+      "aspirin.prepared.sdf": {
+       "bytes": 1762,
+       "sha256": "3e5c3ef0938fe73964556ecc60aeb2488e6936e6ab8ec02e6a0b0ae6281b5ff6"
       }
      },
      "tools": {
-      "RDKit": "2025.9.6",
-      "OpenFF": "0.19.1"
+      "rdkit": "2025.9.6",
+      "openff-toolkit": "0.19.1",
+      "openff-forcefields": "2026.11.0.post1",
+      "openmm": "8.6.1"
      }
     },
     "ok": true,
     "view": {
      "format": "sdf",
-     "text": "\n     RDKit          3D\n\n 20 20  0  0  0  0  0  0  0  0999 V2000\n    3.2532    0.8804    0.1941 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0689   -0.0407    0.1525 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0551   -1.1518    0.6746 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0994    0.5098   -0.6738 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1535   -0.0800   -0.4950 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4698   -1.1797   -1.3033 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7309   -1.7639   -1.2155 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.6748   -1.2381   -0.3366 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3559   -0.1280    0.4524 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0870    0.4805    0.3904 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7942    1.6877    1.2598 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.4184    2.0411    1.4145 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7960    2.2679    1.7901 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8687    0.7248   -0.6949 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8413    0.6694    1.0917 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9279    1.9226    0.2464 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.2711   -1.5770   -1.9890 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.9769   -2.6234   -1.8304 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.6621   -1.6833   -0.2601 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1029    0.2816    1.1320 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\nM  CHG  1  13  -1\nM  END\n$$$$\n"
+     "text": "aspirin\n     RDKit          3D\n\n 20 20  0  0  0  0  0  0  0  0999 V2000\n    3.5036   -0.2453   -0.2715 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0884   -0.2074    0.2143 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9045    0.0151    1.4402 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0938   -0.4156   -0.6994 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2540   -0.4028   -0.3611 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9198   -1.5438    0.0315 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.2735   -1.5241    0.3700 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.9696   -0.3231    0.3100 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3025    0.8131   -0.0820 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9606    0.7874   -0.4163 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2995    2.0053   -0.8228 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.9199    2.0105   -1.1322 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9806    3.2014   -0.8856 O   0  0  0  0  0  0  0  0  0  0  0  0\n    4.0372   -1.1403    0.0616 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9626    0.6833    0.0804 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.5494   -0.2230   -1.3643 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4007   -2.4960    0.0874 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.7807   -2.4339    0.6770 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.0235   -0.2906    0.5701 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.8940    1.7233   -0.1113 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\nM  CHG  1  13  -1\nM  END\n$$$$\n"
     }
    }
   }
@@ -348,26 +449,26 @@
    ],
    "missing": []
   },
-  "atoms": 2280,
+  "atoms": 2289,
   "box_nm": [
-   2.834,
-   2.834,
-   2.834
+   2.838,
+   2.838,
+   2.838
   ],
   "estimates": [
    {
     "engine": "LAMMPS",
-    "seconds": 213.8,
+    "seconds": 214.6,
     "memory_mb": 100
    },
    {
     "engine": "OpenMM",
-    "seconds": 77.0,
-    "memory_mb": 88
+    "seconds": 77.3,
+    "memory_mb": 89
    },
    {
     "engine": "GROMACS",
-    "seconds": 51.3,
+    "seconds": 51.5,
     "memory_mb": 34
    }
   ]

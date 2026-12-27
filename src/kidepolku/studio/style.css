@@ -2900,7 +2900,7 @@ dd {
 .sim-body.refused { grid-template-columns:minmax(0,1fr); }
 .sim-body.refused .sim-side { display:none; }
 .sim-body[hidden] { display:none; }
-.sim-side { display:grid; gap:12px; }
+.sim-side { display:grid; gap:12px; position:sticky; top:0; }
 .sim-step { background:#fff; border:1px solid var(--rule); border-radius:12px; padding:12px 16px 14px; min-width:0; }
 .sim-step > h2 { font-size:15.5px; margin:0 0 8px; }
 .sim-number { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--teal); color:#fff; font-size:13px; font-weight:650; letter-spacing:0; }
@@ -2927,11 +2927,15 @@ dd {
 .sim-text strong { font-weight:600; display:block; }
 .sim-text span { display:block; font-size:13px; color:var(--dim); line-height:1.45; }
 .sim-text em { font-style:normal; font-size:12px; font-weight:600; color:var(--deep); background:var(--aqua); border-radius:8px; padding:1px 8px; }
-.sim-control { flex:0 1 196px; min-width:0; }
+.sim-control { flex:0 1 200px; min-width:0; }
 li > .sim-control:first-child { flex:1 1 100%; }
+li > .sim-control:first-child label:not(.check) { max-width:340px; }
+.sim-changes :is(.sim-help, .sim-rest) { border:0; margin:3px 0 0; padding:0; font-size:12.5px; }
+.sim-changes :is(.sim-help, .sim-rest) summary { font-weight:500; color:var(--dim); }
+.sim-changes :is(.sim-help, .sim-rest) p { color:#40586c; line-height:1.5; margin-top:3px; }
+.sim-kept { margin-top:14px !important; }
 .sim-control label { display:grid; gap:3px; font-size:12.5px; color:#405365; font-weight:550; }
 .sim-control label.check { display:flex; gap:7px; margin:3px 0; }
-.sim-control small { display:block; font-size:12px; margin-top:3px; }
 .sim-control fieldset { border:0; padding:0; margin:0; }
 .sim-control legend { padding:0; font-size:12.5px; font-weight:550; color:#405365; }
 .sim-control :is(select, input:not([type=checkbox])), .sim-form :is(select, input:not([type=checkbox])) { width:100%; padding:7px 9px; border:1px solid #c7d5df; border-radius:8px; background:#fff; color:var(--ink); min-width:0; }
@@ -2970,6 +2974,7 @@ li > .sim-control:first-child { flex:1 1 100%; }
 #body .guide-note { margin-top:14px; }
 @media (max-width:1000px) {
   .home-work, .home-low, .sim-body { grid-template-columns:minmax(0,1fr); }
+  .sim-side { position:static; }
 }
 @media (max-width:760px) {
   .page { padding:16px 12px 30px; }

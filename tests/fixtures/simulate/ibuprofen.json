@@ -4,134 +4,109 @@
   "cid": 3672
  },
  "open": {
-  "ticket": "99999999999999999999999999999999",
+  "ticket": "dddddddddddddddddddddddddddddddd",
   "record": {
    "format": "kidepolku-preparation-1",
    "name": "ibuprofen",
    "kind": "molecule",
-   "title": "Ibuprofen",
+   "title": "Ibuprofen, (+-)-",
    "source": {
     "database": "PubChem",
     "id": "CID 3672",
     "url": "https://pubchem.ncbi.nlm.nih.gov/compound/3672",
     "fetched_at": "2026-12-27T02:10:00+00:00",
-    "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274",
     "citation": null,
-    "origin": "calculated"
+    "origin": "calculated",
+    "sha256": "3d03ac6d6e359cdc8bcd9646e574de89dd9a007cefb3110504867b4c7b5b8eb9"
    },
    "atoms": {
-    "source": 15,
-    "prepared": 33
+    "deposited": 33,
+    "total": 33
    },
    "changes": [
     {
-     "what": "added",
-     "subject": "18 hydrogen atoms",
-     "reason": "The record lists heavy atoms only.",
-     "by": "program",
-     "setting": null
-    },
-    {
-     "what": "chosen",
-     "subject": "force field openff-2.2.1",
-     "reason": "For small organic molecules.",
-     "by": "program",
-     "setting": "forcefield"
-    },
-    {
-     "what": "assigned",
-     "subject": "AM1-BCC charges",
-     "reason": "OpenFF was fitted with them.",
-     "by": "program",
-     "setting": "charges"
+     "what": "kept",
+     "subject": "the given protonation of ibuprofen, no net charge",
+     "reason": "as given",
+     "by": "source",
+     "setting": "protonation"
     }
    ],
    "options": [
     {
      "setting": "stereo",
      "type": "one",
-     "label": "Isomer",
-     "help": "The record does not say which one.",
+     "label": "Stereoisomer",
+     "help": "The record does not say which isomer it is. R and S follow the atoms of the SMILES. Two mirror images give the same energies, densities and speeds in water. Other isomers are different compounds.",
      "values": [
       [
        "",
-       "choose"
+       "not chosen yet"
       ],
       [
        "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
-       "(R) CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+       "R: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
       ],
       [
        "CC(C)Cc1ccc([C@H](C)C(=O)O)cc1",
-       "(S) CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
+       "S: CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
       ]
      ],
      "value": ""
     },
     {
-     "setting": "forcefield",
+     "setting": "protonation",
      "type": "one",
-     "label": "Force field",
-     "help": "OpenFF, for small organic molecules.",
+     "label": "Protonation",
+     "help": "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.",
      "values": [
       [
-       "openff-2.2.1",
-       "OpenFF 2.2.1"
+       "as given",
+       "As given"
       ],
       [
-       "openff-2.0.0",
-       "OpenFF 2.0.0"
+       "pH 7",
+       "pH 7 (simple rules)"
       ]
      ],
-     "value": "openff-2.2.1"
-    },
-    {
-     "setting": "charges",
-     "type": "one",
-     "label": "Partial charges",
-     "help": "OpenFF was fitted with AM1-BCC.",
-     "values": [
-      [
-       "AM1-BCC",
-       "AM1-BCC"
-      ],
-      [
-       "Gasteiger",
-       "Gasteiger (faster, less exact)"
-      ]
-     ],
-     "value": "AM1-BCC"
+     "value": "as given"
     }
    ],
    "choices": {
     "stereo": "",
-    "forcefield": "openff-2.2.1",
-    "charges": "AM1-BCC"
+    "protonation": "as given"
    },
    "problems": [
     {
      "severity": "error",
-     "message": "One centre has no given stereochemistry, so two different molecules fit this record.",
-     "fix": "Choose the isomer under 'Isomer'."
+     "message": "The record does not define the stereoisomer of ibuprofen. 2 are possible.",
+     "fix": "Choose one in stereo. Nothing is chosen for you, because isomers can be different compounds."
+    },
+    {
+     "severity": "warning",
+     "message": "At pH 7 these groups usually have another charge: carboxylic acid (pKa 2 to 5).",
+     "fix": "Set protonation to pH 7, or keep the given form if you study it on purpose."
     }
    ],
    "molecules": [],
-   "extent_nm": 1.229,
+   "extent_nm": 0.0,
    "files": {
     "ibuprofen.original.smi": {
-     "bytes": 27,
-     "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274"
+     "bytes": 47,
+     "sha256": "3d03ac6d6e359cdc8bcd9646e574de89dd9a007cefb3110504867b4c7b5b8eb9"
     }
    },
    "tools": {
-    "RDKit": "2025.9.6",
-    "OpenFF": "0.19.1"
+    "rdkit": "2025.9.6",
+    "openff-toolkit": "0.19.1",
+    "openff-forcefields": "2026.11.0.post1",
+    "openmm": "8.6.1"
    }
   },
   "ok": false,
   "view": {
    "format": "sdf",
-   "text": "\n     RDKit          3D\n\n 33 33  0  0  0  0  0  0  0  0999 V2000\n   -4.7223   -0.5937   -0.0963 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.2926   -0.0634   -0.2299 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.2135    1.3545    0.3419 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3120   -1.0244    0.4705 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8585   -0.7055    0.2147 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.0616   -0.1539    1.2235 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2826    0.1444    0.9850 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8629   -0.1044   -0.2672 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0606   -0.6609   -1.2745 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.2841   -0.9575   -1.0363 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.3203    0.2221   -0.5548 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6134    1.7132   -0.3864 C   0  0  0  0  0  0  0  0  0  0  0  0\n    4.2969   -0.5799    0.2886 C   0  0  0  0  0  0  0  0  0  0  0  0\n    4.1498   -0.9950    1.4262 O   0  0  0  0  0  0  0  0  0  0  0  0\n    5.4727   -0.7833   -0.3475 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0250   -0.6615    0.9542 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.8102   -1.5911   -0.5401 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.4310    0.0631   -0.6117 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0546   -0.0123   -1.2999 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.2266    1.7970    0.1741 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.4111    1.3602    1.4192 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.9494    2.0078   -0.1393 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5074   -1.0352    1.5509 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.4921   -2.0526    0.1289 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4801    0.0479    2.2070 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8762    0.5619    1.7961 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4734   -0.8686   -2.2594 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8819   -1.3895   -1.8358 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.5204   -0.0441   -1.6018 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.9371    2.3199   -0.9986 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.6410    1.9430   -0.6895 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.5062    2.0350    0.6556 H   0  0  0  0  0  0  0  0  0  0  0  0\n    6.0005   -1.2931    0.3031 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n  8 11  1  0\n 11 12  1  0\n 11 13  1  0\n 13 14  2  0\n 13 15  1  0\n 10  5  1  0\n  1 16  1  0\n  1 17  1  0\n  1 18  1  0\n  2 19  1  0\n  3 20  1  0\n  3 21  1  0\n  3 22  1  0\n  4 23  1  0\n  4 24  1  0\n  6 25  1  0\n  7 26  1  0\n  9 27  1  0\n 10 28  1  0\n 11 29  1  0\n 12 30  1  0\n 12 31  1  0\n 12 32  1  0\n 15 33  1  0\nM  END\n$$$$\n"
+   "text": ""
   }
  },
  "reviews": [
@@ -140,90 +115,162 @@
     "stereo": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
    },
    "answer": {
-    "ticket": "99999999999999999999999999999999",
+    "ticket": "dddddddddddddddddddddddddddddddd",
     "record": {
      "format": "kidepolku-preparation-1",
      "name": "ibuprofen",
      "kind": "molecule",
-     "title": "Ibuprofen",
+     "title": "Ibuprofen, (+-)-",
      "source": {
       "database": "PubChem",
       "id": "CID 3672",
       "url": "https://pubchem.ncbi.nlm.nih.gov/compound/3672",
       "fetched_at": "2026-12-27T02:10:00+00:00",
-      "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274",
       "citation": null,
-      "origin": "calculated"
+      "origin": "calculated",
+      "sha256": "3d03ac6d6e359cdc8bcd9646e574de89dd9a007cefb3110504867b4c7b5b8eb9"
      },
      "atoms": {
-      "source": 15,
-      "prepared": 33
+      "deposited": 33,
+      "total": 33
      },
      "changes": [
       {
-       "what": "added",
-       "subject": "18 hydrogen atoms",
-       "reason": "The record lists heavy atoms only.",
-       "by": "program",
-       "setting": null
-      },
-      {
        "what": "chosen",
-       "subject": "the (R) isomer",
-       "reason": "You chose it. The record leaves it open.",
+       "subject": "stereoisomer R of ibuprofen",
+       "reason": "the record leaves it open",
        "by": "researcher",
        "setting": "stereo"
       },
       {
+       "what": "kept",
+       "subject": "the given protonation of ibuprofen, no net charge",
+       "reason": "as given",
+       "by": "source",
+       "setting": "protonation"
+      },
+      {
        "what": "chosen",
        "subject": "force field openff-2.2.1",
-       "reason": "For small organic molecules.",
+       "reason": "the tested version of Kidepolku",
        "by": "program",
        "setting": "forcefield"
       },
       {
-       "what": "assigned",
-       "subject": "AM1-BCC charges",
-       "reason": "OpenFF was fitted with them.",
+       "what": "chosen",
+       "subject": "AM1-BCC partial charges",
+       "reason": "OpenFF was fitted with these charges",
        "by": "program",
        "setting": "charges"
+      },
+      {
+       "what": "predicted",
+       "subject": "the starting shape",
+       "reason": "one conformer from RDKit (ETKDG). Minimization and the run change it",
+       "by": "program",
+       "setting": null
       }
      ],
      "options": [
       {
        "setting": "stereo",
        "type": "one",
-       "label": "Isomer",
-       "help": "The record does not say which one.",
+       "label": "Stereoisomer",
+       "help": "The record does not say which isomer it is. R and S follow the atoms of the SMILES. Two mirror images give the same energies, densities and speeds in water. Other isomers are different compounds.",
        "values": [
         [
          "",
-         "choose"
+         "not chosen yet"
         ],
         [
          "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
-         "(R) CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
+         "R: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
         ],
         [
          "CC(C)Cc1ccc([C@H](C)C(=O)O)cc1",
-         "(S) CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
+         "S: CC(C)Cc1ccc([C@H](C)C(=O)O)cc1"
         ]
        ],
        "value": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"
       },
       {
+       "setting": "protonation",
+       "type": "one",
+       "label": "Protonation",
+       "help": "The rules use textbook pKa values of common groups: carboxylic, sulfonic and phosphoric acids, tetrazoles, acyl sulfonamides, aliphatic amines, guanidines and amidines. They are no pKa calculation for this molecule.",
+       "values": [
+        [
+         "as given",
+         "As given"
+        ],
+        [
+         "pH 7",
+         "pH 7 (simple rules)"
+        ]
+       ],
+       "value": "as given"
+      },
+      {
        "setting": "forcefield",
        "type": "one",
        "label": "Force field",
-       "help": "OpenFF, for small organic molecules.",
+       "help": "OpenFF versions that are installed here. Use one version for all studies that you compare.",
        "values": [
         [
+         "openff-2.3.0",
+         "openff-2.3.0"
+        ],
+        [
          "openff-2.2.1",
-         "OpenFF 2.2.1"
+         "openff-2.2.1"
+        ],
+        [
+         "openff-2.2.0",
+         "openff-2.2.0"
+        ],
+        [
+         "openff-2.1.1",
+         "openff-2.1.1"
+        ],
+        [
+         "openff-2.1.0",
+         "openff-2.1.0"
         ],
         [
          "openff-2.0.0",
-         "OpenFF 2.0.0"
+         "openff-2.0.0"
+        ],
+        [
+         "openff-1.3.1",
+         "openff-1.3.1"
+        ],
+        [
+         "openff-1.3.0",
+         "openff-1.3.0"
+        ],
+        [
+         "openff-1.2.1",
+         "openff-1.2.1"
+        ],
+        [
+         "openff-1.2.0",
+         "openff-1.2.0"
+        ],
+        [
+         "openff-1.1.1",
+         "openff-1.1.1"
+        ],
+        [
+         "openff-1.1.0",
+         "openff-1.1.0"
+        ],
+        [
+         "openff-1.0.1",
+         "openff-1.0.1"
+        ],
+        [
+         "openff-1.0.0",
+         "openff-1.0.0"
         ]
        ],
        "value": "openff-2.2.1"
@@ -232,15 +279,15 @@
        "setting": "charges",
        "type": "one",
        "label": "Partial charges",
-       "help": "OpenFF was fitted with AM1-BCC.",
+       "help": "OpenFF was fitted with AM1-BCC charges. They need AmberTools, which exists for Linux only. Gasteiger charges work everywhere and are good for a first try. AM1-BCC takes seconds for 20 atoms and minutes for 40 or more: 145 s for 43 atoms and 257 s for 68 atoms were measured on a busy core.",
        "values": [
         [
          "AM1-BCC",
-         "AM1-BCC"
+         "AM1-BCC, made for OpenFF"
         ],
         [
          "Gasteiger",
-         "Gasteiger (faster, less exact)"
+         "Gasteiger, at once"
         ]
        ],
        "value": "AM1-BCC"
@@ -248,10 +295,22 @@
      ],
      "choices": {
       "stereo": "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1",
+      "protonation": "as given",
       "forcefield": "openff-2.2.1",
       "charges": "AM1-BCC"
      },
-     "problems": [],
+     "problems": [
+      {
+       "severity": "warning",
+       "message": "At pH 7 these groups usually have another charge: carboxylic acid (pKa 2 to 5).",
+       "fix": "Set protonation to pH 7, or keep the given form if you study it on purpose."
+      },
+      {
+       "severity": "warning",
+       "message": "AM1-BCC charges for 33 atoms are calculated when the study is checked. That takes minutes on one core.",
+       "fix": "Wait for it, or set charges to Gasteiger for a first try."
+      }
+     ],
      "molecules": [
       {
        "name": "ibuprofen",
@@ -263,34 +322,40 @@
        ],
        "charge": 0,
        "atoms": 33,
-       "mass": 206.285
+       "mass": 206.282046
       }
      ],
-     "extent_nm": 1.076,
+     "extent_nm": 1.0551865442015076,
      "files": {
       "ibuprofen.original.smi": {
-       "bytes": 27,
-       "sha256": "17576330df462f3acde568061f7902ffe6f9fabbdc082b01caed3830899f9274"
+       "bytes": 47,
+       "sha256": "3d03ac6d6e359cdc8bcd9646e574de89dd9a007cefb3110504867b4c7b5b8eb9"
+      },
+      "ibuprofen.prepared.sdf": {
+       "bytes": 2825,
+       "sha256": "a6d1bbfdd81059ced1e5467cc14d4666385a29e557fa6390ba6ae305ef1771d2"
       }
      },
      "tools": {
-      "RDKit": "2025.9.6",
-      "OpenFF": "0.19.1"
+      "rdkit": "2025.9.6",
+      "openff-toolkit": "0.19.1",
+      "openff-forcefields": "2026.11.0.post1",
+      "openmm": "8.6.1"
      }
     },
     "ok": true,
     "view": {
      "format": "sdf",
-     "text": "\n     RDKit          3D\n\n 33 33  0  0  0  0  0  0  0  0999 V2000\n   -4.6514    0.1676   -0.2593 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1961    0.1337    0.2141 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1065   -0.6047    1.5521 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3111   -0.5183   -0.8663 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8305   -0.4083   -0.5905 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1715    0.8190   -0.7250 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.1970    0.9239   -0.4638 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9387   -0.1980   -0.0668 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.4245   -0.1032    0.2299 C   0  0  1  0  0  0  0  0  0  0  0  0\n    4.2299    0.4256   -0.9601 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6921    0.6776    1.5040 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.7072    0.2151    2.6352 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8803    2.0002    1.3213 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2738   -1.4245    0.0721 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.0949   -1.5288   -0.1892 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.2918    0.6525    0.4851 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.7432    0.7306   -1.1942 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0373   -0.8429   -0.4319 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.8738    1.1702    0.3755 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0933   -0.5617    1.9636 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.7773   -0.1516    2.2901 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.3865   -1.6581    1.4441 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5040   -0.0460   -1.8390 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5900   -1.5729   -0.9914 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7218    1.7053   -1.0330 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.6760    1.8953   -0.5692 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.8135   -1.1127    0.4241 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9410    1.4436   -1.2427 H   0  0  0  0  0  0  0  0  0  0  0  0\n    5.2993    0.4460   -0.7219 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.0906   -0.2138   -1.8389 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9858    2.3453    2.2329 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8150   -2.3133    0.3904 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.5838   -2.4931   -0.0697 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  1  0\n  9 11  1  0\n 11 12  2  0\n 11 13  1  0\n  8 14  1  0\n 14 15  2  0\n 15  5  1  0\n  1 16  1  0\n  1 17  1  0\n  1 18  1  0\n  2 19  1  0\n  3 20  1  0\n  3 21  1  0\n  3 22  1  0\n  4 23  1  0\n  4 24  1  0\n  6 25  1  0\n  7 26  1  0\n  9 27  1  1\n 10 28  1  0\n 10 29  1  0\n 10 30  1  0\n 13 31  1  0\n 14 32  1  0\n 15 33  1  0\nM  END\n$$$$\n"
+     "text": "ibuprofen\n     RDKit          3D\n\n 33 33  0  0  0  0  0  0  0  0999 V2000\n   -3.0722   -0.8870   -0.6020 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.0709    0.6166   -0.3840 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.4887    0.9623    0.0269 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.1743    0.9337    0.7770 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7711    0.4899    0.5464 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.3770   -0.7894    0.9318 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.9332   -1.1604    0.6995 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.8049   -0.2733    0.1029 C   0  0  0  0  0  0  0  0  0  0  0  0\n    3.2131   -0.7035   -0.1345 C   0  0  1  0  0  0  0  0  0  0  0  0\n    3.5336   -0.6942   -1.6224 C   0  0  0  0  0  0  0  0  0  0  0  0\n    4.1807    0.1956    0.5227 C   0  0  0  0  0  0  0  0  0  0  0  0\n    5.0711    0.8454   -0.1233 O   0  0  0  0  0  0  0  0  0  0  0  0\n    4.1749    0.3891    1.9185 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4486    0.9971   -0.2899 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.1210    1.3657   -0.0517 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0647   -1.1596   -0.9297 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.8465   -1.1872   -1.3142 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.2155   -1.3864    0.3608 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.7900    1.1369   -1.3044 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -4.4697    1.7026    0.8321 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0363    0.0997    0.4178 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -5.0567    1.3561   -0.8211 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.2509    2.0074    0.9724 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.6099    0.4518    1.6572 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0541   -1.4962    1.4021 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2503   -2.1558    0.9964 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.3907   -1.7257    0.2126 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.2953    0.0463   -1.8835 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.6148   -0.4612   -2.1685 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9061   -1.6614   -1.9723 H   0  0  0  0  0  0  0  0  0  0  0  0\n    4.4860    1.2126    2.3384 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.1145    1.7140   -0.7609 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1844    2.3633   -0.3528 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  1  0\n  9 11  1  0\n 11 12  2  0\n 11 13  1  0\n  8 14  1  0\n 14 15  2  0\n 15  5  1  0\n  1 16  1  0\n  1 17  1  0\n  1 18  1  0\n  2 19  1  0\n  3 20  1  0\n  3 21  1  0\n  3 22  1  0\n  4 23  1  0\n  4 24  1  0\n  6 25  1  0\n  7 26  1  0\n  9 27  1  1\n 10 28  1  0\n 10 29  1  0\n 10 30  1  0\n 13 31  1  0\n 14 32  1  0\n 15 33  1  0\nM  END\n$$$$\n"
     }
    }
   }
  ],
  "study": {
-  "text": "# Ibuprofen\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+  "text": "# Ibuprofen, (+-)-\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
   "check": {
    "ticket": "cccccccccccccccccccccccccccccccc",
-   "text": "# Ibuprofen\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
+   "text": "# Ibuprofen, (+-)-\n# From PubChem CID 3672. Every change is listed in ibuprofen.preparation.json\nstudy: simulation\n\nmolecule ibuprofen: 1\n  smiles: CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1\n  forcefield: openff-2.2.1\n  charges: AM1-BCC\n\nmolecule water: fill\n  model: TIP3P\n\npadding: 1 nm\ncutoff: 0.9 nm\ntemperature: 300 K\nseed: 42\n\nstage warm: 10 ps\n  ensemble: NVT\nstage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n\nengine: all\n",
    "kind": "simulation",
    "native": false,
    "findings": [
@@ -322,27 +387,27 @@
    ],
    "missing": []
   },
-  "atoms": 2925,
+  "atoms": 2865,
   "box_nm": [
-   3.076,
-   3.076,
-   3.076
+   3.055,
+   3.055,
+   3.055
   ],
   "estimates": [
    {
     "engine": "LAMMPS",
-    "seconds": 274.2,
-    "memory_mb": 128
+    "seconds": 268.6,
+    "memory_mb": 125
    },
    {
     "engine": "OpenMM",
-    "seconds": 98.7,
-    "memory_mb": 113
+    "seconds": 96.7,
+    "memory_mb": 111
    },
    {
     "engine": "GROMACS",
-    "seconds": 65.8,
-    "memory_mb": 44
+    "seconds": 64.5,
+    "memory_mb": 43
    }
   ]
  }

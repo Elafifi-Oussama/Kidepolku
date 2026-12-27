@@ -4,23 +4,24 @@
   "cid": 5702198
  },
  "open": {
-  "ticket": "ffffffffffffffffffffffffffffffff",
+  "ticket": "dddddddddddddddddddddddddddddddd",
   "record": {
    "format": "kidepolku-preparation-1",
    "name": "cisplatin",
    "kind": "molecule",
-   "title": "Cisplatin",
+   "title": "azane;dichloroplatinum",
    "source": {
     "database": "PubChem",
     "id": "CID 5702198",
     "url": "https://pubchem.ncbi.nlm.nih.gov/compound/5702198",
     "fetched_at": "2026-12-27T02:10:00+00:00",
-    "sha256": "075bb333f652937c0aac1c05b40c0eef02a851dc836740ac1bdca01bee43c112",
     "citation": null,
-    "origin": "calculated"
+    "origin": "calculated",
+    "sha256": "8f4b8563fca8a8469b30d8143ab7f8dd02475eaa680000eee87553460d6854da"
    },
    "atoms": {
-    "source": 5
+    "deposited": 11,
+    "total": 11
    },
    "changes": [],
    "options": [],
@@ -28,21 +29,23 @@
    "problems": [
     {
      "severity": "error",
-     "message": "Platinum (Pt) has no parameters in openff-2.2.1, so its bonds cannot be simulated.",
-     "fix": "Calculate its geometry and energy with xTB in the workspace, or choose a molecule without a metal."
+     "message": "The record contains platinum (Pt): N.N.[Cl][Pt][Cl]. A metal can hold the pieces together as one complex, so nothing was taken apart. OpenFF has no parameters for this metal.",
+     "fix": "Choose a compound without this metal. No route of Kidepolku has parameters for it at present. The program xtb (GFN2-xTB) covers metals up to radon and can be used by itself."
     }
    ],
    "molecules": [],
-   "extent_nm": 0.6,
+   "extent_nm": 0.0,
    "files": {
     "cisplatin.original.smi": {
-     "bytes": 13,
-     "sha256": "075bb333f652937c0aac1c05b40c0eef02a851dc836740ac1bdca01bee43c112"
+     "bytes": 36,
+     "sha256": "8f4b8563fca8a8469b30d8143ab7f8dd02475eaa680000eee87553460d6854da"
     }
    },
    "tools": {
-    "RDKit": "2025.9.6",
-    "OpenFF": "0.19.1"
+    "rdkit": "2025.9.6",
+    "openff-toolkit": "0.19.1",
+    "openff-forcefields": "2026.11.0.post1",
+    "openmm": "8.6.1"
    }
   },
   "ok": false,
