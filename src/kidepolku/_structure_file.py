@@ -142,7 +142,10 @@ def _residues(
         tag = line[:6]
         if tag.startswith("TER"):
             part += 1
-        elif tag.startswith("ENDMDL") or tag.strip() == "END":
+        elif tag.startswith("ENDMDL"):
+            break
+        elif tag.strip() == "END":
+            _nothing_follows(lines, index + 1, end)
             break
         if tag not in ("ATOM  ", "HETATM"):
             continue
@@ -167,7 +170,35 @@ def _residues(
             found.append(made)
             fitting = [made]
         fitting[0].atoms.append(atom)
+    _no_copies(found)
     return tuple(found), _letters(found)
+
+
+def _nothing_follows(lines: list[str], begin: int, end: int) -> None:
+    """Refuse atoms behind END. Two files joined into one would lose the second."""
+    rows = sum(x.startswith(("ATOM  ", "HETATM")) for x in lines[begin:end])
+    if rows:
+        raise PreparationError(
+            f"{rows} atoms follow the END line in line {begin}. This file holds several "
+            "structures, and the reader would lose the second. Save each one in a file of its "
+            "own, or remove the END line if they belong together and have their own letters."
+        )
+
+
+def _no_copies(residues: list[Residue]) -> None:
+    """Refuse an atom that is there twice. One of the two would be lost."""
+    twice = []
+    for r in residues:
+        names = [a.name for a in r.atoms if not a.label]
+        if len(set(names)) != len(names) and r.names[0] not in WATER:
+            twice.append(r)
+    if twice:
+        r = twice[0]
+        raise PreparationError(
+            f"{r.names[0]} {r.tag} has the same atom twice, and so have {len(twice) - 1} other "
+            "residues. Two copies of a molecule probably share the chain letter "
+            f"{r.chain.strip() or '(none)'}. Give the second copy another letter in column 22."
+        )
 
 
 def _letters(residues: list[Residue]) -> tuple[str, ...]:

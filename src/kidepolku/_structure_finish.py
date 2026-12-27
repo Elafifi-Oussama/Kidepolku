@@ -64,6 +64,14 @@ def build_missing(parts: Mapping[str, list[Part]], rebuild: bool, notes: Notes) 
             "Their real place is unknown.",
             "rebuild_missing",
         )
+        every_one = sum(len(part) for part in parts.values())
+        if len(lacking) > max(3, 0.1 * every_one):
+            notes.warn(
+                f"{len(lacking)} of {every_one} residues have no complete side chain in the "
+                f"file. {count_of(count, 'atom')} are guesses.",
+                "The packing inside the protein is then a model of this program, not the "
+                "experiment. Take an entry with side chains, or the AlphaFold model.",
+            )
     heavy = sum(len(p.places) for part in parts.values() for p in part)
     if 1.8 * heavy > MAX_ATOMS:  # Hydrogens double the number of atoms.
         notes.error(

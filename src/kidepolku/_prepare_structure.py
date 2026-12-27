@@ -90,8 +90,8 @@ def review(
     )
     replace_modified(file, parts, protein, notes)
     list_removed(file, protein, parts, notes)
-    check_chains(file, protein, parts, notes)
-    bridges = find_disulfides(file.header, protein, parts, notes)
+    trimmed = check_chains(file, protein, parts, notes)
+    bridges = find_disulfides(file.header, protein, parts, trimmed, notes)
     build_missing(parts, rebuild, notes)
     check_places(parts, bridges, notes)
     predicted = file.header.predicted or source["origin"] == "predicted"

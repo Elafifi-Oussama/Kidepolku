@@ -54,19 +54,16 @@ def told(lines: list[str], *words: str) -> bool:
     return any(word in rows for word in words)
 
 
-@pytest.mark.xfail(strict=True, reason="half of the atoms are dropped without a word")
 def test_a_second_copy_with_the_same_letter_is_not_dropped_silently() -> None:
     first = crambin()
     assert told([*first, *(moved(line, "A") for line in first)], "twice", "copies")
 
 
-@pytest.mark.xfail(strict=True, reason="everything after END is dropped without a word")
 def test_atoms_after_end_are_not_dropped_silently() -> None:
     first = crambin()
     assert told([*first, "TER", "END", *(moved(line, "B") for line in first)], "END")
 
 
-@pytest.mark.xfail(strict=True, reason="the broken disulfide is not mentioned")
 def test_a_disulfide_that_is_lost_with_a_trimmed_end_is_named() -> None:
     lines = [
         line

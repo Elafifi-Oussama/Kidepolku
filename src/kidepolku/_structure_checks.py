@@ -30,6 +30,11 @@ from ._structure_parts import (
 SULFUR = 0.25
 # OpenMM bonds two sulfur atoms up to this distance when it reads a file.
 _READ_SULFUR = 0.3
+# Molecules of the crystal solution. The protein does not depend on them as a rule.
+_SOLVENTS = frozenset(
+    "GOL EDO PEG PGE PG4 1PE P6G SO4 PO4 ACT ACY FMT DMS MPD IPA EOH MOH TRS EPE MES CIT "
+    "FLC TLA BME DTT IMD NO3 NH4 AZI".split()
+)
 _METALS = frozenset(
     "LI NA K RB CS MG CA SR BA MN FE CO NI CU ZN CD HG AL GA PB PT PD AG AU MO W V CR".split()
 )
@@ -83,6 +88,19 @@ def list_removed(
             "removed",
             f"chain {c} with {count_of(len(names), 'nucleotide')}",
             f"Nucleic acids cannot be simulated yet. Removed: {' '.join(names)}.",
+        )
+    if partners := [r for r in ligands if r.names[0] not in _SOLVENTS]:
+        notes.warn(
+            f"{_tally(partners)} left the model. The protein of the file has its shape with it.",
+            "The empty place can close or change in the simulation. This is the protein "
+            "alone, not the complex.",
+        )
+    if bases:
+        notes.warn(
+            f"The nucleic acid of {chains_text(bases)} was removed. The protein of the file "
+            "has its shape with it.",
+            "This is the protein alone, not the complex. Parts that touched the nucleic acid "
+            "can move away.",
         )
     hydrogens = Counter(
         n for part in parts.values() for p in part for n in sorted(p.hydrogens)
@@ -236,20 +254,22 @@ def replace_modified(
             )
 
 
-def _trim(header: Header, chain: str, part: list[Part], notes: Notes) -> None:
-    """Drop one residue at an end whose backbone was not seen completely."""
+def _trim(header: Header, chain: str, part: list[Part], notes: Notes) -> list[Part]:
+    """Drop one residue at an end whose backbone was not seen completely, and return it."""
+    gone = []
     for end in (0, -1):
         p = part[end]
         lack = [n for n in BACKBONE if n not in p.atoms]
         if p.name in CAPS or not lack or len(part) < 4 or set(p.atoms) == {"CA"}:
             continue
-        del part[end]
+        gone.append(part.pop(end))
         header.missing.setdefault(chain, []).append(Missing(p.source, p.number, p.code))
         notes.change(
             "removed",
             f"{p.title} at the end of chain {chain}",
             f"Its backbone was not seen completely. It lacks {', '.join(lack)}.",
         )
+    return gone
 
 
 def check_chains(
@@ -257,10 +277,12 @@ def check_chains(
     protein: Mapping[str, list[Part]],
     parts: Mapping[str, list[Part]],
     notes: Notes,
-) -> None:
-    """Name every gap. A chain without faults is offered instead, if there is one."""
-    for c, part in parts.items():
-        _trim(file.header, c, part, notes)
+) -> list[Part]:
+    """Name every gap. A chain without faults is offered instead, if there is one.
+
+    The residues that were dropped at the ends are returned.
+    """
+    trimmed = [p for c, part in parts.items() for p in _trim(file.header, c, part, notes)]
     faults = {c: _faults(file.header, c, part) for c, part in protein.items()}
     whole = [
         c
@@ -278,6 +300,7 @@ def check_chains(
     for c in parts:
         for text in faults[c]:
             notes.error(text, fix)
+    return trimmed
 
 
 def _faults(header: Header, chain: str, part: Sequence[Part]) -> list[str]:
@@ -327,9 +350,11 @@ def find_disulfides(
     header: Header,
     protein: Mapping[str, list[Part]],
     parts: Mapping[str, list[Part]],
+    trimmed: Sequence[Part],
     notes: Notes,
 ) -> list[tuple[str, str]]:
     """Offer every bond between two cysteines, from SSBOND and from the distance."""
+    _lost_bridges(parts, trimmed, notes)
     sulfur = {
         p.tag: p.atoms["SG"].xyz
         for part in protein.values()
@@ -429,6 +454,24 @@ def find_disulfides(
                 "and let the protein relax before you measure anything.",
             )
     return [offered[x] for x in bonds]
+
+
+def _lost_bridges(
+    parts: Mapping[str, list[Part]], trimmed: Sequence[Part], notes: Notes
+) -> None:
+    """Warn about a cysteine whose partner was dropped with the end of a chain."""
+    lone = [p for p in trimmed if p.name == "CYS" and "SG" in p.atoms]
+    kept = [p for part in parts.values() for p in part if "SG" in p.atoms]
+    for i, j, distance in near_pairs(
+        [p.atoms["SG"].xyz for p in lone], [p.atoms["SG"].xyz for p in kept], 10 * SULFUR
+    ):
+        notes.warn(
+            f"{kept[j].title} is bonded to {lone[i].title} in the file, {distance / 10:.3f} nm "
+            "apart. That residue was dropped, because its backbone is not complete. "
+            f"{kept[j].title} gets a hydrogen instead, and this disulfide is lost.",
+            "Do not trust the shape near this residue. Complete the backbone of "
+            f"{lone[i].title} in the file to keep the bond.",
+        )
 
 
 def check_places(
