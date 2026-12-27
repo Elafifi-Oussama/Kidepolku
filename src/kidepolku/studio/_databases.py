@@ -175,6 +175,11 @@ def _structures(query: str, page: int) -> Data:
     )
 
 
+def identify(data: Data) -> Data:
+    """Tell what a query looks like, so one search field is enough. Works offline."""
+    raise BioError("Not available yet.")
+
+
 def discover(data: Data, offline: bool) -> Data:
     """Search one live source per call so one busy service cannot hide another."""
     if offline:

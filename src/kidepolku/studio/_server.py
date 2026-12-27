@@ -27,7 +27,7 @@ from ..ligand_preparation import PreparedLigand
 from ..xtb import ALPB_SOLVENTS
 from ._analysis import analyze
 from ._conformer import build_conformer, conformer_options
-from ._databases import discover, inspect_record
+from ._databases import discover, identify, inspect_record
 from ._docking import complex_dynamics, docking, remember
 from ._engines import argon_check, argon_inputs, engine_inventory
 from ._fluids import FluidStudies
@@ -339,6 +339,8 @@ class Session:
                 hints=json.loads(Path(__file__).with_name("suggestions.json").read_bytes()),
                 samples=[card(k, v.hit) for k, v in self.samples.items()],
             )
+        if action == "identify":
+            return identify(data)
         if action == "discover":
             return discover(data, self.offline)
         if action == "database-record":
