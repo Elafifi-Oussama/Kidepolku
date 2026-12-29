@@ -166,7 +166,7 @@ engine: all
 يستعمل B3LYP صيغة VWN المضبوطة على RPA كما في Gaussian. تُحسب الطاقات بتكاملات
 دقيقة دون تقريب الكثافة. تُكتب أرقام مجموعة الأساس كاملة داخل كل ملف إدخال.
 المجموعات المرفقة: STO-3G و3-21G و6-31G و6-31G\* و6-31G\*\* و6-31+G\* و6-311G\*\*
-و6-311+G\*\* وcc-pVDZ وcc-pVTZ وaug-cc-pVDZ وdef2-SVP وdef2-TZVP، حتى الكريبتون
+و6-311+G\*\* و6-311++G\*\* وcc-pVDZ وcc-pVTZ وaug-cc-pVDZ وdef2-SVP وdef2-TZVP، حتى الكريبتون
 حيث تعرّف المجموعة العنصر. لمجموعة أخرى احفظها من
 [basissetexchange.org](https://www.basissetexchange.org) بصيغة NWChem واكتب
 `basis: my.nw`.
@@ -248,7 +248,12 @@ engine: all
 
 | الكلمة | مثال | المعنى |
 | --- | --- | --- |
-| `substance` | `argon` | ‏argon أو krypton أو xenon أو methane. |
+| `substance` | `argon` | ‏argon أو krypton أو xenon أو methane أو neon. اكتب own لتعطي sigma وepsilon وmass بنفسك. |
+| `sigma` | `0.418 nm` | مع substance: own، المسافة التي تصبح عندها طاقة الزوج صفرًا. |
+| `epsilon` | `1.78 kJ/mol` | مع substance: own، عمق طاقة الزوج. |
+| `mass` | `30.07 g/mol` | مع substance: own، كتلة الجسيم الواحد. |
+| `quantum` | `Feynman-Hibbs 2` | يصحح جهد الزوج للتأثيرات الكمية حتى الدرجة الثانية في ثابت بلانك. LAMMPS فقط. |
+| `measure` | `diffusion` | يحسب أيضًا معامل الانتشار الذاتي من مسارات الذرات. |
 | `compound` | `2519` | رقم المذاب في PubChem. ابحث عنه بالأمر: kidepolku search caffeine |
 | `concentration` | `0.1 mol/L` | تركيز المذاب. |
 | `salt` | `0` | أزواج NaCl في دراسة solution، أو mol/L في دراسة protein. |

@@ -98,6 +98,7 @@ One short text file runs a liquid on LAMMPS, OpenMM and GROMACS, or a molecule
 on a quantum engine. Studio reads and saves the same files under
 **Engines → Simple fluid**.
 [Words, results, Slurm and limits](docs/STUDY_FILES.md) ·
+[use from another program](docs/API.md) ·
 [بالعربية](docs/STUDY_FILES_AR.md)
 
 The engines were compared with an independent Monte Carlo program in four

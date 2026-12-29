@@ -156,7 +156,7 @@ name that engine, the study stops and says which word is the problem.
 B3LYP uses the VWN fit to the RPA, as Gaussian does. The energies use exact
 integrals without density fitting. The basis set is written number by number
 into each input. Shipped sets: STO-3G, 3-21G, 6-31G, 6-31G\*, 6-31G\*\*, 6-31+G\*,
-6-311G\*\*, 6-311+G\*\*, cc-pVDZ, cc-pVTZ, aug-cc-pVDZ, def2-SVP and def2-TZVP,
+6-311G\*\*, 6-311+G\*\*, 6-311++G\*\*, cc-pVDZ, cc-pVTZ, aug-cc-pVDZ, def2-SVP and def2-TZVP,
 up to krypton where the set defines the element. For another set, save it from
 [basissetexchange.org](https://www.basissetexchange.org) in the NWChem format
 and write `basis: my.nw`.
@@ -239,7 +239,12 @@ Arabic.
 
 | Word | Example | Meaning |
 | --- | --- | --- |
-| `substance` | `argon` | argon, krypton, xenon or methane. |
+| `substance` | `argon` | argon, krypton, xenon, methane or neon. Write own to give sigma, epsilon and mass yourself. |
+| `sigma` | `0.418 nm` | With substance: own, the distance where the pair energy is zero. |
+| `epsilon` | `1.78 kJ/mol` | With substance: own, the depth of the pair energy. |
+| `mass` | `30.07 g/mol` | With substance: own, the mass of one particle. |
+| `quantum` | `Feynman-Hibbs 2` | Corrects the pair potential for quantum effects through the second order in Planck's constant. LAMMPS only. |
+| `measure` | `diffusion` | Also calculates the self-diffusion coefficient from the paths of the atoms. |
 | `compound` | `2519` | The PubChem number of the solute. Find it with: kidepolku search caffeine |
 | `concentration` | `0.1 mol/L` | The concentration of the solute. |
 | `salt` | `0` | Pairs of NaCl in a solution study, or mol/L in a protein study. |

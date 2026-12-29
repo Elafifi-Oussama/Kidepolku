@@ -53,7 +53,7 @@ More files are in [examples/studies](../examples/studies).
 
 | Word | Default | Meaning |
 | --- | --- | --- |
-| `substance` | | argon, krypton, xenon or methane |
+| `substance` | | argon, krypton, xenon, methane or neon. Or `own`, see below |
 | `model` | the first one | argon has `Ishiyama-2004` and `Vrabec-2006` |
 | `atoms` | 216 | any number that fits twice the cutoff |
 | `density` | | sets the box. In NPT it is only the start |
@@ -62,9 +62,27 @@ More files are in [examples/studies](../examples/studies).
 | `coupling` | 100 fs | thermostat time |
 | `equilibrate` | a fifth of `time` | the part left out of the averages |
 | `cores` | 1 | threads for one engine |
+| `quantum` | none | `Feynman-Hibbs 2` corrects the pair potential, on LAMMPS |
+| `measure` | | `diffusion` also gives the self-diffusion coefficient |
 
 All fluids use the truncated and shifted Lennard-Jones potential with a
 cutoff of 2.5 σ. The source of the parameters is printed with the result.
+
+To repeat a published fluid, give its own numbers:
+
+```text
+substance: own
+sigma: 0.417587 nm
+epsilon: 1.77921 kJ/mol
+mass: 30.07 g/mol
+cutoff: 1.5 nm
+```
+
+`neon` is different. It uses the first-principles pair table of Hellmann (2021) with
+the second-order Feynman–Hibbs correction. The table holds for 30.26 K only.
+
+The diffusion coefficient comes from the slope of the mean square displacement in five
+blocks. It has no correction for the size of the box.
 
 ## Results
 

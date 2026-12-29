@@ -70,6 +70,7 @@ _SHIPPED = {
     "6-31+G*": "6-31pgs",
     "6-311G**": "6-311gss",
     "6-311+G**": "6-311pgss",
+    "6-311++G**": "6-311ppgss",
     "cc-pVDZ": "cc-pvdz",
     "cc-pVTZ": "cc-pvtz",
     "aug-cc-pVDZ": "aug-cc-pvdz",
@@ -83,6 +84,7 @@ _OTHER_NAMES = {
     "6-31+g(d)": "6-31+G*",
     "6-311g(d,p)": "6-311G**",
     "6-311+g(d,p)": "6-311+G**",
+    "6-311++g(d,p)": "6-311++G**",
 }
 # Points on the sphere, with the number NWChem gives to each of these grids.
 _ANGULAR = {302: 11, 350: 12, 434: 13, 590: 14, 770: 15, 974: 16}
