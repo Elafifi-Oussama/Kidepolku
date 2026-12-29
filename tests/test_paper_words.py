@@ -124,6 +124,11 @@ def test_diffusion_of_a_random_walk(tmp_path: Path) -> None:
     assert (low, high) == pytest.approx((5, 25))
     with pytest.raises(ValueError, match="saved frames"):
         _fluid.diffusion(tmp_path / "t.xyz", 5500)
+    # The same path in a box so small that the nearest image can be the wrong one.
+    text = (tmp_path / "t.xyz").read_text().replace(str(side), "2.0")
+    (tmp_path / "small.xyz").write_text(text)
+    with pytest.raises(ValueError, match="too far"):
+        _fluid.diffusion(tmp_path / "small.xyz", 1000)
 
 
 def test_the_basis_with_diffuse_functions_on_hydrogen() -> None:

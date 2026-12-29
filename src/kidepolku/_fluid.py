@@ -329,8 +329,8 @@ def diffusion(
     side = np.asarray(sides)[1:, None, None]
     step = np.diff(x, axis=0)
     step -= side * np.rint(step / side)
-    jump = float(np.sqrt((step**2).sum(axis=2)).max())
-    if jump > 0.45 * min(sides):
+    # The nearest image is right as long as no coordinate changes by half a side.
+    if float(np.abs(step).max()) > 0.45 * min(sides):
         raise ValueError("Atoms move too far between two saved frames to be followed.")
     way = np.concatenate([np.zeros_like(x[:1]), np.cumsum(step, axis=0)])
     way -= way.mean(axis=1, keepdims=True)
