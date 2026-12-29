@@ -245,3 +245,23 @@ def test_smiles_gives_a_starting_shape() -> None:
     assert study.words["charge"] == "1"
     with pytest.raises(StudyError, match="the smiles line says 1"):
         Study.parse(study.text(), charge="0")
+
+
+def test_a_few_dependent_functions_are_reported_for_one_geometry() -> None:
+    request = _request(WATER, basis="aug-cc-pVDZ")
+    data = dict(
+        functions=request.functions,
+        orbitals=request.functions - 1,
+        alpha=request.alpha,
+        beta=request.beta,
+        nuclear_repulsion=request.repulsion,
+        energy=-76.0,
+        spin_square=0.0,
+        converged=True,
+        gradient=[[0.0, 0.0, 0.0]] * 3,
+    )
+    assert _electrons.verify(request, data, spare=1) == 1
+    with pytest.raises(ValueError, match="removed 1 nearly dependent"):
+        _electrons.verify(request, data)
+    with pytest.raises(ValueError, match="removed 41"):
+        _electrons.verify(request, data | {"orbitals": 0}, spare=1)

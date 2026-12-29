@@ -738,6 +738,7 @@ class Point:
     gradient: tuple[Vector, ...]
     spin_square: float
     dipole: Vector | None
+    removed: int = 0  # nearly dependent basis functions that the engine left out
 
     @property
     def largest(self) -> float:
@@ -832,8 +833,13 @@ def _read_nwchem(request: Electrons, text: str) -> dict[str, Any]:
     return data
 
 
-def verify(request: Electrons, data: dict[str, Any]) -> None:
-    """Compare what the engine used with what was asked."""
+def verify(request: Electrons, data: dict[str, Any], *, spare: int = 0) -> int:
+    """Compare what the engine used with what was asked.
+
+    Return how many nearly dependent basis functions the engine left out. Diffuse functions
+    of a large molecule are often so. For one geometry a few do not matter. Along a path the
+    number could change and the energy would jump, so 'spare' is zero there.
+    """
     expected = dict(
         functions=request.functions,
         alpha=request.alpha,
@@ -845,9 +851,11 @@ def verify(request: Electrons, data: dict[str, Any]) -> None:
                 f"Translation refused. The engine used {data.get(name)} {name}, "
                 f"the study has {value}."
             )
-    if data.get("orbitals") != request.functions:
+    removed = request.functions - int(data.get("orbitals") or 0)
+    if not 0 <= removed <= spare:
         raise ValueError(
-            "The engine removed nearly dependent basis functions. Use a smaller basis."
+            f"The engine removed {removed} nearly dependent basis functions. "
+            "Use a smaller basis."
         )
     difference = float(data["nuclear_repulsion"]) - request.repulsion
     if abs(difference) > 1e-7 * max(1.0, request.repulsion):
@@ -867,10 +875,16 @@ def verify(request: Electrons, data: dict[str, Any]) -> None:
     drift = max(abs(math.fsum(row[i] for row in rows)) for i in range(3))
     if drift > 1e-3:
         raise ValueError(f"The forces do not cancel, {drift:.2g} hartree/bohr is left.")
+    return removed
 
 
 def point(
-    request: Electrons, engine: str, folder: Path, stop: Event | None = None
+    request: Electrons,
+    engine: str,
+    folder: Path,
+    stop: Event | None = None,
+    *,
+    alone: bool = False,
 ) -> Point:
     """Run one fixed geometry in a new folder and check what the engine reports."""
     translation = translate(request, engine)
@@ -885,7 +899,7 @@ def point(
         args = list(translation.commands[0][1:])
         _run(engine, [binary, *args], folder, "screen.txt", stop)
         data = json.loads((folder / "result.json").read_text(encoding="utf-8"))
-    verify(request, data)
+    removed = verify(request, data, spare=request.functions // 100 if alone else 0)
     dipole = data["dipole"] if request.charge == 0 and data["dipole"] else None
     found = Point(
         engine,
@@ -895,6 +909,7 @@ def point(
         tuple((float(x), float(y), float(z)) for x, y, z in data["gradient"]),
         float(data["spin_square"]),
         (float(dipole[0]), float(dipole[1]), float(dipole[2])) if dipole else None,
+        removed,
     )
     (folder / "electronic.json").write_text(
         json.dumps(

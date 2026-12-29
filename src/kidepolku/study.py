@@ -1165,9 +1165,14 @@ class Study:
                 add("S squared", point.spin_square, one)
 
         if self.kind == "energy":
-            point = _electrons.point(request, name, directory, stop)
+            point = _electrons.point(request, name, directory, stop, alone=True)
             summary(point)
             notes = []
+            if point.removed:
+                notes.append(
+                    f"{point.removed} of {request.functions} basis functions were nearly "
+                    "dependent and left out. Another engine may leave out another number"
+                )
         else:
             directory.mkdir()
             wide = self.kind != "optimize"
