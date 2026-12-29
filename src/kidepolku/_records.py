@@ -132,10 +132,16 @@ def describe(record: Mapping[str, Any]) -> str:
     """Write a preparation as text: molecules, changes, choices and problems."""
     source = record["source"]
     atoms = record["atoms"]
+    # A record with an open question has no hydrogens yet, so nobody knows the total.
+    now = (
+        f"{atoms['total']} prepared"
+        if "total" in atoms
+        else f"{atoms.get('kept', 0)} kept, not prepared yet"
+    )
     out = [
         f"{record['name']} · {record['kind']} · {record['title']}",
         f"  source     {source['database']} {source['id']}, {source['origin']} coordinates",
-        f"  atoms      {atoms['deposited']} in the record, {atoms['total']} prepared",
+        f"  atoms      {atoms['deposited']} in the record, {now}",
     ]
     if record["extent_nm"]:
         out.append(f"  width      {record['extent_nm']:.2f} nm")

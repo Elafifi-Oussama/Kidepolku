@@ -5,6 +5,10 @@
 - `melt` for fluids: start hotter, cool down, then run the study. A cold and dense liquid then
   does not begin as a grid. LAMMPS only.
 - The diffusion coefficient of large fluids needs far less memory.
+- `prepare --salt`: a salt too thin for one pair of ions is refused with the nearest value that
+  works. Before, the study silently had no salt. The study now tells the real concentration.
+- `prepare` shows proteins with an open question, such as 1BHL and 4JSV, and no longer stops with
+  `KeyError: 'total'`.
 
 ## 0.6.0.dev1
 

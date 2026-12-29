@@ -7,6 +7,7 @@ and which molecule blocks a study needs. It holds no engine and no simulation se
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -250,9 +251,18 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
     ions = {"sodium": 0, "chloride": 0}
     if m.neutralize and net:
         ions["chloride" if net > 0 else "sodium"] += abs(net)
+    pairs = 0
     if m.salt:
         side = side_for(found["extent_nm"], m.padding)
-        pairs = round(m.salt * side**3 * 0.602214076)
+        one = 1 / (side**3 * 0.602214076)  # mol/L of a single pair in this box
+        pairs = round(m.salt / one)
+        if not pairs:
+            wider = ((1 / (m.salt * 0.602214076)) ** (1 / 3) - found["extent_nm"]) / 2
+            raise PreparationError(
+                f"salt: {m.salt:g} mol/L is less than one pair of ions in this box of "
+                f"{side:.3g} nm, so the study would hold no salt. Use {one:.2g} mol/L or "
+                f"{math.ceil(10 * wider) / 10:g} nm of padding for one pair, or no salt."
+            )
         ions = {k: v + pairs for k, v in ions.items()}
     if any(ions.values()) and m.water is None:
         raise PreparationError("Ions have parameters for water only. Choose a water model.")
@@ -262,6 +272,12 @@ def compose(found: Mapping[str, Any], medium: Medium) -> str:
             "The ions have parameters for TIP3P and SPC/E water, not for SPC. Choose one of "
             "these waters, or no salt and an uncharged molecule."
         )
+    if pairs:
+        many = "pair" if pairs == 1 else "pairs"
+        out += [
+            f"# NaCl: {pairs} {many}, {pairs * one:.3g} mol/L in this box, "
+            f"asked for {m.salt:g} mol/L"
+        ]
     for ion, count in ions.items():
         if count:
             label = ion if ion not in counts else f"added-{ion}"

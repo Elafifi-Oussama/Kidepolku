@@ -1,4 +1,5 @@
 import copy
+import re
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from kidepolku._prepare import (
     prepare,
     record,
 )
+from kidepolku._records import describe
 
 
 def made(**changes: Any) -> dict[str, Any]:
@@ -76,6 +78,40 @@ def test_study_text_shows_every_added_ion() -> None:
     assert "molecule water: fill\n  model: TIP3P\n" in text
     assert "stage run: 20 ps\n  ensemble: NPT\n  pressure: 1 bar\n" in text
     assert "acetate.preparation.json" in text
+
+
+def test_salt_that_gives_no_ion_is_refused_and_not_dropped() -> None:
+    # 2.5^3 nm3 at 0.01 mol/L hold 0.09 pairs. The study would silently have no salt.
+    with pytest.raises(PreparationError, match="less than one pair") as told:
+        compose(made(), Medium(salt=0.01))
+    least, padding = re.findall(r"[0-9.]+(?= mol/L or| nm)", str(told.value).split("Use")[1])
+    assert "molecule chloride: 1\n" in compose(made(), Medium(salt=float(least)))
+    wide = compose(made(), Medium(salt=0.01, padding=float(padding)))
+    assert "molecule chloride: 1\n" in wide
+
+
+@pytest.mark.parametrize("salt", [0.05, 0.06, 0.1, 0.15, 0.3, 1, 5])
+@pytest.mark.parametrize("padding", [0.8, 1, 2, 3.5])
+def test_the_study_tells_the_salt_that_the_box_really_holds(
+    salt: float, padding: float
+) -> None:
+    try:
+        text = compose(made(), Medium(salt=salt, padding=padding))
+    except PreparationError:
+        assert salt * (0.5 + 2 * padding) ** 3 * 0.602214076 < 0.5
+        return
+    pairs, given = re.findall(r"# NaCl: (\d+) pairs?, ([0-9.]+) mol/L", text)[0]
+    assert int(pairs) >= 1 and f"molecule chloride: {pairs}\n" in text
+    real = int(pairs) / 0.602214076 / (0.5 + 2 * padding) ** 3
+    assert float(given) == pytest.approx(real, rel=0.01)
+    assert f"asked for {salt:g} mol/L" in text
+
+
+def test_a_record_with_an_open_question_can_be_shown() -> None:
+    # A protein with a gap has no hydrogens yet, so its record holds no total.
+    found = made(atoms=dict(deposited=8, kept=7), molecules=[], extent_nm=0)
+    assert "8 in the record, 7 kept, not prepared yet" in describe(found)
+    assert "8 in the record, 8 prepared" in describe(made())
 
 
 def test_ions_without_water_are_refused() -> None:
