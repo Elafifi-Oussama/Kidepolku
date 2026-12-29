@@ -357,8 +357,12 @@ def test_melting_comes_before_the_study_and_stays_out_of_it() -> None:
     deck = _fluid.lammps_files(fluid)["in.lammps"]
     melt, rest = deck.split("log log.lammps append\n")
     assert fluid.melt == (300.0, 500) and melt.count("run 500") == 2
-    assert "nvt temp 300 300 100" in melt and "dump" not in melt and "reset_timestep 0" in melt
-    assert rest == _fluid.lammps_files(plain.request())["in.lammps"].split("timestep 2\n")[1]
+    assert (
+        "nvt temp 300 300 100" in melt and "dump" not in melt and "reset_timestep 0" in melt
+    )
+    assert (
+        rest == _fluid.lammps_files(plain.request())["in.lammps"].split("timestep 2\n")[1]
+    )
     fast, slow = (
         sum(x * x for v in f.velocities() for x in v) for f in (fluid, plain.request())
     )
@@ -370,7 +374,9 @@ def test_melting_comes_before_the_study_and_stays_out_of_it() -> None:
 
 @pytest.mark.skipif(not shutil.which("lmp"), reason="lmp")
 def test_a_melted_fluid_runs_at_the_temperature_of_the_study(tmp_path: Path) -> None:
-    study = Study.parse(FLUID, melt="300 K", equilibrate="4 ps", time="12 ps", engine="LAMMPS")
+    study = Study.parse(
+        FLUID, melt="300 K", equilibrate="4 ps", time="12 ps", engine="LAMMPS"
+    )
     run = _fluid.run_lammps(study.request(), tmp_path)
     late = run.series.temperature[len(run.series.temperature) // 3 :]
     assert run.series.step[0] == 0 and run.series.step[-1] == run.fluid.steps

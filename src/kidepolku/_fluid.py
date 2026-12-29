@@ -17,7 +17,7 @@ import shutil
 import struct
 import subprocess
 from array import array
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from importlib import import_module
 from pathlib import Path
@@ -93,7 +93,9 @@ class Fluid:
         if (self.ensemble == "NPT") != (self.pressure is not None):
             raise ValueError("NPT needs a pressure. NVE and NVT take none.")
         if self.melt and (self.ensemble == "NVE" or self.melt[0] <= self.temperature):
-            raise ValueError("Melting needs a thermostat and a temperature above the study.")
+            raise ValueError(
+                "Melting needs a thermostat and a temperature above the study."
+            )
         if type(self.seed) is not int or not 1 <= self.seed <= 900_000_000:
             raise ValueError("Use a seed from 1 to 900000000.")
         if type(self.cores) is not int or not 1 <= self.cores <= 1024:
@@ -419,7 +421,9 @@ def green_kubo(
             seen.append(float((u[:-n] * u[n:]).sum(axis=2).mean()))
         curves.append(rows)
         correlation.append(seen)
-    value, error = _of_blocks([math.fsum(c[n] for n in window) / len(window) for c in curves])
+    value, error = _of_blocks(
+        [math.fsum(c[n] for n in window) / len(window) for c in curves]
+    )
     return GreenKubo(
         value,
         error,

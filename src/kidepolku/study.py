@@ -415,12 +415,16 @@ class Study:
                 f"quantum: {FH2} is a tabulated potential here and runs on LAMMPS only."
             )
         if w.get("measure") == GREEN_KUBO and w["engine"] in ("OpenMM", "GROMACS"):
-            raise StudyError(f"measure: {GREEN_KUBO} needs velocities, LAMMPS only for now.")
+            raise StudyError(
+                f"measure: {GREEN_KUBO} needs velocities, LAMMPS only for now."
+            )
         if "integral" in w and w.get("measure") != GREEN_KUBO:
             raise StudyError(f"integral: belongs to 'measure: {GREEN_KUBO}'.")
         if "melt" in w:
             if w["ensemble"] == "NVE":
-                raise StudyError("melt: NVE has no thermostat to cool down with. Choose NVT.")
+                raise StudyError(
+                    "melt: NVE has no thermostat to cool down with. Choose NVT."
+                )
             self._need("equilibrate")
             if w["engine"] in ("OpenMM", "GROMACS"):
                 raise StudyError("melt: this step runs on LAMMPS only.")
@@ -666,7 +670,9 @@ class Study:
             if end > (steps - self._discard(steps, dt)) * dt / 10:
                 raise StudyError("integral: use at most a tenth of the measured time.")
             if frames > steps // STRIDE:
-                raise StudyError("integral: is too short to be seen. Use at least 100 steps.")
+                raise StudyError(
+                    "integral: is too short to be seen. Use at least 100 steps."
+                )
         pressure = None
         if w["ensemble"] == "NPT":
             pressure = _quantity(w["pressure"], MPa, "pressure").to(MPa).value

@@ -84,7 +84,9 @@ def test_salt_that_gives_no_ion_is_refused_and_not_dropped() -> None:
     # 2.5^3 nm3 at 0.01 mol/L hold 0.09 pairs. The study would silently have no salt.
     with pytest.raises(PreparationError, match="less than one pair") as told:
         compose(made(), Medium(salt=0.01))
-    least, padding = re.findall(r"[0-9.]+(?= mol/L or| nm)", str(told.value).split("Use")[1])
+    least, padding = re.findall(
+        r"[0-9.]+(?= mol/L or| nm)", str(told.value).split("Use")[1]
+    )
     assert "molecule chloride: 1\n" in compose(made(), Medium(salt=float(least)))
     wide = compose(made(), Medium(salt=0.01, padding=float(padding)))
     assert "molecule chloride: 1\n" in wide

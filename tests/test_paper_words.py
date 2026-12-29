@@ -210,7 +210,9 @@ def _langevin(folder: Path, friction: float, spread: float) -> tuple[Path, Path]
             path.write(f"{n}\n{box}\n")
             path.writelines("Ar {:.6f} {:.6f} {:.6f}\n".format(*(10 * (p % 5))) for p in x)
             speeds.write(f"ITEM: TIMESTEP\n{10 * i}\nITEM: NUMBER OF ATOMS\n{n}\n")
-            speeds.write("ITEM: BOX BOUNDS pp pp pp\n0 50\n0 50\n0 50\nITEM: ATOMS id vx vy vz\n")
+            speeds.write(
+                "ITEM: BOX BOUNDS pp pp pp\n0 50\n0 50\n0 50\nITEM: ATOMS id vx vy vz\n"
+            )
             rows = enumerate(v / 100, 1)
             speeds.writelines("{} {:.8g} {:.8g} {:.8g}\n".format(k, *p) for k, p in rows)
             for _ in range(parts):
@@ -276,4 +278,6 @@ def test_both_ways_to_diffusion_agree_in_a_real_liquid(tmp_path: Path) -> None:
     rows = (found.directory / "green-kubo.csv").read_text().splitlines()
     assert rows[0].startswith("time_ps,velocity") and len(rows) > 20
     # At the start the correlation is 3 kT / m.
-    assert float(rows[1].split(",")[1]) == pytest.approx(3 * 8.314e-3 * 110 / 39.948, rel=0.05)
+    assert float(rows[1].split(",")[1]) == pytest.approx(
+        3 * 8.314e-3 * 110 / 39.948, rel=0.05
+    )
