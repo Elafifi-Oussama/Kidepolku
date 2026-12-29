@@ -76,6 +76,7 @@ class Fluid:
     barostat_time: float = 2.0
     cores: int = 1
     table: Table | None = None
+    melt: tuple[float, int] | None = None  # a higher temperature and the steps spent there
 
     def __post_init__(self) -> None:
         n = len(self.positions)
@@ -90,6 +91,8 @@ class Fluid:
             )
         if (self.ensemble == "NPT") != (self.pressure is not None):
             raise ValueError("NPT needs a pressure. NVE and NVT take none.")
+        if self.melt and (self.ensemble == "NVE" or self.melt[0] <= self.temperature):
+            raise ValueError("Melting needs a thermostat and a temperature above the study.")
         if type(self.seed) is not int or not 1 <= self.seed <= 900_000_000:
             raise ValueError("Use a seed from 1 to 900000000.")
         if type(self.cores) is not int or not 1 <= self.cores <= 1024:
@@ -102,9 +105,8 @@ class Fluid:
 
     def velocities(self) -> tuple[Vector, ...]:
         """Return the same seeded draw for every engine, in nm/ps."""
-        return shared_velocities(
-            len(self.positions), self.mass, self.temperature, self.seed
-        )
+        start = self.melt[0] if self.melt else self.temperature
+        return shared_velocities(len(self.positions), self.mass, start, self.seed)
 
     def density(self, volume: float) -> float:
         """Convert a cell volume in nm^3 to g/cm^3."""
@@ -235,7 +237,9 @@ def _finish(run: FluidRun, command: list[list[str]]) -> FluidRun:
             commands=command,
             request=fluid.record(),
             degrees_of_freedom=fluid.degrees,
-            initial_velocities="Gaussian, zero momentum, scaled to the target temperature",
+            initial_velocities="Gaussian, zero momentum, scaled to the "
+            + ("melting" if fluid.melt else "target")
+            + " temperature",
             model=fluid.model,
             trajectory="trajectory.xyz, extended XYZ in angstrom, wrapped",
         ),
@@ -319,13 +323,13 @@ def diffusion(
             if int(re.search(r" step=(\d+)", info)[1]) >= first_step:  # type: ignore[index]
                 times.append(float(re.search(r" time_ps=(\S+)", info)[1]))  # type: ignore[index]
                 sides.append(float(info.split('"')[1].split()[0]) / 10)
-                frames.append([r.split()[1:] for r in rows])
+                frames.append(np.asarray([r.split()[1:] for r in rows], dtype=float))
     size = len(frames) // blocks
     if size < 20:
         raise ValueError(
             f"Diffusion needs {20 * blocks} saved frames, found {len(frames)}."
         )
-    x = np.asarray(frames, dtype=float) / 10
+    x = np.asarray(frames) / 10
     side = np.asarray(sides)[1:, None, None]
     step = np.diff(x, axis=0)
     step -= side * np.rint(step / side)
@@ -465,6 +469,21 @@ pair_modify shift yes tail no"""
     if fluid.table:
         pair = f"""pair_style table linear {fluid.table.points}
 pair_coeff 1 1 {fluid.table.name} {fluid.table.section}"""
+    before = ""
+    if fluid.melt:
+        # The results come from log.lammps. This part has a log of its own.
+        hot, n = f"{fluid.melt[0]:.16g}", fluid.melt[1]
+        hold = f"fix integrate all nvt temp {hot} {{}} {1000 * fluid.thermostat_time:.16g}"
+        before = f"""# Melt at {hot} K, then cool down. Not part of the results.
+log melt.log
+thermo {max(1, n // 100)}
+{hold.format(hot)}
+run {n}
+{hold.format(t)}
+run {n}
+reset_timestep 0
+log log.lammps append
+"""
     deck = f"""# Kidepolku fluid. Written for units real.
 units real
 atom_style atomic
@@ -473,7 +492,7 @@ read_data system.data
 {pair}
 neigh_modify delay 0 every 1 check yes
 timestep {1000 * fluid.timestep:.16g}
-fix integrate all {fix}
+{before}fix integrate all {fix}
 thermo {fluid.stride}
 thermo_style custom step temp press pe ke vol
 thermo_modify norm no lost error format float %.16g

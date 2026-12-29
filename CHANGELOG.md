@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.0.dev2
+
+- `melt` for fluids: start hotter, cool down, then run the study. A cold and dense liquid then
+  does not begin as a grid. LAMMPS only.
+- The diffusion coefficient of large fluids needs far less memory.
+
 ## 0.6.0.dev1
 
 Repeat the simulations of a paper, also from another program.

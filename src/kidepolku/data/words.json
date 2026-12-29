@@ -393,6 +393,15 @@
   "en": "The number of saved structures in each stage.",
   "ar": "عدد البنى المحفوظة في كل مرحلة."
  },
+ "melt": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "500 K",
+  "en": "Start hotter: hold this temperature for the time of equilibrate, then cool down for the same time. Both parts come before the study and are not in its results. LAMMPS only.",
+  "ar": "‏ابدأ بحرارة أعلى: يبقى السائل عندها مدة equilibrate، ثم يبرد في مدة مساوية. الجزآن قبل الدراسة ولا يدخلان في نتائجها. مع LAMMPS فقط."
+ },
  "equilibrate": {
   "kinds": [
    "simulation",

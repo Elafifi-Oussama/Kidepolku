@@ -248,6 +248,7 @@ engine: all
 
 | الكلمة | مثال | المعنى |
 | --- | --- | --- |
+| `melt` | `500 K` | ‏ابدأ بحرارة أعلى: يبقى السائل عندها مدة equilibrate، ثم يبرد في مدة مساوية. الجزآن قبل الدراسة ولا يدخلان في نتائجها. مع LAMMPS فقط. |
 | `substance` | `argon` | ‏argon أو krypton أو xenon أو methane أو neon. اكتب own لتعطي sigma وepsilon وmass بنفسك. |
 | `sigma` | `0.418 nm` | مع substance: own، المسافة التي تصبح عندها طاقة الزوج صفرًا. |
 | `epsilon` | `1.78 kJ/mol` | مع substance: own، عمق طاقة الزوج. |

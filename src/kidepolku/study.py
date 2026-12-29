@@ -109,6 +109,7 @@ _KEYS: dict[str, tuple[str, ...]] = {
         "pressure",
         "coupling",
         "timestep",
+        "melt",
         "time",
         "equilibrate",
         "measure",
@@ -411,6 +412,12 @@ class Study:
             raise StudyError(
                 f"quantum: {FH2} is a tabulated potential here and runs on LAMMPS only."
             )
+        if "melt" in w:
+            if w["ensemble"] == "NVE":
+                raise StudyError("melt: NVE has no thermostat to cool down with. Choose NVT.")
+            self._need("equilibrate")
+            if w["engine"] in ("OpenMM", "GROMACS"):
+                raise StudyError("melt: this step runs on LAMMPS only.")
         self.request()
 
     @property
@@ -649,7 +656,13 @@ class Study:
         pressure = None
         if w["ensemble"] == "NPT":
             pressure = _quantity(w["pressure"], MPa, "pressure").to(MPa).value
-        self._discard(steps, dt)
+        first = self._discard(steps, dt)
+        melt = None
+        if "melt" in w:
+            hot = _quantity(w["melt"], K, "melt").to(K).value
+            if hot <= kelvin:
+                raise StudyError("melt: use a temperature above the one of the study.")
+            melt = hot, first
         try:
             return _fluid.Fluid(
                 symbol=model.symbol,
@@ -672,6 +685,7 @@ class Study:
                 else 0.1,
                 cores=_whole(w["cores"], "cores"),
                 table=table,
+                melt=melt,
             )
         except ValueError as exc:
             raise StudyError(str(exc)) from exc
@@ -849,6 +863,9 @@ class Study:
             }
         elif self._quantum:
             why = f"quantum: {FH2} is a tabulated potential here, written for LAMMPS."
+            found = {name: [why] for name in ("OpenMM", "GROMACS")}
+        elif "melt" in self.words:
+            why = "melt: this step is written for LAMMPS."
             found = {name: [why] for name in ("OpenMM", "GROMACS")}
         else:
             return {}
@@ -1681,6 +1698,7 @@ _FLUID_LINES = {
         "pressure": "fix integrate",
         "coupling": "fix integrate",
         "timestep": "timestep",
+        "melt": "# Melt",
         "time": "run",
     },
     "GROMACS": {
@@ -1694,7 +1712,8 @@ _FLUID_LINES = {
 
 
 def _native_line(text: str, start: str) -> str:
-    return next((x for x in text.splitlines() if x.startswith(f"{start} ")), "")
+    """Return the last line with this word. Lines of a melting step come before it."""
+    return next((x for x in reversed(text.splitlines()) if x.startswith(f"{start} ")), "")
 
 
 def _translate_quantum(study: Study, name: str) -> Translation:

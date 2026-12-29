@@ -239,6 +239,7 @@ Arabic.
 
 | Word | Example | Meaning |
 | --- | --- | --- |
+| `melt` | `500 K` | Start hotter: hold this temperature for the time of equilibrate, then cool down for the same time. Both parts come before the study and are not in its results. LAMMPS only. |
 | `substance` | `argon` | argon, krypton, xenon, methane or neon. Write own to give sigma, epsilon and mass yourself. |
 | `sigma` | `0.418 nm` | With substance: own, the distance where the pair energy is zero. |
 | `epsilon` | `1.78 kJ/mol` | With substance: own, the depth of the pair energy. |

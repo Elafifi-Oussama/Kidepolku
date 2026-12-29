@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-from kidepolku import NPT, NVT, K, MPa, Study, StudyError, nm
+from kidepolku import NPT, NVT, K, MPa, Study, StudyError, _fluid, nm
 from kidepolku._discovery import probe
 from kidepolku.bio.complex import brd4_source
 from kidepolku.cli import main
@@ -61,6 +61,10 @@ def test_words_and_units() -> None:
         ({"equilibrate": "100 ps"}, "shorter than time"),
         ({"cores": "0"}, "cores"),
         ({"ensemble": "NVE", "coupling": "100 fs"}, "no thermostat"),
+        ({"melt": "50 K", "equilibrate": "1 ps"}, "above the one of the study"),
+        ({"melt": "300 K"}, "equilibrate: missing"),
+        ({"melt": "300 K", "equilibrate": "1 ps", "engine": "OpenMM"}, "LAMMPS only"),
+        ({"melt": "300 K", "equilibrate": "1 ps", "ensemble": "NVE"}, "no thermostat"),
     ],
 )
 def test_clear_errors(change: dict[str, Any], message: str) -> None:
@@ -344,3 +348,31 @@ def test_first_comment_names_the_saved_study(tmp_path: Path) -> None:
     assert "Ethanol" not in study.text()
     assert Study.parse(study.text()).title == ""
     assert Study.parse(TEMPLATES["energy"]).title == ""
+
+
+def test_melting_comes_before_the_study_and_stays_out_of_it() -> None:
+    study = Study.parse(FLUID, melt="300 K", equilibrate="1 ps", engine="LAMMPS")
+    plain = Study.parse(FLUID, equilibrate="1 ps", engine="LAMMPS")
+    fluid = study.request()
+    deck = _fluid.lammps_files(fluid)["in.lammps"]
+    melt, rest = deck.split("log log.lammps append\n")
+    assert fluid.melt == (300.0, 500) and melt.count("run 500") == 2
+    assert "nvt temp 300 300 100" in melt and "dump" not in melt and "reset_timestep 0" in melt
+    assert rest == _fluid.lammps_files(plain.request())["in.lammps"].split("timestep 2\n")[1]
+    fast, slow = (
+        sum(x * x for v in f.velocities() for x in v) for f in (fluid, plain.request())
+    )
+    assert fast / slow == pytest.approx(300 / fluid.temperature)
+    lines = {e.word: e.native for e in study.translate("LAMMPS").ledger}
+    assert lines["melt"].startswith("# Melt at 300 K") and "300" not in lines["temperature"]
+    assert set(Study.parse(study.text(), engine="all").left_out()) == {"OpenMM", "GROMACS"}
+
+
+@pytest.mark.skipif(not shutil.which("lmp"), reason="lmp")
+def test_a_melted_fluid_runs_at_the_temperature_of_the_study(tmp_path: Path) -> None:
+    study = Study.parse(FLUID, melt="300 K", equilibrate="4 ps", time="12 ps", engine="LAMMPS")
+    run = _fluid.run_lammps(study.request(), tmp_path)
+    late = run.series.temperature[len(run.series.temperature) // 3 :]
+    assert run.series.step[0] == 0 and run.series.step[-1] == run.fluid.steps
+    assert sum(late) / len(late) == pytest.approx(study.request().temperature, rel=0.05)
+    assert (tmp_path / "melt.log").is_file()
