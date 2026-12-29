@@ -1,5 +1,14 @@
 # Changes
 
+## 0.6.0.dev1
+
+Repeat the simulations of a paper, also from another program.
+
+- Fluids with your own numbers (`substance: own`), neon at 30.26 K, the second-order
+  Feynman-Hibbs correction (`quantum`), and the self-diffusion coefficient (`measure`).
+- The basis set 6-311++G(d,p).
+- [`kidepolku api`](docs/API.md): other programs send a study as JSON and get the results.
+
 ## 0.6.0.dev0
 
 From a molecule in a database to a simulation, without copying anything. See
@@ -23,10 +32,6 @@ From a molecule in a database to a simulation, without copying anything. See
 - A rough time for each engine before the run.
 - `Study.check` says whether an engine is installed, and results say how long to run.
 
-- Fluids with your own numbers (`substance: own`), neon at 30.26 K, the second-order
-  Feynman-Hibbs correction (`quantum`), and the self-diffusion coefficient (`measure`).
-- The basis set 6-311++G(d,p).
-- [`kidepolku api`](docs/API.md): other programs send a study as JSON and get the results.
 
 ### Changed
 
