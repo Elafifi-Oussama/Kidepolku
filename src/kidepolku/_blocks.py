@@ -14,9 +14,12 @@ from .units import (
     MPa,
     Quantity,
     Unit,
+    angstrom,
     bar,
     fs,
     g_per_cm3,
+    g_per_mol,
+    kJ_per_mol,
     mol_per_liter,
     nm,
     ps,
@@ -177,6 +180,9 @@ WORD_UNITS: dict[str, Unit] = {
     "g/cm3": g_per_cm3,
     "g/cm^3": g_per_cm3,
     "kg/m3": Unit("kg/m^3", g_per_cm3.dimensions, 0),
+    "angstrom": angstrom,
+    "kJ/mol": kJ_per_mol,
+    "g/mol": g_per_mol,
 }
 
 

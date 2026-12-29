@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import runpy
 import sys
@@ -16,6 +17,23 @@ from .study import KINDS
 
 if TYPE_CHECKING:
     from ._records import Given
+
+
+def _api() -> int:
+    """Read one request, write one answer. Nothing else may reach standard output."""
+    from contextlib import redirect_stdout
+
+    from ._api import API, answer
+
+    try:
+        ask = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+    except ValueError as exc:
+        ask, told = None, {"api": API, "error": f"This is not JSON. {exc}"}
+    with redirect_stdout(sys.stderr):
+        told = answer(ask) if ask is not None else told
+    text = json.dumps(told, ensure_ascii=False, allow_nan=False)
+    sys.stdout.buffer.write(text.encode("utf-8") + b"\n")
+    return int("error" in told)
 
 
 def _study(args: argparse.Namespace) -> int:
@@ -383,6 +401,9 @@ def main() -> int:
         default=[],
         help="command that loads your engines, repeat as needed",
     )
+    commands.add_parser(
+        "api", help="answer one JSON request on standard input, for other programs"
+    )
     studio = commands.add_parser("studio", help="open the local 3D research workspace")
     studio.add_argument("--offline", action="store_true", help="never contact PubChem")
     studio.add_argument("--open", action="store_true", help="open the browser as well")
@@ -443,6 +464,8 @@ def main() -> int:
         return _prepare(args)
     if args.command == "words":
         return _words(args)
+    if args.command == "api":
+        return _api()
     if args.command == "tools":
         try:
             return _tools(args)

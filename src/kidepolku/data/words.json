@@ -202,7 +202,8 @@
  },
  "cutoff": {
   "kinds": [
-   "simulation"
+   "simulation",
+   "fluid"
   ],
   "place": "study",
   "example": "1 nm",
@@ -513,8 +514,53 @@
   ],
   "place": "study",
   "example": "argon",
-  "en": "argon, krypton, xenon or methane.",
-  "ar": "‏argon أو krypton أو xenon أو methane."
+  "en": "argon, krypton, xenon, methane or neon. Write own to give sigma, epsilon and mass yourself.",
+  "ar": "‏argon أو krypton أو xenon أو methane أو neon. اكتب own لتعطي sigma وepsilon وmass بنفسك."
+ },
+ "sigma": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "0.418 nm",
+  "en": "With substance: own, the distance where the pair energy is zero.",
+  "ar": "مع substance: own، المسافة التي تصبح عندها طاقة الزوج صفرًا."
+ },
+ "epsilon": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "1.78 kJ/mol",
+  "en": "With substance: own, the depth of the pair energy.",
+  "ar": "مع substance: own، عمق طاقة الزوج."
+ },
+ "mass": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "30.07 g/mol",
+  "en": "With substance: own, the mass of one particle.",
+  "ar": "مع substance: own، كتلة الجسيم الواحد."
+ },
+ "quantum": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "Feynman-Hibbs 2",
+  "en": "Corrects the pair potential for quantum effects through the second order in Planck's constant. LAMMPS only.",
+  "ar": "يصحح جهد الزوج للتأثيرات الكمية حتى الدرجة الثانية في ثابت بلانك. LAMMPS فقط."
+ },
+ "measure": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "diffusion",
+  "en": "Also calculates the self-diffusion coefficient from the paths of the atoms.",
+  "ar": "يحسب أيضًا معامل الانتشار الذاتي من مسارات الذرات."
  },
  "compound": {
   "kinds": [

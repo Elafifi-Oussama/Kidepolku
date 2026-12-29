@@ -15,7 +15,7 @@ from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING, Any
 
-from . import _electrons, _fluid, _md, _tools
+from . import _electrons, _fluid, _md, _tools, neon
 from ._blocks import Block, blocks, local_file, number_lines
 from ._blocks import StudyError as StudyError
 from ._blocks import pick as _pick
@@ -31,10 +31,14 @@ from ._translate import Entry, Translation, limits, translate
 from .diagnostics import _MIN_EFFECTIVE, _MIN_SAMPLES, diagnose
 from .engine_choice import BACKENDS, MODELS
 from .ensembles import NPT, NVE, NVT, Barostat, Thermostat
+from .feynman_hibbs import FeynmanHibbsLennardJones
 from .fluids import SUBSTANCES, FluidModel
 from .fluids import models as fluid_models
 from .gromacs import GROMACS
+from .lammps import fh_table
+from .lj import LennardJones
 from .molecule import Atom, Molecule
+from .neon import NeonHellmann2021
 from .openmm_backend import OpenMM
 from .quantum import BOHR_NM, HARTREE_KJ_MOL, QuantumStudy
 from .report import Report
@@ -53,6 +57,7 @@ from .units import (
     inverse_cm,
     kJ_per_mol,
     km_per_mol,
+    m2_per_s,
     mol_per_liter,
     nm,
     one,
@@ -92,6 +97,11 @@ _KEYS: dict[str, tuple[str, ...]] = {
         *_COMMON,
         "substance",
         "model",
+        "sigma",
+        "epsilon",
+        "mass",
+        "cutoff",
+        "quantum",
         "atoms",
         "density",
         "ensemble",
@@ -101,6 +111,7 @@ _KEYS: dict[str, tuple[str, ...]] = {
         "timestep",
         "time",
         "equilibrate",
+        "measure",
         "cores",
     ),
     **dict.fromkeys(_ELECTRONIC, _QUANTUM_KEYS),
@@ -157,6 +168,9 @@ _DEFAULTS: dict[str, dict[str, str]] = {
 _REPEATED = ("molecule", "stage", "native", "tool")
 STRIDE = 10
 FRAMES = 100
+MOVIE = 500  # frames that follow the atoms for a diffusion coefficient
+NEON, OWN, FH2 = "neon", "own", "Feynman-Hibbs 2"
+_OWN = ("sigma", "epsilon", "mass", "cutoff")
 _OBSERVABLES = ("temperature", "pressure", "potential energy per mole")
 _PLANCK, _BOLTZMANN, _AVOGADRO = 6.62607015e-34, 1.380649e-23, 6.02214076e23
 
@@ -357,9 +371,29 @@ class Study:
     def _fluid_words(self) -> None:
         w = self.words
         self._need("substance", "density", "temperature", "time")
-        w["substance"] = _pick(w["substance"], SUBSTANCES, "substance")
-        choices = tuple(m.model for m in fluid_models(w["substance"]))
+        w["substance"] = _pick(w["substance"], (*SUBSTANCES, NEON, OWN), "substance")
+        if w["substance"] == OWN:
+            self._need("sigma", "epsilon", "mass")
+            choices: tuple[str, ...] = ("Lennard-Jones",)
+        else:
+            if given := [x for x in _OWN if x in w]:
+                raise StudyError(
+                    f"{given[0]}: {w['substance']} has published numbers. To use your own "
+                    f"write 'substance: {OWN}'."
+                )
+            choices = tuple(m.model for m in fluid_models(w["substance"]))
+            choices = choices or ("Hellmann-2021",)
         w["model"] = _pick(w.get("model", choices[0]), choices, "model")
+        if "quantum" in w:
+            w["quantum"] = _pick(w["quantum"], (FH2, "none"), "quantum")
+        if w["substance"] == NEON and w.setdefault("quantum", FH2) != FH2:
+            raise StudyError(
+                f"quantum: this neon table contains {FH2}. It has no other form."
+            )
+        if "measure" in w:
+            w["measure"] = _pick(w["measure"], ("diffusion",), "measure")
+            if w["ensemble"] == "NPT":
+                raise StudyError("measure: diffusion needs a fixed box. Choose NVT or NVE.")
         w["ensemble"] = _pick(w["ensemble"], ("NVE", "NVT", "NPT"), "ensemble")
         w["engine"] = _pick(w.get("engine", "all"), (*FLUID, "all"), "engine")
         if w["ensemble"] == "NVE" and "coupling" in w:
@@ -373,7 +407,16 @@ class Study:
                 "pressure: only NPT controls pressure. Remove it or choose NPT."
             )
         w.setdefault("cores", "1")
+        if w["engine"] in ("OpenMM", "GROMACS") and self._quantum:
+            raise StudyError(
+                f"quantum: {FH2} is a tabulated potential here and runs on LAMMPS only."
+            )
         self.request()
+
+    @property
+    def _quantum(self) -> bool:
+        """Whether a fluid study corrects its potential for quantum effects."""
+        return self.kind == "fluid" and self.words.get("quantum", "none") != "none"
 
     def _solution_words(self) -> None:
         w = self.words
@@ -547,6 +590,26 @@ class Study:
         return path
 
     def _model(self) -> FluidModel:
+        w = self.words
+        if w["substance"] == NEON:
+            mass = NeonHellmann2021.mass.to(g_per_mol).value
+            cut = NeonHellmann2021.cutoff.to(nm).value
+            source = NeonHellmann2021(30.26 * K).source
+            return FluidModel(NEON, w["model"], "Ne", mass, 0.0, 0.0, source, cut)
+        if w["substance"] == OWN:
+            depth = _quantity(w["epsilon"], kJ_per_mol, "epsilon").to(kJ_per_mol).value
+            return FluidModel(
+                OWN,
+                w["model"],
+                "X",
+                _quantity(w["mass"], g_per_mol, "mass").to(g_per_mol).value,
+                _quantity(w["sigma"], nm, "sigma").to(nm).value,
+                depth / (_BOLTZMANN * _AVOGADRO / 1000),
+                "The numbers written in this study.",
+                _quantity(w["cutoff"], nm, "cutoff").to(nm).value
+                if "cutoff" in w
+                else None,
+            )
         (model,) = (
             m
             for m in fluid_models(self.words["substance"])
@@ -568,7 +631,16 @@ class Study:
         steps = _steps(w["time"], dt, "time")
         if steps % STRIDE:
             raise StudyError(f"time: use a whole multiple of {STRIDE} timesteps.")
-        potential = model.potential()
+        neon = w["substance"] == NEON
+        zero = 0 * kJ_per_mol, 0 * nm, (model.cutoff or 0) * nm
+        lj = None if neon else model.potential()
+        epsilon, sigma, cutoff = (lj.epsilon, lj.sigma, lj.cutoff) if lj else zero
+        kelvin = _quantity(w["temperature"], K, "temperature").to(K).value
+        try:
+            table = self._table(model, kelvin * K) if self._quantum else None
+        except ValueError as exc:
+            raise StudyError(f"quantum: {exc}") from exc
+        frames = MOVIE if "measure" in w else FRAMES
         pressure = None
         if w["ensemble"] == "NPT":
             pressure = _quantity(w["pressure"], MPa, "pressure").to(MPa).value
@@ -577,26 +649,52 @@ class Study:
             return _fluid.Fluid(
                 symbol=model.symbol,
                 mass=model.mass,
-                epsilon=potential.epsilon.to(kJ_per_mol).value,
-                sigma=potential.sigma.to(nm).value,
-                cutoff=potential.cutoff.to(nm).value,
+                epsilon=epsilon.to(kJ_per_mol).value,
+                sigma=sigma.to(nm).value,
+                cutoff=cutoff.to(nm).value,
                 positions=_grid(count, side),
                 side=side,
                 ensemble=w["ensemble"],  # type: ignore[arg-type]
-                temperature=_quantity(w["temperature"], K, "temperature").to(K).value,
+                temperature=kelvin,
                 pressure=pressure,
                 timestep=dt,
                 steps=steps,
                 seed=_whole(w["seed"], "seed"),
                 stride=STRIDE,
-                frame_stride=max(1, steps // STRIDE // FRAMES) * STRIDE,
+                frame_stride=max(1, steps // STRIDE // frames) * STRIDE,
                 thermostat_time=_quantity(w["coupling"], fs, "coupling").to(ps).value
                 if "coupling" in w
                 else 0.1,
                 cores=_whole(w["cores"], "cores"),
+                table=table,
             )
         except ValueError as exc:
             raise StudyError(str(exc)) from exc
+
+    @staticmethod
+    def _table(model: FluidModel, temperature: Quantity) -> _fluid.Table:
+        """Write the second-order Feynman-Hibbs pair potential for LAMMPS."""
+        if model.substance == NEON:
+            pair = NeonHellmann2021(temperature)
+            return _fluid.Table(
+                neon.FILENAME,
+                neon.SECTION,
+                neon.POINTS,
+                pair.table,
+                "ab initio neon pair of Hellmann 2021 with the second-order Feynman-Hibbs "
+                "correction, switched off from 13.5 to 15 angstrom, no tail correction",
+            )
+        lj = model.potential()
+        half = model.mass / 2 * g_per_mol
+        fh = FeynmanHibbsLennardJones(lj.epsilon, lj.sigma, lj.cutoff, temperature, half)
+        return _fluid.Table(
+            fh_table.FILENAME,
+            "FH2",
+            fh_table.POINTS,
+            fh_table.render(fh),
+            "12-6 Lennard-Jones with the second-order Feynman-Hibbs correction, truncated "
+            "and energy-shifted, no tail correction",
+        )
 
     def _discard(self, steps: int, dt: float) -> int:
         """Return the first step that enters the averages, a fifth of the run by default."""
@@ -624,12 +722,22 @@ class Study:
             Atom(model.symbol, (x * nm, y * nm, z * nm), 0 * e, model.mass * g_per_mol)
             for x, y, z in fluid.positions
         ]
+        potential: LennardJones | FeynmanHibbsLennardJones | NeonHellmann2021
+        if model.substance == NEON:
+            potential = NeonHellmann2021(t)
+        else:
+            lj = potential = model.potential()
+            if fluid.table:
+                half = model.mass / 2 * g_per_mol
+                potential = FeynmanHibbsLennardJones(
+                    lj.epsilon, lj.sigma, lj.cutoff, t, half
+                )
         return Simulation(
             system=System.from_atoms(atoms, Box.cubic(fluid.side * nm)),
             ensemble=ensemble,
             timestep=_quantity(self.words["timestep"], fs, "timestep"),
             seed=fluid.seed,
-            potential=model.potential(),
+            potential=potential,
         )
 
     def solution(self) -> Solution:
@@ -734,6 +842,9 @@ class Study:
                 name: _electrons.limits(request, name, self.kind)
                 for name in _electrons.ENGINES
             }
+        elif self._quantum:
+            why = f"quantum: {FH2} is a tabulated potential here, written for LAMMPS."
+            found = {name: [why] for name in ("OpenMM", "GROMACS")}
         else:
             return {}
         return {name: " ".join(problems) for name, problems in found.items() if problems}
@@ -750,7 +861,13 @@ class Study:
                 2 * math.pi * fluid.mass / 1000 / _AVOGADRO * _BOLTZMANN * fluid.temperature
             )
             spacing = fluid.side / len(fluid.positions) ** (1 / 3)
-            if wave * 1e9 > 0.15 * spacing:
+            if wave * 1e9 > 0.15 * spacing and fluid.table:
+                report.passed(
+                    "fluid.quantum",
+                    f"The thermal wavelength is {wave * 1e9 / spacing:.0%} of the atomic "
+                    f"spacing. The study corrects the potential with {FH2}.",
+                )
+            elif wave * 1e9 > 0.15 * spacing:
                 report.warn(
                     "fluid.quantum",
                     f"The thermal wavelength is {wave * 1e9 / spacing:.0%} of the atomic "
@@ -767,6 +884,7 @@ class Study:
                 "model",
                 f"{self.words['substance']} {self._model().model}. {self._model().source}",
             )
+            report.passed("interaction", fluid.model[0].upper() + fluid.model[1:] + ".")
         elif self.kind == "solution":
             info = self.solution().parameters
             report.passed(
@@ -1146,6 +1264,16 @@ class Study:
             (directory / "rdf.csv").write_text(
                 "r_nm,g\n" + "".join(f"{r:.6g},{g:.6g}\n" for r, g in pairs),
                 encoding="ascii",
+            )
+        if "measure" in self.words:
+            slope, spread, (low, high) = _fluid.diffusion(
+                directory / "trajectory.xyz", first
+            )
+            scale = (1 * nm**2 / ps).to(m2_per_s)
+            values.append(("diffusion", slope * scale, spread * scale))
+            notes.append(
+                f"diffusion from the slope of the mean square displacement between {low:.3g} "
+                f"and {high:.3g} ps in five blocks, no correction for the size of the box"
             )
         if unresolved:
             notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
@@ -1534,7 +1662,14 @@ def _translate_fluid(study: Study, name: str) -> Translation:
 _FLUID_LINES = {
     "LAMMPS": {
         "model": "pair_coeff",
+        "sigma": "pair_coeff",
+        "epsilon": "pair_coeff",
+        "cutoff": "pair_style",
+        "quantum": "pair_style",
         "ensemble": "fix integrate",
+        "temperature": "fix integrate",
+        "pressure": "fix integrate",
+        "coupling": "fix integrate",
         "timestep": "timestep",
         "time": "run",
     },

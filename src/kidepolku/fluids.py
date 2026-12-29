@@ -1,4 +1,4 @@
-"""Published single-site models for simple fluids, truncated and shifted at 2.5 sigma."""
+"""Single-site models for simple fluids, truncated and shifted, at 2.5 sigma by default."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ class FluidModel:
     sigma: float
     epsilon_kelvin: float
     source: str
+    cutoff: float | None = None
 
     def potential(self) -> LennardJones:
         """Return the shifted 12-6 potential with its cutoff at 2.5 sigma."""
@@ -38,7 +39,7 @@ class FluidModel:
         return LennardJones(
             self.epsilon_kelvin * _R * kJ_per_mol,
             self.sigma * nm,
-            2.5 * self.sigma * nm,
+            (self.cutoff or 2.5 * self.sigma) * nm,
             shift=True,
         )
 

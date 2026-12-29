@@ -8,6 +8,7 @@ eight bytes per value. Units here are nm, ps, K, MPa, g/mol and kJ/mol of cells.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import os
@@ -37,6 +38,22 @@ MAX_ATOMS = 99_999
 
 
 @dataclass(frozen=True)
+class Table:
+    """A pair potential as a LAMMPS table in units real, with the text that names it."""
+
+    name: str
+    section: str
+    points: int
+    text: str = field(repr=False)
+    model: str
+
+    def record(self) -> dict[str, Any]:
+        """Identify the table by its digest. The file itself lies beside the run."""
+        digest = hashlib.sha256(self.text.encode()).hexdigest()
+        return dict(name=self.name, points=self.points, sha256=digest, model=self.model)
+
+
+@dataclass(frozen=True)
 class Fluid:
     """A complete physical request, already converted to engine-neutral numbers."""
 
@@ -58,6 +75,7 @@ class Fluid:
     thermostat_time: float = 0.1
     barostat_time: float = 2.0
     cores: int = 1
+    table: Table | None = None
 
     def __post_init__(self) -> None:
         n = len(self.positions)
@@ -96,8 +114,17 @@ class Fluid:
         """Describe the request without repeating every coordinate."""
         data = asdict(self)
         data["atoms"] = len(self.positions)
-        del data["positions"]
+        del data["positions"], data["table"]
+        if self.table:
+            data["table"] = self.table.record()
         return data
+
+    @property
+    def model(self) -> str:
+        """Say which interaction the engine receives."""
+        if self.table:
+            return self.table.model
+        return "12-6 Lennard-Jones, truncated and energy-shifted, no tail correction"
 
 
 @dataclass(frozen=True)
@@ -209,7 +236,7 @@ def _finish(run: FluidRun, command: list[list[str]]) -> FluidRun:
             request=fluid.record(),
             degrees_of_freedom=fluid.degrees,
             initial_velocities="Gaussian, zero momentum, scaled to the target temperature",
-            model="12-6 Lennard-Jones, truncated and energy-shifted, no tail correction",
+            model=fluid.model,
             trajectory="trajectory.xyz, extended XYZ in angstrom, wrapped",
         ),
         (),
@@ -272,6 +299,51 @@ def radial(path: Path, first_step: int, *, bins: int = 100) -> list[tuple[float,
     return [
         (float(r), float(g)) for r, g in zip(centres, counts / shells / used, strict=True)
     ]
+
+
+def diffusion(
+    path: Path, first_step: int, *, blocks: int = 5
+) -> tuple[float, float, tuple[float, float]]:
+    """Return the self-diffusion coefficient in nm^2/ps, its error and the fitted times.
+
+    The saved frames are unwrapped by the nearest image and freed from the drift of the
+    centre of mass. Each block gives one slope of the mean square displacement between a
+    tenth and a half of its length. The error is that of the mean of the blocks.
+    """
+    np = import_module("numpy")
+    times, sides, frames = [], [], []
+    with path.open(encoding="ascii") as lines:
+        for head in lines:
+            info = next(lines)
+            rows = [next(lines) for _ in range(int(head))]
+            if int(re.search(r" step=(\d+)", info)[1]) >= first_step:  # type: ignore[index]
+                times.append(float(re.search(r" time_ps=(\S+)", info)[1]))  # type: ignore[index]
+                sides.append(float(info.split('"')[1].split()[0]) / 10)
+                frames.append([r.split()[1:] for r in rows])
+    size = len(frames) // blocks
+    if size < 20:
+        raise ValueError(
+            f"Diffusion needs {20 * blocks} saved frames, found {len(frames)}."
+        )
+    x = np.asarray(frames, dtype=float) / 10
+    side = np.asarray(sides)[1:, None, None]
+    step = np.diff(x, axis=0)
+    step -= side * np.rint(step / side)
+    jump = float(np.sqrt((step**2).sum(axis=2)).max())
+    if jump > 0.45 * min(sides):
+        raise ValueError("Atoms move too far between two saved frames to be followed.")
+    way = np.concatenate([np.zeros_like(x[:1]), np.cumsum(step, axis=0)])
+    way -= way.mean(axis=1, keepdims=True)
+    apart = (times[-1] - times[0]) / (len(times) - 1)
+    lags = np.arange(max(2, size // 10), size // 2 + 1)
+    slopes = []
+    for k in range(blocks):
+        part = way[k * size : (k + 1) * size]
+        msd = [((part[n:] - part[:-n]) ** 2).sum(axis=2).mean() for n in lags]
+        slopes.append(float(np.polyfit(lags * apart, msd, 1)[0]) / 6)
+    mean = math.fsum(slopes) / blocks
+    error = math.sqrt(math.fsum((s - mean) ** 2 for s in slopes) / blocks / (blocks - 1))
+    return mean, error, (float(lags[0] * apart), float(lags[-1] * apart))
 
 
 def find(engine: str) -> tuple[str, ...]:
@@ -387,14 +459,18 @@ def lammps_files(fluid: Fluid) -> dict[str, str]:
     if fluid.pressure is not None:
         p = f"{fluid.pressure / _ATM:.16g}"
         fix = fix.replace("nvt", "npt") + f" iso {p} {p} {1000 * fluid.barostat_time:.16g}"
+    pair = f"""pair_style lj/cut {10 * fluid.cutoff:.15g}
+pair_coeff 1 1 {fluid.epsilon / _KCAL:.16g} {10 * fluid.sigma:.15g}
+pair_modify shift yes tail no"""
+    if fluid.table:
+        pair = f"""pair_style table linear {fluid.table.points}
+pair_coeff 1 1 {fluid.table.name} {fluid.table.section}"""
     deck = f"""# Kidepolku fluid. Written for units real.
 units real
 atom_style atomic
 boundary p p p
 read_data system.data
-pair_style lj/cut {10 * fluid.cutoff:.15g}
-pair_coeff 1 1 {fluid.epsilon / _KCAL:.16g} {10 * fluid.sigma:.15g}
-pair_modify shift yes tail no
+{pair}
 neigh_modify delay 0 every 1 check yes
 timestep {1000 * fluid.timestep:.16g}
 fix integrate all {fix}
@@ -405,7 +481,8 @@ dump frames all custom {fluid.frame_stride} trajectory.dump id x y z
 dump_modify frames sort id pbc yes format float %.10g
 run {fluid.steps}
 """
-    return {"in.lammps": deck, "system.data": "\n".join(rows) + "\n"}
+    files = {"in.lammps": deck, "system.data": "\n".join(rows) + "\n"}
+    return files | ({fluid.table.name: fluid.table.text} if fluid.table else {})
 
 
 def _lammps_series(path: Path) -> tuple[str, Series]:
