@@ -77,6 +77,7 @@ class Fluid:
     cores: int = 1
     table: Table | None = None
     melt: tuple[float, int] | None = None  # a higher temperature and the steps spent there
+    speeds: bool = False  # save the velocities with the frames, for Green-Kubo
 
     def __post_init__(self) -> None:
         n = len(self.positions)
@@ -315,6 +316,30 @@ def diffusion(
     tenth and a half of its length. The error is that of the mean of the blocks.
     """
     np = import_module("numpy")
+    way, apart, size = _paths(path, first_step, blocks)
+    lags = _window(size)
+    slopes = []
+    for k in range(blocks):
+        part = way[k * size : (k + 1) * size]
+        msd = [((part[n:] - part[:-n]) ** 2).sum(axis=2).mean() for n in lags]
+        slopes.append(float(np.polyfit(np.asarray(lags) * apart, msd, 1)[0]) / 6)
+    return *_of_blocks(slopes), (lags[0] * apart, lags[-1] * apart)
+
+
+def _window(size: int) -> range:
+    """Return the delays between a tenth and a half of a block of frames."""
+    return range(max(2, size // 10), size // 2 + 1)
+
+
+def _of_blocks(found: Sequence[float]) -> tuple[float, float]:
+    """Return the mean of the blocks and its standard error."""
+    n, mean = len(found), math.fsum(found) / len(found)
+    return mean, math.sqrt(math.fsum((s - mean) ** 2 for s in found) / n / (n - 1))
+
+
+def _paths(path: Path, first_step: int, blocks: int) -> tuple[Any, float, int]:
+    """Return the paths in nm, the time between two frames in ps and the frames of a block."""
+    np = import_module("numpy")
     times, sides, frames = [], [], []
     with path.open(encoding="ascii") as lines:
         for head in lines:
@@ -338,16 +363,76 @@ def diffusion(
         raise ValueError("Atoms move too far between two saved frames to be followed.")
     way = np.concatenate([np.zeros_like(x[:1]), np.cumsum(step, axis=0)])
     way -= way.mean(axis=1, keepdims=True)
-    apart = (times[-1] - times[0]) / (len(times) - 1)
-    lags = np.arange(max(2, size // 10), size // 2 + 1)
-    slopes = []
+    return way, (times[-1] - times[0]) / (len(times) - 1), size
+
+
+@dataclass(frozen=True)
+class GreenKubo:
+    """The self-diffusion coefficient from velocities, and how it grows with the integral."""
+
+    value: float  # nm^2/ps
+    error: float
+    window: tuple[float, float]  # ps, where the integral ends
+    curve: tuple[tuple[float, float, float], ...] = field(repr=False)
+    """Delay in ps, velocity correlation in nm^2/ps^2, integral up to this delay in nm^2/ps."""
+
+
+def green_kubo(
+    path: Path,
+    speeds: Path,
+    first_step: int,
+    *,
+    end: float | None = None,
+    blocks: int = 5,
+) -> GreenKubo:
+    """Integrate the correlation of the velocities, D = 1/3 of the integral of <v(0) v(t)>.
+
+    The integral of a velocity is the way of the atom. So the integral up to t is the mean of
+    v(0) times the way from 0 to t, without a sum over small time steps. Both ends of each way
+    count, because the motion is the same backwards. Without an end the integral is averaged
+    over the delays that the mean square displacement uses, where it no longer grows.
+    """
+    np = import_module("numpy")
+    way, apart, size = _paths(path, first_step, blocks)
+    v = np.asarray([x for step, x in _dump_columns(speeds) if step >= first_step]) * 100
+    if len(v) != len(way):
+        raise ValueError("The velocities do not belong to the saved frames.")
+    v -= v.mean(axis=1, keepdims=True)
+    last = size // 2
+    if end is not None:
+        near = round(end / apart)
+        if near < 1 or near > last:
+            raise ValueError(
+                f"The integral can end between {apart:.3g} and {last * apart:.3g} ps in "
+                f"this run, not at {end:g} ps."
+            )
+        window = range(near, near + 1)
+    else:
+        window = _window(size)
+    curves, correlation = [], []
     for k in range(blocks):
-        part = way[k * size : (k + 1) * size]
-        msd = [((part[n:] - part[:-n]) ** 2).sum(axis=2).mean() for n in lags]
-        slopes.append(float(np.polyfit(lags * apart, msd, 1)[0]) / 6)
-    mean = math.fsum(slopes) / blocks
-    error = math.sqrt(math.fsum((s - mean) ** 2 for s in slopes) / blocks / (blocks - 1))
-    return mean, error, (float(lags[0] * apart), float(lags[-1] * apart))
+        w, u = way[k * size : (k + 1) * size], v[k * size : (k + 1) * size]
+        rows, seen = [0.0], [float((u * u).sum(axis=2).mean())]
+        for n in range(1, last + 1):
+            both = u[:-n] + u[n:]
+            rows.append(float((both * (w[n:] - w[:-n])).sum(axis=2).mean()) / 6)
+            seen.append(float((u[:-n] * u[n:]).sum(axis=2).mean()))
+        curves.append(rows)
+        correlation.append(seen)
+    value, error = _of_blocks([math.fsum(c[n] for n in window) / len(window) for c in curves])
+    return GreenKubo(
+        value,
+        error,
+        (window[0] * apart, window[-1] * apart),
+        tuple(
+            (
+                n * apart,
+                math.fsum(c[n] for c in correlation) / blocks,
+                math.fsum(c[n] for c in curves) / blocks,
+            )
+            for n in range(last + 1)
+        ),
+    )
 
 
 def find(engine: str) -> tuple[str, ...]:
@@ -469,6 +554,11 @@ pair_modify shift yes tail no"""
     if fluid.table:
         pair = f"""pair_style table linear {fluid.table.points}
 pair_coeff 1 1 {fluid.table.name} {fluid.table.section}"""
+    speeds = ""
+    if fluid.speeds:
+        speeds = f"""dump speeds all custom {fluid.frame_stride} velocity.dump id vx vy vz
+dump_modify speeds sort id format float %.10g
+"""
     before = ""
     if fluid.melt:
         # The results come from log.lammps. This part has a log of its own.
@@ -498,7 +588,7 @@ thermo_style custom step temp press pe ke vol
 thermo_modify norm no lost error format float %.16g
 dump frames all custom {fluid.frame_stride} trajectory.dump id x y z
 dump_modify frames sort id pbc yes format float %.10g
-run {fluid.steps}
+{speeds}run {fluid.steps}
 """
     files = {"in.lammps": deck, "system.data": "\n".join(rows) + "\n"}
     return files | ({fluid.table.name: fluid.table.text} if fluid.table else {})
@@ -549,6 +639,22 @@ def _dump_frames(path: Path) -> Iterator[tuple[int, float, list[Vector]]]:
                     )
                 )
             yield step, side, rows
+
+
+def _dump_columns(path: Path) -> Iterator[tuple[int, Any]]:
+    """Read the step and the three columns behind the atom number of each saved frame."""
+    np = import_module("numpy")
+    with path.open(encoding="ascii") as lines:
+        for head in lines:
+            if head.strip() != "ITEM: TIMESTEP":
+                raise ValueError("Unexpected line in the LAMMPS velocities.")
+            step = int(next(lines))
+            next(lines)
+            count = int(next(lines))
+            for _ in range(5):  # the bounds of the box and the names of the columns
+                next(lines)
+            rows = " ".join(next(lines) for _ in range(count)).split()
+            yield step, np.asarray(rows, dtype=float).reshape(count, 4)[:, 1:]
 
 
 def run_lammps(fluid: Fluid, directory: Path, stop: Event | None = None) -> FluidRun:

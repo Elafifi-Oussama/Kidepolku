@@ -254,7 +254,8 @@ engine: all
 | `epsilon` | `1.78 kJ/mol` | مع substance: own، عمق طاقة الزوج. |
 | `mass` | `30.07 g/mol` | مع substance: own، كتلة الجسيم الواحد. |
 | `quantum` | `Feynman-Hibbs 2` | يصحح جهد الزوج للتأثيرات الكمية حتى الدرجة الثانية في ثابت بلانك. LAMMPS فقط. |
-| `measure` | `diffusion` | يحسب أيضًا معامل الانتشار الذاتي من مسارات الذرات. |
+| `measure` | `diffusion` | ‏diffusion يحسب معامل الانتشار الذاتي من مسارات الذرات (أينشتاين). وgreen-kubo يحسبه أيضًا من سرعاتها، مع LAMMPS فقط. |
+| `integral` | `4 ps` | ‏أين ينتهي تكامل Green-Kubo. من دون هذا السطر تُؤخذ القيمة بعد أن يستقر التكامل. استعمله لإعادة مقالة تذكر هذا الزمن. |
 | `compound` | `2519` | رقم المذاب في PubChem. ابحث عنه بالأمر: kidepolku search caffeine |
 | `concentration` | `0.1 mol/L` | تركيز المذاب. |
 | `salt` | `0` | أزواج NaCl في دراسة solution، أو mol/L في دراسة protein. |

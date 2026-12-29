@@ -245,7 +245,8 @@ Arabic.
 | `epsilon` | `1.78 kJ/mol` | With substance: own, the depth of the pair energy. |
 | `mass` | `30.07 g/mol` | With substance: own, the mass of one particle. |
 | `quantum` | `Feynman-Hibbs 2` | Corrects the pair potential for quantum effects through the second order in Planck's constant. LAMMPS only. |
-| `measure` | `diffusion` | Also calculates the self-diffusion coefficient from the paths of the atoms. |
+| `measure` | `diffusion` | diffusion calculates the self-diffusion coefficient from the paths of the atoms (Einstein). green-kubo also calculates it from their velocities, LAMMPS only. |
+| `integral` | `4 ps` | Where the Green-Kubo integral ends. Without this line the value is the mean where the integral no longer grows. Use it to repeat a paper that names this time. |
 | `compound` | `2519` | The PubChem number of the solute. Find it with: kidepolku search caffeine |
 | `concentration` | `0.1 mol/L` | The concentration of the solute. |
 | `salt` | `0` | Pairs of NaCl in a solution study, or mol/L in a protein study. |

@@ -568,8 +568,17 @@
   ],
   "place": "study",
   "example": "diffusion",
-  "en": "Also calculates the self-diffusion coefficient from the paths of the atoms.",
-  "ar": "يحسب أيضًا معامل الانتشار الذاتي من مسارات الذرات."
+  "en": "diffusion calculates the self-diffusion coefficient from the paths of the atoms (Einstein). green-kubo also calculates it from their velocities, LAMMPS only.",
+  "ar": "‏diffusion يحسب معامل الانتشار الذاتي من مسارات الذرات (أينشتاين). وgreen-kubo يحسبه أيضًا من سرعاتها، مع LAMMPS فقط."
+ },
+ "integral": {
+  "kinds": [
+   "fluid"
+  ],
+  "place": "study",
+  "example": "4 ps",
+  "en": "Where the Green-Kubo integral ends. Without this line the value is the mean where the integral no longer grows. Use it to repeat a paper that names this time.",
+  "ar": "‏أين ينتهي تكامل Green-Kubo. من دون هذا السطر تُؤخذ القيمة بعد أن يستقر التكامل. استعمله لإعادة مقالة تذكر هذا الزمن."
  },
  "compound": {
   "kinds": [

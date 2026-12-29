@@ -193,3 +193,87 @@ def test_fast_atoms_are_saved_more_often() -> None:
     # 85 K: 0.133 nm/ps for argon and 0.84 nm/ps for a mass of 1 g/mol, in a box of 2.2 nm.
     assert strides[0] == pytest.approx(1240, abs=30)
     assert 150 < strides[1] <= 196
+
+
+def _langevin(folder: Path, friction: float, spread: float) -> tuple[Path, Path]:
+    """Write a gas with friction. Its diffusion is known for every end of the integral."""
+    np = pytest.importorskip("numpy")
+    rng = np.random.default_rng(1)
+    n, gap, parts = 300, 0.2, 20
+    keep = math.exp(-friction * gap / parts)
+    kick = math.sqrt(spread * (1 - keep**2))
+    v = rng.normal(size=(n, 3)) * math.sqrt(spread)
+    x = rng.uniform(0, 5, (n, 3))
+    with (folder / "t.xyz").open("w") as path, (folder / "v.dump").open("w") as speeds:
+        for i in range(500):
+            box = f'Lattice="50 0 0 0 50 0 0 0 50" step={10 * i} time_ps={i * gap:.6g}'
+            path.write(f"{n}\n{box}\n")
+            path.writelines("Ar {:.6f} {:.6f} {:.6f}\n".format(*(10 * (p % 5))) for p in x)
+            speeds.write(f"ITEM: TIMESTEP\n{10 * i}\nITEM: NUMBER OF ATOMS\n{n}\n")
+            speeds.write("ITEM: BOX BOUNDS pp pp pp\n0 50\n0 50\n0 50\nITEM: ATOMS id vx vy vz\n")
+            rows = enumerate(v / 100, 1)
+            speeds.writelines("{} {:.8g} {:.8g} {:.8g}\n".format(k, *p) for k, p in rows)
+            for _ in range(parts):
+                new = keep * v + kick * rng.normal(size=v.shape)
+                x, v = x + (v + new) / 2 * gap / parts, new
+    return folder / "t.xyz", folder / "v.dump"
+
+
+def test_green_kubo_follows_the_known_integral(tmp_path: Path) -> None:
+    friction, spread = 0.7, 0.05
+    path, speeds = _langevin(tmp_path, friction, spread)
+    for end in (0.4, 1, 2, 4):
+        found = _fluid.green_kubo(path, speeds, 0, end=end)
+        known = spread / friction * (1 - math.exp(-friction * end))
+        assert abs(found.value - known) < 4 * found.error + 0.005 * known
+    whole = _fluid.green_kubo(path, speeds, 0)
+    slope, error, window = _fluid.diffusion(path, 0)
+    assert whole.window == pytest.approx(window)
+    assert abs(whole.value - spread / friction) < 4 * whole.error
+    assert abs(whole.value - slope) < 4 * math.hypot(whole.error, error)
+    assert whole.curve[0][1] == pytest.approx(3 * spread, rel=0.05)  # <v2> = 3 kT / m
+    with pytest.raises(ValueError, match="can end between"):
+        _fluid.green_kubo(path, speeds, 0, end=1000)
+    with pytest.raises(ValueError, match="do not belong"):
+        _fluid.green_kubo(path, _cut(speeds), 0, end=1)
+
+
+def _cut(speeds: Path) -> Path:
+    """Leave out the last frame of the velocities."""
+    text = speeds.read_text()
+    short = speeds.with_name("short.dump")
+    short.write_text(text[: text.rindex("ITEM: TIMESTEP")])
+    return short
+
+
+@pytest.mark.parametrize(
+    "words, message",
+    [
+        ("measure: green-kubo\nengine: GROMACS", "LAMMPS only"),
+        ("measure: diffusion\nintegral: 1 ps", "belongs to"),
+        ("measure: green-kubo\nintegral: 90 ps", "at most a tenth"),
+        ("measure: green-kubo\nintegral: 1 fs", "too short"),
+    ],
+)
+def test_green_kubo_words(words: str, message: str) -> None:
+    text = "study: fluid\nsubstance: argon\ndensity: 1.35 g/cm3\ntemperature: 95 K\n"
+    with pytest.raises(StudyError, match=message):
+        Study.parse(text + "time: 100 ps\nequilibrate: 10 ps\n" + words)
+
+
+@pytest.mark.skipif(not shutil.which("lmp"), reason="lmp")
+def test_both_ways_to_diffusion_agree_in_a_real_liquid(tmp_path: Path) -> None:
+    study = Study.parse(
+        "study: fluid\nsubstance: argon\natoms: 500\ndensity: 1.35 g/cm3\n"
+        "temperature: 110 K\ntimestep: 5 fs\ntime: 120 ps\nequilibrate: 20 ps\n"
+        "measure: green-kubo\nengine: LAMMPS"
+    )
+    found = study.run(output=tmp_path).results[0]
+    values = {name: (v.value, e.value) for name, v, e in found.values if e is not None}
+    slope, a = values["diffusion"]
+    integral, b = values["diffusion green-kubo"]
+    assert 1e-9 < slope < 6e-9 and abs(slope - integral) < 5 * math.hypot(a, b)
+    rows = (found.directory / "green-kubo.csv").read_text().splitlines()
+    assert rows[0].startswith("time_ps,velocity") and len(rows) > 20
+    # At the start the correlation is 3 kT / m.
+    assert float(rows[1].split(",")[1]) == pytest.approx(3 * 8.314e-3 * 110 / 39.948, rel=0.05)

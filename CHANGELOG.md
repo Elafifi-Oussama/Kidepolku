@@ -4,6 +4,9 @@
 
 - `melt` for fluids: start hotter, cool down, then run the study. A cold and dense liquid then
   does not begin as a grid. LAMMPS only.
+- `measure: green-kubo`: the self-diffusion coefficient of a fluid also from its velocities.
+  `integral` sets where the integral ends, to repeat a paper that names this time.
+  `green-kubo.csv` shows how the value grows with the integral. LAMMPS only.
 - The diffusion coefficient of large fluids needs far less memory.
 - `prepare --salt`: a salt too thin for one pair of ions is refused with the nearest value that
   works. Before, the study silently had no salt. The study now tells the real concentration.

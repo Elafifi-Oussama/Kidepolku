@@ -113,6 +113,7 @@ _KEYS: dict[str, tuple[str, ...]] = {
         "time",
         "equilibrate",
         "measure",
+        "integral",
         "cores",
     ),
     **dict.fromkeys(_ELECTRONIC, _QUANTUM_KEYS),
@@ -168,6 +169,7 @@ _DEFAULTS: dict[str, dict[str, str]] = {
 # Every engine is reduced to the same clock before means and errors are compared.
 _REPEATED = ("molecule", "stage", "native", "tool")
 STRIDE = 10
+GREEN_KUBO = "green-kubo"
 FRAMES = 100
 MOVIE = 500  # frames that follow the atoms for a diffusion coefficient
 NEON, OWN, FH2 = "neon", "own", "Feynman-Hibbs 2"
@@ -392,7 +394,7 @@ class Study:
                 f"quantum: this neon table contains {FH2}. It has no other form."
             )
         if "measure" in w:
-            w["measure"] = _pick(w["measure"], ("diffusion",), "measure")
+            w["measure"] = _pick(w["measure"], ("diffusion", GREEN_KUBO), "measure")
             if w["ensemble"] == "NPT":
                 raise StudyError("measure: diffusion needs a fixed box. Choose NVT or NVE.")
         w["ensemble"] = _pick(w["ensemble"], ("NVE", "NVT", "NPT"), "ensemble")
@@ -412,6 +414,10 @@ class Study:
             raise StudyError(
                 f"quantum: {FH2} is a tabulated potential here and runs on LAMMPS only."
             )
+        if w.get("measure") == GREEN_KUBO and w["engine"] in ("OpenMM", "GROMACS"):
+            raise StudyError(f"measure: {GREEN_KUBO} needs velocities, LAMMPS only for now.")
+        if "integral" in w and w.get("measure") != GREEN_KUBO:
+            raise StudyError(f"integral: belongs to 'measure: {GREEN_KUBO}'.")
         if "melt" in w:
             if w["ensemble"] == "NVE":
                 raise StudyError("melt: NVE has no thermostat to cool down with. Choose NVT.")
@@ -653,6 +659,14 @@ class Study:
             # well below half a side. Only then is the nearest image its true path.
             speed = math.sqrt(_BOLTZMANN * _AVOGADRO / 1000 * kelvin / model.mass)
             frames = max(MOVIE, math.ceil(steps * dt * speed / (0.45 / 6 * side)))
+        if "integral" in w:
+            # Ten frames up to the end of the integral show how it grows.
+            end = _quantity(w["integral"], ps, "integral").to(ps).value
+            frames = max(frames, math.ceil(10 * steps * dt / end))
+            if end > (steps - self._discard(steps, dt)) * dt / 10:
+                raise StudyError("integral: use at most a tenth of the measured time.")
+            if frames > steps // STRIDE:
+                raise StudyError("integral: is too short to be seen. Use at least 100 steps.")
         pressure = None
         if w["ensemble"] == "NPT":
             pressure = _quantity(w["pressure"], MPa, "pressure").to(MPa).value
@@ -686,6 +700,7 @@ class Study:
                 cores=_whole(w["cores"], "cores"),
                 table=table,
                 melt=melt,
+                speeds=w.get("measure") == GREEN_KUBO,
             )
         except ValueError as exc:
             raise StudyError(str(exc)) from exc
@@ -864,8 +879,9 @@ class Study:
         elif self._quantum:
             why = f"quantum: {FH2} is a tabulated potential here, written for LAMMPS."
             found = {name: [why] for name in ("OpenMM", "GROMACS")}
-        elif "melt" in self.words:
-            why = "melt: this step is written for LAMMPS."
+        elif "melt" in self.words or self.words.get("measure") == GREEN_KUBO:
+            word = "melt" if "melt" in self.words else "measure"
+            why = f"{word}: {self.words[word]} is written for LAMMPS."
             found = {name: [why] for name in ("OpenMM", "GROMACS")}
         else:
             return {}
@@ -1302,6 +1318,33 @@ class Study:
                 f"diffusion from the slope of the mean square displacement between {low:.3g} "
                 f"and {high:.3g} ps in five blocks, no correction for the size of the box"
             )
+        if fluid.speeds:
+            end = self.words.get("integral")
+            made = _fluid.green_kubo(
+                directory / "trajectory.xyz",
+                directory / "velocity.dump",
+                first,
+                end=_quantity(end, ps, "integral").to(ps).value if end else None,
+            )
+            values.append(("diffusion green-kubo", made.value * scale, made.error * scale))
+            (directory / "green-kubo.csv").write_text(
+                "time_ps,velocity_correlation_nm2_per_ps2,integral_m2_per_s\n"
+                + "".join(
+                    f"{t:.6g},{c:.6g},{(d * scale).value:.6g}\n" for t, c, d in made.curve
+                ),
+                encoding="ascii",
+            )
+            low, high = made.window
+            where = f"at {low:.3g} ps" if end else f"between {low:.3g} and {high:.3g} ps"
+            notes.append(
+                f"diffusion green-kubo from the velocities, the integral ends {where}. "
+                "green-kubo.csv shows how the value grows with the integral"
+            )
+            if abs(made.value - slope) > 3 * math.hypot(made.error, spread):
+                notes.append(
+                    "the two diffusion coefficients differ by more than three errors. The "
+                    "integral may end too early, or the run is too short"
+                )
         if unresolved:
             notes.append(f"no reliable error for {', '.join(unresolved)}. Run longer")
         return StudyResult(name, directory, tuple(values), tuple(notes))
