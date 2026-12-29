@@ -181,3 +181,15 @@ def test_a_run_through_the_interface(tmp_path: Path) -> None:
     assert 0.5e-9 < values["diffusion"]["value"] < 5e-9
     assert values["diffusion"]["unit"] == "m^2/s"
     assert math.isfinite(values["diffusion"]["uncertainty"])
+
+
+def test_fast_atoms_are_saved_more_often() -> None:
+    slow = Study.parse(OWN, measure="diffusion", time="1000 ps", equilibrate="200 ps")
+    fast = Study.parse(slow.text(), mass="1 g/mol", density="0.0338 g/cm3")
+    strides = [
+        int(line(x, "dump frames").split()[4]) * float(line(x, "timestep").split()[1])
+        for x in (slow, fast)
+    ]
+    # 85 K: 0.133 nm/ps for argon and 0.84 nm/ps for a mass of 1 g/mol, in a box of 2.2 nm.
+    assert strides[0] == pytest.approx(1240, abs=30)
+    assert 150 < strides[1] <= 196

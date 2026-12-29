@@ -640,7 +640,12 @@ class Study:
             table = self._table(model, kelvin * K) if self._quantum else None
         except ValueError as exc:
             raise StudyError(f"quantum: {exc}") from exc
-        frames = MOVIE if "measure" in w else FRAMES
+        frames = FRAMES
+        if "measure" in w:
+            # Between two frames even a free atom of six times the thermal speed must stay
+            # well below half a side. Only then is the nearest image its true path.
+            speed = math.sqrt(_BOLTZMANN * _AVOGADRO / 1000 * kelvin / model.mass)
+            frames = max(MOVIE, math.ceil(steps * dt * speed / (0.45 / 6 * side)))
         pressure = None
         if w["ensemble"] == "NPT":
             pressure = _quantity(w["pressure"], MPa, "pressure").to(MPa).value
